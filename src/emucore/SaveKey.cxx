@@ -43,6 +43,12 @@ SaveKey::~SaveKey()  // NOLINT (we need an empty d'tor)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8* SaveKey::eepromData() const
+{
+  return myEEPROM->data();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool SaveKey::read(DigitalPin pin)
 {
   // We need to override the Controller::read() method, since the timing

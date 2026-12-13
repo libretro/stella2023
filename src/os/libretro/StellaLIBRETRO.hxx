@@ -63,6 +63,11 @@ class StellaLIBRETRO
     constexpr uInt32 getROMMax() const { return uInt32(Cartridge::maxSize()); }
 
     uInt8* getRAM() { return system_ram; }
+
+    /** The SaveKey/AtariVox EEPROM, NULL without one (see retro_get_memory_data) */
+    uInt8* getSaveRAM() const;
+    constexpr uInt32 getSaveRAMSize() const { return 32768; }
+    void   setRightController(const string& type) { right_controller = type; }
     constexpr uInt32 getRAMSize() const { return 128; }
 
     size_t getStateSize() const;
@@ -174,6 +179,7 @@ class StellaLIBRETRO
 
     ConsoleTiming console_timing{ConsoleTiming::ntsc};
     string console_format{"AUTO"};
+    string right_controller;  // empty: detect from the ROM
 
     mutable uInt32* render_surface{nullptr};
     uInt32 render_width{0}, render_height{0};
