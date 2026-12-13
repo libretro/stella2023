@@ -259,6 +259,8 @@ else ifneq (,$(filter $(platform), ps3 sncps3 psl1ght))
    else ifneq (,$(findstring psl1ght,$(platform)))
       CXX = $(PS3DEV)/ppu/bin/ppu-g++$(EXE_EXT)
       AR = $(PS3DEV)/ppu/bin/ppu-ar$(EXE_EXT)
+      # no std::thread/mutex in PSL1GHT's libstdc++: single-thread stand-ins
+      CXXFLAGS += -U__STRICT_ANSI__ -I$(CURDIR)/ps3_compat -include $(CURDIR)/ps3_compat/c99_compat.h
    endif
 
 # CTR (3DS)
