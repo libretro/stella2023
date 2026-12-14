@@ -472,6 +472,12 @@ static void update_variables(bool init = false)
   var.value = NULL; \
   if(environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value)
 
+  if(init)
+  {
+    RETRO_GET("stella_right_controller")
+      stella.setRightController(!strcmp(var.value, "savekey") ? "SAVEKEY" : "");
+  }
+
   RETRO_GET("stella_filter")
   {
     NTSCFilter::Preset value = NTSCFilter::Preset::OFF;
@@ -788,6 +794,7 @@ void retro_set_environment(retro_environment_t cb)
   static struct retro_variable variables[] = {
     // Adding more variables and rearranging them is safe.
     { "stella_console", "Console display; auto|ntsc|pal|secam|ntsc50|pal60|secam60" },
+    { "stella_right_controller", "Right port controller (restart required); auto|savekey" },
     { "stella_palette", "Palette colors; standard|z26|user|custom" },
     { "stella_filter", "TV effects; disabled|composite|s-video|rgb|badly adjusted" },
     { "stella_crop_hoverscan", "Crop horizontal overscan; disabled|enabled" },
@@ -1000,6 +1007,9 @@ void *retro_get_memory_data(unsigned id)
     case RETRO_MEMORY_SYSTEM_RAM:
       return stella.getRAM();
 
+    case RETRO_MEMORY_SAVE_RAM:
+      return stella.getSaveRAM();
+
     default:
       return NULL;
   }
@@ -1012,6 +1022,9 @@ size_t retro_get_memory_size(unsigned id)
   {
     case RETRO_MEMORY_SYSTEM_RAM:
       return stella.getRAMSize();
+
+    case RETRO_MEMORY_SAVE_RAM:
+      return stella.getSaveRAM() ? stella.getSaveRAMSize() : 0;
 
     default:
       return 0;

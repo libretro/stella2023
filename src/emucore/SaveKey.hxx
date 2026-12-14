@@ -79,6 +79,9 @@ class SaveKey : public Controller
     */
     void write(DigitalPin pin, bool value) override;
 
+    /** The EEPROM contents (32 KB), for frontends that persist them */
+    uInt8* eepromData() const;
+
     /**
       Update the entire digital and analog pin state according to the
       events currently set.

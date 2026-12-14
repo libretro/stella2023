@@ -23,6 +23,7 @@
 
 #include "AtariNTSC.hxx"
 #include "AudioSettings.hxx"
+#include "SaveKey.hxx"
 #include "Serializer.hxx"
 #include "StateManager.hxx"
 #include "Switches.hxx"
@@ -63,6 +64,8 @@ bool StellaLIBRETRO::create(bool logging)
   settings.setValue("uimessages", false);
 
   settings.setValue("format", console_format);
+  if(!right_controller.empty())
+    settings.setValue("rc", right_controller);
   settings.setValue("palette", video_palette);
 
   settings.setValue("tia.zoom", 1);
@@ -289,6 +292,21 @@ bool StellaLIBRETRO::getVideoResize()
   }
 
   return false;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8* StellaLIBRETRO::getSaveRAM() const
+{
+  if(!myOSystem || !myOSystem->hasConsole())
+    return nullptr;
+
+  Controller& port = myOSystem->console().rightController();
+
+  if(port.type() == Controller::Type::SaveKey ||
+     port.type() == Controller::Type::AtariVox)
+    return static_cast<SaveKey&>(port).eepromData();
+
+  return nullptr;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
