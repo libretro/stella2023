@@ -122,6 +122,9 @@ void StellaLIBRETRO::destroy()
   video_ready = false;
   audio_samples = 0;
 
+  // Borrowed from the frame buffer that goes away here
+  render_surface = nullptr;
+
   myOSystem.reset();
 }
 

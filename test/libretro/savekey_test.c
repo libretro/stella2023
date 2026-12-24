@@ -52,6 +52,7 @@ static const char *opt_right   = "auto";
 static const char *opt_console = "auto";
 static bool opt_updated;
 static unsigned video_frames;
+static unsigned long video_sum;
 static int failures;
 
 static void check(int ok, const char *what)
@@ -102,10 +103,18 @@ static bool RETRO_CALLCONV environment(unsigned cmd, void *data)
 static void RETRO_CALLCONV video(const void *data, unsigned width,
       unsigned height, size_t pitch)
 {
-   (void)data;
-   (void)width;
-   (void)height;
-   (void)pitch;
+   /* Touch the whole frame, so that a sanitizer build sees a stale one */
+   const unsigned char *row = (const unsigned char*)data;
+   unsigned x;
+
+   if (!row)
+      return;
+   while (height--)
+   {
+      for (x = 0; x < width * 4; x++)
+         video_sum += row[x];
+      row += pitch;
+   }
    video_frames++;
 }
 
