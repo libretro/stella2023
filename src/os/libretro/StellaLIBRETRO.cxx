@@ -31,8 +31,7 @@
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 StellaLIBRETRO::StellaLIBRETRO()
-  : rom_image{make_unique<uInt8[]>(getROMMax())},
-    audio_buffer{make_unique<Int16[]>(audio_buffer_max)}
+  : audio_buffer{make_unique<Int16[]>(audio_buffer_max)}
 {
 }
 
@@ -298,6 +297,7 @@ void StellaLIBRETRO::setROM(const char* path, const void* data, size_t size)
 {
   rom_path = path;
 
+  rom_image = ByteBuffer(new uInt8[size]);
   memcpy(rom_image.get(), data, size);
 
   rom_size = static_cast<uInt32>(size);
