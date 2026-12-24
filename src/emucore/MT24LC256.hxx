@@ -73,9 +73,6 @@ class MT24LC256
     /** Returns true if the page is used by the current ROM */
     bool isPageUsed(uInt32 page) const;
 
-    /** The EEPROM contents (FLASH_SIZE bytes), for frontends that persist them */
-    uInt8* data() const { return myData.get(); }
-
   private:
     // I2C access code provided by Supercat
     void jpee_init();
@@ -95,8 +92,9 @@ class MT24LC256
     // Currently used for indicating read/write access
     Controller::onMessageCallback myCallback;
 
-    // The EEPROM data
-    ByteBuffer myData;
+    // The EEPROM data; the libretro port lends its save RAM, others own a buffer
+    uInt8* myData{nullptr};
+    ByteBuffer myBuffer;
 
     // Track which pages are used
     std::array<bool, PAGE_NUM> myPageHit;

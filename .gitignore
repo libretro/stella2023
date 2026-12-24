@@ -42,3 +42,5 @@ a.out
 *.json
 *.sqlite3
 *.bak
+test/libretro/savekey_test
+test/libretro/savekey_test.exe

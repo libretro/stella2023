@@ -151,6 +151,11 @@ uint32_t libretro_get_rom_size(void)
   return stella.getROMSize();
 }
 
+uint8_t* libretro_lend_save_ram()
+{
+  return stella.lendSaveRAM();
+}
+
 #define RETRO_ANALOG_COMMON() \
   bool mouse_l     = input_state_cb(pad, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_LEFT); \
   bool mouse_r     = input_state_cb(pad, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_RIGHT); \
@@ -471,12 +476,6 @@ static void update_variables(bool init = false)
   var.key = x; \
   var.value = NULL; \
   if(environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value)
-
-  if(init)
-  {
-    RETRO_GET("stella_right_controller")
-      stella.setRightController(!strcmp(var.value, "savekey") ? "SAVEKEY" : "");
-  }
 
   RETRO_GET("stella_filter")
   {
@@ -908,7 +907,18 @@ bool retro_load_game(const struct retro_game_info *info)
 
   stella.setROM(info->path, info->data, info->size);
 
-  return reset_system();
+  // Only read here: the save RAM must not come or go while content is running
+  struct retro_variable var = { "stella_right_controller", NULL };
+  bool savekey = environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value &&
+      !strcmp(var.value, "savekey");
+  stella.setRightController(savekey ? "SAVEKEY" : "");
+
+  if(!reset_system()) return false;
+
+  // Frame layout detection has already run the program for a while
+  stella.clearSaveRAM();
+
+  return true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1024,7 +1034,7 @@ size_t retro_get_memory_size(unsigned id)
       return stella.getRAMSize();
 
     case RETRO_MEMORY_SAVE_RAM:
-      return stella.getSaveRAM() ? stella.getSaveRAMSize() : 0;
+      return stella.getSaveRAMSize();
 
     default:
       return 0;

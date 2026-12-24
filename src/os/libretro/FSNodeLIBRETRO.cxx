@@ -94,10 +94,6 @@ AbstractFSNodePtr FSNodeLIBRETRO::getParent() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 size_t FSNodeLIBRETRO::read(ByteBuffer& image, size_t) const
 {
-  // SaveKey/AtariVox EEPROM: start blank, RetroArch restores it as save RAM
-  if(_path.find("_eeprom.dat") != string::npos)
-    return 0;
-
   image = make_unique<uInt8[]>(Cartridge::maxSize());
 
   extern uInt32 libretro_read_rom(void* data);

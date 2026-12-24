@@ -23,7 +23,6 @@
 
 #include "AtariNTSC.hxx"
 #include "AudioSettings.hxx"
-#include "SaveKey.hxx"
 #include "Serializer.hxx"
 #include "StateManager.hxx"
 #include "Switches.hxx"
@@ -295,21 +294,6 @@ bool StellaLIBRETRO::getVideoResize()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt8* StellaLIBRETRO::getSaveRAM() const
-{
-  if(!myOSystem || !myOSystem->hasConsole())
-    return nullptr;
-
-  Controller& port = myOSystem->console().rightController();
-
-  if(port.type() == Controller::Type::SaveKey ||
-     port.type() == Controller::Type::AtariVox)
-    return static_cast<SaveKey&>(port).eepromData();
-
-  return nullptr;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void StellaLIBRETRO::setROM(const char* path, const void* data, size_t size)
 {
   rom_path = path;
@@ -317,6 +301,9 @@ void StellaLIBRETRO::setROM(const char* path, const void* data, size_t size)
   memcpy(rom_image.get(), data, size);
 
   rom_size = static_cast<uInt32>(size);
+
+  save_ram_lent = false;
+  clearSaveRAM();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
