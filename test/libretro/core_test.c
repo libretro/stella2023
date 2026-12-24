@@ -23,7 +23,7 @@
 #include <dirent.h>
 #endif
 
-#include "../../src/os/libretro/libretro.h"
+#include "../../libretro-common/include/libretro.h"
 
 #define ROM_SIZE   4096
 #define SAVE_SIZE  32768
