@@ -22,7 +22,9 @@
 
 #include "Event.hxx"
 #include "EventHandlerConstants.hxx"
-#include "json_lib.hxx"
+
+struct json_writer;
+struct rjson_span;
 
 /**
   This class handles controller mappings in Stella.
@@ -111,10 +113,12 @@ class JoyMap
 
     JoyMappingArray getEventMapping(const Event::Type event, const EventMode mode) const;
 
-    nlohmann::json saveMapping(const EventMode mode) const;
-    int loadMapping(const nlohmann::json& eventMappings, const EventMode mode);
+    /** Write the mappings for given mode as a JSON array */
+    void saveMapping(json_writer& out, const EventMode mode) const;
+    int loadMapping(const rjson_span& eventMappings, const EventMode mode);
 
-    static nlohmann::json convertLegacyMapping(string list);
+    /** Write mappings in the legacy format as a JSON array */
+    static void convertLegacyMapping(json_writer& out, string list);
 
     /** Erase all mappings for given mode */
     void eraseMode(const EventMode mode);

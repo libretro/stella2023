@@ -28,7 +28,6 @@ class Event;
 #include "EventHandlerConstants.hxx"
 #include "PhysicalJoystick.hxx"
 #include "Variant.hxx"
-#include "json_lib.hxx"
 
 using PhysicalJoystickPtr = shared_ptr<PhysicalJoystick>;
 
@@ -61,14 +60,10 @@ class PhysicalJoystickHandler
   private:
     struct StickInfo
     {
-      // NOTE: For all future linting exercises
-      //       Make sure to *NEVER* use brace initialization or std::move
-      //       on the 'mapping' instance variable; there lay dragons ...
-      // https://json.nlohmann.me/home/faq/#brace-initialization-yields-arrays
-      explicit StickInfo(nlohmann::json map, PhysicalJoystickPtr stick = nullptr)
-        : mapping(map), joy{std::move(stick)} {}
+      explicit StickInfo(string map, PhysicalJoystickPtr stick = nullptr)
+        : mapping{std::move(map)}, joy{std::move(stick)} {}
 
-      nlohmann::json mapping;
+      string mapping;  // JSON, only used while the stick isn't connected
       PhysicalJoystickPtr joy;
 
       friend ostream& operator<<(ostream& os, const StickInfo& si) {
@@ -80,7 +75,8 @@ class PhysicalJoystickHandler
   public:
     PhysicalJoystickHandler(OSystem& system, EventHandler& handler, Event& event);
 
-    static nlohmann::json convertLegacyMapping(string_view mapping);
+    /** Convert mappings in the legacy format to a JSON array */
+    static string convertLegacyMapping(string_view mapping);
 
     /** Return stick ID on success, -1 on failure. */
     int add(const PhysicalJoystickPtr& stick);

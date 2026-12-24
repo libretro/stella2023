@@ -20,10 +20,138 @@
 
 #include "EventHandlerConstants.hxx"
 #include "Event.hxx"
-#include "json_lib.hxx"
 #include "StellaKeys.hxx"
+#include "json_text.h"
 
-NLOHMANN_JSON_SERIALIZE_ENUM(JoyAxis, {
+/**
+  Read a string where a string is expected; false if it's anything else.
+*/
+inline bool jsonGet(const rjson_span_t& value, string& text)
+{
+  if(value.type != RJSON_STRING)
+    return false;
+
+  size_t len = 0;
+  text.resize(value.length);
+  const bool ok = json_get_string(&value, text.data(), &len) != 0;
+  text.resize(ok ? len : 0);
+  return ok;
+}
+
+/**
+  Writes JSON directly into the string which is wanted in the end.
+*/
+class JsonText
+{
+  public:
+    explicit JsonText(int indent = 2) {
+      if(!json_write_start(&myWriter, append, &myText, indent))
+        throw std::bad_alloc();
+    }
+    ~JsonText() { if(myWriter.out) json_write_finish(&myWriter); }
+
+    json_writer& writer() { return myWriter; }
+
+    // Finish writing, and hand over the text; may only be called once
+    string take() {
+      if(!json_write_finish(&myWriter))
+        throw std::bad_alloc();
+      return std::move(myText);
+    }
+
+  private:
+    static int append(const void* buf, int len, void* user) {
+      try
+      {
+        static_cast<string*>(user)->append(static_cast<const char*>(buf), len);
+        return len;
+      }
+      catch(...) { return 0; }
+    }
+
+    string myText;
+    json_writer myWriter{};
+
+    // Following constructors and assignment operators not supported
+    JsonText(const JsonText&) = delete;
+    JsonText(JsonText&&) = delete;
+    JsonText& operator=(const JsonText&) = delete;
+    JsonText& operator=(JsonText&&) = delete;
+};
+
+inline void jsonWrite(json_writer& out, string_view text) {
+  json_write_string(&out, text.data(), text.size());
+}
+inline void jsonName(json_writer& out, string_view name) {
+  json_write_name(&out, name.data(), name.size());
+}
+
+/**
+  Names for the values of an enumeration.  A nullptr stands for JSON's null.
+  The first entry is used for anything which isn't in the table.  When there are
+  several names for a value, the first one is written, and all of them are read.
+*/
+template<typename T>
+struct JsonEnumName
+{
+  T value;
+  const char* name;
+};
+
+template<typename T, size_t N>
+const char* jsonEnumName(const JsonEnumName<T> (&names)[N], T value)
+{
+  for(const auto& n: names)
+    if(n.value == value)
+      return n.name;
+  return names[0].name;
+}
+
+template<typename T, size_t N>
+bool jsonHasName(const JsonEnumName<T> (&names)[N], T value)
+{
+  for(const auto& n: names)
+    if(n.value == value)
+      return true;
+  return false;
+}
+
+template<typename T, size_t N>
+T jsonEnumValue(const JsonEnumName<T> (&names)[N], const rjson_span_t& text)
+{
+  if(text.type == RJSON_STRING)
+  {
+    for(const auto& n: names)
+      if(n.name && json_equal(&text, n.name))
+        return n.value;
+  }
+  else if(text.type == RJSON_NULL)
+  {
+    for(const auto& n: names)
+      if(!n.name)
+        return n.value;
+  }
+  return names[0].value;
+}
+
+#define JSON_ENUM(TYPE, NAMES, ...)                                        \
+  inline constexpr JsonEnumName<TYPE> NAMES[] = __VA_ARGS__;               \
+  inline const char* jsonEnumName(TYPE value) {                            \
+    return jsonEnumName(NAMES, value);                                     \
+  }                                                                        \
+  inline bool jsonHasName(TYPE value) {                                    \
+    return jsonHasName(NAMES, value);                                      \
+  }                                                                        \
+  inline void jsonGet(const rjson_span_t& text, TYPE& value) {             \
+    value = jsonEnumValue(NAMES, text);                                    \
+  }                                                                        \
+  inline void jsonWrite(json_writer& out, TYPE value) {                    \
+    const char* const name = jsonEnumName(NAMES, value);                   \
+    if(name) jsonWrite(out, string_view{name});                            \
+    else     json_write_null(&out);                                        \
+  }
+
+JSON_ENUM(JoyAxis, JOY_AXIS_NAMES, {
   {JoyAxis::NONE, nullptr},
   {JoyAxis::X, "x"},
   {JoyAxis::Y, "y"},
@@ -31,7 +159,7 @@ NLOHMANN_JSON_SERIALIZE_ENUM(JoyAxis, {
   {JoyAxis::A3, "a3"}
 })
 
-NLOHMANN_JSON_SERIALIZE_ENUM(JoyDir, {
+JSON_ENUM(JoyDir, JOY_DIR_NAMES, {
   {JoyDir::NONE, nullptr},
   {JoyDir::ANALOG, "analog"},
   {JoyDir::NEG, "negative"},
@@ -40,7 +168,7 @@ NLOHMANN_JSON_SERIALIZE_ENUM(JoyDir, {
   {JoyDir::POS, "position"},
 })
 
-NLOHMANN_JSON_SERIALIZE_ENUM(JoyHatDir, {
+JSON_ENUM(JoyHatDir, JOY_HAT_DIR_NAMES, {
   {JoyHatDir::CENTER, "center"},
   {JoyHatDir::DOWN, "down"},
   {JoyHatDir::LEFT, "left"},
@@ -48,7 +176,7 @@ NLOHMANN_JSON_SERIALIZE_ENUM(JoyHatDir, {
   {JoyHatDir::UP, "up"}
 })
 
-NLOHMANN_JSON_SERIALIZE_ENUM(EventMode, {
+JSON_ENUM(EventMode, EVENT_MODE_NAMES, {
   {EventMode::kEditMode, "kEditMode"},
   {EventMode::kPromptMode, "kPromptMode"},
   {EventMode::kMenuMode, "kMenuMode"},
@@ -64,7 +192,7 @@ NLOHMANN_JSON_SERIALIZE_ENUM(EventMode, {
   {EventMode::kKeyboardMode, "kKeypadMode"},
 })
 
-NLOHMANN_JSON_SERIALIZE_ENUM(Event::Type, {
+JSON_ENUM(Event::Type, EVENT_NAMES, {
   {Event::NoType, "NoType"},
   {Event::ConsoleColor, "ConsoleColor"},
   {Event::ConsoleBlackWhite, "ConsoleBlackWhite"},
@@ -504,7 +632,7 @@ NLOHMANN_JSON_SERIALIZE_ENUM(Event::Type, {
 
 })
 
-NLOHMANN_JSON_SERIALIZE_ENUM(StellaKey, {
+JSON_ENUM(StellaKey, KEY_NAMES, {
   {StellaKey::KBDK_UNKNOWN, "unknown"},
   {StellaKey::KBDK_A, "a"},
   {StellaKey::KBDK_B, "b"},
@@ -749,7 +877,7 @@ NLOHMANN_JSON_SERIALIZE_ENUM(StellaKey, {
   {StellaKey::KBDK_LAST, "last"}
 })
 
-NLOHMANN_JSON_SERIALIZE_ENUM(StellaMod, {
+JSON_ENUM(StellaMod, MOD_NAMES, {
   {StellaMod::KBDM_NONE, "none"},
   {StellaMod::KBDM_LSHIFT, "lshift"},
   {StellaMod::KBDM_RSHIFT, "rshift"},

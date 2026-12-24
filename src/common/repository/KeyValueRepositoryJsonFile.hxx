@@ -34,6 +34,11 @@ class KeyValueRepositoryJsonFile : public KeyValueRepositoryFile<KeyValueReposit
     static KVRMap load(istream& in);
 
     static bool save(ostream& out, const KVRMap& values);
+
+    // The same for JSON that is already in memory
+    static KVRMap fromJson(string_view text);
+
+    static string toJson(const KVRMap& values);
 };
 
 #endif // KEY_VALUE_REPOSITORY_JSON_FILE_HXX

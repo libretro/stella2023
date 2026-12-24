@@ -31,9 +31,6 @@ class Serializer;
 #include "OptionsMenu.hxx"
 #include "Dialog.hxx"
 #include "HighScoresManager.hxx"
-#include "json_lib.hxx"
-
-using json = nlohmann::json;
 
 /**
   The dialog for displaying high scores in Stella.

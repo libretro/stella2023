@@ -19,7 +19,29 @@
 #include "Logger.hxx"
 #include "jsonDefinitions.hxx"
 
-using json = nlohmann::json;
+namespace {
+  void writeMapping(json_writer& out, Event::Type event, int button,
+                    JoyAxis axis, JoyDir adir, int hat, JoyHatDir hdir)
+  {
+    json_write_open(&out, '{');
+    if(axis != JoyAxis::NONE)
+    {
+      jsonName(out, "axis");           jsonWrite(out, axis);
+      jsonName(out, "axisDirection");  jsonWrite(out, adir);
+    }
+    if(button != JOY_CTRL_NONE)
+    {
+      jsonName(out, "button");         json_write_int(&out, button);
+    }
+    jsonName(out, "event");            jsonWrite(out, event);
+    if(hat != -1)
+    {
+      jsonName(out, "hat");            json_write_int(&out, hat);
+      jsonName(out, "hatDirection");   jsonWrite(out, hdir);
+    }
+    json_write_close(&out, '}');
+  }
+} // namespace
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void JoyMap::add(const Event::Type event, const JoyMapping& mapping)
@@ -187,10 +209,14 @@ JoyMap::JoyMappingArray JoyMap::getEventMapping(const Event::Type event, const E
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-json JoyMap::saveMapping(const EventMode mode) const
+void JoyMap::saveMapping(json_writer& out, const EventMode mode) const
 {
   using MapType = std::pair<JoyMapping, Event::Type>;
-  std::vector<MapType> sortedMap(myMap.begin(), myMap.end());
+  std::vector<MapType> sortedMap;
+
+  for(const auto& item: myMap)
+    if(item.first.mode == mode && item.second != Event::NoType)
+      sortedMap.emplace_back(item);
 
   std::sort(sortedMap.begin(), sortedMap.end(),
       [](const MapType& a, const MapType& b)
@@ -215,84 +241,71 @@ json JoyMap::saveMapping(const EventMode mode) const
       }
   );
 
-  json eventMappings = json::array();
-
-  for (const auto& [_mapping, _event]: sortedMap) {
-    if(_mapping.mode != mode || _event == Event::NoType) continue;
-
-    json eventMapping = json::object();
-
-    eventMapping["event"] = _event;
-
-    if (_mapping.button != JOY_CTRL_NONE) eventMapping["button"] = _mapping.button;
-
-    if (_mapping.axis != JoyAxis::NONE) {
-      eventMapping["axis"] = _mapping.axis;
-      eventMapping["axisDirection"] = _mapping.adir;
-    }
-
-    if (_mapping.hat != -1) {
-      eventMapping["hat"] = _mapping.hat;
-      eventMapping["hatDirection"] = _mapping.hdir;
-    }
-
-    eventMappings.push_back(eventMapping);
-  }
-
-  return eventMappings;
+  json_write_open(&out, '[');
+  for(const auto& [_mapping, _event]: sortedMap)
+    writeMapping(out, _event, _mapping.button, _mapping.axis, _mapping.adir,
+                 _mapping.hat, _mapping.hdir);
+  json_write_close(&out, ']');
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-int JoyMap::loadMapping(const json& eventMappings, const EventMode mode)
+int JoyMap::loadMapping(const rjson_span& eventMappings, const EventMode mode)
 {
   int i = 0;
+  json_walk list;
+  rjson_span_t entry;
 
-  for(const json& eventMapping : eventMappings) {
-    const int button = eventMapping.contains("button")
-      ? eventMapping.at("button").get<int>()
-      : JOY_CTRL_NONE;
-    const JoyAxis axis = eventMapping.contains("axis")
-      ? eventMapping.at("axis").get<JoyAxis>()
-      : JoyAxis::NONE;
-    const JoyDir axisDirection = eventMapping.contains("axis")
-      ? eventMapping.at("axisDirection").get<JoyDir>()
-      : JoyDir::NONE;
-    const int hat = eventMapping.contains("hat")
-      ? eventMapping.at("hat").get<int>()
-      : -1;
-    const JoyHatDir hatDirection = eventMapping.contains("hat")
-      ? eventMapping.at("hatDirection").get<JoyHatDir>()
-      : JoyHatDir::CENTER;
+  json_walk_start(&list, &eventMappings);
+  while(json_walk_next(&list, nullptr, &entry))
+  {
+    Event::Type event = Event::NoType;
+    int button = JOY_CTRL_NONE, hat = -1;
+    JoyAxis axis = JoyAxis::NONE;
+    JoyDir axisDirection = JoyDir::NONE;
+    JoyHatDir hatDirection = JoyHatDir::CENTER;
+    rjson_span_t value;
 
-    try {
-      // avoid blocking mappings for NoType events
-      if(eventMapping.at("event").get<Event::Type>() == Event::NoType)
-        continue;
+    bool valid = json_find(&entry, "event", &value);
+    if(valid)
+      jsonGet(value, event);
+    // avoid blocking mappings for NoType events
+    if(valid && event == Event::NoType)
+      continue;
 
-      add(
-        eventMapping.at("event").get<Event::Type>(),
-        mode,
-        button,
-        axis,
-        axisDirection,
-        hat,
-        hatDirection
-      );
-
-      i++;
-    } catch (const json::exception&) {
-      Logger::error("ignoring invalid joystick event");
+    if(json_find(&entry, "button", &value))
+      valid = valid && json_get_int(&value, &button);
+    if(json_find(&entry, "axis", &value))
+    {
+      jsonGet(value, axis);
+      if(json_find(&entry, "axisDirection", &value))
+        jsonGet(value, axisDirection);
+      else
+        valid = false;
     }
+    if(json_find(&entry, "hat", &value))
+    {
+      valid = valid && json_get_int(&value, &hat);
+      if(json_find(&entry, "hatDirection", &value))
+        jsonGet(value, hatDirection);
+      else
+        valid = false;
+    }
+
+    if(!valid)
+    {
+      Logger::error("ignoring invalid joystick event");
+      continue;
+    }
+    add(event, mode, button, axis, axisDirection, hat, hatDirection);
+    i++;
   }
 
   return i;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-json JoyMap::convertLegacyMapping(string list)
+void JoyMap::convertLegacyMapping(json_writer& out, string list)
 {
-  json eventMappings = json::array();
-
   // Since istringstream swallows whitespace, we have to make the
   // delimiters be spaces
   std::replace(list.begin(), list.end(), '|', ' ');
@@ -302,30 +315,14 @@ json JoyMap::convertLegacyMapping(string list)
   istringstream buf(list);
   int event = 0, button = 0, axis = 0, adir = 0, hat = 0, hdir = 0;
 
+  json_write_open(&out, '[');
   while(buf >> event && buf >> button
         && buf >> axis && buf >> adir
         && buf >> hat && buf >> hdir)
-  {
-    json eventMapping = json::object();
-
-    eventMapping["event"] = static_cast<Event::Type>(event);
-
-    if(button != JOY_CTRL_NONE) eventMapping["button"] = button;
-
-    if(static_cast<JoyAxis>(axis) != JoyAxis::NONE) {
-      eventMapping["axis"] = static_cast<JoyAxis>(axis);
-      eventMapping["axisDirection"] = static_cast<JoyDir>(adir);
-    }
-
-    if(hat != -1) {
-      eventMapping["hat"] = hat;
-      eventMapping["hatDirection"] = static_cast<JoyHatDir>(hdir);
-    }
-
-    eventMappings.push_back(eventMapping);
-  }
-
-  return eventMappings;
+    writeMapping(out, static_cast<Event::Type>(event), button,
+                 static_cast<JoyAxis>(axis), static_cast<JoyDir>(adir),
+                 hat, static_cast<JoyHatDir>(hdir));
+  json_write_close(&out, ']');
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

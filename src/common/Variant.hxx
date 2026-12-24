@@ -45,6 +45,7 @@ class Variant
     Variant() = default;  // NOLINT
 
     Variant(const string& s) : data{s} { }
+    Variant(string&& s) noexcept : data{std::move(s)} { }
     Variant(string_view s) : data{s} { }
     Variant(const char* s) : data{s} { }
 

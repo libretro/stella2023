@@ -31,17 +31,11 @@ namespace {
           Variant serialized;
           myKvr.get(myKey, serialized);
 
-          stringstream in{serialized.toString()};
-
-          return KeyValueRepositoryJsonFile::load(in);
+          return KeyValueRepositoryJsonFile::fromJson(serialized.toString());
         }
 
         bool save(const KVRMap& values) override {
-          stringstream out;
-
-          if (!KeyValueRepositoryJsonFile::save(out, values)) return false;
-
-          return myKvr.save(myKey, out.str());
+          return myKvr.save(myKey, KeyValueRepositoryJsonFile::toJson(values));
         }
 
       private:

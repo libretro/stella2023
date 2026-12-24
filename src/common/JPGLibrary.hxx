@@ -20,11 +20,13 @@
 #ifndef JPG_LIBRARY_HXX
 #define JPG_LIBRARY_HXX
 
+#include <formats/rjpeg.h>
+
 class OSystem;
 class FBSurface;
 
 /**
-  This class implements a thin wrapper around the nanojpeg library, and
+  This class implements a thin wrapper around the libretro-common JPEG decoder, and
   abstracts all the irrelevant details other loading an actual image.
 
   @author  Thomas Jentzsch
@@ -33,6 +35,7 @@ class JPGLibrary
 {
   public:
     explicit JPGLibrary(OSystem& osystem);
+    ~JPGLibrary();
 
     /**
       Read a JPG image from the specified file into a FBSurface structure,
@@ -50,33 +53,18 @@ class JPGLibrary
                    VariantList& metaData);
 
   private:
-    // Global OSystem object
-    OSystem& myOSystem;
-
-    // The following data remains between invocations of allocateStorage,
-    // and is only changed when absolutely necessary.
-    struct ReadInfoType {
-      unsigned char* buffer{nullptr};
-      uInt32 width{0}, height{0}, pitch{0};
-    };
-    ReadInfoType myReadInfo;
-    static std::vector<char> myFileBuffer;
-
-    /**
-      Load the JPG data from 'ReadInfo' into the FBSurface.  The surface
-      is resized as necessary to accommodate the data.
-
-      @param surface  The FBSurface into which to place the JPG data
-    */
-    void loadImagetoSurface(FBSurface& surface);
+    // The decoder, which keeps its memory for the next image
+    rjpeg_t* myDecoder{nullptr};
 
     /**
       Read EXIF meta data chunks from the image.
 
-      @param filename  The filename to load the JPG image
+      @param data      The JPG file
+      @param size      The size of the JPG file
       @param metaData  The meta data of the JPG image
     */
-    static void readMetaData(const string& filename, VariantList& metaData);
+    static void readMetaData(const uInt8* data, size_t size,
+                             VariantList& metaData);
 
   private:
     // Following constructors and assignment operators not supported

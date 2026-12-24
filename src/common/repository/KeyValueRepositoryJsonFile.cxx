@@ -17,17 +17,7 @@
 
 #include "repository/KeyValueRepositoryJsonFile.hxx"
 #include "Logger.hxx"
-#include "json_lib.hxx"
-
-using nlohmann::json;
-
-namespace {
-  json jsonIfValid(string_view s) {
-    const json parsed = json::parse(s, nullptr, false);
-
-    return parsed.is_discarded() ? json(s) : parsed;
-  }
-} // namespace
+#include "jsonDefinitions.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 KeyValueRepositoryJsonFile::KeyValueRepositoryJsonFile(const FSNode& node)
@@ -38,47 +28,72 @@ KeyValueRepositoryJsonFile::KeyValueRepositoryJsonFile(const FSNode& node)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 KVRMap KeyValueRepositoryJsonFile::load(istream& in)
 {
-  try {
-    KVRMap map;
+  return fromJson(string{std::istreambuf_iterator<char>(in), {}});
+}
 
-    json deserialized = json::parse(in);
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+KVRMap KeyValueRepositoryJsonFile::fromJson(string_view text)
+{
+  KVRMap map;
+  rjson_span_t root;
 
-    if (!deserialized.is_object()) {
-      Logger::error("KeyVallueRepositoryJsonFile: not an object");
-
-      return map;
-    }
-
-    for (const auto& [key, value] : deserialized.items())
-      map[key] = value.is_string() ? value.get<string>() : value.dump();
-
+  if(!json_read(text.data(), text.size(), &root))
+  {
+    Logger::error("KeyValueRepositoryJsonFile: error during deserialization");
     return map;
   }
-  catch (const json::exception& err) {
-    Logger::error("KeyValueRepositoryJsonFile: error during deserialization: " +
-                  string(err.what()));
-
-    return {};
+  if(root.type != RJSON_OBJECT)
+  {
+    Logger::error("KeyValueRepositoryJsonFile: not an object");
+    return map;
   }
+
+  json_walk members;
+  rjson_span_t name, value;
+  json_walk_start(&members, &root);
+  while(json_walk_next(&members, &name, &value))
+  {
+    string key, data;
+    jsonGet(name, key);
+
+    if(!jsonGet(value, data))
+    {
+      // Anything but a string is kept as compact JSON
+      JsonText json(0);
+      json_write_value(&json.writer(), &value);
+      data = json.take();
+    }
+    map[key] = std::move(data);
+  }
+  return map;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool KeyValueRepositoryJsonFile::save(ostream& out, const KVRMap& values)
 {
-  try {
-    json serializedJson = json::object();
+  out << toJson(values);
+  return true;
+}
 
-    for (const auto& [key, value] : values)
-      serializedJson[key] = jsonIfValid(value.toString());
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+string KeyValueRepositoryJsonFile::toJson(const KVRMap& values)
+{
+  JsonText json;
+  json_writer& out = json.writer();
 
-    out << serializedJson.dump(2);
+  json_write_open(&out, '{');
+  for(const auto& [key, value] : values)
+  {
+    const string& data = value.toString();
+    rjson_span_t parsed;
 
-    return true;
+    jsonName(out, key);
+    if(json_read(data.data(), data.size(), &parsed))
+      json_write_value(&out, &parsed);
+    else
+      jsonWrite(out, data);
   }
-  catch (const json::exception& err) {
-    Logger::error("KeyValueRepositoryJsonFile: error during serialization: "  +
-    string(err.what()));
+  json_write_close(&out, '}');
 
-    return false;
-  }
+  return json.take();
 }

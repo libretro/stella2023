@@ -17,6 +17,12 @@
 
 #ifdef IMAGE_SUPPORT
 
+#include <formats/image.h>
+#include <formats/rpng.h>
+
+#include "file_lend.h"
+#include "png_text.h"
+
 #include "OSystem.hxx"
 #include "Console.hxx"
 #include "FrameBuffer.hxx"
@@ -36,105 +42,83 @@ PNGLibrary::PNGLibrary(OSystem& osystem)
 void PNGLibrary::loadImage(const string& filename, FBSurface& surface,
                            VariantList& metaData)
 {
-  png_structp png_ptr{nullptr};
-  png_infop info_ptr{nullptr};
-  png_uint_32 iwidth{0}, iheight{0};
-  int bit_depth{0}, color_type{0}, interlace_type{0};
-  bool hasAlpha = false;
+  file_lend file;
+  rpng_t* png = nullptr;
 
-  const auto loadImageERROR = [&](string_view s) {
-    if(png_ptr)
-      png_destroy_read_struct(&png_ptr, info_ptr ? &info_ptr : nullptr, nullptr);
-    throw runtime_error(string{s});
+  const auto cleanup = [&]() {
+    rpng_free(png);
+    file_lend_close(&file);
+  };
+  const auto loadImageERROR = [&](const char* s) {
+    cleanup();
+    throw runtime_error(s);
   };
 
-  std::ifstream in(filename, std::ios_base::binary);
-  if(!in.is_open())
-    loadImageERROR("No image found");
+  if(!file_lend_open(&file, filename.c_str()))
+    throw runtime_error("No image found");
 
-  // Create the PNG loading context structure
-  png_ptr = png_create_read_struct(PNG_LIBPNG_VER_STRING, nullptr,
-                 png_user_error, png_user_warn);
-  if(png_ptr == nullptr)
+  png = rpng_alloc();
+  if(!png)
     loadImageERROR("Couldn't allocate memory for PNG image");
 
-  // Allocate/initialize the memory for image information.  REQUIRED.
-	info_ptr = png_create_info_struct(png_ptr);
-  if(info_ptr == nullptr)
-    loadImageERROR("Couldn't create image information for PNG image");
-
-  // Set up the input control
-  png_set_read_fn(png_ptr, &in, png_read_data);
+  // The file is only read from, and stays where it is until we're done
+  if(!rpng_set_buf_ptr(png, const_cast<uInt8*>(file.data), file.size) ||
+     !rpng_start(png))
+    loadImageERROR("Unknown format in PNG image");
+  rpng_set_raw_colour(png, true);
 
   // Read PNG header info
-  png_read_info(png_ptr, info_ptr);
-  png_get_IHDR(png_ptr, info_ptr, &iwidth, &iheight, &bit_depth,
-    &color_type, &interlace_type, nullptr, nullptr);
+  while(rpng_iterate_image(png)) { }
 
-  // Tell libpng to strip 16 bit/color files down to 8 bits/color
-  png_set_strip_16(png_ptr);
-
-  // Extract multiple pixels with bit depths of 1, 2, and 4 from a single
-  // byte into separate bytes (useful for paletted and grayscale images).
-  png_set_packing(png_ptr);
-
-  // Alpha channel is supported
-  if(color_type == PNG_COLOR_TYPE_RGBA)
-  {
-    hasAlpha = true;
-  }
-  else if(color_type == PNG_COLOR_TYPE_GRAY || color_type == PNG_COLOR_TYPE_GRAY_ALPHA)
-  {
-    // TODO: preserve alpha
-    png_set_gray_to_rgb(png_ptr);
-  }
-  else if(color_type == PNG_COLOR_TYPE_PALETTE)
-  {
-    if(png_get_valid(png_ptr, info_ptr, PNG_INFO_tRNS))
-    {
-      png_set_tRNS_to_alpha(png_ptr);
-      hasAlpha = true;
-    }
-    else
-      png_set_palette_to_rgb(png_ptr);
-  }
-  else if(color_type != PNG_COLOR_TYPE_RGB)
-  {
+  rpng_info info{};
+  if(!rpng_is_valid(png) || !rpng_get_info(png, &info))
     loadImageERROR("Unknown format in PNG image");
+
+  try
+  {
+    // First determine if we need to resize the surface
+    if(info.width > surface.width() || info.height > surface.height())
+      surface.resize(info.width, info.height);
+
+    // Read the meta data we got
+    metaData.clear();
+    png_text_read(file.data, file.size,
+      [](void* user, const char* key, const char* text, size_t len) {
+        VarList::push_back(*static_cast<VariantList*>(user), key,
+                           string_view{text, len});
+      }, &metaData);
+  }
+  catch(...)
+  {
+    cleanup();
+    throw;
   }
 
-  // Create/initialize storage area for the current image
-  if(!allocateStorage(iwidth, iheight, hasAlpha))
-    loadImageERROR("Not enough memory to read PNG image");
+  // Decode the entire image in one go, directly into the surface
+  uInt32 *s_buf{nullptr}, s_pitch{0};
+  surface.basePtr(s_buf, s_pitch);
 
-  // The PNG read function expects an array of rows, not a single 1-D array
-  for(uInt32 irow = 0, offset = 0; irow < ReadInfo.height; ++irow, offset += ReadInfo.pitch)
-    ReadInfo.row_pointers[irow] = ReadInfo.buffer.data() + offset;
+  void* pixels{nullptr};
+  unsigned width{0}, height{0};
+  int result = IMAGE_PROCESS_ERROR;
+  if(rpng_set_output(png, s_buf, s_pitch))
+    do
+      result = rpng_process_image(png, &pixels, file.size, &width, &height, false);
+    while(result == IMAGE_PROCESS_NEXT);
 
-  // Read the entire image in one go
-  png_read_image(png_ptr, ReadInfo.row_pointers.data());
+  if(result != IMAGE_PROCESS_END)
+    loadImageERROR("Error decoding the PNG image");
+  cleanup();
 
-  // We're finished reading
-  png_read_end(png_ptr, info_ptr);
-
-  // Read the meta data we got
-  readMetaData(png_ptr, info_ptr, metaData);
-
-  // Load image into the surface, setting the correct dimensions
-  loadImagetoSurface(surface, hasAlpha);
-
-  // Cleanup
-  if(png_ptr)
-    png_destroy_read_struct(&png_ptr, info_ptr ? &info_ptr : nullptr, nullptr);
+  // The source dimensions are set here; the destination dimensions are
+  // set by whoever owns the surface
+  surface.setSrcPos(0, 0);
+  surface.setSrcSize(info.width, info.height);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void PNGLibrary::saveImage(const string& filename, const VariantList& metaData)
 {
-  std::ofstream out(filename, std::ios_base::binary);
-  if(!out.is_open())
-    throw runtime_error("ERROR: Couldn't create snapshot file");
-
   const FrameBuffer& fb = myOSystem.frameBuffer();
 
   const Common::Rect& rectUnscaled = fb.imageRect();
@@ -145,108 +129,78 @@ void PNGLibrary::saveImage(const string& filename, const VariantList& metaData)
 
   const size_t width = rect.w(), height = rect.h();
 
-  // Get framebuffer pixel data (we get ABGR format)
-  vector<png_byte> buffer(width * height * 4);
-  fb.readPixels(buffer.data(), width * 4, rect);
-
-  // Set up pointers into "buffer" byte array
-  vector<png_bytep> rows(height);
-  for(size_t k = 0; k < height; ++k)
-    rows[k] = buffer.data() + k * width * 4;
+  // Get framebuffer pixel data (we get ARGB format)
+  if(width * height > mySnapBufferSize)
+  {
+    mySnapBuffer.reset();
+    mySnapBufferSize = 0;
+    mySnapBuffer.reset(new uInt32[width * height]);
+    mySnapBufferSize = width * height;
+  }
+  fb.readPixels(reinterpret_cast<uInt8*>(mySnapBuffer.get()), width * 4, rect);
 
   // And save the image
-  saveImageToDisk(out, rows, width, height, metaData);
+  saveImageToDisk(filename, mySnapBuffer.get(), width, width, height, metaData);
+
+  // Only continuous snapshots have a use for the buffer after this
+  if(!continuousSnapEnabled())
+  {
+    mySnapBuffer.reset();
+    mySnapBufferSize = 0;
+  }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void PNGLibrary::saveImage(const string& filename, const FBSurface& surface,
                            const Common::Rect& rect, const VariantList& metaData)
 {
-  std::ofstream out(filename, std::ios_base::binary);
-  if(!out.is_open())
-    throw runtime_error("ERROR: Couldn't create snapshot file");
-
   // Do we want the entire surface or just a section?
-  size_t width = rect.w(), height = rect.h();
-  if(rect.empty())
+  size_t x = 0, y = 0, width = surface.width(), height = surface.height();
+  if(!rect.empty())
   {
-    width = surface.width();
-    height = surface.height();
+    x = std::min<size_t>(rect.x(), width);
+    y = std::min<size_t>(rect.y(), height);
+    width = std::min<size_t>(rect.w(), width - x);
+    height = std::min<size_t>(rect.h(), height - y);
   }
 
-  // Get the surface pixel data (we get ABGR format)
-  vector<png_byte> buffer(width * height * 4);
-  surface.readPixels(buffer.data(), static_cast<uInt32>(width), rect);
+  // The encoder reads the surface where it is
+  uInt32 *s_buf{nullptr}, s_pitch{0};
+  surface.basePtr(s_buf, s_pitch);
 
-  // Set up pointers into "buffer" byte array
-  vector<png_bytep> rows(height);
-  for(size_t k = 0; k < height; ++k)
-    rows[k] = buffer.data() + k * width * 4;
-
-  // And save the image
-  saveImageToDisk(out, rows, width, height, metaData);
+  saveImageToDisk(filename, s_buf + y * s_pitch + x, s_pitch, width, height,
+                  metaData);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void PNGLibrary::saveImageToDisk(std::ofstream& out, const vector<png_bytep>& rows,
-  size_t width, size_t height, const VariantList& metaData)
+void PNGLibrary::saveImageToDisk(const string& filename, const uInt32* pixels,
+  size_t pitch, size_t width, size_t height, const VariantList& metaData)
 {
-  png_structp png_ptr{nullptr};
-  png_infop info_ptr{nullptr};
+  intfstream_t* out = file_create(filename.c_str());
+  if(!out)
+    throw runtime_error("ERROR: Couldn't create snapshot file");
 
-  const auto saveImageERROR = [&](string_view s) {
-    if(png_ptr)
-      png_destroy_write_struct(&png_ptr, &info_ptr);
-    throw runtime_error(string{s});
-  };
-
-  // Create the PNG saving context structure
-  png_ptr = png_create_write_struct(PNG_LIBPNG_VER_STRING, nullptr,
-                 png_user_error, png_user_warn);
-  if(png_ptr == nullptr)
-    saveImageERROR("Couldn't allocate memory for PNG file");
-
-  // Allocate/initialize the memory for image information.  REQUIRED.
-	info_ptr = png_create_info_struct(png_ptr);
-  if(info_ptr == nullptr)
-    saveImageERROR("Couldn't create image information for PNG file");
-
-  // Set up the output control
-  png_set_write_fn(png_ptr, &out, png_write_data, png_io_flush);
-
-  // Write PNG header info
-  png_set_IHDR(png_ptr, info_ptr,
-      static_cast<png_uint_32>(width), static_cast<png_uint_32>(height), 8,
-      PNG_COLOR_TYPE_RGB, PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT,
-      PNG_FILTER_TYPE_DEFAULT);
+  bool ok = width > 0 && height > 0 &&
+    rpng_save_image_stream_fmt(reinterpret_cast<const uInt8*>(pixels), out,
+      static_cast<unsigned>(width), static_cast<unsigned>(height),
+      static_cast<int>(pitch * 4), RPNG_PIXFMT_XRGB8888, nullptr);
 
   // Write meta data
-  writeMetaData(png_ptr, info_ptr, metaData);
+  if(ok && !metaData.empty())
+  {
+    ok = png_text_begin(out);
+    for(const auto& [key, value]: metaData)
+    {
+      const string& text = value.toString();
+      ok = ok && png_text_append(out, key.c_str(), text.data(), text.size());
+    }
+    ok = ok && png_text_end(out);
+  }
 
-  // Write the file header information.  REQUIRED
-  png_write_info(png_ptr, info_ptr);
-
-  // Pack pixels into bytes
-  png_set_packing(png_ptr);
-
-  // Swap location of alpha bytes from ARGB to RGBA
-  png_set_swap_alpha(png_ptr);
-
-  // Pack ARGB into RGB
-  png_set_filler(png_ptr, 0, PNG_FILLER_AFTER);
-
-  // Flip BGR pixels to RGB
-  png_set_bgr(png_ptr);
-
-  // Write the entire image in one go
-  png_write_image(png_ptr, const_cast<png_bytep*>(rows.data()));
-
-  // We're finished writing
-  png_write_end(png_ptr, info_ptr);
-
-  // Cleanup
-  if(png_ptr)
-    png_destroy_write_struct(&png_ptr, &info_ptr);
+  ok = intfstream_close(out) == 0 && ok;
+  free(out);
+  if(!ok)
+    throw runtime_error("ERROR: Couldn't write snapshot file");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -292,6 +246,12 @@ void PNGLibrary::setContinuousSnapInterval(uInt32 interval)
 {
   mySnapInterval = interval;
   mySnapCounter = 0;
+
+  if(interval == 0)
+  {
+    mySnapBuffer.reset();
+    mySnapBufferSize = 0;
+  }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -388,133 +348,5 @@ void PNGLibrary::takeSnapshot(uInt32 number)
   }
   myOSystem.frameBuffer().showTextMessage(message);
 }
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool PNGLibrary::allocateStorage(size_t width, size_t height, bool hasAlpha)
-{
-  // Create space for the entire image (3(4) bytes per pixel in RGB(A) format)
-  const size_t req_buffer_size = width * height * (hasAlpha ? 4 : 3);
-  if(req_buffer_size > ReadInfo.buffer.capacity())
-    ReadInfo.buffer.resize(req_buffer_size * 1.5);
-
-  const size_t req_row_size = height;
-  if(req_row_size > ReadInfo.row_pointers.capacity())
-    ReadInfo.row_pointers.resize(req_row_size * 1.5);
-
-  ReadInfo.width  = static_cast<png_uint_32>(width);
-  ReadInfo.height = static_cast<png_uint_32>(height);
-  ReadInfo.pitch  = static_cast<png_uint_32>(width * (hasAlpha ? 4 : 3));
-
-  return true;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void PNGLibrary::loadImagetoSurface(FBSurface& surface, bool hasAlpha)
-{
-  // First determine if we need to resize the surface
-  const uInt32 iw = ReadInfo.width, ih = ReadInfo.height;
-  if(iw > surface.width() || ih > surface.height())
-    surface.resize(iw, ih);
-
-  // The source dimensions are set here; the destination dimensions are
-  // set by whoever owns the surface
-  surface.setSrcPos(0, 0);
-  surface.setSrcSize(iw, ih);
-
-  // Convert RGB triples into pixels and store in the surface
-  uInt32 *s_buf{nullptr}, s_pitch{0};
-  surface.basePtr(s_buf, s_pitch);
-  const uInt8* i_buf = ReadInfo.buffer.data();
-  const uInt32 i_pitch = ReadInfo.pitch;
-
-  const FrameBuffer& fb = myOSystem.frameBuffer();
-  for(uInt32 irow = 0; irow < ih; ++irow, i_buf += i_pitch, s_buf += s_pitch)
-  {
-    const uInt8* i_ptr = i_buf;
-    uInt32* s_ptr = s_buf;
-    if(hasAlpha)
-      for(uInt32 icol = 0; icol < ReadInfo.width; ++icol, i_ptr += 4)
-        *s_ptr++ = fb.mapRGBA(*i_ptr, *(i_ptr+1), *(i_ptr+2), *(i_ptr+3));
-    else
-      for(uInt32 icol = 0; icol < ReadInfo.width; ++icol, i_ptr += 3)
-        *s_ptr++ = fb.mapRGB(*i_ptr, *(i_ptr+1), *(i_ptr+2));
-  }
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void PNGLibrary::writeMetaData(
-    const png_structp png_ptr, png_infop info_ptr,  // NOLINT
-    const VariantList& metaData)
-{
-  const size_t numMetaData = metaData.size();
-  if(numMetaData == 0)
-    return;
-
-  vector<png_text> text_ptr(numMetaData);
-  for(size_t i = 0; i < numMetaData; ++i)
-  {
-    text_ptr[i].key = const_cast<char*>(metaData[i].first.c_str());
-    text_ptr[i].text = const_cast<char*>(metaData[i].second.toCString());
-    text_ptr[i].compression = PNG_TEXT_COMPRESSION_NONE;
-    text_ptr[i].text_length = 0;
-  }
-  png_set_text(png_ptr, info_ptr, text_ptr.data(), static_cast<int>(numMetaData));
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void PNGLibrary::readMetaData(
-    const png_structp png_ptr, png_infop info_ptr,  // NOLINT
-    VariantList& metaData)
-{
-  png_textp text_ptr{nullptr};
-  int numMetaData{0};
-
-  png_get_text(png_ptr, info_ptr, &text_ptr, &numMetaData);
-
-  metaData.clear();
-  for(int i = 0; i < numMetaData; ++i)
-  {
-    VarList::push_back(metaData, text_ptr[i].key, text_ptr[i].text);
-  }
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void PNGLibrary::png_read_data(const png_structp ctx,  // NOLINT
-                               png_bytep area, png_size_t size)
-{
-  (static_cast<std::ifstream*>(png_get_io_ptr(ctx)))->read(
-    reinterpret_cast<char *>(area), size);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void PNGLibrary::png_write_data(const png_structp ctx,  // NOLINT
-                                png_bytep area, png_size_t size)
-{
-  (static_cast<std::ofstream*>(png_get_io_ptr(ctx)))->write(
-    reinterpret_cast<const char *>(area), size);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void PNGLibrary::png_io_flush(const png_structp ctx)  // NOLINT
-{
-  (static_cast<std::ofstream*>(png_get_io_ptr(ctx)))->flush();
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void PNGLibrary::png_user_warn(const png_structp ctx,  // NOLINT
-                               png_const_charp str)
-{
-  throw runtime_error(string("PNGLibrary warning: ") + str);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void PNGLibrary::png_user_error(const png_structp ctx,  // NOLINT
-                                png_const_charp str)
-{
-  throw runtime_error(string("PNGLibrary error: ") + str);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-PNGLibrary::ReadInfoType PNGLibrary::ReadInfo;
 
 #endif  // IMAGE_SUPPORT

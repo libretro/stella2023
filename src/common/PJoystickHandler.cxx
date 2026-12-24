@@ -15,6 +15,8 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
+#include <cmath>
+
 #include "OSystem.hxx"
 #include "Console.hxx"
 #include "Paddles.hxx"
@@ -24,12 +26,11 @@
 #include "EventHandler.hxx"
 #include "PJoystickHandler.hxx"
 #include "Logger.hxx"
+#include "jsonDefinitions.hxx"
 
 #ifdef GUI_SUPPORT
   #include "DialogContainer.hxx"
 #endif
-
-using json = nlohmann::json;
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 PhysicalJoystickHandler::PhysicalJoystickHandler(
@@ -44,29 +45,39 @@ PhysicalJoystickHandler::PhysicalJoystickHandler(
     return;
   }
 
-  json mappings;
-  const string_view serializedMapping = myOSystem.settings().getString("joymap");
+  string_view serializedMapping = myOSystem.settings().getString("joymap");
+  string converted;
+  rjson_span_t mappings;
 
-  try {
-    mappings = json::parse(serializedMapping);
-  } catch (const json::exception&) {
+  if(!json_read(serializedMapping.data(), serializedMapping.size(), &mappings))
+  {
     Logger::info("converting legacy joystick mappings");
 
-    mappings = convertLegacyMapping(serializedMapping);
+    converted = convertLegacyMapping(serializedMapping);
+    serializedMapping = converted;
+    if(!json_read(serializedMapping.data(), serializedMapping.size(), &mappings))
+      return;
   }
 
-  for (const json& mapping: mappings) {
-    if (!mapping.contains("name")) {
+  json_walk sticks;
+  rjson_span_t mapping, value;
+  json_walk_start(&sticks, &mappings);
+  while(json_walk_next(&sticks, nullptr, &mapping))
+  {
+    string name;
+    if(!json_find(&mapping, "name", &value) || !jsonGet(value, name))
+    {
       Logger::error("ignoring bad joystick mapping");
       continue;
     }
 
-    myDatabase.emplace(mapping.at("name").get<string>(), StickInfo(mapping));
+    myDatabase.emplace(std::move(name),
+                       StickInfo(string{mapping.data, mapping.length}));
   }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-json PhysicalJoystickHandler::convertLegacyMapping(string_view mapping)
+string PhysicalJoystickHandler::convertLegacyMapping(string_view mapping)
 {
   constexpr char CTRL_DELIM = '^';
 
@@ -75,17 +86,18 @@ json PhysicalJoystickHandler::convertLegacyMapping(string_view mapping)
 
   getline(buf, joymap, CTRL_DELIM); // event list size, ignore
 
-  json convertedMapping = json::array();
-
+  JsonText text;
+  json_write_open(&text.writer(), '[');
   while(getline(buf, joymap, CTRL_DELIM))
   {
     istringstream namebuf(joymap);
     getline(namebuf, joyname, PhysicalJoystick::MODE_DELIM);
 
-    convertedMapping.push_back(PhysicalJoystick::convertLegacyMapping(joymap, joyname));
+    PhysicalJoystick::convertLegacyMapping(text.writer(), joymap, joyname);
   }
+  json_write_close(&text.writer(), ']');
 
-  return convertedMapping;
+  return text.take();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -161,7 +173,11 @@ void PhysicalJoystickHandler::addToDatabase(const PhysicalJoystickPtr& stick)
   if(it != myDatabase.end()) // already present
   {
     it->second.joy = stick;
-    stick->setMap(it->second.mapping);
+
+    rjson_span_t mapping;
+    const string& text = it->second.mapping;
+    if(json_read(text.data(), text.size(), &mapping))
+      stick->setMap(mapping);
     enableEmulationMappings();
   }
   else // adding for the first time
@@ -199,7 +215,9 @@ bool PhysicalJoystickHandler::remove(int id)
       Logger::info(buf.str());
 
       // Remove joystick, but remember mapping
-      it->second.mapping = stick->getMap();
+      JsonText text;
+      stick->getMap(text.writer());
+      it->second.mapping = text.take();
       it->second.joy = nullptr;
       mySticks.erase(id);
 
@@ -784,16 +802,22 @@ void PhysicalJoystickHandler::saveMapping()
 {
   // Save the joystick mapping hash table, making sure to update it with
   // any changes that have been made during the program run
-  json mapping = json::array();
+  JsonText text;
+  json_writer& out = text.writer();
 
+  json_write_open(&out, '[');
   for(const auto& [_name, _info]: myDatabase)
   {
-    const json map = _info.joy ? _info.joy->getMap() : _info.mapping;
+    rjson_span_t mapping;
 
-    if (!map.is_null()) mapping.emplace_back(map);
+    if(_info.joy)
+      _info.joy->getMap(out);
+    else if(json_read(_info.mapping.data(), _info.mapping.size(), &mapping))
+      json_write_value(&out, &mapping);
   }
+  json_write_close(&out, ']');
 
-  myOSystem.settings().setValue("joymap", mapping.dump(2));
+  myOSystem.settings().setValue("joymap", text.take());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

@@ -599,6 +599,28 @@ ifeq ($(STATIC_LINKING), 1)
       peek_span peek_available write_reserve write_reserve_pair write_begin \
       write_end read_begin_pair read_begin read_end skip,\
       -Dretro_spsc_$(f)=$(TARGET_NAME)_spsc_$(f))
+   CPPFLAGS += $(foreach f,_rjsonwriter_add_escaped rjson_check_context rjson_decode_string \
+      rjson_free rjson_get_context_count rjson_get_context_depth \
+      rjson_get_context_type rjson_get_double rjson_get_error rjson_get_int \
+      rjson_get_source_column rjson_get_source_context_buf \
+      rjson_get_source_context_len rjson_get_source_line rjson_get_string \
+      rjson_next rjson_open_buffer rjson_open_lent rjson_open_string \
+      rjson_open_user rjson_parse rjson_parse_quick rjson_read_span \
+      rjson_read_span_validated rjson_set_error rjson_set_max_depth \
+      rjson_set_options rjson_string_equal rjsonwriter_add_double \
+      rjsonwriter_add_spaces rjsonwriter_add_string \
+      rjsonwriter_add_string_len rjsonwriter_add_tabs \
+      rjsonwriter_count_memory_buffer rjsonwriter_erase_memory_buffer \
+      rjsonwriter_flush rjsonwriter_free rjsonwriter_get_error \
+      rjsonwriter_get_memory_buffer rjsonwriter_lend rjsonwriter_open_lent \
+      rjsonwriter_open_memory rjsonwriter_open_user rjsonwriter_raw \
+      rjsonwriter_raw_string_len rjsonwriter_rawf rjsonwriter_set_options \
+      rjsonwriter_take_memory_buffer rstrtod rstrtod_len rstrtof rstrtof_len \
+      json_equal json_find json_get_bool json_get_int json_get_string json_read \
+      json_walk_next json_walk_start json_write_bool json_write_close \
+      json_write_finish json_write_int json_write_name json_write_null \
+      json_write_open json_write_start json_write_string json_write_value,\
+      -D$(f)=$(TARGET_NAME)_$(f))
 endif
 
 CXXFLAGS += $(CODE_DEFINES) $(WARNINGS_DEFINES) $(fpic)

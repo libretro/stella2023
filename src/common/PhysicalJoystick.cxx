@@ -20,22 +20,6 @@
 #include "jsonDefinitions.hxx"
 #include "Logger.hxx"
 
-using json = nlohmann::json;
-
-namespace {
-  string jsonName(EventMode eventMode) {
-    return json(eventMode).get<string>();
-  }
-
-  EventMode eventModeFromJsonName(string_view name) {
-    EventMode result{};
-
-    from_json(json(name), result);
-
-    return result;
-  }
-} // namespace
-
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void PhysicalJoystick::initialize(int index, string_view desc,
             int axes, int buttons, int hats, int /*balls*/)
@@ -59,48 +43,58 @@ void PhysicalJoystick::initialize(int index, string_view desc,
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-json PhysicalJoystick::getMap() const
+void PhysicalJoystick::getMap(json_writer& out) const
 {
-  json mapping = json::object();
+  json_write_open(&out, '{');
 
-  mapping["name"] = name;
-  mapping["port"] = getName(port);
-
-  for (const auto& mode: {
-    EventMode::kMenuMode, EventMode::kJoystickMode, EventMode::kPaddlesMode, EventMode::kKeyboardMode, EventMode::kDrivingMode, EventMode::kCommonMode
+  // In alphabetical order
+  for(const auto& mode: {
+    EventMode::kCommonMode, EventMode::kDrivingMode, EventMode::kJoystickMode,
+    EventMode::kKeyboardMode, EventMode::kMenuMode, EventMode::kPaddlesMode
   })
-    mapping[jsonName(mode)] = joyMap.saveMapping(mode);
+  {
+    jsonName(out, jsonEnumName(mode));
+    joyMap.saveMapping(out, mode);
+  }
+  jsonName(out, "name");  jsonWrite(out, name);
+  jsonName(out, "port");  jsonWrite(out, getName(port));
 
-  return mapping;
+  json_write_close(&out, '}');
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool PhysicalJoystick::setMap(const json& map)
+bool PhysicalJoystick::setMap(const rjson_span& map)
 {
   int i = 0;
+  json_walk members;
+  rjson_span_t key, value;
 
-  for (const auto& entry: map.items()) {
-    if (entry.key() == "name")
-      continue;
-    if(entry.key() == "port")
+  json_walk_start(&members, &map);
+  if(map.type == RJSON_OBJECT)
+    while(json_walk_next(&members, &key, &value))
     {
-      port = getPort(string{entry.value()});  // json doesn't support string_view
-      continue;
-    }
+      if(json_equal(&key, "name"))
+        continue;
+      if(json_equal(&key, "port"))
+      {
+        string portName;
+        jsonGet(value, portName);
+        port = getPort(portName);
+        continue;
+      }
 
-    try {
-      joyMap.loadMapping(entry.value(), eventModeFromJsonName(entry.key()));
-    } catch (const json::exception&) {
-      Logger::error("ignoring invalid json mapping for " + entry.key());
+      EventMode mode{};
+      jsonGet(key, mode);
+      joyMap.loadMapping(value, mode);
+      i++;
     }
-    i++;
-  }
 
   if(i != 6)
   {
+    string stickName;
+    const bool named = json_find(&map, "name", &value) && jsonGet(value, stickName);
     Logger::error("invalid controller mappings found for " +
-      ((map.contains("name") && map.at("name").is_string()) ? ("stick " + map["name"].get<string>()) : "unknown stick")
-    );
+      (named ? "stick " + stickName : "unknown stick"));
 
     return false;
   }
@@ -109,11 +103,20 @@ bool PhysicalJoystick::setMap(const json& map)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-json PhysicalJoystick::convertLegacyMapping(string_view mapping, string_view name)
+void PhysicalJoystick::convertLegacyMapping(json_writer& out,
+                                            string_view mapping, string_view name)
 {
+  // In alphabetical order
+  static constexpr std::array MODES = {
+    EventMode::kCommonMode, EventMode::kCompuMateMode, EventMode::kDrivingMode,
+    EventMode::kEditMode, EventMode::kEmulationMode, EventMode::kJoystickMode,
+    EventMode::kKeyboardMode, EventMode::kMenuMode, EventMode::kPaddlesMode,
+    EventMode::kPromptMode
+  };
   istringstream buf(string{mapping});  // TODO: fixed in C++20
-  json convertedMapping = json::object();
   string map;
+  std::array<string, MODES.size()> lists;
+  std::array<bool, MODES.size()> present{};
 
   // Skip joystick name
   getline(buf, map, MODE_DELIM);
@@ -130,14 +133,23 @@ json PhysicalJoystick::convertLegacyMapping(string_view mapping, string_view nam
     // Remove leading "<mode>|" string
     map.erase(0, 2);
 
-    const json mappingForMode = JoyMap::convertLegacyMapping(map);
-
-    convertedMapping[jsonName(static_cast<EventMode>(mode))] = mappingForMode;
+    for(size_t i = 0; i < MODES.size(); ++i)
+      if(MODES[i] == static_cast<EventMode>(mode))
+      {
+        lists[i] = std::move(map);
+        present[i] = true;
+      }
   }
 
-  convertedMapping["name"] = name;
-
-  return convertedMapping;
+  json_write_open(&out, '{');
+  for(size_t i = 0; i < MODES.size(); ++i)
+    if(present[i])
+    {
+      jsonName(out, jsonEnumName(MODES[i]));
+      JoyMap::convertLegacyMapping(out, std::move(lists[i]));
+    }
+  jsonName(out, "name");  jsonWrite(out, name);
+  json_write_close(&out, '}');
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

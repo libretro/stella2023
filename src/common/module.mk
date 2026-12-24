@@ -10,10 +10,12 @@ MODULE_OBJS := \
 	src/common/FBBackendSDL2.o \
 	src/common/FBSurfaceSDL2.o \
 	src/common/FpsMeter.o \
+	src/common/file_lend.o \
 	src/common/FSNodeZIP.o \
 	src/common/HighScoresManager.o \
 	src/common/JoyMap.o \
 	src/common/JPGLibrary.o \
+	src/common/json_text.o \
 	src/common/KeyMap.o \
 	src/common/Logger.o \
 	src/common/main.o \
@@ -23,6 +25,7 @@ MODULE_OBJS := \
 	src/common/PhysicalJoystick.o \
 	src/common/PJoystickHandler.o \
 	src/common/PKeyboardHandler.o \
+	src/common/png_text.o \
 	src/common/PNGLibrary.o \
 	src/common/RewindManager.o \
 	src/common/SoundSDL2.o \

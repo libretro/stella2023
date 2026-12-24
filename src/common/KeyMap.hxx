@@ -22,7 +22,9 @@
 #include "Event.hxx"
 #include "EventHandlerConstants.hxx"
 #include "StellaKeys.hxx"
-#include "json_lib.hxx"
+
+struct json_writer;
+struct rjson_span;
 
 /**
   This class handles keyboard mappings in Stella.
@@ -87,10 +89,12 @@ class KeyMap
 
     MappingArray getEventMapping(const Event::Type event, const EventMode mode) const;
 
-    nlohmann::json saveMapping(const EventMode mode) const;
-    int loadMapping(const nlohmann::json& mapping, const EventMode mode);
+    /** Get the mappings for given mode as a JSON array */
+    string saveMapping(const EventMode mode) const;
+    int loadMapping(const rjson_span& mappings, const EventMode mode);
 
-    static nlohmann::json convertLegacyMapping(string_view lm);
+    /** Load mappings in the legacy format */
+    int loadLegacyMapping(string_view lm, const EventMode mode);
 
     /** Erase all mappings for given mode */
     void eraseMode(const EventMode mode);

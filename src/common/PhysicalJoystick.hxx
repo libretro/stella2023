@@ -21,7 +21,6 @@
 #include "Event.hxx"
 #include "EventHandlerConstants.hxx"
 #include "JoyMap.hxx"
-#include "json_lib.hxx"
 
 /**
   An abstraction of a physical (real) joystick in Stella.
@@ -52,12 +51,14 @@ class PhysicalJoystick
 
     PhysicalJoystick() = default;
 
-    nlohmann::json getMap() const;
-    bool setMap(const nlohmann::json& map);
+    /** Write the mappings of all modes as a JSON object */
+    void getMap(json_writer& out) const;
+    bool setMap(const rjson_span& map);
     void setPort(const Port _port) { port = _port; }
 
-    static nlohmann::json convertLegacyMapping(string_view mapping,
-                                               string_view name);
+    /** Write a mapping in the legacy format as a JSON object */
+    static void convertLegacyMapping(json_writer& out, string_view mapping,
+                                     string_view name);
 
     void eraseMap(EventMode mode);
     void eraseEvent(Event::Type event, EventMode mode);

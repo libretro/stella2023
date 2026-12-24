@@ -49,15 +49,6 @@
     <Filter Include="Header Files\lib">
       <UniqueIdentifier>{456bc377-aa1c-4601-894a-2385d91f83c4}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Header Files\lib\json">
-      <UniqueIdentifier>{966c18c1-dae3-4dae-8e00-c621187898b1}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Header Files\lib\libpng">
-      <UniqueIdentifier>{b4ef4876-8f8c-4035-bc4a-0cbdbe2a5a44}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Header Files\lib\nanojpeg">
-      <UniqueIdentifier>{7836da03-0e67-481a-b16a-529a1042d215}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Header Files\lib\sqlite">
       <UniqueIdentifier>{1d446ef0-61e1-42e4-a025-8629bfdca1af}</UniqueIdentifier>
     </Filter>
@@ -67,14 +58,8 @@
     <Filter Include="Header Files\lib\tinyexif">
       <UniqueIdentifier>{ab671015-c65e-4fac-83e0-516188525b73}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Header Files\lib\zlib">
-      <UniqueIdentifier>{6ae0e432-d0ce-419a-8909-bc4c03fc0e23}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Source Files\lib">
       <UniqueIdentifier>{78160f63-326d-4e93-b808-598f5c979300}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source Files\lib\libpng">
-      <UniqueIdentifier>{9ca218eb-55db-44fa-abba-f20cf9d69d48}</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\lib\sqlite">
       <UniqueIdentifier>{667527a4-a1a4-43d8-8d36-21c75d317ea0}</UniqueIdentifier>
@@ -84,9 +69,6 @@
     </Filter>
     <Filter Include="Source Files\lib\tinyexif">
       <UniqueIdentifier>{e46a6b4a-4da4-4842-ac5b-65a6b45edc86}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source Files\lib\zlib">
-      <UniqueIdentifier>{31501e98-40f8-4bcd-bf6f-52b133725061}</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\debugger\yacc">
       <UniqueIdentifier>{784bd01b-df5b-40b9-9119-6fff5281f307}</UniqueIdentifier>
@@ -434,96 +416,6 @@
     </ClCompile>
     <ClCompile Include="..\..\gui\Widget.cxx">
       <Filter>Source Files\gui</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\zlib\adler32.c">
-      <Filter>Source Files\lib\zlib</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\zlib\compress.c">
-      <Filter>Source Files\lib\zlib</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\zlib\crc32.c">
-      <Filter>Source Files\lib\zlib</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\zlib\deflate.c">
-      <Filter>Source Files\lib\zlib</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\zlib\gzclose.c">
-      <Filter>Source Files\lib\zlib</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\zlib\gzlib.c">
-      <Filter>Source Files\lib\zlib</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\zlib\gzread.c">
-      <Filter>Source Files\lib\zlib</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\zlib\gzwrite.c">
-      <Filter>Source Files\lib\zlib</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\zlib\infback.c">
-      <Filter>Source Files\lib\zlib</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\zlib\inffast.c">
-      <Filter>Source Files\lib\zlib</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\zlib\inflate.c">
-      <Filter>Source Files\lib\zlib</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\zlib\inftrees.c">
-      <Filter>Source Files\lib\zlib</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\zlib\trees.c">
-      <Filter>Source Files\lib\zlib</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\zlib\uncompr.c">
-      <Filter>Source Files\lib\zlib</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\zlib\zutil.c">
-      <Filter>Source Files\lib\zlib</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\libpng\png.c">
-      <Filter>Source Files\lib\libpng</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\libpng\pngerror.c">
-      <Filter>Source Files\lib\libpng</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\libpng\pngget.c">
-      <Filter>Source Files\lib\libpng</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\libpng\pngmem.c">
-      <Filter>Source Files\lib\libpng</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\libpng\pngpread.c">
-      <Filter>Source Files\lib\libpng</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\libpng\pngread.c">
-      <Filter>Source Files\lib\libpng</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\libpng\pngrio.c">
-      <Filter>Source Files\lib\libpng</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\libpng\pngrtran.c">
-      <Filter>Source Files\lib\libpng</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\libpng\pngrutil.c">
-      <Filter>Source Files\lib\libpng</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\libpng\pngset.c">
-      <Filter>Source Files\lib\libpng</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\libpng\pngtrans.c">
-      <Filter>Source Files\lib\libpng</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\libpng\pngwio.c">
-      <Filter>Source Files\lib\libpng</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\libpng\pngwrite.c">
-      <Filter>Source Files\lib\libpng</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\libpng\pngwtran.c">
-      <Filter>Source Files\lib\libpng</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\lib\libpng\pngwutil.c">
-      <Filter>Source Files\lib\libpng</Filter>
     </ClCompile>
     <ClCompile Include="..\..\gui\LoggerDialog.cxx">
       <Filter>Source Files\gui</Filter>
@@ -1146,6 +1038,78 @@
     <ClCompile Include="..\..\..\libretro-common\time\rtime.c">
       <Filter>Source Files\common</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\compat\compat_posix_string.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\compat\compat_strcasestr.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\compat\fopen_utf8.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\encodings\encoding_crc32.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\encodings\encoding_deflate.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\file\file_path.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\file\file_path_io.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\formats\image\image_cms.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\formats\jpeg\rjpeg.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\formats\png\rpng.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\formats\png\rpng_encode.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\formats\zip\rzip_archive.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\streams\file_stream.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\streams\interface_stream.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\streams\memory_stream.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\streams\trans_stream.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\streams\trans_stream_deflate.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\streams\trans_stream_pipe.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\vfs\vfs_implementation.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\formats\json\rjson.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\string\rstrtod.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\common\file_lend.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\common\json_text.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\common\png_text.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\..\libretro-common\queues\retro_spsc.c">
       <Filter>Source Files\common</Filter>
     </ClCompile>
@@ -1595,60 +1559,6 @@
     <ClInclude Include="..\..\gui\Widget.hxx">
       <Filter>Header Files\gui</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\lib\zlib\crc32.h">
-      <Filter>Header Files\lib\zlib</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\lib\zlib\deflate.h">
-      <Filter>Header Files\lib\zlib</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\lib\zlib\gzguts.h">
-      <Filter>Header Files\lib\zlib</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\lib\zlib\inffast.h">
-      <Filter>Header Files\lib\zlib</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\lib\zlib\inffixed.h">
-      <Filter>Header Files\lib\zlib</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\lib\zlib\inflate.h">
-      <Filter>Header Files\lib\zlib</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\lib\zlib\inftrees.h">
-      <Filter>Header Files\lib\zlib</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\lib\zlib\trees.h">
-      <Filter>Header Files\lib\zlib</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\lib\zlib\zconf.h">
-      <Filter>Header Files\lib\zlib</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\lib\zlib\zlib.h">
-      <Filter>Header Files\lib\zlib</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\lib\zlib\zutil.h">
-      <Filter>Header Files\lib\zlib</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\lib\libpng\png.h">
-      <Filter>Header Files\lib\libpng</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\lib\libpng\pngconf.h">
-      <Filter>Header Files\lib\libpng</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\lib\libpng\pngpriv.h">
-      <Filter>Header Files\lib\libpng</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\lib\libpng\pngdebug.h">
-      <Filter>Header Files\lib\libpng</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\lib\libpng\pnginfo.h">
-      <Filter>Header Files\lib\libpng</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\lib\libpng\pnglibconf.h">
-      <Filter>Header Files\lib\libpng</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\lib\libpng\pngstruct.h">
-      <Filter>Header Files\lib\libpng</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\gui\LoggerDialog.hxx">
       <Filter>Header Files\gui</Filter>
     </ClInclude>
@@ -1952,12 +1862,6 @@
     <ClInclude Include="..\..\gui\ToolTip.hxx">
       <Filter>Header Files\gui</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\lib\json\json.hxx">
-      <Filter>Header Files\lib\json</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\lib\json\json_lib.hxx">
-      <Filter>Header Files\lib\json</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\emucore\PlusROM.hxx">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
@@ -2065,9 +1969,6 @@
     </ClInclude>
     <ClInclude Include="..\..\gui\RomImageWidget.hxx">
       <Filter>Header Files\gui</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\lib\nanojpeg\nanojpeg_lib.hxx">
-      <Filter>Header Files\lib\nanojpeg</Filter>
     </ClInclude>
     <ClInclude Include="..\..\lib\tinyexif\tinyexif_lib.hxx">
       <Filter>Header Files\lib\tinyexif</Filter>
@@ -2403,6 +2304,15 @@
       <Filter>Header Files\common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\JPGLibrary.hxx">
+      <Filter>Header Files\common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\file_lend.h">
+      <Filter>Header Files\common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\json_text.h">
+      <Filter>Header Files\common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\png_text.h">
       <Filter>Header Files\common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\jsonDefinitions.hxx">

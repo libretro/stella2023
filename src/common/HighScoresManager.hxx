@@ -23,12 +23,11 @@
 class OSystem;
 
 #include "Props.hxx"
-#include "json_lib.hxx"
 #include "FSNode.hxx"
 #include "repository/CompositeKeyValueRepository.hxx"
 #include "repository/CompositeKeyValueRepositoryNoop.hxx"
 
-using json = nlohmann::json;
+struct rjson_span;
 
 /**
   This class provides an interface to all things related to high scores.
@@ -156,21 +155,6 @@ class HighScoresManager
     void saveHighScores(HSM::ScoresData& data) const;
 
   private:
-    static const string VARIATIONS_COUNT;
-    static const string VARIATIONS_ADDRESS;
-    static const string VARIATIONS_BCD;
-    static const string VARIATIONS_ZERO_BASED;
-    static const string SCORE_DIGITS;
-    static const string SCORE_TRAILING_ZEROES;
-    static const string SCORE_BCD;
-    static const string SCORE_INVERTED;
-    static const string SCORE_ADDRESSES;
-    static const string SPECIAL_LABEL;
-    static const string SPECIAL_ADDRESS;
-    static const string SPECIAL_BCD;
-    static const string SPECIAL_ZERO_BASED;
-    static const string NOTES;
-
     static constexpr uInt32 MAX_VARIATIONS = 256;
 
     static constexpr uInt32 MAX_TRAILING = 3;
@@ -183,54 +167,24 @@ class HighScoresManager
     static constexpr bool DEFAULT_SPECIAL_BCD = true;
     static constexpr bool DEFAULT_SPECIAL_ZERO_BASED = false;
 
-    static const string DATA;
-    static const string VERSION;
-    static const string MD5;
-    static const string VARIATION;
-    static const string SCORES;
-    static const string SCORE;
-    static const string SPECIAL;
-    static const string NAME;
-    static const string DATE;
-    static const string PROPCHECK;
-    static const string CHECKSUM;
-
   private:
     // Retrieve current values from (using given parameters)
     Int32 variation(uInt16 addr, bool varBCD, bool zeroBased, uInt32 numVariations) const;
 
-    // Get individual highscore info from properties
-    static uInt32 numVariations(const json& jprops);
-    static uInt16 varAddress(const json& jprops);
-    static uInt16 specialAddress(const json& jprops);
-    static uInt32 numDigits(const json& jprops);
-    static uInt32 trailingZeroes(const json& jprops);
-    static bool scoreBCD(const json& jprops);
-    static bool scoreInvert(const json& jprops);
-    static bool varBCD(const json& jprops);
-    static bool varZeroBased(const json& jprops);
-    static string specialLabel(const json& jprops);
-    static bool specialBCD(const json& jprops);
-    static bool specialZeroBased(const json& jprops);
-    static string notes(const json& jprops);
+    // Number of address bytes, limited to what there's room for
+    static uInt32 numAddrBytes(const HSM::ScoresProps& info);
 
-    // Calculate the number of bytes for one player's score from property parameters
-    static uInt32 numAddrBytes(const json& jprops);
+    /**
+      Read the highscore definition of the given properties; whatever isn't
+      defined there gets its default value.
 
-    // Get properties
-    static json properties(const Properties& props);
-    json properties(json& jprops) const;
+      @return True if the score's addresses are defined
+    */
+    static bool parse(const Properties& props, uInt32& numVariations,
+                      HSM::ScoresProps& info);
 
-    // Get value from highscore properties for given key
-    static bool getPropBool(const json& jprops, string_view key,
-                            bool defVal = false);
-    static uInt32 getPropInt(const json& jprops, string_view key,
-                             uInt32 defVal = 0);
-    static string getPropStr(const json& jprops, string_view key,
-                             string_view defVal = "");
-    static uInt16 getPropAddr(const json& jprops, string_view key,
-                              uInt16 defVal = 0);
-    static HSM::ScoreAddresses getPropScoreAddr(const json& jprops);
+    // The same for the properties of the current ROM
+    bool properties(uInt32& numVariations, HSM::ScoresProps& info) const;
 
     static uInt16 fromHexStr(string_view addr);
     static Int32 fromBCD(uInt8 bcd);
@@ -244,7 +198,7 @@ class HighScoresManager
 
       @return The result of the load.  True on success, false on failure.
     */
-    static bool load(const json& hsData, HSM::ScoresData& data);
+    static bool load(const rjson_span& hsData, HSM::ScoresData& data);
 
     static void clearHighScores(HSM::ScoresData& data);
 

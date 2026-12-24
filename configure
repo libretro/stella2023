@@ -223,8 +223,6 @@ Optional Features:
 
 Optional Libraries:
   --with-sdl-prefix=DIR    Prefix where the sdl2-config script is installed (optional)
-  --with-libpng-prefix=DIR Prefix where libpng is installed (optional)
-  --with-zlib-prefix=DIR   Prefix where zlib is installed (optional)
 
 Some influential environment variables:
   LDFLAGS	linker flags, e.g. -L<lib dir> if you have libraries in a
@@ -270,16 +268,6 @@ for ac_option in $@; do
       --with-sdl-prefix=*)
         arg=`echo $ac_option | cut -d '=' -f 2`
         _sdlpath="$arg:$arg/bin"
-        ;;
-      --with-libpng-prefix=*)
-        _prefix=`echo $ac_option | cut -d '=' -f 2`
-        LIBPNG_CFLAGS="-I$_prefix/include"
-        LIBPNG_LIBS="-L$_prefix/lib"
-        ;;
-      --with-zlib-prefix=*)
-        _prefix=`echo $ac_option | cut -d '=' -f 2`
-        ZLIB_CFLAGS="-I$_prefix/include"
-        ZLIB_LIBS="-L$_prefix/lib"
         ;;
       --host=*)
         _host=`echo $ac_option | cut -d '=' -f 2`
@@ -611,56 +599,6 @@ if test -n "$_host_prefix"; then
 fi
 
 #
-# Check for ZLib
-#
-echocheck "zlib"
-if test "$_build_zip" = yes ; then
-	_zlib=no
-	cat > $TMPC << EOF
-#include <string.h>
-#include <zlib.h>
-int main(void) { return strcmp(ZLIB_VERSION, zlibVersion()); }
-EOF
-	cc_check $LDFLAGS $CXXFLAGS $ZLIB_CFLAGS $ZLIB_LIBS `pkg-config --libs zlib` && _zlib=yes
-
-  if test "$_zlib" = yes ; then
-    echo "$_zlib"
-  else
-    echo "disabled"
-    _build_png=no
-    _build_zip=no
-  fi
-else
-  echo "disabled"
-  _build_png=no
-  _build_zip=no
-fi
-
-#
-# Check for libpng
-#
-echocheck "libpng"
-if test "$_build_png" = yes ; then
-  _libpng=no
-  cat > $TMPC << EOF
-#include <stdio.h>
-#include <png.h>
-int main(void) { return printf("%s\n", PNG_HEADER_VERSION_STRING); }
-EOF
-  cc_check $LDFLAGS $CXXFLAGS $LIBPNG_CFLAGS $LIBPNG_LIBS `pkg-config --libs libpng` && _libpng=yes
-
-  if test "$_libpng" = yes ; then
-    echo "$_libpng"
-  else
-    echo "disabled"
-    _build_png=no
-  fi
-else
-  echo "disabled"
-  _build_png=no
-fi
-
-#
 # Check for sqlite3
 #
 echocheck "libsqlite3"
@@ -806,16 +744,13 @@ DBG="$SRC/debugger"
 DBGGUI="$SRC/debugger/gui"
 YACC="$SRC/debugger/yacc"
 CHEAT="$SRC/cheat"
-LIBPNG="$SRC_LIB/libpng"
-LIBJPG="$SRC_LIB/nanojpeg"
 LIBJPGEXIF="$SRC_LIB/tinyexif"
-ZLIB="$SRC_LIB/zlib"
 SQLITE_REPO="$SRC/common/repository/sqlite"
 SQLITE_LIB="$SRC_LIB/sqlite"
-JSON="$SRC_LIB/json"
 HTTP_LIB="libretro-common/net"
+FORMATS_LIB="libretro-common/formats"
 
-INCLUDES="-I$CORE -I$COMMON -I$TV -I$TIA -I$TIA_FRAME_MANAGER -I$JSON -I$SQLITE_REPO -Ilibretro-common/include"
+INCLUDES="-I$CORE -I$COMMON -I$TV -I$TIA -I$TIA_FRAME_MANAGER -I$SQLITE_REPO -Ilibretro-common/include"
 
 INCLUDES="$INCLUDES `$_sdlconfig --cflags`"
 if test "$_build_static" = yes ; then
@@ -900,14 +835,8 @@ fi
 
 if test "$_build_png" = yes ; then
 	DEFINES="$DEFINES -DIMAGE_SUPPORT"
-	INCLUDES="$INCLUDES -I$LIBJPG -I$LIBJPGEXIF"
+	INCLUDES="$INCLUDES -I$LIBJPGEXIF"
 	MODULES="$MODULES $LIBJPGEXIF"
-  if test "$_libpng" = yes ; then
-    LIBS="$LIBS `pkg-config --libs libpng`"
-  else
-    MODULES="$MODULES $LIBPNG"
-    INCLUDES="$INCLUDES -I$LIBPNG"
-  fi
 fi
 
 if test "$_libsqlite3" = yes ; then
@@ -919,12 +848,14 @@ fi
 
 if test "$_build_zip" = yes ; then
 	DEFINES="$DEFINES -DZIP_SUPPORT"
-  if test "$_zlib" = yes ; then
-    LIBS="$LIBS `pkg-config --libs zlib`"
-  else
-    MODULES="$MODULES $ZLIB"
-    INCLUDES="$INCLUDES -I$ZLIB"
-  fi
+fi
+
+if test "$_build_png" = yes -o "$_build_zip" = yes ; then
+	MODULES="$MODULES $FORMATS_LIB"
+	# Windows has its own way to map files
+	if test "$_host_os" != win32 ; then
+		DEFINES="$DEFINES -DHAVE_MMAP"
+	fi
 fi
 
 if test "$_build_profile" = no ; then

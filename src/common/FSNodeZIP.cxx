@@ -78,7 +78,7 @@ FSNodeZIP::FSNodeZIP(string_view p)
     bool found = false;
     while(myZipHandler->hasNext() && !found)
     {
-      const auto& [name, size] = myZipHandler->next();
+      const auto [name, size] = myZipHandler->next();
       if(Bankswitch::isValidRomName(name))
       {
         _virtualPath = name;
@@ -154,7 +154,7 @@ bool FSNodeZIP::exists() const
       myZipHandler->open(_zipFile);
       while(myZipHandler->hasNext())
       {
-        const auto& [name, size] = myZipHandler->next();
+        const auto [name, size] = myZipHandler->next();
         if(BSPF::startsWithIgnoreCase(name, _virtualPath))
           return true;
       }
@@ -182,13 +182,13 @@ bool FSNodeZIP::getChildren(AbstractFSList& myList, ListMode mode) const
   {
     // Only consider entries that start with '_virtualPath'
     // Ignore empty filenames and '__MACOSX' virtual directories
-    const auto& [name, size] = myZipHandler->next();
-    if(BSPF::startsWithIgnoreCase(name, "__MACOSX") || name == EmptyString)
+    const auto [name, size] = myZipHandler->next();
+    if(BSPF::startsWithIgnoreCase(name, "__MACOSX") || name.empty())
       continue;
     if(BSPF::startsWithIgnoreCase(name, _virtualPath))
     {
       // First strip off the leading directory
-      const string& curr = name.substr(
+      const string_view curr = name.substr(
           _virtualPath.empty() ? 0 : _virtualPath.size()+1);
 
       // Only add sub-directory entries once
@@ -196,7 +196,7 @@ bool FSNodeZIP::getChildren(AbstractFSList& myList, ListMode mode) const
       if(pos != string::npos)
         dirs.emplace(curr.substr(0, pos));
       else
-        myList.emplace_back(new FSNodeZIP(_zipFile, name, _realNode, size, false));
+        myList.emplace_back(new FSNodeZIP(_zipFile, string{name}, _realNode, size, false));
     }
   }
   for(const auto& dir: dirs)
@@ -225,7 +225,7 @@ size_t FSNodeZIP::read(ByteBuffer& buffer, size_t) const
   bool found = false;
   while(myZipHandler->hasNext() && !found)
   {
-    const auto& [name, size] = myZipHandler->next();
+    const auto [name, size] = myZipHandler->next();
     found = name == _virtualPath;
   }
 

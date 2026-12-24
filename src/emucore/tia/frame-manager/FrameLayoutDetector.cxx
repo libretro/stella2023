@@ -15,6 +15,8 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
+#include <cmath>
+
 #include "EventHandler.hxx"
 #include "Logger.hxx"
 #include "M6532.hxx"

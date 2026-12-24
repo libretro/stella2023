@@ -17,11 +17,41 @@
 
 #include "FSNode.hxx"
 #include "Settings.hxx"
-#include "json_lib.hxx"
+#include "jsonDefinitions.hxx"
 
 #include "FavoritesManager.hxx"
 
-using json = nlohmann::json;
+namespace {
+  // Calls 'add' with each entry of a JSON array, until it returns false
+  template<typename Func>
+  bool forEachEntry(const string& text, Func add)
+  {
+    rjson_span_t root, entry;
+    json_walk list;
+
+    if(!json_read(text.data(), text.size(), &root))
+      return false;
+
+    json_walk_start(&list, &root);
+    while(json_walk_next(&list, nullptr, &entry))
+      if(!add(entry))
+        return false;
+    return true;
+  }
+
+  template<typename List>
+  string toJson(const List& paths)
+  {
+    JsonText text;
+
+    json_write_open(&text.writer(), '[');
+    for(const auto& path : paths)
+      jsonWrite(text.writer(), path);
+    json_write_close(&text.writer(), ']');
+
+    return text.take();
+  }
+} // namespace
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 FavoritesManager::FavoritesManager(Settings& settings)
@@ -37,94 +67,79 @@ void FavoritesManager::load()
   // User Favorites
   myUserSet.clear();
   const string& serializedUser = mySettings.getString("_favoriteroms");
-  if(!serializedUser.empty())
-  {
-    try
-    {
-      const json& jUser = json::parse(serializedUser);
-      for (const auto& u: jUser)
-      {
-        const string& path = u.get<string>();
-        const FSNode node(path);
-        if (node.exists())
-          addUser(path);
-      }
-    }
-    catch (...)
-    {
-      cerr << "ERROR: FavoritesManager::load() '_favoriteroms' exception\n";
-    }
-  }
+  if(!serializedUser.empty() &&
+     !forEachEntry(serializedUser, [this](const rjson_span_t& entry) {
+       string path;
+       if(!jsonGet(entry, path))
+         return false;
+       if(FSNode(path).exists())
+         addUser(path);
+       return true;
+     }))
+    cerr << "ERROR: FavoritesManager::load() '_favoriteroms' exception\n";
 
   // Recently Played
   myRecentList.clear();
   if(myMaxRecent > 0)
   {
     const string& serializedRecent = mySettings.getString("_recentroms");
-    if(!serializedRecent.empty())
-    {
-      try
-      {
-        const json& jRecent = json::parse(serializedRecent);
-        for (const auto& r: jRecent)
-        {
-          const string& path = r.get<string>();
-          const FSNode node(path);
-          if (node.exists())
-            addRecent(path);
-        }
-      }
-      catch (...)
-      {
-        cerr << "ERROR: FavoritesManager::load() '_recentroms' exception\n";
-      }
-    }
+    if(!serializedRecent.empty() &&
+       !forEachEntry(serializedRecent, [this](const rjson_span_t& entry) {
+         string path;
+         if(!jsonGet(entry, path))
+           return false;
+         if(FSNode(path).exists())
+           addRecent(path);
+         return true;
+       }))
+      cerr << "ERROR: FavoritesManager::load() '_recentroms' exception\n";
   }
 
   // Most Popular
   myPopularMap.clear();
   const string& serializedPopular = mySettings.getString("_popularroms");
-  if (!serializedPopular.empty())
-  {
-    try
-    {
-      const json& jPopular = json::parse(serializedPopular);
-      for (const auto& p: jPopular)
-      {
-        const string& path = p[0].get<string>();
-        const uInt32 count = p[1].get<uInt32>();
-        const FSNode node(path);
-        if (node.exists())
-          myPopularMap.emplace(path, count);
-      }
-    }
-    catch (...)
-    {
-      cerr << "ERROR: FavoritesManager::load() '_popularroms' exception\n";
-    }
-  }
+  if(!serializedPopular.empty() &&
+     !forEachEntry(serializedPopular, [this](const rjson_span_t& entry) {
+       // Each entry is [path, count]
+       json_walk pair;
+       rjson_span_t value;
+       string path;
+       Int32 count = 0;
+
+       json_walk_start(&pair, &entry);
+       if(!json_walk_next(&pair, nullptr, &value) || !jsonGet(value, path) ||
+          !json_walk_next(&pair, nullptr, &value) || !json_get_int(&value, &count))
+         return false;
+       if(FSNode(path).exists())
+         myPopularMap.emplace(std::move(path), static_cast<uInt32>(count));
+       return true;
+     }))
+    cerr << "ERROR: FavoritesManager::load() '_popularroms' exception\n";
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void FavoritesManager::save()
 {
   // User Favorites
-  json jUser = json::array();
-  for(const auto& path : myUserSet)
-    jUser.push_back(path);
-  mySettings.setValue("_favoriteroms", jUser.dump(2));
+  mySettings.setValue("_favoriteroms", toJson(myUserSet));
 
   // Recently Played
-  json jRecent = json::array();
-  for(const auto& path : myRecentList)
-    jRecent.push_back(path);
-  mySettings.setValue("_recentroms", jRecent.dump(2));
+  mySettings.setValue("_recentroms", toJson(myRecentList));
 
   // Most Popular
-  json jPopular = json::array();
-  for(const auto& path : myPopularMap)
-    jPopular.emplace_back(path);
-  mySettings.setValue("_popularroms", jPopular.dump(2));
+  JsonText text;
+  json_writer& out = text.writer();
+
+  json_write_open(&out, '[');
+  for(const auto& [path, count] : myPopularMap)
+  {
+    json_write_open(&out, '[');
+    jsonWrite(out, path);
+    json_write_int(&out, static_cast<Int32>(count));
+    json_write_close(&out, ']');
+  }
+  json_write_close(&out, ']');
+  mySettings.setValue("_popularroms", text.take());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

@@ -70,7 +70,7 @@
       <InlineFunctionExpansion>Default</InlineFunctionExpansion>
       <OmitFramePointers>true</OmitFramePointers>
       <WholeProgramOptimization>false</WholeProgramOptimization>
-      <AdditionalIncludeDirectories>..\..\..\libretro-common\include;.\;..\..\emucore;..\..\emucore\tia;..\..\emucore\tia\frame-manager;..\..\common;..\..\common\tv_filters;..\..\gui;..\..\lib\json;..\..\os\libretro;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\..\..\libretro-common\include;.\;..\..\emucore;..\..\emucore\tia;..\..\emucore\tia\frame-manager;..\..\common;..\..\common\tv_filters;..\..\gui;..\..\os\libretro;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>__LIB_RETRO__;__WIN32__;NDEBUG;SOUND_SUPPORT;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
       <RuntimeTypeInfo>false</RuntimeTypeInfo>
@@ -107,7 +107,7 @@
       <Optimization>MaxSpeed</Optimization>
       <InlineFunctionExpansion>Default</InlineFunctionExpansion>
       <OmitFramePointers>true</OmitFramePointers>
-      <AdditionalIncludeDirectories>..\..\..\libretro-common\include;.\;..\..\emucore;..\..\emucore\tia;..\..\emucore\tia\frame-manager;..\..\common;..\..\common\tv_filters;..\..\gui;..\..\lib\json;..\..\os\libretro;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\..\..\libretro-common\include;.\;..\..\emucore;..\..\emucore\tia;..\..\emucore\tia\frame-manager;..\..\common;..\..\common\tv_filters;..\..\gui;..\..\os\libretro;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>__LIB_RETRO__;__WIN32__;NDEBUG;SOUND_SUPPORT;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
       <RuntimeTypeInfo>false</RuntimeTypeInfo>
@@ -160,6 +160,15 @@
     <ClCompile Include="libretro.cxx" />
     <ClCompile Include="FSNodeLIBRETRO.cxx" />
     <ClCompile Include="StellaLIBRETRO.cxx" />
+    <ClCompile Include="..\..\..\libretro-common\formats\json\rjson.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\string\rstrtod.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\json_text.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
     <ClCompile Include="..\..\..\libretro-common\queues\retro_spsc.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
@@ -439,8 +448,6 @@
     <ClInclude Include="..\..\emucore\Switches.hxx" />
     <ClInclude Include="..\..\emucore\System.hxx" />
     <ClInclude Include="..\..\emucore\Thumbulator.hxx" />
-    <ClInclude Include="..\..\lib\json\json.hxx" />
-    <ClInclude Include="..\..\lib\json\json_lib.hxx" />
     <ClInclude Include="FBBackendLIBRETRO.hxx" />
     <ClInclude Include="FBSurfaceLIBRETRO.hxx" />
     <ClInclude Include="SoundLIBRETRO.hxx" />

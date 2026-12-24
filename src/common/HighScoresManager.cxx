@@ -51,12 +51,71 @@
 #include "Base.hxx"
 #include "MD5.hxx"
 
+#include "jsonDefinitions.hxx"
 #include "HighScoresManager.hxx"
 
 using namespace BSPF;
 using namespace std;
 using namespace HSM;
 using Common::Base;
+
+namespace {
+  // Keys of the highscore definition in the properties
+  constexpr const char* VARIATIONS_COUNT = "variations_count";
+  constexpr const char* VARIATIONS_ADDRESS = "variations_address";
+  constexpr const char* VARIATIONS_BCD = "variations_bcd";
+  constexpr const char* VARIATIONS_ZERO_BASED = "variations_zero_based";
+  constexpr const char* SCORE_DIGITS = "score_digits";
+  constexpr const char* SCORE_TRAILING_ZEROES = "score_trailing_zeroes";
+  constexpr const char* SCORE_BCD = "score_bcd";
+  constexpr const char* SCORE_INVERTED = "score_inverted";
+  constexpr const char* SCORE_ADDRESSES = "score_addresses";
+  constexpr const char* SPECIAL_LABEL = "special_label";
+  constexpr const char* SPECIAL_ADDRESS = "special_address";
+  constexpr const char* SPECIAL_BCD = "special_bcd";
+  constexpr const char* SPECIAL_ZERO_BASED = "special_zero_based";
+  constexpr const char* NOTES = "notes";
+
+  // Keys of the saved high scores
+  constexpr const char* DATA = "data";
+  constexpr const char* VERSION = "version";
+  constexpr const char* MD5_KEY = "md5";
+  constexpr const char* VARIATION = "variation";
+  constexpr const char* SCORES = "scores";
+  constexpr const char* SCORE = "score";
+  constexpr const char* SPECIAL = "special";
+  constexpr const char* NAME = "name";
+  constexpr const char* DATE = "date";
+  constexpr const char* PROPCHECK = "propcheck";
+  constexpr const char* CHECKSUM = "checksum";
+
+  void writeAddress(json_writer& out, uInt16 addr)
+  {
+    jsonWrite(out, "0x" + Base::toString(addr, Base::Fmt::_16));
+  }
+
+  void writeBool(json_writer& out, const char* key, bool value, bool defVal)
+  {
+    if(value != defVal)
+    {
+      jsonName(out, key);
+      json_write_bool(&out, value);
+    }
+  }
+
+  void writeInt(json_writer& out, const char* key, Int32 value)
+  {
+    jsonName(out, key);
+    json_write_int(&out, value);
+  }
+
+  bool hasString(const rjson_span_t& object, const char* key, string_view text)
+  {
+    rjson_span_t value;
+    string found;
+    return json_find(&object, key, &value) && jsonGet(value, found) && found == text;
+  }
+} // namespace
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 HighScoresManager::HighScoresManager(OSystem& osystem)
@@ -85,71 +144,100 @@ Int16 HighScoresManager::peek(uInt16 addr) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-json HighScoresManager::properties(const Properties& props)
+bool HighScoresManager::parse(const Properties& props, uInt32& numVariations,
+                              ScoresProps& info)
 {
+  numVariations = DEFAULT_VARIATION;
+
+  info.numDigits = DEFAULT_DIGITS;
+  info.trailingZeroes = DEFAULT_TRAILING;
+  info.scoreBCD = DEFAULT_SCORE_BCD;
+  info.scoreInvert = DEFAULT_SCORE_REVERSED;
+  info.varsBCD = DEFAULT_VARS_BCD;
+  info.varsZeroBased = DEFAULT_VARS_ZERO_BASED;
+  info.special.clear();
+  info.specialBCD = DEFAULT_SPECIAL_BCD;
+  info.specialZeroBased = DEFAULT_SPECIAL_ZERO_BASED;
+  info.notes.clear();
+  info.scoreAddr.fill(0);
+  info.varsAddr = info.specialAddr = DEFAULT_ADDRESS;
+
   const string& property = props.get(PropType::Cart_Highscore);
+  rjson_span_t root, key, value;
+  if(!json_read(property.data(), property.size(), &root) || root.type != RJSON_OBJECT)
+    return false;
 
-  if(property.empty())
-    return json::array();
+  const auto is = [&key](const char* name) {
+    return json_equal(&key, name);
+  };
+  const auto getInt = [&value](uInt32& number, uInt32 maxVal) {
+    Int32 n = 0;
+    if(json_get_int(&value, &n))
+      number = min(static_cast<uInt32>(n), maxVal);
+  };
+  const auto getAddr = [](const rjson_span_t& text) {
+    string addr;
+    return jsonGet(text, addr) && !addr.empty() ? fromHexStr(addr) : DEFAULT_ADDRESS;
+  };
 
-  return json::parse(property);
+  bool defined = false;
+  json_walk members;
+  json_walk_start(&members, &root);
+  while(json_walk_next(&members, &key, &value))
+  {
+    if(is(VARIATIONS_COUNT))           getInt(numVariations, MAX_VARIATIONS);
+    else if(is(VARIATIONS_ADDRESS))    info.varsAddr = getAddr(value);
+    else if(is(VARIATIONS_BCD))        json_get_bool(&value, &info.varsBCD);
+    else if(is(VARIATIONS_ZERO_BASED)) json_get_bool(&value, &info.varsZeroBased);
+    else if(is(SCORE_DIGITS))          getInt(info.numDigits, MAX_SCORE_DIGITS);
+    else if(is(SCORE_TRAILING_ZEROES)) getInt(info.trailingZeroes, MAX_TRAILING);
+    else if(is(SCORE_BCD))             json_get_bool(&value, &info.scoreBCD);
+    else if(is(SCORE_INVERTED))        json_get_bool(&value, &info.scoreInvert);
+    else if(is(SPECIAL_LABEL))         jsonGet(value, info.special);
+    else if(is(SPECIAL_ADDRESS))       info.specialAddr = getAddr(value);
+    else if(is(SPECIAL_BCD))           json_get_bool(&value, &info.specialBCD);
+    else if(is(SPECIAL_ZERO_BASED))    json_get_bool(&value, &info.specialZeroBased);
+    else if(is(NOTES))                 jsonGet(value, info.notes);
+    else if(is(SCORE_ADDRESSES))
+    {
+      defined = true;
+
+      json_walk addresses;
+      json_walk_start(&addresses, &value);
+      for(size_t a = 0; a < info.scoreAddr.size() &&
+          json_walk_next(&addresses, nullptr, &value); ++a)
+        info.scoreAddr[a] = getAddr(value);
+    }
+  }
+  return defined;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-json HighScoresManager::properties(json& jprops) const
+bool HighScoresManager::properties(uInt32& numVariations, ScoresProps& info) const
 {
-  Properties props;
-
   if(myOSystem.hasConsole())
-  {
-    props = myOSystem.console().properties();
-  }
-  else
-  {
-    const string& md5 = myOSystem.launcher().selectedRomMD5();
-    myOSystem.propSet().getMD5(md5, props);
-  }
+    return parse(myOSystem.console().properties(), numVariations, info);
 
-  return jprops = properties(props);
+  Properties props;
+  myOSystem.propSet().getMD5(myOSystem.launcher().selectedRomMD5(), props);
+
+  return parse(props, numVariations, info);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool HighScoresManager::enabled() const
 {
-  json hsProp;
+  uInt32 variations = 0;
+  ScoresProps info;
 
-  return properties(hsProp).contains(SCORE_ADDRESSES);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt32 HighScoresManager::numVariations(const json& jprops)
-{
-  return min(getPropInt(jprops, VARIATIONS_COUNT, DEFAULT_VARIATION), MAX_VARIATIONS);
+  return properties(variations, info);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool HighScoresManager::get(const Properties& props, uInt32& numVariationsR,
                             ScoresProps& info) const
 {
-  const json jprops = properties(props);
-
-  numVariationsR = numVariations(jprops);
-
-  info.numDigits = numDigits(jprops);
-  info.trailingZeroes = trailingZeroes(jprops);
-  info.scoreBCD = scoreBCD(jprops);
-  info.scoreInvert = scoreInvert(jprops);
-  info.varsBCD = varBCD(jprops);
-  info.varsZeroBased = varZeroBased(jprops);
-  info.special = specialLabel(jprops);
-  info.specialBCD = specialBCD(jprops);
-  info.specialZeroBased = specialZeroBased(jprops);
-  info.notes = notes(jprops);
-
-  info.varsAddr = varAddress(jprops);
-  info.specialAddr = specialAddress(jprops);
-
-  info.scoreAddr = getPropScoreAddr(jprops);
+  parse(props, numVariationsR, info);
 
   return enabled();
 }
@@ -158,143 +246,89 @@ bool HighScoresManager::get(const Properties& props, uInt32& numVariationsR,
 void HighScoresManager::set(Properties& props, uInt32 numVariations,
                             const ScoresProps& info)
 {
-  json jprops = json::object();
+  JsonText text(0);
+  json_writer& out = text.writer();
 
-  // handle variations
-  jprops[VARIATIONS_COUNT] = min(numVariations, MAX_VARIATIONS);
-  if(numVariations != DEFAULT_VARIATION)
-    jprops[VARIATIONS_ADDRESS] = "0x" + Base::toString(info.varsAddr, Base::Fmt::_16);
-  if(info.varsBCD != DEFAULT_VARS_BCD)
-    jprops[VARIATIONS_BCD] = info.varsBCD;
-  if(info.varsZeroBased != DEFAULT_VARS_ZERO_BASED)
-    jprops[VARIATIONS_ZERO_BASED] = info.varsZeroBased;
-
-  // handle score
-  if(info.numDigits != DEFAULT_DIGITS)
-    jprops[SCORE_DIGITS] = info.numDigits;
-  if(info.trailingZeroes != DEFAULT_TRAILING)
-    jprops[SCORE_TRAILING_ZEROES] = info.trailingZeroes;
-  if(info.scoreBCD != DEFAULT_SCORE_BCD)
-    jprops[SCORE_BCD] = info.scoreBCD;
-  if(info.scoreInvert != DEFAULT_SCORE_REVERSED)
-    jprops[SCORE_INVERTED] = info.scoreInvert;
-
-  const uInt32 addrBytes = numAddrBytes(info.numDigits, info.trailingZeroes);
-  json addresses = json::array();
-
-  for(uInt32 a = 0; a < addrBytes; ++a)
-    addresses.push_back("0x" + Base::toString(info.scoreAddr[a], Base::Fmt::_16));
-  jprops[SCORE_ADDRESSES] = addresses;
-
-  // handle special
-  if(!info.special.empty())
-    jprops[SPECIAL_LABEL] = info.special;
-  if(!info.special.empty())
-    jprops[SPECIAL_ADDRESS] = "0x" + Base::toString(info.specialAddr, Base::Fmt::_16);
-  if(info.specialBCD != DEFAULT_SPECIAL_BCD)
-    jprops[SPECIAL_BCD] = info.specialBCD;
-  if(info.specialZeroBased != DEFAULT_SPECIAL_ZERO_BASED)
-    jprops[SPECIAL_ZERO_BASED] = info.specialZeroBased;
+  // The keys are kept in alphabetical order
+  json_write_open(&out, '{');
 
   // handle notes
   if(!info.notes.empty())
-    jprops[NOTES] = info.notes;
+  {
+    jsonName(out, NOTES);
+    jsonWrite(out, info.notes);
+  }
 
-  props.set(PropType::Cart_Highscore, jprops.dump());
+  // handle score
+  const uInt32 addrBytes = numAddrBytes(info);
+  jsonName(out, SCORE_ADDRESSES);
+  json_write_open(&out, '[');
+  for(uInt32 a = 0; a < addrBytes; ++a)
+    writeAddress(out, info.scoreAddr[a]);
+  json_write_close(&out, ']');
+
+  writeBool(out, SCORE_BCD, info.scoreBCD, DEFAULT_SCORE_BCD);
+  if(info.numDigits != DEFAULT_DIGITS)
+    writeInt(out, SCORE_DIGITS, info.numDigits);
+  writeBool(out, SCORE_INVERTED, info.scoreInvert, DEFAULT_SCORE_REVERSED);
+  if(info.trailingZeroes != DEFAULT_TRAILING)
+    writeInt(out, SCORE_TRAILING_ZEROES, info.trailingZeroes);
+
+  // handle special
+  if(!info.special.empty())
+  {
+    jsonName(out, SPECIAL_ADDRESS);
+    writeAddress(out, info.specialAddr);
+  }
+  writeBool(out, SPECIAL_BCD, info.specialBCD, DEFAULT_SPECIAL_BCD);
+  if(!info.special.empty())
+  {
+    jsonName(out, SPECIAL_LABEL);
+    jsonWrite(out, info.special);
+  }
+  writeBool(out, SPECIAL_ZERO_BASED, info.specialZeroBased, DEFAULT_SPECIAL_ZERO_BASED);
+
+  // handle variations
+  if(numVariations != DEFAULT_VARIATION)
+  {
+    jsonName(out, VARIATIONS_ADDRESS);
+    writeAddress(out, info.varsAddr);
+  }
+  writeBool(out, VARIATIONS_BCD, info.varsBCD, DEFAULT_VARS_BCD);
+  writeInt(out, VARIATIONS_COUNT, min(numVariations, MAX_VARIATIONS));
+  writeBool(out, VARIATIONS_ZERO_BASED, info.varsZeroBased, DEFAULT_VARS_ZERO_BASED);
+
+  json_write_close(&out, '}');
+
+  props.set(PropType::Cart_Highscore, text.take());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt32 HighScoresManager::numDigits(const json& jprops)
+uInt32 HighScoresManager::numAddrBytes(const ScoresProps& info)
 {
-  return min(getPropInt(jprops, SCORE_DIGITS, DEFAULT_DIGITS), MAX_SCORE_DIGITS);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt32 HighScoresManager::trailingZeroes(const json& jprops)
-{
-  return min(getPropInt(jprops, SCORE_TRAILING_ZEROES, DEFAULT_TRAILING), MAX_TRAILING);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool HighScoresManager::scoreBCD(const json& jprops)
-{
-  return getPropBool(jprops, SCORE_BCD, DEFAULT_SCORE_BCD);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool HighScoresManager::scoreInvert(const json& jprops)
-{
-  return getPropBool(jprops, SCORE_INVERTED, DEFAULT_SCORE_REVERSED);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool HighScoresManager::varBCD(const json& jprops)
-{
-  return getPropBool(jprops, VARIATIONS_BCD, DEFAULT_VARS_BCD);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool HighScoresManager::varZeroBased(const json& jprops)
-{
-  return getPropBool(jprops, VARIATIONS_ZERO_BASED, DEFAULT_VARS_ZERO_BASED);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-string HighScoresManager::specialLabel(const json& jprops)
-{
-  return getPropStr(jprops, SPECIAL_LABEL);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool HighScoresManager::specialBCD(const json& jprops)
-{
-  return getPropBool(jprops, SPECIAL_BCD, DEFAULT_SPECIAL_BCD);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool HighScoresManager::specialZeroBased(const json& jprops)
-{
-  return getPropBool(jprops, SPECIAL_ZERO_BASED, DEFAULT_SPECIAL_ZERO_BASED);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-string HighScoresManager::notes(const json& jprops)
-{
-  return getPropStr(jprops, NOTES);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt16 HighScoresManager::varAddress(const json& jprops)
-{
-  return getPropAddr(jprops, VARIATIONS_ADDRESS, DEFAULT_ADDRESS);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt16 HighScoresManager::specialAddress(const json& jprops)
-{
-  return getPropAddr(jprops, SPECIAL_ADDRESS, DEFAULT_ADDRESS);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt32 HighScoresManager::numAddrBytes(const json& jprops)
-{
-  return numAddrBytes(numDigits(jprops), trailingZeroes(jprops));
+  // More trailing zeroes than digits would give a negative number
+  return info.trailingZeroes > info.numDigits ? 0
+    : min(numAddrBytes(info.numDigits, info.trailingZeroes), MAX_SCORE_ADDR);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Int32 HighScoresManager::numVariations() const
 {
-  json jprops;
+  uInt32 variations = 0;
+  ScoresProps info;
+  properties(variations, info);
 
-  return numVariations(properties(jprops));
+  return variations;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string HighScoresManager::specialLabel() const
 {
-  json jprops;
+  uInt32 variations = 0;
+  ScoresProps info;
+  properties(variations, info);
 
-  return specialLabel(properties(jprops));
+  return info.special;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -312,17 +346,18 @@ Int32 HighScoresManager::variation(uInt16 addr, bool varBCD, bool zeroBased,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Int32 HighScoresManager::variation() const
 {
-  json jprops;
-  const uInt16 addr = varAddress(properties(jprops));
+  uInt32 variations = 0;
+  ScoresProps info;
+  properties(variations, info);
 
-  if(addr == DEFAULT_ADDRESS) {
-    if(numVariations() == 1)
+  if(info.varsAddr == DEFAULT_ADDRESS) {
+    if(variations == 1)
       return DEFAULT_VARIATION;
     else
       return NO_VALUE;
   }
 
-  return variation(addr, varBCD(jprops), varZeroBased(jprops), numVariations(jprops));
+  return variation(info.varsAddr, info.varsBCD, info.varsZeroBased, variations);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -360,13 +395,11 @@ Int32 HighScoresManager::score(uInt32 numAddrBytes, uInt32 trailingZeroes,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Int32 HighScoresManager::score() const
 {
-  json jprops;
-  const uInt32 numBytes = numAddrBytes(properties(jprops));
-  const ScoreAddresses scoreAddr = getPropScoreAddr(jprops);
+  uInt32 variations = 0;
+  ScoresProps info;
+  properties(variations, info);
 
-  if(static_cast<uInt32>(scoreAddr.size()) < numBytes)
-    return NO_VALUE;
-  return score(numBytes, trailingZeroes(jprops), scoreBCD(jprops), scoreAddr);
+  return score(numAddrBytes(info), info.trailingZeroes, info.scoreBCD, info.scoreAddr);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -376,10 +409,12 @@ string HighScoresManager::formattedScore(Int32 score, Int32 width) const
     return "";
 
   ostringstream buf;
-  json jprops;
-  Int32 digits = numDigits(properties(jprops));
+  uInt32 variations = 0;
+  ScoresProps info;
+  properties(variations, info);
+  Int32 digits = info.numDigits;
 
-  if(scoreBCD(jprops))
+  if(info.scoreBCD)
   {
     if(width > digits)
       digits = width;
@@ -397,22 +432,21 @@ string HighScoresManager::formattedScore(Int32 score, Int32 width) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string HighScoresManager::md5Props() const
 {
-  json jprops;
-  properties(jprops);
+  uInt32 variations = 0;
+  ScoresProps info;
+  properties(variations, info);
   ostringstream buf;
 
-  buf << varAddress(jprops) << numVariations() << varBCD(jprops)
-    << varZeroBased(jprops);
+  buf << info.varsAddr << variations << info.varsBCD << info.varsZeroBased;
 
-  const uInt32 addrBytes = numAddrBytes(jprops);
-  HSM::ScoreAddresses addr = getPropScoreAddr(jprops);
+  const uInt32 addrBytes = numAddrBytes(info);
   for(uInt32 a = 0; a < addrBytes; ++a)
-    buf << addr[a];
-  buf << numDigits(jprops) << trailingZeroes(jprops) << scoreBCD(jprops)
-    << scoreInvert(jprops) << specialAddress(jprops) << specialBCD(jprops)
-    << specialZeroBased(jprops);
+    buf << info.scoreAddr[a];
+  buf << info.numDigits << info.trailingZeroes << info.scoreBCD
+    << info.scoreInvert << info.specialAddr << info.specialBCD
+    << info.specialZeroBased;
 
-  buf << specialAddress(jprops) << specialBCD(jprops) << specialZeroBased(jprops);
+  buf << info.specialAddr << info.specialBCD << info.specialZeroBased;
 
   return MD5::hash(buf.str());
 }
@@ -420,9 +454,11 @@ string HighScoresManager::md5Props() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool HighScoresManager::scoreInvert() const
 {
-  json jprops;
+  uInt32 variations = 0;
+  ScoresProps info;
+  properties(variations, info);
 
-  return scoreInvert(properties(jprops));
+  return info.scoreInvert;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -431,18 +467,19 @@ Int32 HighScoresManager::special() const
   if(!myOSystem.hasConsole())
     return NO_VALUE;
 
-  json jprops;
-  const uInt16 addr = specialAddress(properties(jprops));
+  uInt32 variations = 0;
+  ScoresProps info;
+  properties(variations, info);
 
-  if (addr == DEFAULT_ADDRESS)
+  if (info.specialAddr == DEFAULT_ADDRESS)
     return NO_VALUE;
 
-  Int32 var = peek(addr);
+  Int32 var = peek(info.specialAddr);
 
-  if(specialBCD(jprops))
+  if(info.specialBCD)
     var = fromBCD(var);
 
-  var += specialZeroBased(jprops) ? 1 : 0;
+  var += info.specialZeroBased ? 1 : 0;
 
   return var;
 }
@@ -450,9 +487,11 @@ Int32 HighScoresManager::special() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string HighScoresManager::notes() const
 {
-  json jprops;
+  uInt32 variations = 0;
+  ScoresProps info;
+  properties(variations, info);
 
-  return notes(properties(jprops));
+  return info.notes;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -477,63 +516,6 @@ Int32 HighScoresManager::convert(Int32 val, uInt32 maxVal, bool isBCD,
   val += zeroBased ? 1 : 0;
 
   return val;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool HighScoresManager::getPropBool(const json& jprops, string_view key,
-                                    bool defVal)
-{
-  return jprops.contains(key) ? jprops.at(key).get<bool>() : defVal;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt32 HighScoresManager::getPropInt(const json& jprops, string_view key,
-                                     uInt32 defVal)
-{
-  return jprops.contains(key) ? jprops.at(key).get<uInt32>() : defVal;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-string HighScoresManager::getPropStr(const json& jprops, string_view key,
-                                     string_view defVal)
-{
-  return jprops.contains(key) ? jprops.at(key).get<string>() : string{defVal};
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt16 HighScoresManager::getPropAddr(const json& jprops, string_view key,
-                                      uInt16 defVal)
-{
-  const string str = getPropStr(jprops, key);
-
-  return str.empty() ? defVal : fromHexStr(str);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-HSM::ScoreAddresses HighScoresManager::getPropScoreAddr(const json& jprops)
-{
-  ScoreAddresses scoreAddr{};
-
-  if(jprops.contains(SCORE_ADDRESSES))
-  {
-    const json& addrProps = jprops.at(SCORE_ADDRESSES);
-
-    if(!addrProps.empty() && addrProps.is_array())
-    {
-      int a = 0;
-
-      for(const json& addresses : addrProps)
-      {
-        const string address = addresses.get<string>();
-
-        if(address.empty())
-          scoreAddr[a++] = DEFAULT_ADDRESS;
-        else
-          scoreAddr[a++] = fromHexStr(address);
-      }
-    }
-  }
-  return scoreAddr;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -578,34 +560,38 @@ void HighScoresManager::saveHighScores(ScoresData& data) const
 {
   try
   {
-    json hsObject = json::object();
-    json hsData = json::object();
-    json jScores = json::array();
+    JsonText text;
+    json_writer& out = text.writer();
 
-    // Add header so that if the high score format changes in the future,
-    // we'll know right away, without having to parse the rest of the data
-    hsObject[VERSION] = HIGHSCORE_HEADER;
-    hsObject[MD5] = data.md5;
-    hsObject[PROPCHECK] = md5Props();
+    // The keys are kept in alphabetical order
+    json_write_open(&out, '{');
+    jsonName(out, CHECKSUM);   jsonWrite(out, hash(data));
 
+    jsonName(out, DATA);
+    json_write_open(&out, '{');
+    jsonName(out, SCORES);
+    json_write_open(&out, '[');
     for(uInt32 r = 0; r < NUM_RANKS && data.scores[r].score; ++r)
     {
-      json jScore = json::object();
-
-      jScore[SCORE] = data.scores[r].score;
-      jScore[SPECIAL] = data.scores[r].special;
-      jScore[NAME] = data.scores[r].name;
-      jScore[DATE] = data.scores[r].date;
-
-      jScores.push_back(jScore);
+      json_write_open(&out, '{');
+      jsonName(out, DATE);     jsonWrite(out, data.scores[r].date);
+      jsonName(out, NAME);     jsonWrite(out, data.scores[r].name);
+      writeInt(out, SCORE, data.scores[r].score);
+      writeInt(out, SPECIAL, data.scores[r].special);
+      json_write_close(&out, '}');
     }
-    hsData[SCORES] = jScores;
-    hsData[VARIATION] = data.variation;
+    json_write_close(&out, ']');
+    writeInt(out, VARIATION, data.variation);
+    json_write_close(&out, '}');
 
-    hsObject[DATA] = hsData;
-    hsObject[CHECKSUM] = hash(data);
+    jsonName(out, MD5_KEY);    jsonWrite(out, data.md5);
+    jsonName(out, PROPCHECK);  jsonWrite(out, md5Props());
+    // If the high score format changes in the future, we'll know right away,
+    // without having to look at the rest of the data
+    jsonName(out, VERSION);    jsonWrite(out, string_view{HIGHSCORE_HEADER});
+    json_write_close(&out, '}');
 
-    myHighscoreRepository->save(data.md5, to_string(data.variation), hsObject.dump(2));
+    myHighscoreRepository->save(data.md5, to_string(data.variation), text.take());
   }
   catch(...)
   {
@@ -626,20 +612,21 @@ void HighScoresManager::loadHighScores(ScoresData& data)
 
     if(myHighscoreRepository->get(data.md5, to_string(data.variation), serializedHighscore))
     {
-      const json hsObject = json::parse(serializedHighscore.toString());
+      const string& text = serializedHighscore.toString();
+      rjson_span_t hsObject, hsData;
 
       // First test if we have a valid header
       // If so, do a complete high score data load
-      if(!hsObject.contains(VERSION) || hsObject.at(VERSION) != HIGHSCORE_HEADER)
+      if(!json_read(text.data(), text.size(), &hsObject))
+        invalid = true;
+      else if(!hasString(hsObject, VERSION, HIGHSCORE_HEADER))
         buf << "Error: Incompatible high scores data for variation " << data.variation << ".";
-      else if(hsObject.contains(DATA))
+      else if(json_find(&hsObject, DATA, &hsData))
       {
-        const json& hsData = hsObject.at(DATA);
-
         if(!load(hsData, data)
-          || !hsObject.contains(MD5) || hsObject.at(MD5) != data.md5
-          || !hsObject.contains(PROPCHECK) || hsObject.at(PROPCHECK) != md5Props()
-          || !hsObject.contains(CHECKSUM) || hsObject.at(CHECKSUM) != hash(data))
+          || !hasString(hsObject, MD5_KEY, data.md5)
+          || !hasString(hsObject, PROPCHECK, md5Props())
+          || !hasString(hsObject, CHECKSUM, hash(data)))
             invalid = true;
         else
           return; // scores loaded OK
@@ -661,31 +648,29 @@ void HighScoresManager::loadHighScores(ScoresData& data)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool HighScoresManager::load(const json& hsData, ScoresData& data)
+bool HighScoresManager::load(const rjson_span& hsData, ScoresData& data)
 {
-  if(!hsData.contains(VARIATION) || hsData.at(VARIATION) != data.variation
-     || !hsData.contains(SCORES))
+  rjson_span_t value;
+  Int32 variation = 0;
+
+  if(!json_find(&hsData, VARIATION, &value) || !json_get_int(&value, &variation)
+     || variation != data.variation || !json_find(&hsData, SCORES, &value))
     return false;
 
-  const json& jScores = hsData.at(SCORES);
+  json_walk scores;
+  rjson_span_t jScore;
+  uInt32 r = 0;
 
-  if(!jScores.empty() && jScores.is_array())
+  json_walk_start(&scores, &value);
+  while(r < NUM_RANKS && json_walk_next(&scores, nullptr, &jScore))
   {
-    uInt32 r = 0;
-    for(const json& jScore : jScores)
-    {
-      if(jScore.contains(SCORE))
-        data.scores[r].score = jScore.at(SCORE).get<Int32>();
-      if(jScore.contains(SPECIAL))
-        data.scores[r].special = jScore.at(SPECIAL).get<Int32>();
-      if(jScore.contains(NAME))
-        data.scores[r].name = jScore.at(NAME).get<string>();
-      if(jScore.contains(DATE))
-        data.scores[r].date = jScore.at(DATE).get<string>();
+    ScoreEntry& entry = data.scores[r++];
 
-      if(++r == NUM_RANKS)
-        break;
-    }
+    if((json_find(&jScore, SCORE, &value) && !json_get_int(&value, &entry.score))
+       || (json_find(&jScore, SPECIAL, &value) && !json_get_int(&value, &entry.special))
+       || (json_find(&jScore, NAME, &value) && !jsonGet(value, entry.name))
+       || (json_find(&jScore, DATE, &value) && !jsonGet(value, entry.date)))
+      return false;
   }
   return true;
 }
@@ -701,31 +686,3 @@ void HighScoresManager::clearHighScores(ScoresData& data)
     s.date = "";
   }
 }
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-const string HighScoresManager::VARIATIONS_COUNT = "variations_count";
-const string HighScoresManager::VARIATIONS_ADDRESS = "variations_address";
-const string HighScoresManager::VARIATIONS_BCD = "variations_bcd";
-const string HighScoresManager::VARIATIONS_ZERO_BASED = "variations_zero_based";
-const string HighScoresManager::SCORE_DIGITS = "score_digits";
-const string HighScoresManager::SCORE_TRAILING_ZEROES = "score_trailing_zeroes";
-const string HighScoresManager::SCORE_BCD = "score_bcd";
-const string HighScoresManager::SCORE_INVERTED = "score_inverted";
-const string HighScoresManager::SCORE_ADDRESSES = "score_addresses";
-const string HighScoresManager::SPECIAL_LABEL = "special_label";
-const string HighScoresManager::SPECIAL_ADDRESS = "special_address";
-const string HighScoresManager::SPECIAL_BCD = "special_bcd";
-const string HighScoresManager::SPECIAL_ZERO_BASED = "special_zero_based";
-const string HighScoresManager::NOTES = "notes";
-
-const string HighScoresManager::DATA = "data";
-const string HighScoresManager::VERSION = "version";
-const string HighScoresManager::MD5 = "md5";
-const string HighScoresManager::VARIATION = "variation";
-const string HighScoresManager::SCORES = "scores";
-const string HighScoresManager::SCORE = "score";
-const string HighScoresManager::SPECIAL = "special";
-const string HighScoresManager::NAME = "name";
-const string HighScoresManager::DATE = "date";
-const string HighScoresManager::PROPCHECK = "propcheck";
-const string HighScoresManager::CHECKSUM = "checksum";

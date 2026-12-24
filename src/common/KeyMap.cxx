@@ -19,16 +19,10 @@
 #include "Logger.hxx"
 #include "jsonDefinitions.hxx"
 
-using json = nlohmann::json;
-
 namespace {
-  json serializeModkeyMask(int mask)
+  void writeModkeyMask(json_writer& out, int mask)
   {
-    if(mask == StellaMod::KBDM_NONE) return {};
-
-    json serializedMask = json::array();
-
-    for(const StellaMod mod: {
+    static constexpr std::array MODS = {
       StellaMod::KBDM_CTRL,
       StellaMod::KBDM_SHIFT,
       StellaMod::KBDM_ALT,
@@ -45,24 +39,44 @@ namespace {
       StellaMod::KBDM_CAPS,
       StellaMod::KBDM_MODE,
       StellaMod::KBDM_RESERVED
-    }) {
+    };
+    std::array<StellaMod, MODS.size()> used{};
+    size_t count = 0;
+
+    for(const StellaMod mod: MODS)
+    {
       if((mask & mod) != mod) continue;
 
-      serializedMask.push_back(json(mod));
+      used[count++] = mod;
       mask &= ~mod;
     }
 
-    return serializedMask.size() == 1 ? serializedMask.at(0) : serializedMask;
+    // A single modifier isn't put into an array
+    if(count != 1) json_write_open(&out, '[');
+    for(size_t i = 0; i < count; ++i)
+      jsonWrite(out, used[i]);
+    if(count != 1) json_write_close(&out, ']');
   }
 
-  int deserializeModkeyMask(const json& serializedMask)
+  int readModkeyMask(const rjson_span_t& text)
   {
-    if(serializedMask.is_null()) return StellaMod::KBDM_NONE;
-    if(!serializedMask.is_array()) return serializedMask.get<StellaMod>();
+    StellaMod mod = StellaMod::KBDM_NONE;
+    if(text.type != RJSON_ARRAY)
+    {
+      if(text.type != RJSON_NULL)
+        jsonGet(text, mod);
+      return mod;
+    }
 
     int mask = 0;
-    for(const json& mod: serializedMask) mask |= mod.get<StellaMod>();
-
+    json_walk list;
+    rjson_span_t value;
+    json_walk_start(&list, &text);
+    while(json_walk_next(&list, nullptr, &value))
+    {
+      jsonGet(value, mod);
+      mask |= mod;
+    }
     return mask;
   }
 } // namespace
@@ -219,10 +233,14 @@ KeyMap::MappingArray KeyMap::getEventMapping(const Event::Type event,
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-json KeyMap::saveMapping(const EventMode mode) const
+string KeyMap::saveMapping(const EventMode mode) const
 {
   using MapType = std::pair<Mapping, Event::Type>;
-  std::vector<MapType> sortedMap(myMap.begin(), myMap.end());
+  std::vector<MapType> sortedMap;
+
+  for(const auto& item: myMap)
+    if(item.first.mode == mode && item.second != Event::NoType)
+      sortedMap.emplace_back(item);
 
   std::sort(sortedMap.begin(), sortedMap.end(),
             [](const MapType& a, const MapType& b)
@@ -238,57 +256,65 @@ json KeyMap::saveMapping(const EventMode mode) const
   }
   );
 
-  json mappings = json::array();
+  JsonText text;
+  json_writer& out = text.writer();
 
-  for (const auto& [_mapping, _event]: sortedMap) {
-    if (_mapping.mode != mode || _event == Event::NoType) continue;
-
-    json mapping = json::object();
-
-    mapping["event"] = _event;
-    mapping["key"] = _mapping.key;
-
-    if (_mapping.mod != StellaMod::KBDM_NONE)
-      mapping["mod"] = serializeModkeyMask(_mapping.mod);
-
-    mappings.push_back(mapping);
+  json_write_open(&out, '[');
+  for(const auto& [_mapping, _event]: sortedMap)
+  {
+    json_write_open(&out, '{');
+    jsonName(out, "event");  jsonWrite(out, _event);
+    jsonName(out, "key");    jsonWrite(out, _mapping.key);
+    if(_mapping.mod != StellaMod::KBDM_NONE)
+    {
+      jsonName(out, "mod");  writeModkeyMask(out, _mapping.mod);
+    }
+    json_write_close(&out, '}');
   }
+  json_write_close(&out, ']');
 
-  return mappings;
+  return text.take();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-int KeyMap::loadMapping(const json& mappings, const EventMode mode) {
+int KeyMap::loadMapping(const rjson_span& mappings, const EventMode mode)
+{
   int i = 0;
+  json_walk list;
+  rjson_span_t entry;
 
-  for(const json& mapping : mappings)
+  json_walk_start(&list, &mappings);
+  while(json_walk_next(&list, nullptr, &entry))
   {
-    try {
+    Event::Type event = Event::NoType;
+    StellaKey key = StellaKey::KBDK_UNKNOWN;
+    rjson_span_t value;
+
+    if(json_find(&entry, "event", &value))
+    {
+      jsonGet(value, event);
       // avoid blocking mappings for NoType events
-      if(mapping.at("event").get<Event::Type>() == Event::NoType)
+      if(event == Event::NoType)
         continue;
 
-      add(
-        mapping.at("event").get<Event::Type>(),
-        mode,
-        mapping.at("key").get<StellaKey>(),
-        mapping.contains("mod") ? deserializeModkeyMask(mapping.at("mod")) : StellaMod::KBDM_NONE
-      );
-
-      i++;
-    } catch (const json::exception&) {
-      Logger::error("ignoring bad keyboard mapping");
+      if(json_find(&entry, "key", &value))
+      {
+        jsonGet(value, key);
+        add(event, mode, key, json_find(&entry, "mod", &value)
+            ? readModkeyMask(value) : StellaMod::KBDM_NONE);
+        i++;
+        continue;
+      }
     }
+    Logger::error("ignoring bad keyboard mapping");
   }
 
   return i;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-json KeyMap::convertLegacyMapping(string_view lm)
+int KeyMap::loadLegacyMapping(string_view lm, const EventMode mode)
 {
-  json convertedMapping = json::array();
-
   // Since istringstream swallows whitespace, we have to make the
   // delimiters be spaces
   string list{lm};
@@ -296,22 +322,23 @@ json KeyMap::convertLegacyMapping(string_view lm)
   std::replace(list.begin(), list.end(), ':', ' ');
   std::replace(list.begin(), list.end(), ',', ' ');
   istringstream buf(list);
-  int event = 0, key = 0, mod = 0;
+  int i = 0, event = 0, key = 0, mod = 0;
 
   while(buf >> event && buf >> key && buf >> mod)
   {
-    json mapping = json::object();
+    // avoid blocking mappings for NoType events
+    if(event <= Event::NoType || event >= Event::LastType ||
+       !jsonHasName(static_cast<Event::Type>(event)))
+      continue;
+    // these couldn't be saved again
+    if(!jsonHasName(static_cast<StellaKey>(key)))
+      key = StellaKey::KBDK_UNKNOWN;
 
-    mapping["event"] = static_cast<Event::Type>(event);
-    mapping["key"] = static_cast<StellaKey>(key);
-
-    if(static_cast<StellaMod>(mod) != StellaMod::KBDM_NONE)
-      mapping["mod"] = serializeModkeyMask(static_cast<StellaMod>(mod));
-
-    convertedMapping.push_back(mapping);
+    add(static_cast<Event::Type>(event), mode, key, mod);
+    i++;
   }
 
-  return convertedMapping;
+  return i;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

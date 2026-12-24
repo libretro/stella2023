@@ -20,9 +20,7 @@
 #include "PropsSet.hxx"
 #include "EventHandler.hxx"
 #include "PKeyboardHandler.hxx"
-#include "json_lib.hxx"
-
-using json = nlohmann::json;
+#include "json_text.h"
 
 #ifdef DEBUGGER_SUPPORT
   #include "Debugger.hxx"
@@ -93,20 +91,15 @@ void PhysicalKeyboardHandler::verifyDefaultMapping(
 void PhysicalKeyboardHandler::loadSerializedMappings(
     string_view serializedMapping, EventMode mode)
 {
-  json mapping;
+  rjson_span_t mapping;
 
-  try {
-    mapping = json::parse(serializedMapping);
-  } catch (const json::exception&) {
+  if(json_read(serializedMapping.data(), serializedMapping.size(), &mapping))
+    myKeyMap.loadMapping(mapping, mode);
+  else
+  {
     Logger::info("converting legacy keyboard mappings");
 
-    mapping = KeyMap::convertLegacyMapping(serializedMapping);
-  }
-
-  try {
-    myKeyMap.loadMapping(mapping, mode);
-  } catch (const json::exception&) {
-    Logger::error("ignoring bad keyboard mappings");
+    myKeyMap.loadLegacyMapping(serializedMapping, mode);
   }
 }
 
@@ -492,12 +485,12 @@ void PhysicalKeyboardHandler::eraseMapping(Event::Type event, EventMode mode)
 void PhysicalKeyboardHandler::saveMapping()
 {
   myOSystem.settings().setValue("event_ver", Event::VERSION);
-  myOSystem.settings().setValue("keymap_emu", myKeyMap.saveMapping(EventMode::kCommonMode).dump(2));
-  myOSystem.settings().setValue("keymap_joy", myKeyMap.saveMapping(EventMode::kJoystickMode).dump(2));
-  myOSystem.settings().setValue("keymap_pad", myKeyMap.saveMapping(EventMode::kPaddlesMode).dump(2));
-  myOSystem.settings().setValue("keymap_drv", myKeyMap.saveMapping(EventMode::kDrivingMode).dump(2));
-  myOSystem.settings().setValue("keymap_key", myKeyMap.saveMapping(EventMode::kKeyboardMode).dump(2));
-  myOSystem.settings().setValue("keymap_ui", myKeyMap.saveMapping(EventMode::kMenuMode).dump(2));
+  myOSystem.settings().setValue("keymap_emu", myKeyMap.saveMapping(EventMode::kCommonMode));
+  myOSystem.settings().setValue("keymap_joy", myKeyMap.saveMapping(EventMode::kJoystickMode));
+  myOSystem.settings().setValue("keymap_pad", myKeyMap.saveMapping(EventMode::kPaddlesMode));
+  myOSystem.settings().setValue("keymap_drv", myKeyMap.saveMapping(EventMode::kDrivingMode));
+  myOSystem.settings().setValue("keymap_key", myKeyMap.saveMapping(EventMode::kKeyboardMode));
+  myOSystem.settings().setValue("keymap_ui", myKeyMap.saveMapping(EventMode::kMenuMode));
   enableEmulationMappings();
 }
 

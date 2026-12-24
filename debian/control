@@ -3,9 +3,7 @@ Maintainer: Stephen Anthony <sa666666@gmail.com>
 Section: otherosfs
 Priority: optional
 Build-Depends: debhelper (>= 10~),
-               libpng-dev,
-               libsdl2-dev,
-               zlib1g-dev
+               libsdl2-dev
 Standards-Version: 4.5.0
 Vcs-Browser: https://github.com/stella-emu/stella/
 Vcs-Git: https://github.com/stella-emu/stella.git

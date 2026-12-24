@@ -40,6 +40,7 @@
 #include "Switches.hxx"
 #include "M6532.hxx"
 #include "MouseControl.hxx"
+#include "jsonDefinitions.hxx"
 #include "PNGLibrary.hxx"
 #include "TIASurface.hxx"
 
@@ -67,7 +68,6 @@
 #endif
 
 using namespace std::placeholders;
-using json = nlohmann::json;
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 EventHandler::EventHandler(OSystem& osystem)
@@ -2000,18 +2000,7 @@ void EventHandler::setActionMappings(EventMode mode)
 void EventHandler::setComboMap()
 {
   const Int32 version = myOSystem.settings().getInt("event_ver");
-  const string serializedMapping = myOSystem.settings().getString("combomap");
-  json mapping;
-
-  try
-  {
-    mapping = json::parse(serializedMapping);
-  }
-  catch(const json::exception&)
-  {
-    Logger::info("converting legacy combo mapping");
-    mapping = convertLegacyComboMapping(serializedMapping);
-  }
+  const string_view serializedMapping = myOSystem.settings().getString("combomap");
 
   // Erase the 'combo' array
   const auto ERASE_ALL = [&]() {
@@ -2025,76 +2014,80 @@ void EventHandler::setComboMap()
   // Compare if event list version has changed so that combo maps became invalid
   if(version == Event::VERSION)
   {
-    try
-    {
-      for(const json& combo : mapping)
-      {
-        const int i = combo.at("combo").get<Event::Type>() - Event::Combo1;
-        int j = 0;
-        const json events = combo.at("events");
+    rjson_span_t mapping;
 
-        for(const json& event: events)
-          myComboTable[i][j++] = event;
-      }
-    }
-    catch(const json::exception&)
+    if(!json_read(serializedMapping.data(), serializedMapping.size(), &mapping))
     {
-      Logger::error("ignoring bad combo mapping");
-      ERASE_ALL();
+      Logger::info("converting legacy combo mapping");
+      loadLegacyComboMapping(string{serializedMapping});
+    }
+    else
+    {
+      json_walk combos, list;
+      rjson_span_t combo, value;
+
+      json_walk_start(&combos, &mapping);
+      while(json_walk_next(&combos, nullptr, &combo))
+      {
+        // Unlike in the other mappings, events are numbers here
+        int event = Event::NoType, j = 0;
+        bool valid = json_find(&combo, "combo", &value) &&
+                     json_get_int(&value, &event);
+        const int i = event - Event::Combo1;
+
+        valid = valid && i >= 0 && i < COMBO_SIZE &&
+                json_find(&combo, "events", &value);
+        if(valid)
+          json_walk_start(&list, &value);
+        while(valid && j < EVENTS_PER_COMBO && json_walk_next(&list, nullptr, &value))
+        {
+          valid = json_get_int(&value, &event) &&
+                  event >= Event::NoType && event < Event::LastType;
+          if(valid)
+            myComboTable[i][j++] = static_cast<Event::Type>(event);
+        }
+        if(!valid)
+        {
+          Logger::error("ignoring bad combo mapping");
+          ERASE_ALL();
+          break;
+        }
+      }
     }
   }
   saveComboMapping();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-json EventHandler::convertLegacyComboMapping(string list)
+void EventHandler::loadLegacyComboMapping(string list)
 {
-  json convertedMapping = json::array();
-
   // Since istringstream swallows whitespace, we have to make the
   // delimiters be spaces
   std::replace(list.begin(), list.end(), ':', ' ');
   std::replace(list.begin(), list.end(), ',', ' ');
   istringstream buf(list);
 
-  try
+  int numCombos{0};
+  // Get combo count, which should be the first int in the list
+  // If it isn't, then we treat the entire list as invalid
+  buf >> numCombos;
+
+  if(numCombos == COMBO_SIZE)
   {
-    int numCombos{0};
-    // Get combo count, which should be the first int in the list
-    // If it isn't, then we treat the entire list as invalid
-    buf >> numCombos;
-
-    if(numCombos == COMBO_SIZE)
+    for(int i = 0; i < COMBO_SIZE; ++i)
     {
-      for(int i = 0; i < COMBO_SIZE; ++i)
+      int count = 0;
+
+      for(int j = 0; j < EVENTS_PER_COMBO; ++j)
       {
-        json events = json::array();
-
-        for(int j = 0; j < EVENTS_PER_COMBO; ++j)
-        {
-          int event{0};
-          buf >> event;
-          // skip all NoType events
-          if(event != Event::NoType)
-            events.push_back(static_cast<Event::Type>(event));
-        }
-        // only store if there are any NoType events
-        if(!events.empty())
-        {
-          json combo;
-
-          combo["combo"] = static_cast<Event::Type>(Event::Combo1 + i);
-          combo["events"] = events;
-          convertedMapping.push_back(combo);
-        }
+        int event{0};
+        buf >> event;
+        // skip all NoType events
+        if(event > Event::NoType && event < Event::LastType)
+          myComboTable[i][count++] = static_cast<Event::Type>(event);
       }
     }
   }
-  catch(...)
-  {
-    Logger::error("Legacy combo map conversion failed!");
-  }
-  return convertedMapping;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -2210,32 +2203,44 @@ void EventHandler::saveJoyMapping()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void EventHandler::saveComboMapping()
 {
-  json mapping = json::array();
+  JsonText text;
+  json_writer& out = text.writer();
 
+  json_write_open(&out, '[');
   // Iterate through the combomap table and convert into json format
   for(int i = 0; i < COMBO_SIZE; ++i)
   {
-    json events = json::array();
+    bool found = false;
 
     for(int j = 0; j < EVENTS_PER_COMBO; ++j)
     {
-      const int event = myComboTable[i][j];
+      const Event::Type event = myComboTable[i][j];
 
       // skip all NoType events
-      if(event != Event::NoType)
-        events.push_back(static_cast<Event::Type>(event));
-    }
-    // only store if there are any NoType events
-    if(!events.empty())
-    {
-      json combo;
+      if(event == Event::NoType)
+        continue;
 
-      combo["combo"] = static_cast<Event::Type>(Event::Combo1 + i);
-      combo["events"] = events;
-      mapping.push_back(combo);
+      // only store if there are any other events
+      if(!found)
+      {
+        json_write_open(&out, '{');
+        jsonName(out, "combo");
+        json_write_int(&out, Event::Combo1 + i);
+        jsonName(out, "events");
+        json_write_open(&out, '[');
+        found = true;
+      }
+      json_write_int(&out, event);
+    }
+    if(found)
+    {
+      json_write_close(&out, ']');
+      json_write_close(&out, '}');
     }
   }
-  myOSystem.settings().setValue("combomap", mapping.dump(2));
+  json_write_close(&out, ']');
+
+  myOSystem.settings().setValue("combomap", text.take());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

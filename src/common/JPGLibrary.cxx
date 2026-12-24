@@ -17,96 +17,104 @@
 
 #ifdef IMAGE_SUPPORT
 
+#include <retro_endianness.h>
+
+#include "file_lend.h"
+
 #include "OSystem.hxx"
-#include "FrameBuffer.hxx"
 #include "FBSurface.hxx"
-#include "nanojpeg_lib.hxx"
 #include "tinyexif_lib.hxx"
 
 #include "JPGLibrary.hxx"
 
+namespace {
+  // Where the decoder's rows go; called from C, so nothing may be thrown
+  bool jpgSize(void* user, unsigned width, unsigned height)
+  {
+    auto& surface = *static_cast<FBSurface*>(user);
+    try
+    {
+      // First determine if we need to resize the surface
+      if(width > surface.width() || height > surface.height())
+        surface.resize(width, height);
+      return true;
+    }
+    catch(...) { return false; }
+  }
+
+  uInt8* jpgRow(void* user, unsigned y)
+  {
+    uInt32 *s_buf{nullptr}, s_pitch{0};
+    static_cast<const FBSurface*>(user)->basePtr(s_buf, s_pitch);
+    return reinterpret_cast<uInt8*>(s_buf + static_cast<size_t>(y) * s_pitch);
+  }
+} // namespace
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-JPGLibrary::JPGLibrary(OSystem& osystem)
-  : myOSystem{osystem}
+JPGLibrary::JPGLibrary(OSystem&)
+  : myDecoder{rjpeg_alloc()}
 {
-  njInit();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+JPGLibrary::~JPGLibrary()
+{
+  rjpeg_free(myDecoder);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void JPGLibrary::loadImage(const string& filename, FBSurface& surface,
                            VariantList& metaData)
 {
-  std::ifstream in(filename, std::ios_base::binary | std::ios::ate);
-  if(!in.is_open())
+  file_lend file;
+  if(!file_lend_open(&file, filename.c_str()))
     throw runtime_error("No image found");
-  const size_t size = in.tellg();
-  in.clear();
-  in.seekg(0);
 
-  // Create space for the entire file
-  if(size > myFileBuffer.capacity())
-    myFileBuffer.reserve(size * 1.5);
-  if(!in.read(myFileBuffer.data(), size))
-    throw runtime_error("JPG image data reading failed");
-
-  if(njDecode(myFileBuffer.data(), static_cast<int>(size)))
+  // Decode the entire image in one go, directly into the surface
+  const rjpeg_rows rows = { jpgSize, jpgRow, nullptr, &surface };
+  unsigned width{0}, height{0};
+  if(!rjpeg_decode_rows(myDecoder, file.data, file.size, false, &rows,
+                        &width, &height))
+  {
+    file_lend_close(&file);
     throw runtime_error("Error decoding the JPG image");
+  }
 
-  // Read the entire image in one go
-  myReadInfo.buffer = njGetImage();
-  myReadInfo.width = njGetWidth();
-  myReadInfo.height = njGetHeight();
-  myReadInfo.pitch = myReadInfo.width * 3;
+#ifdef MSB_FIRST
+  // Rows are BGRA bytes, while the surface holds ARGB words
+  uInt32 *s_buf{nullptr}, s_pitch{0};
+  surface.basePtr(s_buf, s_pitch);
+  for(uInt32 y = 0; y < height; ++y, s_buf += s_pitch)
+    for(uInt32 x = 0; x < width; ++x)
+      s_buf[x] = SWAP32(s_buf[x]);
+#endif
 
   // Read the meta data we got
-  readMetaData(filename, metaData);
-
-  // Load image into the surface, setting the correct dimensions
-  loadImagetoSurface(surface);
-
-  // Cleanup
-  njDone();
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void JPGLibrary::loadImagetoSurface(FBSurface& surface)
-{
-  // First determine if we need to resize the surface
-  const uInt32 iw = myReadInfo.width, ih = myReadInfo.height;
-  if(iw > surface.width() || ih > surface.height())
-    surface.resize(iw, ih);
+  try
+  {
+    readMetaData(file.data, file.size, metaData);
+  }
+  catch(...)
+  {
+    file_lend_close(&file);
+    throw;
+  }
+  file_lend_close(&file);
 
   // The source dimensions are set here; the destination dimensions are
   // set by whoever owns the surface
   surface.setSrcPos(0, 0);
-  surface.setSrcSize(iw, ih);
-
-  // Convert RGB triples into pixels and store in the surface
-  uInt32 *s_buf{nullptr}, s_pitch{0};
-  surface.basePtr(s_buf, s_pitch);
-  const uInt8* i_buf = myReadInfo.buffer;
-  const uInt32 i_pitch = myReadInfo.pitch;
-
-  const FrameBuffer& fb = myOSystem.frameBuffer();
-  for(uInt32 irow = 0; irow < ih; ++irow, i_buf += i_pitch, s_buf += s_pitch)
-  {
-    const uInt8* i_ptr = i_buf;
-    uInt32* s_ptr = s_buf;
-    for(uInt32 icol = 0; icol < myReadInfo.width; ++icol, i_ptr += 3)
-      *s_ptr++ = fb.mapRGB(*i_ptr, *(i_ptr + 1), *(i_ptr + 2));
-  }
+  surface.setSrcSize(width, height);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void JPGLibrary::readMetaData(const string& filename, VariantList& metaData)
+void JPGLibrary::readMetaData(const uInt8* data, size_t size,
+                              VariantList& metaData)
 {
   metaData.clear();
 
-  // open a stream to read just the necessary parts of the image file
-  std::ifstream in(filename, std::ifstream::binary);
-
   // parse image EXIF metadata
-  const TinyEXIF::EXIFInfo imageEXIF(in);
+  const TinyEXIF::EXIFInfo imageEXIF(data, static_cast<unsigned>(size));
   if(imageEXIF.Fields)
   {
     // For now we only read the image description
@@ -114,8 +122,5 @@ void JPGLibrary::readMetaData(const string& filename, VariantList& metaData)
       VarList::push_back(metaData, "ImageDescription", imageEXIF.ImageDescription);
   }
 }
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-std::vector<char> JPGLibrary::myFileBuffer;
 
 #endif  // IMAGE_SUPPORT
