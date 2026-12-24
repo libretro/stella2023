@@ -151,6 +151,11 @@ uint32_t libretro_get_rom_size(void)
   return stella.getROMSize();
 }
 
+uint8_t* libretro_lend_save_ram()
+{
+  return stella.lendSaveRAM();
+}
+
 #define RETRO_ANALOG_COMMON() \
   bool mouse_l     = input_state_cb(pad, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_LEFT); \
   bool mouse_r     = input_state_cb(pad, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_RIGHT); \
@@ -788,6 +793,7 @@ void retro_set_environment(retro_environment_t cb)
   static struct retro_variable variables[] = {
     // Adding more variables and rearranging them is safe.
     { "stella_console", "Console display; auto|ntsc|pal|secam|ntsc50|pal60|secam60" },
+    { "stella_right_controller", "Right port controller (restart required); auto|savekey" },
     { "stella_palette", "Palette colors; standard|z26|user|custom" },
     { "stella_filter", "TV effects; disabled|composite|s-video|rgb|badly adjusted" },
     { "stella_crop_hoverscan", "Crop horizontal overscan; disabled|enabled" },
@@ -901,7 +907,18 @@ bool retro_load_game(const struct retro_game_info *info)
 
   stella.setROM(info->path, info->data, info->size);
 
-  return reset_system();
+  // Only read here: the save RAM must not come or go while content is running
+  struct retro_variable var = { "stella_right_controller", NULL };
+  bool savekey = environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value &&
+      !strcmp(var.value, "savekey");
+  stella.setRightController(savekey ? "SAVEKEY" : "");
+
+  if(!reset_system()) return false;
+
+  // Frame layout detection has already run the program for a while
+  stella.clearSaveRAM();
+
+  return true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1000,6 +1017,9 @@ void *retro_get_memory_data(unsigned id)
     case RETRO_MEMORY_SYSTEM_RAM:
       return stella.getRAM();
 
+    case RETRO_MEMORY_SAVE_RAM:
+      return stella.getSaveRAM();
+
     default:
       return NULL;
   }
@@ -1012,6 +1032,9 @@ size_t retro_get_memory_size(unsigned id)
   {
     case RETRO_MEMORY_SYSTEM_RAM:
       return stella.getRAMSize();
+
+    case RETRO_MEMORY_SAVE_RAM:
+      return stella.getSaveRAMSize();
 
     default:
       return 0;

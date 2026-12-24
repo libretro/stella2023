@@ -28,6 +28,7 @@
 #include "EmulationTiming.hxx"
 #include "EventHandler.hxx"
 #include "M6532.hxx"
+#include "MT24LC256.hxx"
 #include "Paddles.hxx"
 #include "PaletteHandler.hxx"
 #include "System.hxx"
@@ -64,6 +65,13 @@ class StellaLIBRETRO
 
     uInt8* getRAM() { return system_ram; }
     constexpr uInt32 getRAMSize() const { return 128; }
+
+    // Memory of the SaveKey/AtariVox EEPROM, whichever port it is plugged into.
+    // It outlives the console, so the frontend may hold on to the address.
+    uInt8* getSaveRAM() { return save_ram_lent ? save_ram : nullptr; }
+    uInt32 getSaveRAMSize() const { return save_ram_lent ? sizeof(save_ram) : 0; }
+    uInt8* lendSaveRAM() { save_ram_lent = true; return save_ram; }
+    void   clearSaveRAM() { memset(save_ram, MT24LC256::INITIAL_VALUE, sizeof(save_ram)); }
 
     size_t getStateSize() const;
 
@@ -116,6 +124,7 @@ class StellaLIBRETRO
     void   setROM(const char* path, const void* data, size_t size);
 
     void   setConsoleFormat(uInt32 mode);
+    void   setRightController(const char* type) { right_controller = type; }
 
     void   setVideoAspectNTSC(uInt32 value) { video_aspect_ntsc = value; };
     void   setVideoAspectPAL(uInt32 value)  { video_aspect_pal = value; };
@@ -174,6 +183,7 @@ class StellaLIBRETRO
 
     ConsoleTiming console_timing{ConsoleTiming::ntsc};
     string console_format{"AUTO"};
+    string right_controller;  // empty: detect from the ROM
 
     mutable uInt32* render_surface{nullptr};
     uInt32 render_width{0}, render_height{0};
@@ -184,6 +194,8 @@ class StellaLIBRETRO
     uInt32 audio_samples{0};
 
     uInt8 system_ram[128];
+    uInt8 save_ram[MT24LC256::FLASH_SIZE];
+    bool save_ram_lent{false};
 
     // (31440 rate / 50 Hz) * 16-bit stereo * 1.25x padding
     static constexpr uInt32 audio_buffer_max = (31440 / 50 * 4 * 5) / 4;

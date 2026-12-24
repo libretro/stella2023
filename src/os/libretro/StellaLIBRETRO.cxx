@@ -31,8 +31,7 @@
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 StellaLIBRETRO::StellaLIBRETRO()
-  : rom_image{make_unique<uInt8[]>(getROMMax())},
-    audio_buffer{make_unique<Int16[]>(audio_buffer_max)}
+  : audio_buffer{make_unique<Int16[]>(audio_buffer_max)}
 {
 }
 
@@ -63,6 +62,8 @@ bool StellaLIBRETRO::create(bool logging)
   settings.setValue("uimessages", false);
 
   settings.setValue("format", console_format);
+  if(!right_controller.empty())
+    settings.setValue("rc", right_controller);
   settings.setValue("palette", video_palette);
 
   settings.setValue("tia.zoom", 1);
@@ -120,6 +121,9 @@ void StellaLIBRETRO::destroy()
 
   video_ready = false;
   audio_samples = 0;
+
+  // Borrowed from the frame buffer that goes away here
+  render_surface = nullptr;
 
   myOSystem.reset();
 }
@@ -296,9 +300,13 @@ void StellaLIBRETRO::setROM(const char* path, const void* data, size_t size)
 {
   rom_path = path;
 
+  rom_image = ByteBuffer(new uInt8[size]);
   memcpy(rom_image.get(), data, size);
 
   rom_size = static_cast<uInt32>(size);
+
+  save_ram_lent = false;
+  clearSaveRAM();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

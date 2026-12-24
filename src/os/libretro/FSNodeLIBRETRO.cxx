@@ -16,7 +16,6 @@
 //============================================================================
 
 #include "bspf.hxx"
-#include "Cart.hxx"
 #include "FSNodeLIBRETRO.hxx"
 
 #ifdef _WIN32
@@ -94,9 +93,11 @@ AbstractFSNodePtr FSNodeLIBRETRO::getParent() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 size_t FSNodeLIBRETRO::read(ByteBuffer& image, size_t) const
 {
-  image = make_unique<uInt8[]>(Cartridge::maxSize());
-
+  extern uInt32 libretro_get_rom_size(void);
   extern uInt32 libretro_read_rom(void* data);
+
+  // Filled completely below, so there is no need to clear it first
+  image = ByteBuffer(new uInt8[libretro_get_rom_size()]);
   return libretro_read_rom(image.get());
 }
 

@@ -47,12 +47,17 @@ MT24LC256::MT24LC256(const FSNode& eepromfile, const System& system,
     myCallback{callback},
     myDataFile{eepromfile}
 {
+#ifdef __LIB_RETRO__
+  // The frontend loads and saves this memory, so no file is involved
+  extern uInt8* libretro_lend_save_ram();
+  myData = libretro_lend_save_ram();
+#else
   // Load the data from an external file (if it exists)
   bool fileValid = false;
   try
   {
     // A valid file must be 32768 bytes; otherwise we create a new one
-    if(myDataFile.read(myData) == FLASH_SIZE)
+    if(myDataFile.read(myBuffer) == FLASH_SIZE)
       fileValid = true;
   }
   catch(...)
@@ -62,10 +67,12 @@ MT24LC256::MT24LC256(const FSNode& eepromfile, const System& system,
 
   if(!fileValid)
   {
-    myData = make_unique<uInt8[]>(FLASH_SIZE);
-    std::fill_n(myData.get(), FLASH_SIZE, INITIAL_VALUE);
+    myBuffer = make_unique<uInt8[]>(FLASH_SIZE);
+    std::fill_n(myBuffer.get(), FLASH_SIZE, INITIAL_VALUE);
     myDataChanged = true;
-   }
+  }
+  myData = myBuffer.get();
+#endif
 
   // Then initialize the I2C state
   jpee_init();
@@ -76,12 +83,14 @@ MT24LC256::MT24LC256(const FSNode& eepromfile, const System& system,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 MT24LC256::~MT24LC256()
 {
+#ifndef __LIB_RETRO__
   // Save EEPROM data to external file only when necessary
   if(myDataChanged)
   {
-    try { myDataFile.write(myData, FLASH_SIZE); }
+    try { myDataFile.write(myBuffer, FLASH_SIZE); }
     catch(...) { cerr << "ERROR writing MT24LC256 data file\n"; }
   }
+#endif
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -137,7 +146,7 @@ void MT24LC256::systemReset()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void MT24LC256::eraseAll()
 {
-  std::fill_n(myData.get(), FLASH_SIZE, INITIAL_VALUE);
+  std::fill_n(myData, FLASH_SIZE, INITIAL_VALUE);
   myDataChanged = true;
 }
 
@@ -148,7 +157,7 @@ void MT24LC256::eraseCurrent()
   {
     if(myPageHit[page])
     {
-      std::fill_n(myData.get() + page * PAGE_SIZE, PAGE_SIZE, INITIAL_VALUE);
+      std::fill_n(myData + page * PAGE_SIZE, PAGE_SIZE, INITIAL_VALUE);
       myDataChanged = true;
     }
   }
@@ -230,7 +239,7 @@ void MT24LC256::jpee_data_stop()
     for (int i=3; i<jpee_pptr; i++)
     {
       myDataChanged = true;
-      myPageHit[jpee_address / PAGE_SIZE] = true;
+      myPageHit[(jpee_address & jpee_sizemask) / PAGE_SIZE] = true;
 
       myCallback("AtariVox/SaveKey EEPROM write");
 
@@ -337,7 +346,7 @@ void MT24LC256::jpee_clock_fall()
         break;
       }
       jpee_state=3;
-      myPageHit[jpee_address / PAGE_SIZE] = true;
+      myPageHit[(jpee_address & jpee_sizemask) / PAGE_SIZE] = true;
 
       myCallback("AtariVox/SaveKey EEPROM read");
 

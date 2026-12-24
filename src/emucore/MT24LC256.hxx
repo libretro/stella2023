@@ -92,8 +92,9 @@ class MT24LC256
     // Currently used for indicating read/write access
     Controller::onMessageCallback myCallback;
 
-    // The EEPROM data
-    ByteBuffer myData;
+    // The EEPROM data; the libretro port lends its save RAM, others own a buffer
+    uInt8* myData{nullptr};
+    ByteBuffer myBuffer;
 
     // Track which pages are used
     std::array<bool, PAGE_NUM> myPageHit;
