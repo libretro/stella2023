@@ -53,7 +53,9 @@
 #include "TIASurface.hxx"
 #include "OSystem.hxx"
 #include "Serializer.hxx"
-#include "TimerManager.hxx"
+#ifndef __LIB_RETRO__
+  #include "TimerManager.hxx"
+#endif
 #include "Version.hxx"
 #include "TIAConstants.hxx"
 #include "FrameLayout.hxx"
@@ -141,7 +143,12 @@ Console::Console(OSystem& osystem, unique_ptr<Cartridge>& cart,
   myOSystem.sound().stopWav();
 
   // Reinitialize the RNG
+#ifdef __LIB_RETRO__
+  // The same content and input always have to play out the same way
+  myOSystem.random().initSeed(0x2600);
+#else
   myOSystem.random().initSeed(static_cast<uInt32>(TimerManager::getTicks()));
+#endif
 
   // Construct the system and components
   mySystem = make_unique<System>(myOSystem.random(), *my6502, *myRiot, *myTIA, *myCart);

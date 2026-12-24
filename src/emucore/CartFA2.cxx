@@ -15,7 +15,7 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "TimerManager.hxx"
+#include "System.hxx"
 #include "CartFA2.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -109,7 +109,7 @@ uInt8 CartridgeFA2::ramReadWrite()
   if(myRamAccessTimeout == 0)
   {
     // Remember when the first access was made
-    myRamAccessTimeout = TimerManager::getTicks();
+    myRamAccessTimeout = mySystem->cycles();
 
     // We go ahead and do the access now, and only return when a sufficient
     // amount of time has passed
@@ -126,7 +126,7 @@ uInt8 CartridgeFA2::ramReadWrite()
         {
           std::fill_n(myRAM.get(), myRamSize, 0);
         }
-        myRamAccessTimeout += 500;  // Add 0.5 ms delay for read
+        myRamAccessTimeout += 597;     // Add 0.5 ms delay for read
       }
       else if(myRAM[255] == 2)  // write
       {
@@ -139,7 +139,7 @@ uInt8 CartridgeFA2::ramReadWrite()
           // Maybe add logging here that save failed?
           cerr << name() << ": ERROR saving score table\n";
         }
-        myRamAccessTimeout += 101000;  // Add 101 ms delay for write
+        myRamAccessTimeout += 120511;  // Add 101 ms delay for write
       }
     }
     // Bit 6 is 1, busy
@@ -148,7 +148,9 @@ uInt8 CartridgeFA2::ramReadWrite()
   else
   {
     // Have we reached the timeout value yet?
-    if(TimerManager::getTicks() >= myRamAccessTimeout)
+    // (a state from an earlier time may have been loaded meanwhile)
+    if(mySystem->cycles() >= myRamAccessTimeout ||
+       myRamAccessTimeout - mySystem->cycles() > 120511)
     {
       myRamAccessTimeout = 0;  // Turn off timer
       myRAM[255] = 0;          // Successful operation

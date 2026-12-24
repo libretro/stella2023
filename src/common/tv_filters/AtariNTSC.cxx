@@ -15,9 +15,13 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include <thread>
 #include "AtariNTSC.hxx"
 #include "PhosphorHandler.hxx"
+
+#ifdef HAVE_THREADS
+  #include <rthreads/rthreads.h>
+  #include <rthreads/tpool.h>
+#endif
 
 // blitter related
 #ifndef restrict
@@ -80,23 +84,46 @@ void AtariNTSC::generateKernels()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+AtariNTSC::~AtariNTSC()
+{
+  enableThreading(false);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void AtariNTSC::enableThreading(bool enable)
 {
-  uInt32 systemThreads = enable ? std::thread::hardware_concurrency() : 0;
-  if(systemThreads <= 1)
+#ifdef HAVE_THREADS
+  unsigned fast = 1, slow = 0;
+
+  if(myPool)
+    tpool_destroy(myPool);
+  myPool = nullptr;
+  myTotalThreads = 1;
+
+  // Leave a core to the emulation
+  if(enable && sthread_get_core_topology(&fast, &slow) && fast + slow > 2)
   {
-    myWorkerThreads = 0;
-    myTotalThreads  = 1;
+    const uInt32 threads = std::min<uInt32>(MAX_THREADS, fast + slow - 1);
+
+    myPool = tpool_create(threads - 1);
+    if(myPool)
+      myTotalThreads = threads;
   }
+#endif
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void AtariNTSC::renderSlice(void* slice)
+{
+  const auto* s = static_cast<const Slice*>(slice);
+
+  if(s->rgb_in == nullptr)
+    s->filter->renderThread(s->atari_in, s->in_width, s->in_height,
+                            s->filter->myTotalThreads, s->index, s->rgb_out, s->out_pitch);
   else
-  {
-    systemThreads = std::max<uInt32>(1, std::min<uInt32>(4, systemThreads - 1));
-
-    myWorkerThreads = systemThreads - 1;
-    myTotalThreads  = systemThreads;
-
-    myThreads = make_unique<std::thread[]>(myWorkerThreads);  // NOLINT
-  }
+    s->filter->renderWithPhosphorThread(s->atari_in, s->in_width, s->in_height,
+                                        s->filter->myTotalThreads, s->index,
+                                        s->rgb_in, s->rgb_out, s->out_pitch);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -104,25 +131,23 @@ void AtariNTSC::render(const uInt8* atari_in, const uInt32 in_width,
                        const uInt32 in_height, void* rgb_out,
                        const uInt32 out_pitch, uInt32* rgb_in)
 {
-  // Spawn the threads...
-  for(uInt32 i = 0; i < myWorkerThreads; ++i)
-  {
-    myThreads[i] = std::thread([=] // NOLINT (cppcoreguidelines-misleading-capture-default-by-value
-    {
-      rgb_in == nullptr ?
-        renderThread(atari_in, in_width, in_height, myTotalThreads,
-                     i+1, rgb_out, out_pitch) :
-        renderWithPhosphorThread(atari_in, in_width, in_height, myTotalThreads,
-                                 i+1, rgb_in, rgb_out, out_pitch);
-    });
-  }
-  // Make the main thread busy too
-  rgb_in == nullptr ?
-    renderThread(atari_in, in_width, in_height, myTotalThreads, 0, rgb_out, out_pitch) :
-    renderWithPhosphorThread(atari_in, in_width, in_height, myTotalThreads, 0, rgb_in, rgb_out, out_pitch);
-  // ...and make them join again
-  for(uInt32 i = 0; i < myWorkerThreads; ++i)
-    myThreads[i].join();
+  for(uInt32 i = 0; i < myTotalThreads; ++i)
+    mySlices[i] = { this, atari_in, rgb_out, rgb_in, in_width, in_height, out_pitch, i };
+
+#ifdef HAVE_THREADS
+  // A slice that cannot be posted is rendered right here
+  for(uInt32 i = 1; i < myTotalThreads; ++i)
+    if(!tpool_add_work(myPool, &AtariNTSC::renderSlice, &mySlices[i]))
+      renderSlice(&mySlices[i]);
+#endif
+
+  // Keep the calling thread busy too
+  renderSlice(mySlices.data());
+
+#ifdef HAVE_THREADS
+  if(myPool)
+    tpool_wait(myPool);
+#endif
 
   // Copy phosphor values into out buffer
   if(rgb_in != nullptr)

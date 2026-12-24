@@ -18,8 +18,6 @@
 #ifndef THREADING_DEBUGGER_HXX
 #define THREADING_DEBUGGER_HXX
 
-#include <thread>
-
 #include "bspf.hxx"
 
 #ifdef DEBUG_BUILD
@@ -50,7 +48,7 @@ class ThreadDebuggingHelper {
 
     ThreadDebuggingHelper() = default;
 
-    std::thread::id myMainThreadId;
+    uintptr_t myMainThreadId{0};
 
     bool myMainThreadIdConfigured{false};
 

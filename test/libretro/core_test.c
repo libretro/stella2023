@@ -1,13 +1,14 @@
-/* Regression test for the libretro SaveKey support.
+/* Regression test for the libretro core.
  *
- * Builds a small 6502 image that reads one EEPROM byte over I2C into zero
- * page RAM, writes another one back and then runs a plain display loop,
- * and drives the core through the libretro API with it.
+ * Builds a small 6502 image that latches the power-on timer value, reads one
+ * EEPROM byte over I2C into zero page RAM, writes another one back and then
+ * runs a plain display loop with a tone, and drives the core through the
+ * libretro API with it. Covers save RAM, audio delivery and repeatability.
  *
- *   Linux:   cc -std=c89 -o savekey_test savekey_test.c -ldl
- *            ./savekey_test ../../src/os/libretro/stella2023_libretro.so
- *   Windows: gcc -std=c89 -o savekey_test.exe savekey_test.c
- *            ./savekey_test.exe ../../src/os/libretro/stella2023_libretro.dll
+ *   Linux:   cc -std=c89 -o core_test core_test.c -ldl
+ *            ./core_test ../../src/os/libretro/stella2023_libretro.so
+ *   Windows: gcc -std=c89 -o core_test.exe core_test.c
+ *            ./core_test.exe ../../src/os/libretro/stella2023_libretro.dll
  */
 #include <stdarg.h>
 #include <stdio.h>
@@ -17,6 +18,9 @@
 #include <windows.h>
 #else
 #include <dlfcn.h>
+#endif
+#ifdef __linux__
+#include <dirent.h>
 #endif
 
 #include "../../src/os/libretro/libretro.h"
@@ -53,6 +57,8 @@ static const char *opt_console = "auto";
 static bool opt_updated;
 static unsigned video_frames;
 static unsigned long video_sum;
+static unsigned long audio_sum;
+static unsigned long audio_frames;
 static int failures;
 
 static void check(int ok, const char *what)
@@ -112,7 +118,7 @@ static void RETRO_CALLCONV video(const void *data, unsigned width,
    while (height--)
    {
       for (x = 0; x < width * 4; x++)
-         video_sum += row[x];
+         video_sum = (video_sum * 31 + row[x]) & 0xffffffffUL;
       row += pitch;
    }
    video_frames++;
@@ -126,7 +132,10 @@ static void RETRO_CALLCONV audio(int16_t left, int16_t right)
 
 static size_t RETRO_CALLCONV audio_batch(const int16_t *data, size_t frames)
 {
-   (void)data;
+   size_t i;
+   for (i = 0; i < frames * 2; i++)
+      audio_sum = (audio_sum * 31 + (unsigned short)data[i]) & 0xffffffffUL;
+   audio_frames += (unsigned long)frames;
    return frames;
 }
 
@@ -181,7 +190,8 @@ static void i2c_send(unsigned send, unsigned value)
    op3(0x20, 0xf000 + send);
 }
 
-static void build_rom(unsigned addr, unsigned value, int with_signature)
+static void build_rom(unsigned addr, unsigned value, int with_signature,
+      int extra_lines)
 {
    /* i2c.inc start condition that the controller autodetection looks for */
    static const unsigned char signature[9] = {
@@ -235,6 +245,8 @@ static void build_rom(unsigned addr, unsigned value, int with_signature)
    op1(0xd8);                              /* cld        */
    op2(0xa2, 0xff);
    op1(0x9a);                              /* txs        */
+   op3(0xad, 0x0284);                      /* lda INTIM  */
+   op2(0x85, 0x85);
    op2(0xa9, 0x0c);
    op3(0x8d, SWACNT);
 
@@ -269,7 +281,12 @@ static void build_rom(unsigned addr, unsigned value, int with_signature)
    i2c_send(send, value);
    op3(0x20, 0xf000 + stop);
 
-   /* 262 line frames */
+   op2(0xa9, 0x08);
+   op2(0x85, 0x19);                        /* AUDV0      */
+   op2(0xa9, 0x04);
+   op2(0x85, 0x15);                        /* AUDC0      */
+
+   /* Frames of 262 lines and extra_lines more */
    loop = rom_pc;
    op2(0xa9, 0x02);
    op2(0x85, 0x00);                        /* VSYNC on   */
@@ -286,6 +303,10 @@ static void build_rom(unsigned addr, unsigned value, int with_signature)
    op2(0x85, 0x02);
    op2(0x85, 0x02);
    op2(0x85, 0x02);
+   while (extra_lines--)
+      op2(0x85, 0x02);
+   op2(0xa5, 0x85);
+   op2(0x85, 0x09);                        /* COLUBK     */
    op3(0x4c, 0xf000 + loop);
 
    if (with_signature)
@@ -300,7 +321,7 @@ static unsigned char *load(void)
    struct retro_game_info info;
 
    memset(&info, 0, sizeof(info));
-   info.path = "savekey_test.a26";
+   info.path = "core_test.a26";
    info.data = rom;
    info.size = sizeof(rom);
    if (!core.load_game(&info))
@@ -343,12 +364,64 @@ static int write_stale_file(void)
    return 1;
 }
 
+/* Counts the threads of this process, 1 where that is unknown */
+static int thread_count(void)
+{
+   int count = 1;
+#ifdef __linux__
+   DIR *dir = opendir("/proc/self/task");
+   if (dir)
+   {
+      struct dirent *entry;
+      count = 0;
+      while ((entry = readdir(dir)))
+         if (entry->d_name[0] != '.')
+            count++;
+      closedir(dir);
+   }
+#endif
+   return count;
+}
+
+static void run_playback_tests(void)
+{
+   unsigned long frames, video, sound;
+   int threads = thread_count();
+
+   opt_right = "auto";
+   build_rom(0x0123, 0x5a, 0, 0);
+   load();
+   check(thread_count() == threads, "content runs on the calling thread");
+   audio_frames = video_sum = audio_sum = 0;
+   run_frames(300);
+   frames = audio_frames;
+   video  = video_sum;
+   sound  = audio_sum;
+   core.unload_game();
+
+   load();
+   audio_frames = video_sum = audio_sum = 0;
+   run_frames(300);
+   check(video == video_sum && sound == audio_sum && frames == audio_frames,
+         "the same content plays out the same way again");
+   core.unload_game();
+
+   /* Two samples a line, and less than one half frame may still be queued */
+   build_rom(0x0123, 0x5a, 0, 6);
+   load();
+   audio_frames = 0;
+   run_frames(300);
+   check(audio_frames + 262 >= frames + 300 * 6 * 2,
+         "all audio of longer frames is delivered");
+   core.unload_game();
+}
+
 static void run_tests(void)
 {
    FILE *file;
    unsigned char *save;
 
-   build_rom(0x0123, 0x5a, 0);
+   build_rom(0x0123, 0x5a, 0, 0);
    save = load();
    check(!save && !core.get_memory_size(RETRO_MEMORY_SAVE_RAM),
          "no save RAM without a SaveKey");
@@ -399,14 +472,14 @@ static void run_tests(void)
    }
 
    opt_right = "auto";
-   build_rom(0x0123, 0x5a, 1);
+   build_rom(0x0123, 0x5a, 1, 0);
    save = load();
    check(save && is_blank(save), "autodetected SaveKey has save RAM");
    core.unload_game();
 
    /* Address bit 15 is a don't care on the 24LC256 */
    opt_right = "savekey";
-   build_rom(0xffc0, 0xa5, 0);
+   build_rom(0xffc0, 0xa5, 0, 0);
    save = load();
    if (save)
    {
@@ -485,6 +558,7 @@ int main(int argc, char **argv)
    core.set_input_state(input_state);
    core.init();
    run_tests();
+   run_playback_tests();
    core.deinit();
 
    printf("%d failure(s)\n", failures);

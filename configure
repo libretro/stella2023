@@ -815,7 +815,7 @@ SQLITE_LIB="$SRC_LIB/sqlite"
 JSON="$SRC_LIB/json"
 HTTP_LIB="$SRC_LIB/httplib"
 
-INCLUDES="-I$CORE -I$COMMON -I$TV -I$TIA -I$TIA_FRAME_MANAGER -I$JSON -I$SQLITE_REPO"
+INCLUDES="-I$CORE -I$COMMON -I$TV -I$TIA -I$TIA_FRAME_MANAGER -I$JSON -I$SQLITE_REPO -Ilibretro-common/include"
 
 INCLUDES="$INCLUDES `$_sdlconfig --cflags`"
 if test "$_build_static" = yes ; then

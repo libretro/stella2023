@@ -78,22 +78,20 @@ class SoundLIBRETRO : public Sound
       Empties the playback buffer.
 
       @param stream   Output audio buffer
+      @param size     Size of the output buffer (in 16 bit words)
       @param samples  Number of audio samples read
     */
-    void dequeue(Int16* stream, uInt32* samples)
+    void dequeue(Int16* stream, uInt32 size, uInt32* samples)
     {
       uInt32 outIndex = 0;
-      uInt32 frame    = myAudioSettings.sampleRate() / myOSystem.console().gameRefreshRate();
 
-      while (myAudioQueue->size() && outIndex <= frame)
+      // Everything the frame has generated goes out with it
+      while (outIndex + 2 * myAudioQueue->fragmentSize() <= size)
       {
         Int16* nextFragment = myAudioQueue->dequeue(myCurrentFragment);
 
         if (!nextFragment)
-        {
-          *samples = outIndex / 2;
-          return;
-        }
+          break;
 
         myCurrentFragment = nextFragment;
 

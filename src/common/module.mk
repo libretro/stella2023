@@ -26,10 +26,8 @@ MODULE_OBJS := \
 	src/common/PNGLibrary.o \
 	src/common/RewindManager.o \
 	src/common/SoundSDL2.o \
-	src/common/StaggeredLogger.o \
 	src/common/StateManager.o \
 	src/common/ThreadDebugging.o \
-	src/common/TimerManager.o \
 	src/common/VideoModeHandler.o \
 	src/common/ZipHandler.o \
 	src/common/sdl_blitter/BilinearBlitter.o \

@@ -16,47 +16,42 @@
 //============================================================================
 
 #include "AudioQueue.hxx"
-
-using std::mutex;
-using std::lock_guard;
+#include "Logger.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 AudioQueue::AudioQueue(uInt32 fragmentSize, uInt32 capacity, bool isStereo)
   : myFragmentSize{fragmentSize},
-    myIsStereo{isStereo},
-    myFragmentQueue{capacity},
-    myAllFragments{capacity + 2}
+    myIsStereo{isStereo}
 {
-  const uInt8 sampleSize = myIsStereo ? 2 : 1;
+  const size_t bytes = static_cast<size_t>(fragmentSize) * (isStereo ? 4 : 2);
 
-  myFragmentBuffer = make_unique<Int16[]>(
-      static_cast<size_t>(myFragmentSize) * sampleSize * (capacity + 2));
+  while(mySlotSize < bytes)
+    mySlotSize <<= 1;
 
-  for (uInt32 i = 0; i < capacity; ++i)
-    myFragmentQueue[i] = myAllFragments[i] = myFragmentBuffer.get() +
-      static_cast<size_t>(myFragmentSize) * sampleSize * i;
+  // One slot more for each side to work on
+  const size_t ringSize = mySlotSize * (static_cast<size_t>(capacity) + 2);
 
-  myAllFragments[capacity] = myFirstFragmentForEnqueue =
-    myFragmentBuffer.get() + static_cast<size_t>(myFragmentSize) * sampleSize *
-    capacity;
+  if(!retro_spsc_init(&myRing, ringSize))
+    throw runtime_error("failed to allocate audio queue");
 
-  myAllFragments[capacity + 1] = myFirstFragmentForDequeue =
-    myFragmentBuffer.get() + static_cast<size_t>(myFragmentSize) * sampleSize *
-    (capacity + 1);
+  myRing.capacity = ringSize;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt32 AudioQueue::capacity() const
+AudioQueue::~AudioQueue()
 {
-  return static_cast<uInt32>(myFragmentQueue.size());
+  retro_spsc_free(&myRing);
+
+  if(myOverflows)
+    Logger::info("audio buffer overflow, fragments dropped: " +
+                 std::to_string(myOverflows));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt32 AudioQueue::size() const
 {
-  const lock_guard<mutex> guard(myMutex);
-
-  return mySize;
+  return static_cast<uInt32>(retro_spsc_read_avail(&myRing) / mySlotSize) -
+      (myIsHeld ? 1 : 0);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -74,67 +69,47 @@ uInt32 AudioQueue::fragmentSize() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Int16* AudioQueue::enqueue(Int16* fragment)
 {
-  const lock_guard<mutex> guard(myMutex);
+  void* slot = nullptr;
 
-  Int16* newFragment = nullptr;
-
-  if (!fragment) {
-    if (!myFirstFragmentForEnqueue) throw runtime_error("enqueue called empty");
-
-    newFragment = myFirstFragmentForEnqueue;
-    myFirstFragmentForEnqueue = nullptr;
-
-    return newFragment;
+  if(fragment)
+  {
+    // Without room for another slot behind this one, fill it again
+    if(retro_spsc_write_avail(&myRing) < 2 * mySlotSize)
+    {
+      if(!myIgnoreOverflows) ++myOverflows;
+      return fragment;
+    }
+    retro_spsc_write_end(&myRing, mySlotSize);
   }
 
-  const auto capacity = static_cast<uInt8>(myFragmentQueue.size());
-  const uInt8 fragmentIndex = (myNextFragment + mySize) % capacity;
+  if(!retro_spsc_write_reserve(&myRing, &slot, mySlotSize))
+    throw runtime_error("no audio fragment available");
 
-  newFragment = myFragmentQueue.at(fragmentIndex);
-  myFragmentQueue.at(fragmentIndex) = fragment;
-
-  if (mySize < capacity) ++mySize;
-  else {
-    myNextFragment = (myNextFragment + 1) % capacity;
-    if (!myIgnoreOverflows) myOverflowLogger.log();
-  }
-
-  return newFragment;
+  return static_cast<Int16*>(slot);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Int16* AudioQueue::dequeue(Int16* fragment)
 {
-  const lock_guard<mutex> guard(myMutex);
+  const void* slot = nullptr;
 
-  if (mySize == 0) return nullptr;
+  if(size() == 0) return nullptr;
 
-  if (!fragment) {
-    if (!myFirstFragmentForDequeue) throw runtime_error("dequeue called empty");
+  closeSink(fragment);
+  retro_spsc_read_begin(&myRing, &slot);
+  myIsHeld = true;
 
-    fragment = myFirstFragmentForDequeue;
-    myFirstFragmentForDequeue = nullptr;
-  }
-
-  Int16* nextFragment = myFragmentQueue.at(myNextFragment);
-  myFragmentQueue.at(myNextFragment) = fragment;
-
-  --mySize;
-  myNextFragment = (myNextFragment + 1) % myFragmentQueue.size();
-
-  return nextFragment;
+  return static_cast<Int16*>(const_cast<void*>(slot));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void AudioQueue::closeSink(Int16* fragment)
 {
-  const lock_guard<mutex> guard(myMutex);
-
-  if (myFirstFragmentForDequeue && fragment)
-    throw runtime_error("attempt to return unknown buffer on closeSink");
-
-  if (!myFirstFragmentForDequeue)
-    myFirstFragmentForDequeue = fragment;
+  if(fragment && myIsHeld)
+  {
+    retro_spsc_read_end(&myRing, mySlotSize);
+    myIsHeld = false;
+  }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

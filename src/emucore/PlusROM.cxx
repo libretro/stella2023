@@ -16,8 +16,8 @@
 //============================================================================
 
 #include <regex>
-#include <atomic>
-#include <thread>
+
+#include <retro_atomic.h>
 
 #include "bspf.hxx"
 #include "PlusROM.hxx"
@@ -27,7 +27,11 @@
 #include "CartDetector.hxx"
 
 #if defined(HTTP_LIB_SUPPORT)
+  #include <chrono>
+
   #include "http_lib.hxx"
+
+  #include <rthreads/rthreads.h>
 
 namespace {
   constexpr int MAX_CONCURRENT_REQUESTS = 5;
@@ -40,9 +44,8 @@ namespace {
   constexpr uInt16 RECEIVE_BUFFER       = 0x1FF2;
   constexpr uInt16 RECEIVE_BUFFER_SIZE  = 0x1FF3;
 } // namespace
+  using std::chrono::milliseconds;
 #endif
-
-using std::chrono::milliseconds;
 
 class PlusROMRequest {
   public:
@@ -72,16 +75,16 @@ class PlusROMRequest {
   public:
     PlusROMRequest(const Destination& destination, const PlusStoreId& id,
                    const uInt8* request, uInt8 requestSize)
-      : myState{State::created}, myDestination{destination},
-        myId{id}, myRequestSize{requestSize}
+      : myDestination{destination}, myId{id}, myRequestSize{requestSize}
     {
+      retro_atomic_int_init(&myState, static_cast<int>(State::created));
       memcpy(myRequest.data(), request, myRequestSize);
     }
     ~PlusROMRequest() = default;
 
   #if defined(HTTP_LIB_SUPPORT)
     void execute() {
-      myState = State::pending;
+      setState(State::pending);
 
       ostringstream content;
       content << "agent=Stella; "
@@ -117,7 +120,7 @@ class PlusROMRequest {
 
         Logger::error(ss.str());
 
-        myState = State::failed;
+        setState(State::failed);
 
         return;
       }
@@ -134,7 +137,7 @@ class PlusROMRequest {
 
         Logger::error(ss.str());
 
-        myState = State::failed;
+        setState(State::failed);
 
         return;
       }
@@ -145,17 +148,17 @@ class PlusROMRequest {
 
         Logger::error(ss.str());
 
-        myState = State::failed;
+        setState(State::failed);
 
         return;
       }
 
       myResponse = response->body;
-      myState = State::done;
+      setState(State::done);
     }
 
     [[nodiscard]] State getState() const {
-      return myState;
+      return static_cast<State>(retro_atomic_load_acquire_int(&myState));
     }
 
     [[nodiscard]] const Destination& getDestination() const
@@ -169,7 +172,7 @@ class PlusROMRequest {
     }
 
     std::pair<size_t, const uInt8*> getResponse() {
-      if (myState != State::done) throw runtime_error("invalid access to response");
+      if (getState() != State::done) throw runtime_error("invalid access to response");
 
       return {
         myResponse.size() - 1,
@@ -179,7 +182,13 @@ class PlusROMRequest {
   #endif
 
   private:
-    std::atomic<State> myState{State::failed};
+    void setState(State state) {
+      retro_atomic_store_release_int(&myState, static_cast<int>(state));
+    }
+
+  private:
+    // The response belongs to the emulation once this says so
+    retro_atomic_int_t myState;
 
     Destination myDestination;
     PlusStoreId myId;
@@ -195,6 +204,18 @@ class PlusROMRequest {
     PlusROMRequest& operator=(const PlusROMRequest&) = delete;
     PlusROMRequest& operator=(PlusROMRequest&&) = delete;
 };
+
+#if defined(HTTP_LIB_SUPPORT)
+namespace {
+  void executeRequest(void* data)
+  {
+    auto* job = static_cast<shared_ptr<PlusROMRequest>*>(data);
+
+    (*job)->execute();
+    delete job;
+  }
+} // namespace
+#endif
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 PlusROM::PlusROM(const Settings& settings, const Cartridge& cart)
@@ -429,29 +450,20 @@ void PlusROM::send()
     // We push to the back in order to avoid reverse_iterator in receive()
     myPendingRequests.push_back(request);
 
-    // The lambda will retain a copy of the shared_ptr that is alive as long
-    // as the thread is running. Thus, the request can only be destructed once
-    // the thread has finished, and we can safely evict it from the deque at
-    // any time.
-    std::thread thread([=]() // NOLINT (cppcoreguidelines-misleading-capture-default-by-value)
+    // The thread owns a copy of the shared_ptr for as long as it is running.
+    // Thus we can safely evict the request from the deque at any time, and
+    // the thread doesn't touch anything else. receive() reports the outcome.
+    auto* job = new shared_ptr<PlusROMRequest>(request);
+    sthread_t* thread = sthread_create(&executeRequest, job);
+
+    if(thread)
+      sthread_detach(thread);
+    else
     {
-      request->execute();
-      switch(request->getState())
-      {
-        case PlusROMRequest::State::failed:
-          myMsgCallback("PlusROM data sending failed!");
-          break;
-
-        case PlusROMRequest::State::done:
-          myMsgCallback("PlusROM data sent successfully");
-          break;
-
-        default:
-          break;
-      }
-    });
-
-    thread.detach();
+      delete job;
+      myPendingRequests.pop_back();
+      Logger::error("PlusCart: unable to start request");
+    }
   }
 #endif
 }

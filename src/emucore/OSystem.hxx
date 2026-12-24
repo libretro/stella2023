@@ -26,7 +26,6 @@ class PropertiesSet;
 class Random;
 class Sound;
 class StateManager;
-class TimerManager;
 class HighScoresManager;
 class EmulationWorker;
 class AudioSettings;
@@ -51,12 +50,13 @@ class AudioSettings;
   class JPGLibrary;
 #endif
 
-#include <chrono>
 
 #include "FSNode.hxx"
 #include "FrameBufferConstants.hxx"
 #include "EventHandlerConstants.hxx"
-#include "FpsMeter.hxx"
+#ifndef __LIB_RETRO__
+  #include "FpsMeter.hxx"
+#endif
 #include "Settings.hxx"
 #include "Logger.hxx"
 #include "bspf.hxx"
@@ -166,13 +166,6 @@ class OSystem
       @return The statemanager object
     */
     StateManager& state() const { return *myStateManager; }
-
-    /**
-      Get the timer/callback manager of the system.
-
-      @return The timermanager object
-    */
-    TimerManager& timer() const { return *myTimerManager; }
 
     /**
       This method should be called to save the current settings. It first asks
@@ -467,6 +460,7 @@ class OSystem
     // The following methods are system-specific and can be overrided in
     // derived classes.  Otherwise, the base methods will be used.
     //////////////////////////////////////////////////////////////////////
+  #ifndef __LIB_RETRO__
     /**
       This method runs the main loop.  Since different platforms
       may use different timing methods and/or algorithms, this method can
@@ -474,6 +468,7 @@ class OSystem
       running the emulation and taking care of timing.
     */
     virtual void mainLoop();
+  #endif
 
     /**
       Informs the OSystem of a change in EventHandler state.
@@ -581,9 +576,6 @@ class OSystem
     // Pointer to the StateManager object
     unique_ptr<StateManager> myStateManager;
 
-    // Pointer to the TimerManager object
-    unique_ptr<TimerManager> myTimerManager;
-
   #ifdef GUI_SUPPORT
     // Pointer to the HighScoresManager object
     unique_ptr<HighScoresManager> myHighScoresManager;
@@ -607,8 +599,10 @@ class OSystem
     string myFeatures;
     string myBuildInfo;
 
+  #ifndef __LIB_RETRO__
     static constexpr uInt32 FPS_METER_QUEUE_SIZE = 100;
     FpsMeter myFpsMeter{FPS_METER_QUEUE_SIZE};
+  #endif
 
     // If not empty, a hint for derived classes to use this as the
     // base directory (where all settings are stored)
@@ -666,7 +660,9 @@ class OSystem
     */
     static string getROMInfo(const Console& console);
 
+  #ifndef __LIB_RETRO__
     double dispatchEmulation(EmulationWorker& emulationWorker);
+  #endif
 
     // Following constructors and assignment operators not supported
     OSystem(const OSystem&) = delete;

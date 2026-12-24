@@ -204,7 +204,7 @@ FORCE_INLINE void LanczosResampler::shiftSamples(uInt32 samplesToShift)
         myCurrentFragment = nextFragment;
         myIsUnderrun = false;
       } else {
-        myUnderrunLogger.log();
+        ++myUnderruns;
         myIsUnderrun = true;
       }
     }

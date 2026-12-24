@@ -515,6 +515,9 @@ class EventHandler
     // Indicates the current state of the system (ie, which mode is current)
     EventHandlerState myState{EventHandlerState::NONE};
 
+    // Frames left until the events are cleared after starting emulation
+    uInt32 myFramesToClear{0};
+
     // Indicates whether the virtual joystick emulates 'impossible' directions
     bool myAllowAllDirectionsFlag{false};
 

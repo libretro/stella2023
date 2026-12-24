@@ -263,7 +263,6 @@
 		DC2B85E71EF5EF2300379EB9 /* AtariNTSC.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC2B85E51EF5EF2300379EB9 /* AtariNTSC.cxx */; };
 		DC2B85E81EF5EF2300379EB9 /* AtariNTSC.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC2B85E61EF5EF2300379EB9 /* AtariNTSC.hxx */; };
 		DC2C5EDB1F8F2403007D2A09 /* smartmod.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC2C5EDA1F8F2403007D2A09 /* smartmod.hxx */; };
-		DC30924C212F74930020DAD0 /* TimerManager.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC30924A212F74930020DAD0 /* TimerManager.cxx */; };
 		DC30924D212F74930020DAD0 /* TimerManager.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC30924B212F74930020DAD0 /* TimerManager.hxx */; };
 		DC368F5818A2FB710084199C /* SoundSDL2.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC368F5218A2FB710084199C /* SoundSDL2.cxx */; };
 		DC368F5918A2FB710084199C /* SoundSDL2.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC368F5318A2FB710084199C /* SoundSDL2.hxx */; };
@@ -734,8 +733,6 @@
 		DCF7F128223D796000701A47 /* ConsoleIO.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DCF7F125223D795F00701A47 /* ConsoleIO.hxx */; };
 		DCF7F129223D796000701A47 /* ProfilingRunner.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DCF7F126223D795F00701A47 /* ProfilingRunner.hxx */; };
 		DCF8621621C9D3CE00F95F52 /* EmulationWarning.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DCF8621521C9D3CE00F95F52 /* EmulationWarning.hxx */; };
-		DCF8621921C9D43300F95F52 /* StaggeredLogger.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DCF8621721C9D43300F95F52 /* StaggeredLogger.cxx */; };
-		DCF8621A21C9D43300F95F52 /* StaggeredLogger.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DCF8621821C9D43300F95F52 /* StaggeredLogger.hxx */; };
 		DCFB9FAC1ECA2609004FD69B /* DelayQueueIteratorImpl.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DCFB9FAB1ECA2609004FD69B /* DelayQueueIteratorImpl.hxx */; };
 		DCFCDE7220C9E66500915CBE /* EmulationWorker.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DCFCDE7020C9E66500915CBE /* EmulationWorker.cxx */; };
 		DCFCDE7320C9E66500915CBE /* EmulationWorker.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DCFCDE7120C9E66500915CBE /* EmulationWorker.hxx */; };
@@ -801,6 +798,10 @@
 		E0FABEEB20E9948200EB8E28 /* AudioSettings.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E0FABEE920E9948000EB8E28 /* AudioSettings.hxx */; };
 		E0FABEEC20E9948200EB8E28 /* AudioSettings.cxx in Sources */ = {isa = PBXBuildFile; fileRef = E0FABEEA20E9948100EB8E28 /* AudioSettings.cxx */; };
 		E0FABEEE20E994A600EB8E28 /* ConsoleTiming.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E0FABEED20E994A500EB8E28 /* ConsoleTiming.hxx */; };
+		DCA70000F1C0D0E000000001 /* retro_spsc.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA70010F1C0D0E000000001 /* retro_spsc.c */; };
+		DCA70001F1C0D0E000000001 /* retro_eventcount.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA70011F1C0D0E000000001 /* retro_eventcount.c */; };
+		DCA70002F1C0D0E000000001 /* rthreads.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA70012F1C0D0E000000001 /* rthreads.c */; };
+		DCA70003F1C0D0E000000001 /* tpool.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA70013F1C0D0E000000001 /* tpool.c */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXBuildRule section */
@@ -1116,7 +1117,6 @@
 		DC2B85E51EF5EF2300379EB9 /* AtariNTSC.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = AtariNTSC.cxx; sourceTree = "<group>"; };
 		DC2B85E61EF5EF2300379EB9 /* AtariNTSC.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = AtariNTSC.hxx; sourceTree = "<group>"; };
 		DC2C5EDA1F8F2403007D2A09 /* smartmod.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = smartmod.hxx; sourceTree = "<group>"; };
-		DC30924A212F74930020DAD0 /* TimerManager.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = TimerManager.cxx; sourceTree = "<group>"; };
 		DC30924B212F74930020DAD0 /* TimerManager.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = TimerManager.hxx; sourceTree = "<group>"; };
 		DC368F5218A2FB710084199C /* SoundSDL2.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SoundSDL2.cxx; sourceTree = "<group>"; };
 		DC368F5318A2FB710084199C /* SoundSDL2.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = SoundSDL2.hxx; sourceTree = "<group>"; };
@@ -1589,8 +1589,6 @@
 		DCF7F125223D795F00701A47 /* ConsoleIO.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = ConsoleIO.hxx; sourceTree = "<group>"; };
 		DCF7F126223D795F00701A47 /* ProfilingRunner.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = ProfilingRunner.hxx; sourceTree = "<group>"; };
 		DCF8621521C9D3CE00F95F52 /* EmulationWarning.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; name = EmulationWarning.hxx; path = exception/EmulationWarning.hxx; sourceTree = "<group>"; };
-		DCF8621721C9D43300F95F52 /* StaggeredLogger.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = StaggeredLogger.cxx; sourceTree = "<group>"; };
-		DCF8621821C9D43300F95F52 /* StaggeredLogger.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = StaggeredLogger.hxx; sourceTree = "<group>"; };
 		DCFB9FAB1ECA2609004FD69B /* DelayQueueIteratorImpl.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = DelayQueueIteratorImpl.hxx; sourceTree = "<group>"; };
 		DCFCDE7020C9E66500915CBE /* EmulationWorker.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = EmulationWorker.cxx; sourceTree = "<group>"; };
 		DCFCDE7120C9E66500915CBE /* EmulationWorker.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = EmulationWorker.hxx; sourceTree = "<group>"; };
@@ -1659,6 +1657,10 @@
 		E0FABEED20E994A500EB8E28 /* ConsoleTiming.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = ConsoleTiming.hxx; sourceTree = "<group>"; };
 		F5A47A9D01A0482F01D3D55B /* SDLMain.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = SDLMain.h; sourceTree = SOURCE_ROOT; };
 		F5A47A9E01A0483001D3D55B /* SDLMain.m */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.objc; path = SDLMain.m; sourceTree = SOURCE_ROOT; };
+		DCA70010F1C0D0E000000001 /* retro_spsc.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = retro_spsc.c; path = "../../../libretro-common/queues/retro_spsc.c"; sourceTree = SOURCE_ROOT; };
+		DCA70011F1C0D0E000000001 /* retro_eventcount.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = retro_eventcount.c; path = "../../../libretro-common/rthreads/retro_eventcount.c"; sourceTree = SOURCE_ROOT; };
+		DCA70012F1C0D0E000000001 /* rthreads.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = rthreads.c; path = "../../../libretro-common/rthreads/rthreads.c"; sourceTree = SOURCE_ROOT; };
+		DCA70013F1C0D0E000000001 /* tpool.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = tpool.c; path = "../../../libretro-common/rthreads/tpool.c"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -2006,16 +2008,17 @@
 				DC368F5218A2FB710084199C /* SoundSDL2.cxx */,
 				DC368F5318A2FB710084199C /* SoundSDL2.hxx */,
 				DC5D1AA6102C6FC900E59AC1 /* Stack.hxx */,
-				DCF8621721C9D43300F95F52 /* StaggeredLogger.cxx */,
-				DCF8621821C9D43300F95F52 /* StaggeredLogger.hxx */,
 				DCDDEAC21F5DBF0400C67366 /* StateManager.cxx */,
 				DCDDEAC31F5DBF0400C67366 /* StateManager.hxx */,
 				DC5C768E14C26F7C0031EBC7 /* StellaKeys.hxx */,
 				DC74D6A0138D4D7E00F05C5C /* StringParser.hxx */,
 				DC6F394B21B897F300897AD8 /* ThreadDebugging.cxx */,
 				DC6F394C21B897F300897AD8 /* ThreadDebugging.hxx */,
-				DC30924A212F74930020DAD0 /* TimerManager.cxx */,
 				DC30924B212F74930020DAD0 /* TimerManager.hxx */,
+				DCA70010F1C0D0E000000001 /* retro_spsc.c */,
+				DCA70011F1C0D0E000000001 /* retro_eventcount.c */,
+				DCA70012F1C0D0E000000001 /* rthreads.c */,
+				DCA70013F1C0D0E000000001 /* tpool.c */,
 				DCC467EA14FBEC9600E15508 /* tv_filters */,
 				DC7A24D4173B1CF600B20FE9 /* Variant.hxx */,
 				DCF490791A0ECE5B00A67AA9 /* Vec.hxx */,
@@ -3091,7 +3094,6 @@
 				DC70065D241EC97900A459AB /* Stella16x32tFont.hxx in Headers */,
 				DCDFF08220B781B0001227C0 /* DispatchResult.hxx in Headers */,
 				DCE9681A2761128200E99839 /* Icons.hxx in Headers */,
-				DCF8621A21C9D43300F95F52 /* StaggeredLogger.hxx in Headers */,
 				DC8685C228AAAF7E00DF21AA /* RomImageWidget.hxx in Headers */,
 				DCE9681627553F1000E99839 /* FavoritesManager.hxx in Headers */,
 				DCAAE5E31715887B0080BB82 /* CartF0Widget.hxx in Headers */,
@@ -3285,7 +3287,6 @@
 				DCF3A6FC1DFC75E3008A8AF3 /* Playfield.cxx in Sources */,
 				2D91747C09BA90380026E9FF /* CartDPC.cxx in Sources */,
 				2D91747D09BA90380026E9FF /* CartE0.cxx in Sources */,
-				DCF8621921C9D43300F95F52 /* StaggeredLogger.cxx in Sources */,
 				E0DCD3AA20A64E96000B614E /* ConvolutionBuffer.cxx in Sources */,
 				DC6DC5E1273C2A5E00F64413 /* OptionsMenu.cxx in Sources */,
 				DCAA68422A3CD026006A1E5F /* CartGL.cxx in Sources */,
@@ -3295,7 +3296,6 @@
 				DC9616321F817830008A2206 /* PointingDeviceWidget.cxx in Sources */,
 				2D91747F09BA90380026E9FF /* CartF4.cxx in Sources */,
 				DCFCDE7220C9E66500915CBE /* EmulationWorker.cxx in Sources */,
-				DC30924C212F74930020DAD0 /* TimerManager.cxx in Sources */,
 				2D91748009BA90380026E9FF /* CartF4SC.cxx in Sources */,
 				2D91748109BA90380026E9FF /* CartF6.cxx in Sources */,
 				2D91748209BA90380026E9FF /* CartF6SC.cxx in Sources */,
@@ -3550,6 +3550,10 @@
 				DC67270B1556F4860023653B /* CartCTY.cxx in Sources */,
 				DCE395F016CB0B5F008DB1E5 /* FSNodeZIP.cxx in Sources */,
 				DC564F6528C114D200177588 /* sqlite3.c in Sources */,
+				DCA70000F1C0D0E000000001 /* retro_spsc.c in Sources */,
+				DCA70001F1C0D0E000000001 /* retro_eventcount.c in Sources */,
+				DCA70002F1C0D0E000000001 /* rthreads.c in Sources */,
+				DCA70003F1C0D0E000000001 /* tpool.c in Sources */,
 				DCE395F216CB0B5F008DB1E5 /* ZipHandler.cxx in Sources */,
 				DCAAE5D31715887B0080BB82 /* Cart2KWidget.cxx in Sources */,
 				DCAAE5D51715887B0080BB82 /* Cart3FWidget.cxx in Sources */,
@@ -3664,6 +3668,7 @@
 					GUI_SUPPORT,
 					CHEATCODE_SUPPORT,
 					DEBUGGER_SUPPORT,
+					HAVE_THREADS,
 					HTTP_LIB_SUPPORT,
 					JOYSTICK_SUPPORT,
 					IMAGE_SUPPORT,
@@ -3684,6 +3689,7 @@
 					../../debugger/yacc,
 					../../emucore,
 					../../emucore/tia,
+					"../../../libretro-common/include",
 					../../gui,
 					../../lib/httplib,
 					../../lib/json,
@@ -3734,6 +3740,7 @@
 					GUI_SUPPORT,
 					CHEATCODE_SUPPORT,
 					DEBUGGER_SUPPORT,
+					HAVE_THREADS,
 					HTTP_LIB_SUPPORT,
 					JOYSTICK_SUPPORT,
 					IMAGE_SUPPORT,
@@ -3754,6 +3761,7 @@
 					../../debugger/yacc,
 					../../emucore,
 					../../emucore/tia,
+					"../../../libretro-common/include",
 					../../gui,
 					../../lib/httplib,
 					../../lib/json,

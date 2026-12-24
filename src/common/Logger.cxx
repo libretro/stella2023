@@ -21,6 +21,26 @@
 extern void libretro_logger(int log_level, const char *string);
 #endif
 
+#ifdef HAVE_THREADS
+namespace {
+  struct QueuedMessage
+  {
+    retro_mpsc_node_t node;  // comes first, the queue hands out nodes
+    string text;
+    Logger::Level level;
+  };
+} // namespace
+#endif
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Logger::Logger()
+{
+#ifdef HAVE_THREADS
+  retro_mpsc_init(&myQueue);
+  retro_atomic_int_init(&myToken, 0);
+#endif
+}
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Logger& Logger::instance()
 {
@@ -55,8 +75,34 @@ void Logger::debug(string_view message)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Logger::logMessage(string_view message, Level level)
 {
-  const std::lock_guard<std::mutex> lock(mutex);
+#ifdef HAVE_THREADS
+  auto* queued = new QueuedMessage{{nullptr}, string{message}, level};
 
+  retro_mpsc_push(&myQueue, &queued->node);
+
+  // Nobody waits here: a thread that finds the token taken leaves its message
+  // to the holder, who looks at the queue again after giving the token back.
+  while(!retro_mpsc_empty(&myQueue) && !retro_atomic_exchange_int(&myToken, 1))
+  {
+    retro_mpsc_node_t* node = retro_mpsc_take_all(&myQueue);
+
+    while(node)
+    {
+      queued = reinterpret_cast<QueuedMessage*>(node);
+      node = node->next;
+      writeMessage(queued->text, queued->level);
+      delete queued;
+    }
+    retro_atomic_exchange_int(&myToken, 0);
+  }
+#else
+  writeMessage(message, level);
+#endif
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Logger::writeMessage(string_view message, Level level)
+{
 #ifdef __LIB_RETRO__
   libretro_logger(static_cast<int>(level), string{message}.c_str());
 #endif

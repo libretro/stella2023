@@ -21,7 +21,7 @@
 #include <functional>
 
 #include "bspf.hxx"
-#include "StaggeredLogger.hxx"
+#include "Logger.hxx"
 
 class Resampler {
   public:
@@ -54,12 +54,15 @@ class Resampler {
               const NextFragmentCallback& nextFragmentCallback)
       : myFormatFrom{formatFrom},
         myFormatTo{formatTo},
-        myNextFragmentCallback{nextFragmentCallback},
-        myUnderrunLogger{"audio buffer underrun", Logger::Level::INFO} { }
+        myNextFragmentCallback{nextFragmentCallback} { }
 
     virtual void fillFragment(float* fragment, uInt32 length) = 0;
 
-    virtual ~Resampler() = default;
+    virtual ~Resampler()
+    {
+      if(myUnderruns)
+        Logger::info("audio buffer underruns: " + std::to_string(myUnderruns));
+    }
 
   protected:
 
@@ -68,7 +71,8 @@ class Resampler {
 
     NextFragmentCallback myNextFragmentCallback;
 
-    StaggeredLogger myUnderrunLogger;
+    // Counted on the audio thread, reported once at the end
+    uInt32 myUnderruns{0};
 
   private:
 

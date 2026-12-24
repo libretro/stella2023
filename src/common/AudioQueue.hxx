@@ -18,10 +18,9 @@
 #ifndef AUDIO_QUEUE_HXX
 #define AUDIO_QUEUE_HXX
 
-#include <mutex>
+#include <retro_spsc.h>
 
 #include "bspf.hxx"
-#include "StaggeredLogger.hxx"
 
 /**
   This class implements an audio queue that acts both like a ring buffer
@@ -30,8 +29,10 @@
   in return. The sound driver removes fragments for playback from the
   queue and returns the used fragment in this process.
 
-  The queue needs to be threadsafe as the (SDL) audio driver runs on a
-  separate thread. Samples are stored as signed 16 bit integers
+  The fragments live in a single producer / single consumer ring: the TIA
+  writes into the slot it has reserved and the sound driver reads the slot in
+  place, so neither side copies or locks. When the ring is full the newest
+  fragment is dropped. Samples are stored as signed 16 bit integers
   (platform endian).
 */
 class AudioQueue
@@ -46,14 +47,10 @@ class AudioQueue
        @param isStereo      Whether samples are stereo or mono.
      */
     AudioQueue(uInt32 fragmentSize, uInt32 capacity, bool isStereo);
+    ~AudioQueue();
 
     /**
-       Capacity getter.
-     */
-    uInt32 capacity() const;
-
-    /**
-      Size getter.
+      The number of queued fragments. Call this from the consumer only.
      */
     uInt32 size() const;
 
@@ -98,39 +95,26 @@ class AudioQueue
 
   private:
 
+    // Fragments travel through this ring, one per slot
+    retro_spsc_t myRing;
+
+    // The size of a slot in bytes, a power of two so that none ever wraps
+    size_t mySlotSize{1};
+
     // The size of an individual fragment (in stereo / mono samples)
     uInt32 myFragmentSize{0};
+
+    // Fragments dropped by the producer, reported once at the end
+    uInt32 myOverflows{0};
 
     // Are we using stereo samples?
     bool myIsStereo{false};
 
-    // The fragment queue
-    vector<Int16*> myFragmentQueue;
+    // Does the consumer hold on to a slot?
+    bool myIsHeld{false};
 
-    // All fragments, including the two fragments that are in circulation.
-    vector<Int16*> myAllFragments;
-
-    // We allocate a consecutive slice of memory for the fragments.
-    unique_ptr<Int16[]> myFragmentBuffer;
-
-    // The nubmer if queued fragments
-    uInt32 mySize{0};
-
-    // The next fragment.
-    uInt32 myNextFragment{0};
-
-    // We need a mutex for thread safety.
-    mutable std::mutex myMutex;
-
-    // The first (empty) enqueue call returns this fragment.
-    Int16* myFirstFragmentForEnqueue{nullptr};
-    // The first (empty) dequeue call replaces the returned fragment with this fragment.
-    Int16* myFirstFragmentForDequeue{nullptr};
-
-    // Log overflows?
+    // Count overflows?
     bool myIgnoreOverflows{true};
-
-    StaggeredLogger myOverflowLogger{"audio buffer overflow", Logger::Level::INFO};
 
   private:
 

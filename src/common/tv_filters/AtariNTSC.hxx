@@ -41,7 +41,6 @@
 #define ATARI_NTSC_HXX
 
 #include <cmath>
-#include <thread>
 
 #include "FrameBufferConstants.hxx"
 #include "bspf.hxx"
@@ -50,7 +49,8 @@ class AtariNTSC
 {
   public:
     // By default, threading is turned off and palette is blank
-    AtariNTSC() { enableThreading(false); myRGBPalette.fill(0); }
+    AtariNTSC() { myRGBPalette.fill(0); }
+    ~AtariNTSC();
 
     // Image parameters, ranging from -1.0 to 1.0. Actual internal values shown
     // in parenthesis and should remain fairly stable in future versions.
@@ -156,10 +156,24 @@ class AtariNTSC
     std::array<uInt8, palette_size*3> myRGBPalette;
     BSPF::array2D<uInt32, palette_size, entry_size> myColorTable;
 
-    // Rendering threads
-    unique_ptr<std::thread[]> myThreads;  // NOLINT
-    // Number of rendering and total threads
-    uInt32 myWorkerThreads{0}, myTotalThreads{0};
+    // One horizontal slice of a frame
+    struct Slice
+    {
+      AtariNTSC* filter;
+      const uInt8* atari_in;
+      void* rgb_out;
+      uInt32* rgb_in;
+      uInt32 in_width, in_height, out_pitch, index;
+    };
+    static constexpr uInt32 MAX_THREADS = 4;
+
+    static void renderSlice(void* slice);
+
+    // Threads waiting for slices, if there are any
+    struct tpool* myPool{nullptr};
+    std::array<Slice, MAX_THREADS> mySlices;
+    // Number of slices a frame is split into
+    uInt32 myTotalThreads{1};
 
     struct init_t
     {

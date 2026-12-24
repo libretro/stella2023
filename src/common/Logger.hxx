@@ -19,7 +19,9 @@
 #define LOGGER_HXX
 
 #include <functional>
-#include <mutex>
+#ifdef HAVE_THREADS
+  #include <retro_mpsc.h>
+#endif
 
 #include "bspf.hxx"
 
@@ -54,7 +56,7 @@ class Logger {
     const string& logMessages() const { return myLogMessages; }
 
   protected:
-    Logger() = default;
+    Logger();
 
   private:
     int myLogLevel{static_cast<int>(Level::MAX)};
@@ -63,10 +65,15 @@ class Logger {
     // The list of log messages
     string myLogMessages;
 
-    std::mutex mutex;
+  #ifdef HAVE_THREADS
+    // Messages of all threads, written out by whichever holds the token
+    retro_mpsc_t myQueue;
+    retro_atomic_int_t myToken;
+  #endif
 
   private:
     void logMessage(string_view message, Level level);
+    void writeMessage(string_view message, Level level);
 
     Logger(const Logger&) = delete;
     Logger(Logger&&) = delete;

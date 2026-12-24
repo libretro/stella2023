@@ -21,7 +21,7 @@
 
 srcdir      ?= .
 
-DEFINES     := -DSDL_SUPPORT -D_GLIBCXX_USE_CXX11_ABI=1
+DEFINES     := -DSDL_SUPPORT -DHAVE_THREADS -D_GLIBCXX_USE_CXX11_ABI=1
 LDFLAGS     := -pthread
 INCLUDES    :=
 LIBS	    :=
@@ -176,7 +176,8 @@ MODULES += \
 	src/emucore \
 	src/emucore/tia \
 	src/emucore/tia/frame-manager \
-	src/common/repository/sqlite
+	src/common/repository/sqlite \
+	libretro-common
 
 ######################################################################
 # The build rules follow - normally you should have no need to

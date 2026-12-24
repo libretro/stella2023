@@ -89,7 +89,7 @@ void SimpleResampler::fillFragment(float* fragment, uInt32 length)
       if (nextFragment)
         myCurrentFragment = nextFragment;
       else {
-        myUnderrunLogger.log();
+        ++myUnderruns;
         myIsUnderrun = true;
       }
     }

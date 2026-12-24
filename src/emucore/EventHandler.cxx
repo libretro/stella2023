@@ -33,7 +33,6 @@
 #include "Sound.hxx"
 #include "StateManager.hxx"
 #include "RewindManager.hxx"
-#include "TimerManager.hxx"
 #include "GlobalKeyHandler.hxx"
 #ifdef GUI_SUPPORT
 #include "HighScoresManager.hxx"
@@ -148,10 +147,9 @@ void EventHandler::reset(EventHandlerState state)
   myFryingFlag = false;
 
   // Reset events almost immediately after starting emulation mode
-  // We wait a little while (0.5s), since 'hold' events may be present,
+  // We wait a little while (30 frames), since 'hold' events may be present,
   // and we want time for the ROM to process them
-  if(state == EventHandlerState::EMULATION)
-    myOSystem.timer().setTimeout([&ev = myEvent]() { ev.clear(); }, 500);
+  myFramesToClear = state == EventHandlerState::EMULATION ? 30 : 0;
   // Toggle 7800 mode
   set7800Mode();
 }
@@ -272,6 +270,9 @@ void EventHandler::poll(uInt64 time)
   // related to emulation
   if(myState == EventHandlerState::EMULATION)
   {
+    if(myFramesToClear && --myFramesToClear == 0)
+      myEvent.clear();
+
     myOSystem.console().riot().update();
 
     // Now check if the StateManager should be saving or loading state

@@ -54,20 +54,27 @@
 #include "Console.hxx"
 #include "Random.hxx"
 #include "StateManager.hxx"
-#include "TimerManager.hxx"
 #ifdef GUI_SUPPORT
   #include "HighScoresManager.hxx"
 #endif
 #include "Version.hxx"
 #include "TIA.hxx"
 #include "DispatchResult.hxx"
-#include "EmulationWorker.hxx"
 #include "AudioSettings.hxx"
 #include "M6532.hxx"
 
+#ifndef __LIB_RETRO__
+  #include <chrono>
+
+  #include "EmulationWorker.hxx"
+  #include "TimerManager.hxx"
+#endif
+
 #include "OSystem.hxx"
 
-using namespace std::chrono;
+#ifndef __LIB_RETRO__
+  using namespace std::chrono;
+#endif
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 OSystem::OSystem()
@@ -160,7 +167,6 @@ bool OSystem::initialize(const Settings::Options& options)
   myEventHandler->initialize();
 
   myStateManager = make_unique<StateManager>(*this);
-  myTimerManager = make_unique<TimerManager>();
 
   myAudioSettings = make_unique<AudioSettings>(*mySettings);
 
@@ -169,8 +175,8 @@ bool OSystem::initialize(const Settings::Options& options)
   // that only have a single sound device (no hardware mixing))
   createSound();
 
-  // Create random number generator
-  myRandom = make_unique<Random>(static_cast<uInt32>(TimerManager::getTicks()));
+  // Create random number generator; every console seeds it again
+  myRandom = make_unique<Random>(0);
 
 #ifdef CHEATCODE_SUPPORT
   myCheatManager = make_unique<CheatManager>(*this);
@@ -559,7 +565,11 @@ string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom
         constexpr int ID_LEN = 32;
         constexpr string_view HEX_DIGITS{ "0123456789ABCDEF" };
         char id_chr[ID_LEN] = { 0 };
-        const Random rnd;
+      #ifdef __LIB_RETRO__
+        const Random rnd(0);
+      #else
+        const Random rnd(static_cast<uInt32>(TimerManager::getTicks()));
+      #endif
 
         for(char& c : id_chr)
           c = HEX_DIGITS[rnd.next() % 16];
@@ -664,7 +674,9 @@ void OSystem::toggleTimeMachine()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void OSystem::resetFps()
 {
+#ifndef __LIB_RETRO__
   myFpsMeter.reset();
+#endif
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -877,6 +889,7 @@ float OSystem::frameRate() const
   return myConsole ? myConsole->currentFrameRate() : 0;
 }
 
+#ifndef __LIB_RETRO__  // the frontend runs and paces the core
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 double OSystem::dispatchEmulation(EmulationWorker& emulationWorker)
 {
@@ -958,6 +971,11 @@ void OSystem::mainLoop()
   time_point<high_resolution_clock> virtualTime = high_resolution_clock::now();
   // The emulation worker
   EmulationWorker emulationWorker;
+  // Nobody signals this one, it is there to park on until a frame is due
+  retro_eventcount_t frameDue;
+
+  if(!retro_eventcount_init_lock_free(&frameDue))
+    throw runtime_error("failed to initialize main loop");
 
   myFpsMeter.reset(TIAConstants::initialGarbageFrames);
 
@@ -1009,11 +1027,14 @@ void OSystem::mainLoop()
       virtualTime = now;
     else if (virtualTime > now) {
       // Wait until we have caught up with 6507 time
-      std::this_thread::sleep_until(virtualTime);
+      const int key = retro_eventcount_prepare_wait(&frameDue);
+      retro_eventcount_commit_wait_deadline(&frameDue, key,
+          duration_cast<microseconds>(virtualTime - now).count());
     }
   }
 
   // Cleanup time
+  retro_eventcount_free(&frameDue);
 #ifdef CHEATCODE_SUPPORT
   if(myConsole)
     myCheatManager->saveCheats(myConsole->properties().get(PropType::Cart_MD5));
@@ -1021,6 +1042,8 @@ void OSystem::mainLoop()
   myCheatManager->saveCheatDatabase();
 #endif
 }
+
+#endif
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string OSystem::ourOverrideBaseDir;

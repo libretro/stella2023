@@ -18,7 +18,7 @@
 #ifndef EVENT_HXX
 #define EVENT_HXX
 
-#include <mutex>
+#include <retro_atomic.h>
 #include <set>
 
 #include "bspf.hxx"
@@ -207,18 +207,14 @@ class Event
       Get the value associated with the event of the specified type.
     */
     Int32 get(Type type) const {
-      std::lock_guard<std::mutex> lock(myMutex);
-
-      return myValues[type];
+      return retro_atomic_load_relaxed_int(&myValues[type]);
     }
 
     /**
       Set the value associated with the event of the specified type.
     */
     void set(Type type, Int32 value) {
-      std::lock_guard<std::mutex> lock(myMutex);
-
-      myValues[type] = value;
+      retro_atomic_store_relaxed_int(&myValues[type], value);
     }
 
     /**
@@ -226,9 +222,8 @@ class Event
     */
     void clear()
     {
-      std::lock_guard<std::mutex> lock(myMutex);
-
-      myValues.fill(Event::NoType);
+      for(int i = 0; i < LastType; ++i)
+        retro_atomic_store_relaxed_int(&myValues[i], Event::NoType);
     }
 
     /**
@@ -251,10 +246,8 @@ class Event
     }
 
   private:
-    // Array of values associated with each event type
-    std::array<Int32, LastType> myValues;
-
-    mutable std::mutex myMutex;
+    // Values associated with each event type; each one stands on its own
+    retro_atomic_int_t myValues[LastType];
 
   private:
     // Following constructors and assignment operators not supported

@@ -1,5 +1,5 @@
 LIBRETRO_COMM_DIR = $(CORE_DIR)/../libretro-common
-INCFLAGS := -I. -I$(CORE_DIR) -I$(CORE_DIR)/os/libretro -I$(CORE_DIR)/emucore -I$(CORE_DIR)/emucore/tia -I$(CORE_DIR)/common -I$(CORE_DIR)/common/audio -I$(CORE_DIR)/common/tv_filters -I$(CORE_DIR)/common/repository/sqlite -I$(CORE_DIR)/lib/json -I$(CORE_DIR)/lib/httplib -I$(CORE_DIR)/lib/sqlite
+INCFLAGS := -I. -I$(CORE_DIR) -I$(CORE_DIR)/os/libretro -I$(CORE_DIR)/emucore -I$(CORE_DIR)/emucore/tia -I$(CORE_DIR)/common -I$(CORE_DIR)/common/audio -I$(CORE_DIR)/common/tv_filters -I$(CORE_DIR)/common/repository/sqlite -I$(CORE_DIR)/lib/json -I$(CORE_DIR)/lib/httplib -I$(CORE_DIR)/lib/sqlite -I$(LIBRETRO_COMM_DIR)/include
 
 ifneq (,$(findstring msvc2003,$(platform)))
 INCFLAGS += -I$(LIBRETRO_COMM_DIR)/include/compat/msvc
@@ -14,7 +14,6 @@ SOURCES_CXX := \
 	$(CORE_DIR)/common/Base.cxx \
 	$(CORE_DIR)/common/Bezel.cxx \
 	$(CORE_DIR)/common/DevSettingsHandler.cxx \
-	$(CORE_DIR)/common/FpsMeter.cxx \
 	$(CORE_DIR)/common/FSNodeZIP.cxx \
 	$(CORE_DIR)/common/JoyMap.cxx \
 	$(CORE_DIR)/common/KeyMap.cxx \
@@ -26,9 +25,7 @@ SOURCES_CXX := \
 	$(CORE_DIR)/common/PJoystickHandler.cxx \
 	$(CORE_DIR)/common/PKeyboardHandler.cxx \
 	$(CORE_DIR)/common/RewindManager.cxx \
-	$(CORE_DIR)/common/StaggeredLogger.cxx \
 	$(CORE_DIR)/common/StateManager.cxx \
-	$(CORE_DIR)/common/TimerManager.cxx \
 	$(CORE_DIR)/common/VideoModeHandler.cxx \
 	$(CORE_DIR)/common/tv_filters/AtariNTSC.cxx \
 	$(CORE_DIR)/common/tv_filters/NTSCFilter.cxx \
@@ -98,7 +95,6 @@ SOURCES_CXX := \
 	$(CORE_DIR)/emucore/DispatchResult.cxx \
 	$(CORE_DIR)/emucore/Driving.cxx \
 	$(CORE_DIR)/emucore/EmulationTiming.cxx \
-	$(CORE_DIR)/emucore/EmulationWorker.cxx \
 	$(CORE_DIR)/emucore/EventHandler.cxx \
 	$(CORE_DIR)/emucore/FBSurface.cxx \
 	$(CORE_DIR)/emucore/FrameBuffer.cxx \
@@ -145,4 +141,5 @@ SOURCES_CXX := \
 	$(CORE_DIR)/emucore/TIASurface.cxx \
 	$(CORE_DIR)/emucore/tia/TIA.cxx
 
-SOURCES_C :=
+SOURCES_C := \
+	$(LIBRETRO_COMM_DIR)/queues/retro_spsc.c

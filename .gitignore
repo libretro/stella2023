@@ -42,5 +42,7 @@ a.out
 *.json
 *.sqlite3
 *.bak
-test/libretro/savekey_test
-test/libretro/savekey_test.exe
+test/libretro/core_test
+test/libretro/core_test.exe
+libretro-common/**/*.o
+libretro-common/**/*.d

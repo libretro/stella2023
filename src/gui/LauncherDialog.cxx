@@ -1256,7 +1256,7 @@ void LauncherDialog::openContextMenu(int x, int y)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void LauncherDialog::loadRandomRom()
 {
-  const Random rand;
+  const Random rand(static_cast<uInt32>(TimerManager::getTicks()));
   int tries = 100; // limit to 100 tries, in case the directory contains no ROMs
 
   do {

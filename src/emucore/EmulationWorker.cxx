@@ -15,325 +15,187 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include <exception>
-
 #include "EmulationWorker.hxx"
 #include "DispatchResult.hxx"
 #include "TIA.hxx"
 #include "Logger.hxx"
 
-using namespace std::chrono;
+#include <rthreads/rthreads.h>
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 EmulationWorker::EmulationWorker()
 {
-  std::mutex mutex;
-  std::unique_lock<std::mutex> lock(mutex);
-  std::condition_variable threadInitialized;
+  retro_atomic_int_init(&myStarted, 0);
+  retro_atomic_int_init(&myStopped, 0);
+  retro_atomic_int_init(&myRetired, 0);
+  retro_atomic_int_init(&myQuit, 0);
 
-  myThread = std::thread(
-    &EmulationWorker::threadMain, this, &threadInitialized, &mutex
-  );
+  if(!retro_eventcount_init_lock_free(&myWakeup))
+    throw runtime_error("failed to initialize emulation worker");
 
-  // Wait until the thread has acquired myThreadIsRunningMutex and moved on
-  while (myState == State::initializing) threadInitialized.wait(lock);
+  if(retro_eventcount_init_lock_free(&myRetirement))
+  {
+    myThread = sthread_create(&EmulationWorker::threadMain, this);
+    if(myThread) return;
+
+    retro_eventcount_free(&myRetirement);
+  }
+  retro_eventcount_free(&myWakeup);
+  throw runtime_error("failed to start emulation worker");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 EmulationWorker::~EmulationWorker()
 {
-  // This has to run in a block in order to release the mutex before joining
-  {
-    const std::unique_lock<std::mutex> lock(myThreadIsRunningMutex);
+  // Also ends a run that was left behind by an exception on the main thread
+  retro_atomic_store_release_int(&myStopped, retro_atomic_load_relaxed_int(&myStarted));
+  retro_atomic_store_release_int(&myQuit, 1);
+  retro_eventcount_notify(&myWakeup);
 
-    if (myState != State::exception) {
-      signalQuit();
-      myWakeupCondition.notify_one();
-    }
-  }
+  sthread_join(myThread);
 
-  myThread.join();
-
-  handlePossibleException();
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EmulationWorker::handlePossibleException()
-{
-  if (myState == State::exception && myPendingException) {
-    const std::exception_ptr ex = myPendingException;
-    // Make sure that the exception is not thrown a second time (destructor!!!)
-    myPendingException = nullptr;
-
-    std::rethrow_exception(ex);
-  }
+  retro_eventcount_free(&myRetirement);
+  retro_eventcount_free(&myWakeup);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void EmulationWorker::start(uInt32 cyclesPerSecond, uInt64 maxCycles, uInt64 minCycles, DispatchResult* dispatchResult, TIA* tia)
 {
-  // Wait until any pending signal has been processed
-  waitUntilPendingSignalHasProcessed();
+  myTia = tia;
+  myCyclesPerSecond = cyclesPerSecond;
+  myMaxCycles = maxCycles;
+  myMinCycles = minCycles;
+  myDispatchResult = dispatchResult;
+  myTotalCycles = 0;
 
-  // Run in a block to release the mutex before notifying; this avoids an unecessary
-  // block that will waste a timeslice
-  {
-    // Acquire the mutex -> wait until the thread is suspended
-    const std::unique_lock<std::mutex> lock(myThreadIsRunningMutex);
-
-    // Pass on possible exceptions
-    handlePossibleException();
-
-    // Make sure that we don't overwrite the exit condition.
-    // This case is hypothetical and cannot happen, but handling it does not hurt, either
-    if (myPendingSignal == Signal::quit) return;
-
-    // NB: The thread does not suspend execution in State::initialized
-    if (myState != State::waitingForResume)
-      fatal("start called on running or dead worker");
-
-    // Store the parameters for emulation
-    myTia = tia;
-    myCyclesPerSecond = cyclesPerSecond;
-    myMaxCycles = maxCycles;
-    myMinCycles = minCycles;
-    myDispatchResult = dispatchResult;
-
-    // Raise the signal...
-    myPendingSignal = Signal::resume;
-  }
-
-  // ... and wakeup the thread
-  myWakeupCondition.notify_one();
+  // The low 30 bits are plenty to tell two consecutive runs apart
+  retro_atomic_store_release_int(&myStarted,
+      (retro_atomic_load_relaxed_int(&myStarted) + 1) & 0x3fffffff);
+  retro_eventcount_notify(&myWakeup);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt64 EmulationWorker::stop()
 {
-  // See EmulationWorker::start above for the gory details
-  waitUntilPendingSignalHasProcessed();
+  const int run = retro_atomic_load_relaxed_int(&myStarted);
 
-  uInt64 totalCycles{0};
+  retro_atomic_store_release_int(&myStopped, run);
+  retro_eventcount_notify(&myWakeup);
+
+  while(retro_atomic_load_acquire_int(&myRetired) != run)
   {
-    const std::unique_lock<std::mutex> lock(myThreadIsRunningMutex);
+    const int key = retro_eventcount_prepare_wait(&myRetirement);
 
-    // Paranoia: make sure that we don't doublecount an emulation timeslice
-    totalCycles = myTotalCycles;
-    myTotalCycles = 0;
-
-    handlePossibleException();
-
-    if (myPendingSignal == Signal::quit) return totalCycles;
-
-    // If the worker has stopped on its own, we return
-    if (myState == State::waitingForResume) return totalCycles;
-
-    // NB: The thread does not suspend execution in State::initialized or State::running
-    if (myState != State::waitingForStop)
-      fatal("stop called on a dead worker");
-
-    myPendingSignal = Signal::stop;
+    if(retro_atomic_load_acquire_int(&myRetired) == run)
+    {
+      retro_eventcount_cancel_wait(&myRetirement);
+      break;
+    }
+    retro_eventcount_commit_wait(&myRetirement, key);
   }
 
-  myWakeupCondition.notify_one();
+  if(myPendingException)
+  {
+    const std::exception_ptr ex = myPendingException;
 
-  return totalCycles;
+    myPendingException = nullptr;
+    std::rethrow_exception(ex);
+  }
+
+  return myTotalCycles;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EmulationWorker::threadMain(std::condition_variable* initializedCondition, std::mutex* initializationMutex)
+void EmulationWorker::threadMain(void* self)
 {
-  std::unique_lock<std::mutex> lock(myThreadIsRunningMutex);
+  static_cast<EmulationWorker*>(self)->work();
+  retro_eventcount_thread_cleanup();
+}
 
-  try {
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void EmulationWorker::work()
+{
+  int run = 0;
+
+  for(;;)
+  {
+    int next = retro_atomic_load_acquire_int(&myStarted);
+
+    if(next == run)
     {
-      // Wait until our parent releases the lock and sleeps
-      const std::lock_guard<std::mutex> guard(*initializationMutex);
+      const int key = retro_eventcount_prepare_wait(&myWakeup);
 
-      // Update the state...
-      myState = State::initialized;
+      if(retro_atomic_load_acquire_int(&myQuit))
+      {
+        retro_eventcount_cancel_wait(&myWakeup);
+        return;
+      }
 
-      // ... and wake up our parent to notifiy that we have initialized. From this point, the
-      // parent can safely assume that we are running while the mutex is locked.
-      initializedCondition->notify_one();
+      next = retro_atomic_load_acquire_int(&myStarted);
+      if(next == run)
+      {
+        retro_eventcount_commit_wait(&myWakeup, key);
+        continue;
+      }
+      retro_eventcount_cancel_wait(&myWakeup);
     }
 
-    // Loop until we have an exit condition
-    while (myPendingSignal != Signal::quit) handleWakeup(lock);
-  }
-  catch (...) {
-    // Store away the exception and the state accordingly
-    myPendingException = std::current_exception();
-    myState = State::exception;
+    run = next;
 
-    // Raising the exit condition is consistent and makes shure that the main thread
-    // will not deadlock if an exception is raised while it is waiting for a signal
-    // to be processed.
-    signalQuit();
-  }
-}
+    try
+    {
+      emulate(run);
+    }
+    catch(...)
+    {
+      myPendingException = std::current_exception();
+    }
 
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EmulationWorker::handleWakeup(std::unique_lock<std::mutex>& lock)
-{
-  switch (myState) {
-    case State::initialized:
-      // Enter waitingForResume and sleep after initialization
-      myState = State::waitingForResume;
-      myWakeupCondition.wait(lock);
-      break;
-
-    case State::waitingForResume:
-      handleWakeupFromWaitingForResume(lock);
-      break;
-
-    case State::waitingForStop:
-      handleWakeupFromWaitingForStop(lock);
-      break;
-
-    default:
-      fatal("wakeup in invalid worker state");
+    retro_atomic_store_release_int(&myRetired, run);
+    retro_eventcount_notify(&myRetirement);
   }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EmulationWorker::handleWakeupFromWaitingForResume(std::unique_lock<std::mutex>& lock)
+void EmulationWorker::emulate(int run)
 {
-  switch (myPendingSignal) {
-    case Signal::resume:
-      // Clear the pending signal and notify the main thread
-      clearSignal();
-
-      // Reset virtual clock and cycle counter
-      myVirtualTime = high_resolution_clock::now();
-      myTotalCycles = 0;
-
-      // Enter emulation. This will emulate a timeslice and set the state upon completion.
-      dispatchEmulation(lock);
-      break;
-
-    case Signal::none:
-      // Reenter sleep on spurious wakeups
-      myWakeupCondition.wait(lock);
-      break;
-
-    case Signal::quit:
-      break;
-
-    default:
-      fatal("invalid signal while waiting for resume");
-  }
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EmulationWorker::handleWakeupFromWaitingForStop(std::unique_lock<std::mutex>& lock)
-{
-  switch (myPendingSignal) {
-    case Signal::stop:
-      // Clear the pending signal and notify the main thread
-      clearSignal();
-
-      // Enter waiting for resume and sleep
-      myState = State::waitingForResume;
-      myWakeupCondition.wait(lock);
-      break;
-
-    case Signal::none:
-      if(myVirtualTime <= high_resolution_clock::now())
-        // The time allotted to the emulation timeslice has passed and we haven't been stopped?
-        // -> go for another emulation timeslice
-      {
-        Logger::debug("Frame dropped!");
-        dispatchEmulation(lock);
-      }
-      else
-        // Wakeup was spurious, reenter sleep
-        myWakeupCondition.wait_until(lock, myVirtualTime);
-
-      break;
-
-    case Signal::quit:
-      break;
-
-    default:
-      fatal("invalid signal while waiting for stop");
-  }
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EmulationWorker::dispatchEmulation(std::unique_lock<std::mutex>& lock)
-{
-  // Technically, we could do without State::running, but it is cleaner and might be useful in the future
-  myState = State::running;
-
-  uInt64 totalCycles = 0;
-
-  do {
-    myTia->update(*myDispatchResult, totalCycles > 0 ? myMinCycles - totalCycles : myMaxCycles);
-    totalCycles += myDispatchResult->getCycles();
-  } while (totalCycles < myMinCycles && myDispatchResult->getStatus() == DispatchResult::Status::ok);
-
-  myTotalCycles += totalCycles;
-
-  bool continueEmulating = false;
-
-  if (myDispatchResult->getStatus() == DispatchResult::Status::ok) {
-    // If emulation finished successfully, we are free to go for another round
-    const duration<double> timesliceSeconds(static_cast<double>(totalCycles) / static_cast<double>(myCyclesPerSecond));
-    myVirtualTime += duration_cast<high_resolution_clock::duration>(timesliceSeconds);
-
-    // If we aren't fast enough to keep up with the emulation, we stop immediatelly to avoid
-    // starving the system for processing time --- emulation will stutter anyway.
-    continueEmulating = myVirtualTime > high_resolution_clock::now();
-  }
-
-  if (continueEmulating) {
-    // If we are free to continue emulating, we sleep until either the timeslice has passed or we
-    // have been signalled from the main thread
-    myState = State::waitingForStop;
-    myWakeupCondition.wait_until(lock, myVirtualTime);
-  } else {
-    // If can't continue, we just stop and wait to be signalled
-    myState = State::waitingForResume;
-    myWakeupCondition.wait(lock);
-  }
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EmulationWorker::clearSignal()
-{
+  for(;;)
   {
-    const std::unique_lock<std::mutex> lock(mySignalChangeMutex);
-    myPendingSignal = Signal::none;
-  }
+    uInt64 cycles = 0;
 
-  mySignalChangeCondition.notify_one();
+    do
+    {
+      myTia->update(*myDispatchResult, cycles > 0 ? myMinCycles - cycles : myMaxCycles);
+      cycles += myDispatchResult->getCycles();
+    }
+    while(cycles < myMinCycles && myDispatchResult->getStatus() == DispatchResult::Status::ok);
+
+    myTotalCycles += cycles;
+
+    // Go on only if the main thread is still busy once the timeslice has passed
+    if(myDispatchResult->getStatus() != DispatchResult::Status::ok ||
+       waitForStop(run, static_cast<Int64>(cycles * 1000000 / myCyclesPerSecond)))
+      return;
+
+    Logger::debug("Frame dropped!");
+  }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EmulationWorker::signalQuit()
+bool EmulationWorker::waitForStop(int run, Int64 microseconds)
 {
+  for(;;)
   {
-    const std::unique_lock<std::mutex> lock(mySignalChangeMutex);
-    myPendingSignal = Signal::quit;
+    const int key = retro_eventcount_prepare_wait(&myWakeup);
+
+    if(retro_atomic_load_acquire_int(&myStopped) == run)
+    {
+      retro_eventcount_cancel_wait(&myWakeup);
+      return true;
+    }
+
+    // Only stopping a run notifies the worker while it is in one
+    if(!retro_eventcount_commit_wait_timeout(&myWakeup, key, microseconds))
+      return retro_atomic_load_acquire_int(&myStopped) == run;
   }
-
-  mySignalChangeCondition.notify_one();
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EmulationWorker::waitUntilPendingSignalHasProcessed()
-{
-  std::unique_lock<std::mutex> lock(mySignalChangeMutex);
-
-  // White until there is no pending signal (or the exit condition has been raised)
-  while (myPendingSignal != Signal::none && myPendingSignal != Signal::quit)
-    mySignalChangeCondition.wait(lock);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EmulationWorker::fatal(const string& message)
-{
-  (cerr << "FATAL in emulation worker: " << message << '\n').flush();
-  throw runtime_error(message);
 }

@@ -70,7 +70,7 @@
       <InlineFunctionExpansion>Default</InlineFunctionExpansion>
       <OmitFramePointers>true</OmitFramePointers>
       <WholeProgramOptimization>false</WholeProgramOptimization>
-      <AdditionalIncludeDirectories>.\;..\..\emucore;..\..\emucore\tia;..\..\emucore\tia\frame-manager;..\..\common;..\..\common\tv_filters;..\..\gui;..\..\lib\json;..\..\os\libretro;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\..\..\libretro-common\include;.\;..\..\emucore;..\..\emucore\tia;..\..\emucore\tia\frame-manager;..\..\common;..\..\common\tv_filters;..\..\gui;..\..\lib\json;..\..\os\libretro;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>__LIB_RETRO__;__WIN32__;NDEBUG;SOUND_SUPPORT;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
       <RuntimeTypeInfo>false</RuntimeTypeInfo>
@@ -107,7 +107,7 @@
       <Optimization>MaxSpeed</Optimization>
       <InlineFunctionExpansion>Default</InlineFunctionExpansion>
       <OmitFramePointers>true</OmitFramePointers>
-      <AdditionalIncludeDirectories>.\;..\..\emucore;..\..\emucore\tia;..\..\emucore\tia\frame-manager;..\..\common;..\..\common\tv_filters;..\..\gui;..\..\lib\json;..\..\os\libretro;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\..\..\libretro-common\include;.\;..\..\emucore;..\..\emucore\tia;..\..\emucore\tia\frame-manager;..\..\common;..\..\common\tv_filters;..\..\gui;..\..\lib\json;..\..\os\libretro;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>__LIB_RETRO__;__WIN32__;NDEBUG;SOUND_SUPPORT;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
       <RuntimeTypeInfo>false</RuntimeTypeInfo>
@@ -160,19 +160,19 @@
     <ClCompile Include="libretro.cxx" />
     <ClCompile Include="FSNodeLIBRETRO.cxx" />
     <ClCompile Include="StellaLIBRETRO.cxx" />
+    <ClCompile Include="..\..\..\libretro-common\queues\retro_spsc.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
     <ClCompile Include="..\..\common\AudioQueue.cxx" />
     <ClCompile Include="..\..\common\AudioSettings.cxx" />
     <ClCompile Include="..\..\common\Base.cxx" />
     <ClCompile Include="..\..\common\DevSettingsHandler.cxx" />
-    <ClCompile Include="..\..\common\FpsMeter.cxx" />
     <ClCompile Include="..\..\common\MouseControl.cxx" />
     <ClCompile Include="..\..\common\PhysicalJoystick.cxx" />
     <ClCompile Include="..\..\common\PJoystickHandler.cxx" />
     <ClCompile Include="..\..\common\PKeyboardHandler.cxx" />
     <ClCompile Include="..\..\common\RewindManager.cxx" />
-    <ClCompile Include="..\..\common\StaggeredLogger.cxx" />
     <ClCompile Include="..\..\common\StateManager.cxx" />
-    <ClCompile Include="..\..\common\TimerManager.cxx" />
     <ClCompile Include="..\..\common\repository\KeyValueRepositoryConfigfile.cxx" />
     <ClCompile Include="..\..\common\tv_filters\AtariNTSC.cxx" />
     <ClCompile Include="..\..\common\tv_filters\NTSCFilter.cxx" />
@@ -195,7 +195,6 @@
     <ClCompile Include="..\..\emucore\ControllerDetector.cxx" />
     <ClCompile Include="..\..\emucore\DispatchResult.cxx" />
     <ClCompile Include="..\..\emucore\EmulationTiming.cxx" />
-    <ClCompile Include="..\..\emucore\EmulationWorker.cxx" />
     <ClCompile Include="..\..\emucore\FBSurface.cxx" />
     <ClCompile Include="..\..\emucore\MindLink.cxx" />
     <ClCompile Include="..\..\emucore\PointingDevice.cxx" />
@@ -280,7 +279,6 @@
     <ClInclude Include="..\..\common\AudioSettings.hxx" />
     <ClInclude Include="..\..\common\Base.hxx" />
     <ClInclude Include="..\..\common\bspf.hxx" />
-    <ClInclude Include="..\..\common\FpsMeter.hxx" />
     <ClInclude Include="..\..\common\FSNodeFactory.hxx" />
     <ClInclude Include="..\..\common\KeyMap.hxx" />
     <ClInclude Include="..\..\common\LinkedObjectPool.hxx" />
@@ -303,7 +301,6 @@
     <ClInclude Include="..\..\common\repository\KeyValueRepositoryNoop.hxx" />
     <ClInclude Include="..\..\common\repository\KeyValueRepositoryPropertyFile.hxx" />
     <ClInclude Include="..\..\common\RewindManager.hxx" />
-    <ClInclude Include="..\..\common\StaggeredLogger.hxx" />
     <ClInclude Include="..\..\common\StateManager.hxx" />
     <ClInclude Include="..\..\common\StellaKeys.hxx" />
     <ClInclude Include="..\..\common\StringParser.hxx" />
@@ -343,7 +340,6 @@
     <ClInclude Include="..\..\emucore\ControlLowLevel.hxx" />
     <ClInclude Include="..\..\emucore\DispatchResult.hxx" />
     <ClInclude Include="..\..\emucore\EmulationTiming.hxx" />
-    <ClInclude Include="..\..\emucore\EmulationWorker.hxx" />
     <ClInclude Include="..\..\emucore\EventHandlerConstants.hxx" />
     <ClInclude Include="..\..\emucore\exception\EmulationWarning.hxx" />
     <ClInclude Include="..\..\emucore\exception\FatalEmulationError.hxx" />

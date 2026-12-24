@@ -259,8 +259,8 @@ else ifneq (,$(filter $(platform), ps3 sncps3 psl1ght))
    else ifneq (,$(findstring psl1ght,$(platform)))
       CXX = $(PS3DEV)/ppu/bin/ppu-g++$(EXE_EXT)
       AR = $(PS3DEV)/ppu/bin/ppu-ar$(EXE_EXT)
-      # no std::thread/mutex in PSL1GHT's libstdc++: single-thread stand-ins
-      CXXFLAGS += -std=gnu++17 -I$(CURDIR)/ps3_compat -include $(CURDIR)/ps3_compat/c99_compat.h
+      # newlib hides C99 functions that libstdc++ then leaves out of std
+      CXXFLAGS += -std=gnu++17 -include $(CURDIR)/ps3_compat/c99_compat.h
    endif
 
 # CTR (3DS)
@@ -592,6 +592,15 @@ else
    CODE_DEFINES =
 endif
 
+ifeq ($(STATIC_LINKING), 1)
+   # A frontend that links the core statically brings its own copy
+   CPPFLAGS += $(foreach f,init init_mirrored try_init_mirrored free clear grow \
+      grow_into write_avail read_avail write write_pair write_frames read peek \
+      peek_span peek_available write_reserve write_reserve_pair write_begin \
+      write_end read_begin_pair read_begin read_end skip,\
+      -Dretro_spsc_$(f)=$(TARGET_NAME)_spsc_$(f))
+endif
+
 CXXFLAGS += $(CODE_DEFINES) $(WARNINGS_DEFINES) $(fpic)
 CXXFLAGS += -D__LIB_RETRO__ -DSOUND_SUPPORT -MMD
 CXXFLAGS += -DHAVE_STDINT_H
@@ -623,6 +632,10 @@ else ifneq ($(platform),genode)
 endif
 
 INCFLAGS += $(INCFLAGS_PLATFORM)
+
+# Every platform names its C++ driver, which builds C for the same target
+C_LANG  = $(if $(findstring msvc,$(platform)),-TC,-x c)
+C_FLAGS = $(filter-out -std=% /std:% -stdlib=% -fno-rtti,$(CXXFLAGS))
 
 ifeq ($(platform), theos_ios)
    COMMON_FLAGS := -DIOS -DARM $(COMMON_DEFINES) $(INCFLAGS) -I$(THEOS_INCLUDE_PATH) -Wno-error
@@ -657,7 +670,7 @@ endif
 	@if [ $(SILENT) -ne 1 ]; then\
 		$(if $@, $(shell echo echo CC $<),);\
 	fi
-	$(CC) $(INCFLAGS) -c $(OBJOUT)$@ $<
+	$(CXX) $(C_LANG) $(INCFLAGS) $(CPPFLAGS) $(C_FLAGS) -c $(OBJOUT)$@ $<
 
 clean:
 	rm -f $(OBJECTS) $(OBJECTS:.o=.d) $(TARGET)

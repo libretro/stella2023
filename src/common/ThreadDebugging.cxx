@@ -17,6 +17,8 @@
 
 #include "ThreadDebugging.hxx"
 
+#include <rthreads/rthreads.h>
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 ThreadDebuggingHelper& ThreadDebuggingHelper::instance()
 {
@@ -39,7 +41,7 @@ void ThreadDebuggingHelper::setMainThread()
   if (myMainThreadIdConfigured) fail("main thread already configured");
 
   myMainThreadIdConfigured = true;
-  myMainThreadId = std::this_thread::get_id();
+  myMainThreadId = sthread_get_current_thread_id();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -47,5 +49,5 @@ void ThreadDebuggingHelper::assertMainThread()
 {
   if (!myMainThreadIdConfigured) fail("main thread not configured");
 
-  if (std::this_thread::get_id() != myMainThreadId) fail("must be called from main thread");
+  if (sthread_get_current_thread_id() != myMainThreadId) fail("must be called from main thread");
 }

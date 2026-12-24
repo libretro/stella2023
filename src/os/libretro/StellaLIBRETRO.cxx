@@ -110,6 +110,9 @@ bool StellaLIBRETRO::create(bool logging)
   video_ready = false;
   audio_samples = 0;
 
+  // The first frame writes this back, it must not carry over from other content
+  memset(system_ram, 0, sizeof(system_ram));
+
   system_ready = true;
   return true;
 }
@@ -185,7 +188,7 @@ void StellaLIBRETRO::updateVideo()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void StellaLIBRETRO::updateAudio()
 {
-  static_cast<SoundLIBRETRO&>(myOSystem->sound()).dequeue(audio_buffer.get(), &audio_samples);
+  static_cast<SoundLIBRETRO&>(myOSystem->sound()).dequeue(audio_buffer.get(), audio_buffer_max, &audio_samples);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

@@ -85,7 +85,7 @@ class JitterEmulation : public Serializable
     static constexpr Int32 MAX_VSYNC_LINES = 5;
 
   private:
-    Random myRandom;
+    Random myRandom{0};
 
     Int32 myLastFrameScanlines{0};
     Int32 myLastFrameVsyncCycles{0};
