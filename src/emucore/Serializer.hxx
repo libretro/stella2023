@@ -18,6 +18,8 @@
 #ifndef SERIALIZER_HXX
 #define SERIALIZER_HXX
 
+#include <cstdlib>
+
 #include "bspf.hxx"
 
 /**
@@ -50,14 +52,24 @@ class Serializer
       was correctly initialized.
     */
     explicit Serializer(string_view filename, Mode m = Mode::ReadWrite);
-    Serializer();
+    Serializer() = default;
+
+    /**
+      Creates a Serializer device which reads from, or writes to, memory that
+      is lent by the caller, and has to stay valid while the device is used.
+      Accessing anything beyond 'size' is an error.
+
+      Writing to a nullptr only counts how much space would be needed.
+    */
+    Serializer(const uInt8* data, size_t size);
+    Serializer(uInt8* data, size_t size);
 
   public:
     /**
       Answers whether the serializer is currently initialized for reading
       and writing.
     */
-    explicit operator bool() const { return myStream != nullptr; }
+    explicit operator bool() const { return myKind != Kind::Closed; }
 
     /**
       Sets the read/write location to the given offset in the stream.
@@ -75,11 +87,28 @@ class Serializer
     size_t size();
 
     /**
+      Answers the bytes of an in-memory stream, 'size()' of them.  They are
+      valid until the next write.  Returns nullptr for a file.
+    */
+    const uInt8* data() const { return myReadData; }
+
+    /**
+      Appends 'size' bytes to an in-memory stream, and returns where they are
+      so they can be written there directly, until the next write.
+    */
+    uInt8* reserve(size_t size);
+
+    /**
       Reads a byte value (unsigned 8-bit) from the current input stream.
 
       @result The byte value which has been read from the stream.
     */
     uInt8 getByte() const;
+
+    /**
+      Answers the byte value which 'getByte' will return next.
+    */
+    uInt8 peekByte() const;
 
     /**
       Reads a byte array (unsigned 8-bit) from the current input stream.
@@ -221,8 +250,31 @@ class Serializer
     void putBool(bool b);
 
   private:
-    // The stream to send the serialized data to.
+    enum class Kind: uInt8 {
+      Closed,  // the file couldn't be opened
+      File,    // everything goes to 'myStream'
+      Owned,   // memory of our own, which grows as needed
+      Lent     // memory of the caller, or none at all to only count
+    };
+
+    void read(void* data, size_t size) const;
+    void write(const void* data, size_t size);
+    size_t available(size_t size) const;
+
+  private:
+    // The file to send the serialized data to.
     unique_ptr<iostream> myStream;
+
+    // The memory to send the serialized data to.
+    struct Free { void operator()(uInt8* data) const { std::free(data); } };
+    unique_ptr<uInt8, Free> myBuffer;
+    const uInt8* myReadData{nullptr};  // the memory, for reading
+    uInt8* myWriteData{nullptr};       // the same for writing, if allowed
+    size_t myCapacity{0};              // what fits in there
+    size_t mySize{0};                  // what was written, or can be read
+    size_t myWritePos{0};
+    mutable size_t myReadPos{0};
+    Kind myKind{Kind::Owned};
 
     static constexpr uInt8 TruePattern = 0xfe, FalsePattern = 0x01;
 };

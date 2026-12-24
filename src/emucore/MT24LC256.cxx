@@ -15,6 +15,7 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
+#include "Serializer.hxx"
 #include "System.hxx"
 #include "MT24LC256.hxx"
 
@@ -134,6 +135,72 @@ void MT24LC256::update()
 #endif
     jpee_clock(mySCL);
     jpee_data(mySDA);
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void MT24LC256::save(Serializer& out) const
+{
+  out.putBool(mySDA);
+  out.putBool(mySCL);
+  out.putBool(myTimerActive);
+  out.putLong(myCyclesWhenTimerSet);
+  out.putLong(myCyclesWhenSDASet);
+  out.putLong(myCyclesWhenSCLSet);
+
+  out.putInt(jpee_mdat);
+  out.putInt(jpee_sdat);
+  out.putInt(jpee_mclk);
+  out.putInt(jpee_pptr);
+  out.putInt(jpee_state);
+  out.putInt(jpee_nb);
+  out.putInt(jpee_address);
+  out.putInt(jpee_ad_known);
+  out.putByteArray(jpee_packet.data(), jpee_packet.size());
+
+#ifdef __LIB_RETRO__
+  out.putBool(true);
+  out.putByteArray(myData, FLASH_SIZE);
+#else
+  out.putBool(false);
+#endif
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void MT24LC256::load(Serializer& in)
+{
+  mySDA = in.getBool();
+  mySCL = in.getBool();
+  myTimerActive = in.getBool();
+  myCyclesWhenTimerSet = in.getLong();
+  myCyclesWhenSDASet = in.getLong();
+  myCyclesWhenSCLSet = in.getLong();
+
+  jpee_mdat = in.getInt();
+  jpee_sdat = in.getInt();
+  jpee_mclk = in.getInt();
+  jpee_pptr = in.getInt();
+  jpee_state = in.getInt();
+  jpee_nb = in.getInt();
+  jpee_address = in.getInt();
+  jpee_ad_known = in.getInt();
+  in.getByteArray(jpee_packet.data(), jpee_packet.size());
+
+  if(jpee_pptr < 0 || jpee_pptr > static_cast<Int32>(jpee_packet.size()))
+  {
+    jpee_init();
+    throw runtime_error("invalid EEPROM state");
+  }
+
+  if(in.getBool())
+  {
+#ifdef __LIB_RETRO__
+    in.getByteArray(myData, FLASH_SIZE);
+#else
+    std::array<uInt8, PAGE_SIZE> skipped;
+    for(size_t page = 0; page < PAGE_NUM; ++page)
+      in.getByteArray(skipped.data(), skipped.size());
+#endif
   }
 }
 

@@ -16,6 +16,7 @@
 //============================================================================
 
 #include "MT24LC256.hxx"
+#include "Serializer.hxx"
 #include "System.hxx"
 #include "SaveKey.hxx"
 
@@ -89,6 +90,46 @@ void SaveKey::write(DigitalPin pin, bool value)
 void SaveKey::reset()
 {
   myEEPROM->systemReset();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool SaveKey::save(Serializer& out) const
+{
+  try
+  {
+    out.putByte(EEPROM_STATE);
+    if(!Controller::save(out))
+      return false;
+    myEEPROM->save(out);
+  }
+  catch(...)
+  {
+    cerr << "ERROR: SaveKey::save() exception\n";
+    return false;
+  }
+  return true;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool SaveKey::load(Serializer& in)
+{
+  try
+  {
+    // Older states only have the pins
+    const bool hasEEPROM = in.peekByte() == EEPROM_STATE;
+    if(hasEEPROM)
+      in.getByte();
+    if(!Controller::load(in))
+      return false;
+    if(hasEEPROM)
+      myEEPROM->load(in);
+  }
+  catch(...)
+  {
+    cerr << "ERROR: SaveKey::load() exception\n";
+    return false;
+  }
+  return true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

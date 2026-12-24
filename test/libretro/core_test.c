@@ -3,7 +3,8 @@
  * Builds a small 6502 image that latches the power-on timer value, reads one
  * EEPROM byte over I2C into zero page RAM, writes another one back and then
  * runs a plain display loop with a tone, and drives the core through the
- * libretro API with it. Covers save RAM, audio delivery and repeatability.
+ * libretro API with it. Covers save RAM, savestates, audio delivery and
+ * repeatability.
  *
  *   Linux:   cc -std=c89 -o core_test core_test.c -ldl
  *            ./core_test ../../src/os/libretro/stella2023_libretro.so
@@ -47,6 +48,9 @@ typedef struct
    void (*reset)(void);
    void *(*get_memory_data)(unsigned);
    size_t (*get_memory_size)(unsigned);
+   size_t (*serialize_size)(void);
+   bool (*serialize)(void*, size_t);
+   bool (*unserialize)(const void*, size_t);
 } core_t;
 
 static core_t core;
@@ -55,6 +59,7 @@ static unsigned rom_pc;
 static const char *opt_right   = "auto";
 static const char *opt_console = "auto";
 static bool opt_updated;
+static int transfer_frames; /* shown in the middle of each EEPROM transfer */
 static unsigned video_frames;
 static unsigned long video_sum;
 static unsigned long audio_sum;
@@ -190,6 +195,33 @@ static void i2c_send(unsigned send, unsigned value)
    op3(0x20, 0xf000 + send);
 }
 
+/* Show frames while the EEPROM waits; A and X are lost */
+static void transfer_wait(void)
+{
+   unsigned loop;
+
+   if (!transfer_frames)
+      return;
+   op2(0xa0, transfer_frames);             /* ldy #count */
+   loop = rom_pc;
+   op2(0xa9, 0x02);
+   op2(0x85, 0x00);                        /* VSYNC on   */
+   op2(0x85, 0x02);
+   op2(0x85, 0x02);
+   op2(0x85, 0x02);
+   op2(0xa9, 0x00);
+   op2(0x85, 0x00);                        /* VSYNC off  */
+   op2(0xa2, 0x00);
+   op2(0x85, 0x02);                        /* 256 lines  */
+   op1(0xca);
+   branch(0xd0, rom_pc - 3);
+   op2(0x85, 0x02);
+   op2(0x85, 0x02);
+   op2(0x85, 0x02);
+   op1(0x88);                              /* dey        */
+   branch(0xd0, loop);
+}
+
 static void build_rom(unsigned addr, unsigned value, int with_signature,
       int extra_lines)
 {
@@ -257,6 +289,7 @@ static void build_rom(unsigned addr, unsigned value, int with_signature,
    i2c_send(send, addr & 0xff);
    op3(0x20, 0xf000 + start);
    i2c_send(send, 0xa1);
+   transfer_wait();
    op2(0xa2, 0x08);
    loop = rom_pc;
    i2c_pins(0x04);
@@ -278,6 +311,7 @@ static void build_rom(unsigned addr, unsigned value, int with_signature,
    i2c_send(send, 0xa0);
    i2c_send(send, addr >> 8);
    i2c_send(send, addr & 0xff);
+   transfer_wait();
    i2c_send(send, value);
    op3(0x20, 0xf000 + stop);
 
@@ -491,6 +525,64 @@ static void run_tests(void)
    core.unload_game();
 }
 
+#define STATES 12
+
+static void run_state_tests(void)
+{
+   unsigned char *states[STATES];
+   unsigned char *save;
+   size_t size, i;
+   int ok = 1, k;
+
+   opt_right       = "savekey";
+   transfer_frames = 4;
+   build_rom(0x0123, 0x5a, 0, 0);
+   save = load();
+   if (!save)
+   {
+      check(0, "SaveKey for the savestate tests");
+      return;
+   }
+   save[0x0123] = 0x3c;
+   size = core.serialize_size();
+   for (k = 0; k < STATES; k++)
+   {
+      states[k] = (unsigned char*)malloc(size);
+      ok = ok && core.serialize_size() == size && core.serialize(states[k], size);
+      core.run();
+   }
+   check(ok, "states of one size are saved");
+   run_frames(20);
+   check(ram0() == 0x3c && save[0x0123] == 0x5a, "transfers spread over frames");
+
+   for (k = 0; k < STATES; k++)
+   {
+      save[0x0123] = 0x77;
+      ok = ok && core.unserialize(states[k], size);
+      run_frames(20);
+      ok = ok && ram0() == 0x3c && save[0x0123] == 0x5a;
+   }
+   check(ok, "transfers go on from any state");
+
+   check(!core.serialize(states[0], size - 1), "too little room is refused");
+   ok = 1;
+   for (i = 0; i < size; i += i < 2048 ? 1 : 997)
+   {
+      unsigned char *part = (unsigned char*)malloc(i ? i : 1);
+      memcpy(part, states[1], i);
+      if (core.unserialize(part, i))
+         ok = 0;
+      free(part);
+   }
+   check(ok, "incomplete states are refused");
+   check(core.unserialize(states[1], size), "and a complete one still loads");
+
+   for (k = 0; k < STATES; k++)
+      free(states[k]);
+   core.unload_game();
+   transfer_frames = 0;
+}
+
 static void *symbol(void *lib, const char *name)
 {
    void *sym;
@@ -548,6 +640,9 @@ int main(int argc, char **argv)
    LOAD(reset);
    LOAD(get_memory_data);
    LOAD(get_memory_size);
+   LOAD(serialize_size);
+   LOAD(serialize);
+   LOAD(unserialize);
 
    remove(STALE_FILE);
    core.set_environment(environment);
@@ -558,6 +653,7 @@ int main(int argc, char **argv)
    core.set_input_state(input_state);
    core.init();
    run_tests();
+   run_state_tests();
    run_playback_tests();
    core.deinit();
 

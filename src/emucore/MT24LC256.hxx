@@ -19,6 +19,7 @@
 #define MT24LC256_HXX
 
 class System;
+class Serializer;
 
 #include "Control.hxx"
 #include "FSNode.hxx"
@@ -60,6 +61,14 @@ class MT24LC256
     /** Write boolean data to the SDA and SCL lines */
     void writeSDA(bool state);
     void writeSCL(bool state);
+
+    /**
+      Save and load the state of the chip, including a transfer that is going
+      on.  Its contents are part of that in the libretro port, where they
+      belong to the ROM; elsewhere all ROMs share them, so they are left alone.
+    */
+    void save(Serializer& out) const;
+    void load(Serializer& in);
 
     /** Called when the system is being reset */
     void systemReset();

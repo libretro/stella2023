@@ -28,6 +28,7 @@
 #include "Joystick.hxx"
 #include "Paddles.hxx"
 #include "SaveKey.hxx"
+#include "Serializer.hxx"
 #include "QuadTari.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -165,6 +166,42 @@ void QuadTari::update()
 {
   myFirstController->update();
   mySecondController->update();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool QuadTari::save(Serializer& out) const
+{
+  try
+  {
+    out.putByte(ATTACHED_STATE);
+    return Controller::save(out) && myFirstController->save(out) &&
+           mySecondController->save(out);
+  }
+  catch(...)
+  {
+    cerr << "ERROR: QuadTari::save() exception\n";
+    return false;
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool QuadTari::load(Serializer& in)
+{
+  try
+  {
+    // Older states only have the pins of the QuadTari
+    if(in.peekByte() != ATTACHED_STATE)
+      return Controller::load(in);
+
+    in.getByte();
+    return Controller::load(in) && myFirstController->load(in) &&
+           mySecondController->load(in);
+  }
+  catch(...)
+  {
+    cerr << "ERROR: QuadTari::load() exception\n";
+    return false;
+  }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

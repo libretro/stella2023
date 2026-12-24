@@ -98,6 +98,22 @@ class SaveKey : public Controller
     void reset() override;
 
     /**
+      Saves the current state of this device to the given Serializer.
+
+      @param out The serializer device to save to.
+      @return The result of the save.  True on success, false on failure.
+    */
+    bool save(Serializer& out) const override;
+
+    /**
+      Loads the current state of this device from the given Serializer.
+
+      @param in The serializer device to load from.
+      @return The result of the load.  True on success, false on failure.
+    */
+    bool load(Serializer& in) override;
+
+    /**
       Force the EEPROM object to cleanup
     */
     void close() override;
@@ -112,6 +128,10 @@ class SaveKey : public Controller
     bool isPageUsed(const uInt32 page) const;
 
   private:
+    // Comes before the state of the pins when that of the EEPROM is there too;
+    // the pins start with a boolean, which never looks like this
+    static constexpr uInt8 EEPROM_STATE = 0x45;
+
     // The EEPROM used in the SaveKey
     unique_ptr<MT24LC256> myEEPROM;
 

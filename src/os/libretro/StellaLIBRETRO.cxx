@@ -194,9 +194,7 @@ void StellaLIBRETRO::updateAudio()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool StellaLIBRETRO::loadState(const void* data, size_t size)
 {
-  Serializer state;
-
-  state.putByteArray(reinterpret_cast<const uInt8*>(data), size);
+  Serializer state(static_cast<const uInt8*>(data), size);
 
   if(!myOSystem->state().loadState(state))
     return false;
@@ -208,22 +206,16 @@ bool StellaLIBRETRO::loadState(const void* data, size_t size)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool StellaLIBRETRO::saveState(void* data, size_t size) const
 {
-  Serializer state;
+  // Fails when it doesn't fit
+  Serializer state(static_cast<uInt8*>(data), size);
 
-  if (!myOSystem->state().saveState(state))
-    return false;
-
-  if (state.size() > size)
-    return false;
-
-  state.getByteArray(reinterpret_cast<uInt8*>(data), state.size());
-  return true;
+  return data && myOSystem->state().saveState(state);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 size_t StellaLIBRETRO::getStateSize() const
 {
-  Serializer state;
+  Serializer state(static_cast<uInt8*>(nullptr), 0);  // only counts
 
   if (!myOSystem->state().saveState(state))
     return 0;

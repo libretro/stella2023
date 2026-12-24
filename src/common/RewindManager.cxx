@@ -264,9 +264,7 @@ string RewindManager::saveAllStates()
       s.rewind();
 
       // Save state
-      ByteArray buffer(stateSize);
-      s.getByteArray(buffer.data(), stateSize);
-      out.putByteArray(buffer.data(), stateSize);
+      out.putByteArray(s.data(), stateSize);
       out.putString(state.message);
       out.putLong(state.cycles);
 
@@ -327,9 +325,7 @@ string RewindManager::loadAllStates()
       s.rewind();
 
       // Fill new state with saved values
-      ByteArray buffer(stateSize);
-      in.getByteArray(buffer.data(), stateSize);
-      s.putByteArray(buffer.data(), stateSize);
+      in.getByteArray(s.reserve(stateSize), stateSize);
       state.message = in.getString();
       state.cycles = in.getLong();
     }

@@ -83,6 +83,24 @@ class QuadTari : public Controller
     string name() const override;
 
     /**
+      Saves the current state of this device, and of both attached
+      controllers, to the given Serializer.
+
+      @param out The serializer device to save to.
+      @return The result of the save.  True on success, false on failure.
+    */
+    bool save(Serializer& out) const override;
+
+    /**
+      Loads the current state of this device, and of both attached
+      controllers, from the given Serializer.
+
+      @param in The serializer device to load from.
+      @return The result of the load.  True on success, false on failure.
+    */
+    bool load(Serializer& in) override;
+
+    /**
       Returns the first attached controller.
     */
     const Controller& firstController() const { return *myFirstController; }
@@ -118,6 +136,11 @@ class QuadTari : public Controller
       Controller::Type xtype, int xid, Controller::Type ytype, int yid) override;
 
   private:
+    // Comes before the state of the pins when those of the attached
+    // controllers are there too; the pins start with a boolean, which never
+    // looks like this
+    static constexpr uInt8 ATTACHED_STATE = 0x51;
+
     // determine which controller is active
     bool isFirst() const;
 
