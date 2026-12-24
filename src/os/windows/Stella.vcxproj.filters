@@ -55,9 +55,6 @@
     <Filter Include="Header Files\lib\sqlite\source">
       <UniqueIdentifier>{438b21ed-1358-478c-af80-8ac809dd9709}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Header Files\lib\tinyexif">
-      <UniqueIdentifier>{ab671015-c65e-4fac-83e0-516188525b73}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Source Files\lib">
       <UniqueIdentifier>{78160f63-326d-4e93-b808-598f5c979300}</UniqueIdentifier>
     </Filter>
@@ -66,9 +63,6 @@
     </Filter>
     <Filter Include="Source Files\lib\sqlite\source">
       <UniqueIdentifier>{ea737878-f4b5-4334-a356-353c6b68bdcd}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source Files\lib\tinyexif">
-      <UniqueIdentifier>{e46a6b4a-4da4-4842-ac5b-65a6b45edc86}</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\debugger\yacc">
       <UniqueIdentifier>{784bd01b-df5b-40b9-9119-6fff5281f307}</UniqueIdentifier>
@@ -723,9 +717,6 @@
     <ClCompile Include="..\..\gui\RomImageWidget.cxx">
       <Filter>Source Files\gui</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\lib\tinyexif\tinyexif.cxx">
-      <Filter>Source Files\lib\tinyexif</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\debugger\yacc\YaccParser.cxx">
       <Filter>Source Files\debugger\yacc</Filter>
     </ClCompile>
@@ -1107,7 +1098,7 @@
     <ClCompile Include="..\..\common\json_text.c">
       <Filter>Source Files\common</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\common\png_text.c">
+    <ClCompile Include="..\..\common\image_text.c">
       <Filter>Source Files\common</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\libretro-common\queues\retro_spsc.c">
@@ -1970,9 +1961,6 @@
     <ClInclude Include="..\..\gui\RomImageWidget.hxx">
       <Filter>Header Files\gui</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\lib\tinyexif\tinyexif_lib.hxx">
-      <Filter>Header Files\lib\tinyexif</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\debugger\yacc\YaccParser.hxx">
       <Filter>Header Files\debugger\yacc</Filter>
     </ClInclude>
@@ -2312,7 +2300,7 @@
     <ClInclude Include="..\..\common\json_text.h">
       <Filter>Header Files\common</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\common\png_text.h">
+    <ClInclude Include="..\..\common\image_text.h">
       <Filter>Header Files\common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\jsonDefinitions.hxx">

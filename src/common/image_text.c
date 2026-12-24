@@ -24,7 +24,7 @@
 #include <encodings/crc32.h>
 #include <encodings/deflate.h>
 
-#include "png_text.h"
+#include "image_text.h"
 
 #define PNG_TAG(a, b, c, d) \
    (((uint32_t)(a) << 24) | ((uint32_t)(b) << 16) | ((uint32_t)(c) << 8) | (uint32_t)(d))
@@ -191,6 +191,92 @@ int png_text_end(intfstream_t *stream)
 {
    return intfstream_write(stream, png_iend, sizeof(png_iend))
       == (int64_t)sizeof(png_iend);
+}
+
+/* TIFF values, little-endian or not */
+static uint32_t tiff_get(const uint8_t *p, unsigned bytes, int little)
+{
+   uint32_t v = 0;
+   unsigned i;
+   for (i = 0; i < bytes; i++)
+      v = (v << 8) | p[little ? bytes - 1 - i : i];
+   return v;
+}
+
+#define TIFF_ENTRY_SIZE   12
+#define TIFF_ASCII        2
+#define TIFF_DESCRIPTION  0x010e
+
+static const char *tiff_description(const uint8_t *tiff, size_t size, size_t *text_len)
+{
+   size_t pos;
+   uint32_t count;
+   int little;
+
+   if (size < 8)
+      return NULL;
+   little = tiff[0] == 'I';
+   if (tiff[0] != tiff[1] || (!little && tiff[0] != 'M') || tiff_get(tiff + 2, 2, little) != 42)
+      return NULL;
+   pos = tiff_get(tiff + 4, 4, little);
+   if (pos > size - 2)
+      return NULL;
+
+   count = tiff_get(tiff + pos, 2, little);
+   for (pos += 2; count && size - pos >= TIFF_ENTRY_SIZE; count--, pos += TIFF_ENTRY_SIZE)
+   {
+      const uint8_t *entry = tiff + pos;
+      const char *text;
+      const char *nul;
+      size_t len;
+      size_t offset;
+
+      if (     tiff_get(entry, 2, little) != TIFF_DESCRIPTION
+            || tiff_get(entry + 2, 2, little) != TIFF_ASCII)
+         continue;
+      /* Up to four bytes are in the entry itself */
+      len    = tiff_get(entry + 4, 4, little);
+      offset = len > 4 ? tiff_get(entry + 8, 4, little) : pos + 8;
+      if (offset > size || len > size - offset)
+         return NULL;
+      text = (const char*)tiff + offset;
+      if ((nul = (const char*)memchr(text, 0, len)))
+         len = (size_t)(nul - text);
+      while (len && text[len - 1] == ' ')
+         len--;
+      *text_len = len;
+      return len ? text : NULL;
+   }
+   return NULL;
+}
+
+const char *jpeg_text_description(const uint8_t *data, size_t size, size_t *text_len)
+{
+   size_t pos = 2;
+
+   if (size < 4 || data[0] != 0xff || data[1] != 0xd8)
+      return NULL;
+   while (size - pos >= 4 && data[pos] == 0xff)
+   {
+      unsigned marker = data[pos + 1];
+      size_t len;
+
+      if (marker == 0xff) /* padding */
+      {
+         pos++;
+         continue;
+      }
+      /* The image starts, or it ends */
+      if (marker == 0xda || marker == 0xd9)
+         break;
+      len = ((size_t)data[pos + 2] << 8) | data[pos + 3];
+      if (len < 2 || len > size - pos - 2)
+         break;
+      if (marker == 0xe1 && len >= 8 && !memcmp(data + pos + 4, "Exif\0", 6))
+         return tiff_description(data + pos + 10, len - 8, text_len);
+      pos += 2 + len;
+   }
+   return NULL;
 }
 
 #endif

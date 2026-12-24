@@ -15,8 +15,8 @@
  * this file, and for a DISCLAIMER OF ALL WARRANTIES.
  *==========================================================================*/
 
-#ifndef PNG_TEXT_H
-#define PNG_TEXT_H
+#ifndef IMAGE_TEXT_H
+#define IMAGE_TEXT_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -27,8 +27,9 @@
 RETRO_BEGIN_DECLS
 
 /*
- * The text chunks (tEXt, zTXt and iTXt) of a PNG held in memory.
- * rpng decodes and encodes the image; these handle the texts around it.
+ * The texts in an image held in memory: the text chunks (tEXt, zTXt and iTXt)
+ * of a PNG, and the EXIF description of a JPEG. rpng and rjpeg handle the
+ * image itself.
  */
 
 /* One text. 'key' is terminated and points into the file; 'text' is not
@@ -47,6 +48,10 @@ int png_text_begin(intfstream_t *stream);
 int png_text_append(intfstream_t *stream, const char *key,
       const char *text, size_t text_len);
 int png_text_end(intfstream_t *stream);
+
+/* The image description of a JPEG, or NULL if there is none. It points into
+ * the file and is not terminated. */
+const char *jpeg_text_description(const uint8_t *data, size_t size, size_t *text_len);
 
 RETRO_END_DECLS
 

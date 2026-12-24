@@ -1,11 +1,11 @@
 /* Test for the C units in src/common that read and write files:
- * json_text (settings), png_text (snapshot information) and file_lend.
+ * json_text (settings), image_text (texts in images) and file_lend.
  *
  * Run from this directory; the sources are the same on every system:
  *
  *   L=../../libretro-common; S=../../src/common
  *   cc -DIMAGE_SUPPORT -DHAVE_THREADS -I$L/include -I$S -o text_test \
- *      text_test.c $S/json_text.c $S/png_text.c $S/file_lend.c \
+ *      text_test.c $S/json_text.c $S/image_text.c $S/file_lend.c \
  *      $(sed -n 's/^.libretro-common\/\(.*\)\.o.*$/\1.c/p' \
  *        $L/module.mk $L/formats/module.mk | sed "s#^#$L/#") -lm -lpthread
  *   ./text_test
@@ -22,7 +22,7 @@
 
 #include "file_lend.h"
 #include "json_text.h"
-#include "png_text.h"
+#include "image_text.h"
 
 #define TEST_FILE "text_test.tmp"
 
@@ -227,9 +227,45 @@ static void test_png(void)
    file_lend_close(&file);
 }
 
+static void test_jpeg(void)
+{
+   /* Little-endian: a maker first, then the description, after another APP */
+   static const uint8_t intel[] = {
+      0xff, 0xd8, 0xff, 0xe0, 0, 4, 1, 2, 0xff, 0xe1, 0, 57,
+      'E', 'x', 'i', 'f', 0, 0, 'I', 'I', 42, 0, 8, 0, 0, 0, 2, 0,
+      0x0f, 0x01, 2, 0, 2, 0, 0, 0, 'M', 0, 0, 0,
+      0x0e, 0x01, 2, 0, 11, 0, 0, 0, 38, 0, 0, 0, 0, 0, 0, 0,
+      'A', ' ', 'l', 'a', 'b', 'e', 'l', ' ', ' ', 0, 'x', 0xff, 0xd9 };
+   /* Big-endian, and short enough to be in the entry itself */
+   static const uint8_t motorola[] = {
+      0xff, 0xd8, 0xff, 0xe1, 0, 34,
+      'E', 'x', 'i', 'f', 0, 0, 'M', 'M', 0, 42, 0, 0, 0, 8, 0, 1,
+      0x01, 0x0e, 0, 2, 0, 0, 0, 3, 'A', 'b', 0, 0, 0, 0, 0, 0,
+      0xff, 0xd9 };
+   size_t len = 0;
+   size_t i;
+   int found  = 0;
+   const char *text = jpeg_text_description(intel, sizeof(intel), &len);
+
+   check(text && len == 7 && !memcmp(text, "A label", 7), "image description");
+   text = jpeg_text_description(motorola, sizeof(motorola), &len);
+   check(text && len == 2 && !memcmp(text, "Ab", 2), "short image description");
+
+   for (i = 0; i < sizeof(intel) - 2; i++)
+   {
+      uint8_t *copy = (uint8_t*)malloc(i ? i : 1);
+      memcpy(copy, intel, i);
+      if (jpeg_text_description(copy, i, &len))
+         found++;
+      free(copy);
+   }
+   check(!found, "incomplete descriptions are left out");
+}
+
 int main(void)
 {
    test_json();
+   test_jpeg();
    test_png();
    printf("%d failure(s)\n", failures);
    return failures != 0;

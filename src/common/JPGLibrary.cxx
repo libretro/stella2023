@@ -20,10 +20,10 @@
 #include <retro_endianness.h>
 
 #include "file_lend.h"
+#include "image_text.h"
 
 #include "OSystem.hxx"
 #include "FBSurface.hxx"
-#include "tinyexif_lib.hxx"
 
 #include "JPGLibrary.hxx"
 
@@ -113,14 +113,11 @@ void JPGLibrary::readMetaData(const uInt8* data, size_t size,
 {
   metaData.clear();
 
-  // parse image EXIF metadata
-  const TinyEXIF::EXIFInfo imageEXIF(data, static_cast<unsigned>(size));
-  if(imageEXIF.Fields)
-  {
-    // For now we only read the image description
-    if(!imageEXIF.ImageDescription.empty())
-      VarList::push_back(metaData, "ImageDescription", imageEXIF.ImageDescription);
-  }
+  // For now we only read the image description
+  size_t len = 0;
+  const char* const text = jpeg_text_description(data, size, &len);
+  if(text)
+    VarList::push_back(metaData, "ImageDescription", string_view{text, len});
 }
 
 #endif  // IMAGE_SUPPORT

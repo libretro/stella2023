@@ -307,8 +307,6 @@
 		DC53B6AE1F3622DA00AA6BFB /* PointingDevice.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC53B6AD1F3622DA00AA6BFB /* PointingDevice.cxx */; };
 		DC564F6528C114D200177588 /* sqlite3.c in Sources */ = {isa = PBXBuildFile; fileRef = DC564F6328C114D200177588 /* sqlite3.c */; };
 		DC564F6628C114D200177588 /* sqlite3.h in Headers */ = {isa = PBXBuildFile; fileRef = DC564F6428C114D200177588 /* sqlite3.h */; };
-		DC564F6F28C1154F00177588 /* tinyexif.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC564F6D28C1154F00177588 /* tinyexif.cxx */; };
-		DC564F7028C1154F00177588 /* tinyexif_lib.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC564F6E28C1154F00177588 /* tinyexif_lib.hxx */; };
 		DC564F7528C11C2B00177588 /* JPGLibrary.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC564F7328C11C2B00177588 /* JPGLibrary.hxx */; };
 		DC564F7628C11C2B00177588 /* JPGLibrary.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC564F7428C11C2B00177588 /* JPGLibrary.cxx */; };
 		DC56FCDE14CCCC4900A31CC3 /* MouseControl.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC56FCDC14CCCC4900A31CC3 /* MouseControl.cxx */; };
@@ -772,7 +770,7 @@
 		DCA71140F1C0D0E000000001 /* rstrtod.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71141F1C0D0E000000001 /* rstrtod.c */; };
 		DCA71150F1C0D0E000000001 /* file_lend.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71151F1C0D0E000000001 /* file_lend.c */; };
 		DCA71160F1C0D0E000000001 /* json_text.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71161F1C0D0E000000001 /* json_text.c */; };
-		DCA71170F1C0D0E000000001 /* png_text.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71171F1C0D0E000000001 /* png_text.c */; };
+		DCA71170F1C0D0E000000001 /* image_text.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71171F1C0D0E000000001 /* image_text.c */; };
 		DCA70020F1C0D0E000000001 /* net_http.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA70030F1C0D0E000000001 /* net_http.c */; };
 		DCA70021F1C0D0E000000001 /* net_compat.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA70031F1C0D0E000000001 /* net_compat.c */; };
 		DCA70022F1C0D0E000000001 /* net_socket.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA70032F1C0D0E000000001 /* net_socket.c */; };
@@ -1141,8 +1139,6 @@
 		DC53B6AD1F3622DA00AA6BFB /* PointingDevice.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = PointingDevice.cxx; sourceTree = "<group>"; };
 		DC564F6328C114D200177588 /* sqlite3.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = sqlite3.c; sourceTree = "<group>"; };
 		DC564F6428C114D200177588 /* sqlite3.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = sqlite3.h; sourceTree = "<group>"; };
-		DC564F6D28C1154F00177588 /* tinyexif.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = tinyexif.cxx; path = ../../lib/tinyexif/tinyexif.cxx; sourceTree = "<group>"; };
-		DC564F6E28C1154F00177588 /* tinyexif_lib.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; name = tinyexif_lib.hxx; path = ../../lib/tinyexif/tinyexif_lib.hxx; sourceTree = "<group>"; };
 		DC564F7328C11C2B00177588 /* JPGLibrary.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = JPGLibrary.hxx; sourceTree = "<group>"; };
 		DC564F7428C11C2B00177588 /* JPGLibrary.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JPGLibrary.cxx; sourceTree = "<group>"; };
 		DC56FCDC14CCCC4900A31CC3 /* MouseControl.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = MouseControl.cxx; sourceTree = "<group>"; };
@@ -1611,7 +1607,7 @@
 		DCA71141F1C0D0E000000001 /* rstrtod.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = rstrtod.c; path = "../../../libretro-common/string/rstrtod.c"; sourceTree = SOURCE_ROOT; };
 		DCA71151F1C0D0E000000001 /* file_lend.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = file_lend.c; path = "../../common/file_lend.c"; sourceTree = SOURCE_ROOT; };
 		DCA71161F1C0D0E000000001 /* json_text.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = json_text.c; path = "../../common/json_text.c"; sourceTree = SOURCE_ROOT; };
-		DCA71171F1C0D0E000000001 /* png_text.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = png_text.c; path = "../../common/png_text.c"; sourceTree = SOURCE_ROOT; };
+		DCA71171F1C0D0E000000001 /* image_text.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = image_text.c; path = "../../common/image_text.c"; sourceTree = SOURCE_ROOT; };
 		DCA70030F1C0D0E000000001 /* net_http.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = net_http.c; path = "../../../libretro-common/net/net_http.c"; sourceTree = SOURCE_ROOT; };
 		DCA70031F1C0D0E000000001 /* net_compat.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = net_compat.c; path = "../../../libretro-common/net/net_compat.c"; sourceTree = SOURCE_ROOT; };
 		DCA70032F1C0D0E000000001 /* net_socket.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = net_socket.c; path = "../../../libretro-common/net/net_socket.c"; sourceTree = SOURCE_ROOT; };
@@ -2011,7 +2007,7 @@
 				DCA71141F1C0D0E000000001 /* rstrtod.c */,
 				DCA71151F1C0D0E000000001 /* file_lend.c */,
 				DCA71161F1C0D0E000000001 /* json_text.c */,
-				DCA71171F1C0D0E000000001 /* png_text.c */,
+				DCA71171F1C0D0E000000001 /* image_text.c */,
 				DCC467EA14FBEC9600E15508 /* tv_filters */,
 				DC7A24D4173B1CF600B20FE9 /* Variant.hxx */,
 				DCF490791A0ECE5B00A67AA9 /* Vec.hxx */,
@@ -2458,15 +2454,6 @@
 			path = sqlite;
 			sourceTree = "<group>";
 		};
-		DC564F6828C114FA00177588 /* tinyexif */ = {
-			isa = PBXGroup;
-			children = (
-				DC564F6E28C1154F00177588 /* tinyexif_lib.hxx */,
-				DC564F6D28C1154F00177588 /* tinyexif.cxx */,
-			);
-			path = tinyexif;
-			sourceTree = "<group>";
-		};
 		DC6F394621B897AD00897AD8 /* exception */ = {
 			isa = PBXGroup;
 			children = (
@@ -2562,7 +2549,6 @@
 			isa = PBXGroup;
 			children = (
 				DC564F6228C114A400177588 /* sqlite */,
-				DC564F6828C114FA00177588 /* tinyexif */,
 			);
 			name = lib;
 			path = ../lib;
@@ -2853,7 +2839,6 @@
 				DCC6A4B320A2622500863C59 /* SimpleResampler.hxx in Headers */,
 				DC6DC91F205DB879004A5FC3 /* PhysicalJoystick.hxx in Headers */,
 				DC0984860D3985160073C852 /* CartSB.hxx in Headers */,
-				DC564F7028C1154F00177588 /* tinyexif_lib.hxx in Headers */,
 				DCDE647E23E6638E00EE3EFF /* MessageMenu.hxx in Headers */,
 				DCEC585E1E945175002F0246 /* DelayQueueIterator.hxx in Headers */,
 				DC6F394A21B897C700897AD8 /* FatalEmulationError.hxx in Headers */,
@@ -3233,7 +3218,6 @@
 				DC2ABA7825A0E178007E57D3 /* StellaDb.cxx in Sources */,
 				DC6A18FC19B3E67A00DEB242 /* CartMDM.cxx in Sources */,
 				DCB150272A814E510036F9EC /* Cart03E0Widget.cxx in Sources */,
-				DC564F6F28C1154F00177588 /* tinyexif.cxx in Sources */,
 				2D9174BD09BA90380026E9FF /* Widget.cxx in Sources */,
 				2D9174BE09BA90380026E9FF /* CartUA.cxx in Sources */,
 				DC857D352482F66200C7C14F /* CartCreator.cxx in Sources */,
@@ -3438,7 +3422,7 @@
 				DCA71140F1C0D0E000000001 /* rstrtod.c in Sources */,
 				DCA71150F1C0D0E000000001 /* file_lend.c in Sources */,
 				DCA71160F1C0D0E000000001 /* json_text.c in Sources */,
-				DCA71170F1C0D0E000000001 /* png_text.c in Sources */,
+				DCA71170F1C0D0E000000001 /* image_text.c in Sources */,
 				DCE395F216CB0B5F008DB1E5 /* ZipHandler.cxx in Sources */,
 				DCAAE5D31715887B0080BB82 /* Cart2KWidget.cxx in Sources */,
 				DCAAE5D51715887B0080BB82 /* Cart3FWidget.cxx in Sources */,
@@ -3573,7 +3557,6 @@
 					"../../../libretro-common/include",
 					../../gui,
 					../../lib/sqlite,
-					../../lib/tinyexif,
 					.,
 				);
 				INFOPLIST_FILE = "Info-Stella.plist";
@@ -3641,7 +3624,6 @@
 					"../../../libretro-common/include",
 					../../gui,
 					../../lib/sqlite,
-					../../lib/tinyexif,
 					.,
 				);
 				INFOPLIST_FILE = "Info-Stella.plist";

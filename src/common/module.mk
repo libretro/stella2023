@@ -14,6 +14,7 @@ MODULE_OBJS := \
 	src/common/FSNodeZIP.o \
 	src/common/HighScoresManager.o \
 	src/common/JoyMap.o \
+	src/common/image_text.o \
 	src/common/JPGLibrary.o \
 	src/common/json_text.o \
 	src/common/KeyMap.o \
@@ -25,7 +26,6 @@ MODULE_OBJS := \
 	src/common/PhysicalJoystick.o \
 	src/common/PJoystickHandler.o \
 	src/common/PKeyboardHandler.o \
-	src/common/png_text.o \
 	src/common/PNGLibrary.o \
 	src/common/RewindManager.o \
 	src/common/SoundSDL2.o \

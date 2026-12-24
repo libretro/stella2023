@@ -21,7 +21,7 @@
 #include <formats/rpng.h>
 
 #include "file_lend.h"
-#include "png_text.h"
+#include "image_text.h"
 
 #include "OSystem.hxx"
 #include "Console.hxx"

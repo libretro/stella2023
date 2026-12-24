@@ -744,7 +744,6 @@ DBG="$SRC/debugger"
 DBGGUI="$SRC/debugger/gui"
 YACC="$SRC/debugger/yacc"
 CHEAT="$SRC/cheat"
-LIBJPGEXIF="$SRC_LIB/tinyexif"
 SQLITE_REPO="$SRC/common/repository/sqlite"
 SQLITE_LIB="$SRC_LIB/sqlite"
 HTTP_LIB="libretro-common/net"
@@ -835,8 +834,6 @@ fi
 
 if test "$_build_png" = yes ; then
 	DEFINES="$DEFINES -DIMAGE_SUPPORT"
-	INCLUDES="$INCLUDES -I$LIBJPGEXIF"
-	MODULES="$MODULES $LIBJPGEXIF"
 fi
 
 if test "$_libsqlite3" = yes ; then
