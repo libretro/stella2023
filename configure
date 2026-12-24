@@ -813,7 +813,7 @@ ZLIB="$SRC_LIB/zlib"
 SQLITE_REPO="$SRC/common/repository/sqlite"
 SQLITE_LIB="$SRC_LIB/sqlite"
 JSON="$SRC_LIB/json"
-HTTP_LIB="$SRC_LIB/httplib"
+HTTP_LIB="libretro-common/net"
 
 INCLUDES="-I$CORE -I$COMMON -I$TV -I$TIA -I$TIA_FRAME_MANAGER -I$JSON -I$SQLITE_REPO -Ilibretro-common/include"
 
@@ -892,7 +892,10 @@ fi
 
 if test "$_build_httplib" = yes ; then
 	DEFINES="$DEFINES -DHTTP_LIB_SUPPORT"
-	INCLUDES="$INCLUDES -I$HTTP_LIB"
+	MODULES="$MODULES $HTTP_LIB"
+	if test "$_host_os" = win32 ; then
+		LIBS="$LIBS -lws2_32"
+	fi
 fi
 
 if test "$_build_png" = yes ; then

@@ -27,24 +27,23 @@
 #include "CartDetector.hxx"
 
 #if defined(HTTP_LIB_SUPPORT)
-  #include <chrono>
-
-  #include "http_lib.hxx"
-
+  #include <net/net_compat.h>
+  #include <net/net_http.h>
   #include <rthreads/rthreads.h>
+
+  #ifdef _MSC_VER
+    #pragma comment(lib, "ws2_32.lib")
+  #endif
 
 namespace {
   constexpr int MAX_CONCURRENT_REQUESTS = 5;
-  constexpr int CONNECTION_TIMEOUT_MSEC = 3000;
-  constexpr int READ_TIMEOUT_MSEC       = 3000;
-  constexpr int WRITE_TIMEOUT_MSEC      = 3000;
+  constexpr int TIMEOUT_MSEC            = 3000;
 
   constexpr uInt16 WRITE_TO_BUFFER      = 0x1FF0;
   constexpr uInt16 WRITE_SEND_BUFFER    = 0x1FF1;
   constexpr uInt16 RECEIVE_BUFFER       = 0x1FF2;
   constexpr uInt16 RECEIVE_BUFFER_SIZE  = 0x1FF3;
 } // namespace
-  using std::chrono::milliseconds;
 #endif
 
 class PlusROMRequest {
@@ -80,81 +79,63 @@ class PlusROMRequest {
       retro_atomic_int_init(&myState, static_cast<int>(State::created));
       memcpy(myRequest.data(), request, myRequestSize);
     }
-    ~PlusROMRequest() = default;
+    ~PlusROMRequest() { free(myResponse); }
 
   #if defined(HTTP_LIB_SUPPORT)
     void execute() {
       setState(State::pending);
 
-      ostringstream content;
-      content << "agent=Stella; "
-        << "ver=" << STELLA_VERSION << "; "
-        << "id=" << myId.id << "; "
-        << "nick=" << myId.nick;
+      const string url = "http://" + myDestination.host + myDestination.path;
+      const string headers = string{"PlusROM-Info: agent=Stella; ver="} +
+        STELLA_VERSION + "; id=" + myId.id + "; nick=" + myId.nick + "\r\n";
+      string error = "failed";
+      struct http_t* http = nullptr;
+      struct http_connection_t* connection =
+        net_http_connection_new(url.c_str(), "POST", nullptr);
 
-      httplib::Client client(myDestination.host);
-      const httplib::Headers headers = {
-        {"PlusROM-Info", content.str()}
-      };
+      if(connection)
+      {
+        while(!net_http_connection_iterate(connection)) { }
 
-      client.set_connection_timeout(milliseconds(CONNECTION_TIMEOUT_MSEC));
-      client.set_read_timeout(milliseconds(READ_TIMEOUT_MSEC));
-      client.set_write_timeout(milliseconds(WRITE_TIMEOUT_MSEC));
-
-      auto response = client.Post(
-        myDestination.path,
-        headers,
-        reinterpret_cast<const char*>(myRequest.data()),
-        myRequestSize,
-        "application/octet-stream"
-      );
-
-      if (!response) {
-        ostringstream ss;
-        ss
-          << "PlusCart: request to "
-          << myDestination.host
-          << "/"
-          << myDestination.path
-          << ": failed";
-
-        Logger::error(ss.str());
-
-        setState(State::failed);
-
-        return;
+        if(net_http_connection_done(connection))
+        {
+          net_http_connection_set_headers(connection, headers.c_str());
+          net_http_connection_set_content(connection, "application/octet-stream",
+                                          myRequestSize, myRequest.data());
+          http = net_http_new_isolated(connection);
+        }
       }
 
-      if (response->status != 200) {
-        ostringstream ss;
-        ss
-          << "PlusCart: request to "
-          << myDestination.host
-          << "/"
-          << myDestination.path
-          << ": failed with HTTP status "
-          << response->status;
+      if(http)
+      {
+        bool done = false;
 
-        Logger::error(ss.str());
+        // Parks on the socket until the transfer can go on
+        while(!(done = net_http_update(http, nullptr, nullptr)) &&
+              net_http_wait(http, TIMEOUT_MSEC)) { }
 
-        setState(State::failed);
+        if(done && net_http_status(http) > 0 && net_http_status(http) != 200)
+          error = "failed with HTTP status " + std::to_string(net_http_status(http));
+        else if(done && !net_http_error(http))
+        {
+          // The buffer is ours from here on
+          myResponse = net_http_data(http, &myResponseSize, false);
 
-        return;
+          if(myResponse && myResponseSize > 0 && myResponse[0] == myResponseSize - 1)
+            error.clear();
+          else
+            error = "invalid response";
+        }
+        net_http_delete(http);
       }
 
-      if (response->body.empty() || static_cast<unsigned char>(response->body[0]) != (response->body.size() - 1)) {
-        ostringstream ss;
-        ss << "PlusCart: request to " << myDestination.host << "/" << myDestination.path << ": invalid response";
+      if(connection)
+        net_http_connection_free(connection);
 
-        Logger::error(ss.str());
+      if(!error.empty())
+        Logger::error("PlusCart: request to " + url + ": " + error);
 
-        setState(State::failed);
-
-        return;
-      }
-
-      myResponse = response->body;
-      setState(State::done);
+      setState(error.empty() ? State::done : State::failed);
     }
 
     [[nodiscard]] State getState() const {
@@ -174,10 +155,7 @@ class PlusROMRequest {
     std::pair<size_t, const uInt8*> getResponse() {
       if (getState() != State::done) throw runtime_error("invalid access to response");
 
-      return {
-        myResponse.size() - 1,
-        myResponse.size() > 1 ? reinterpret_cast<const uInt8*>(myResponse.data() + 1) : nullptr
-      };
+      return { myResponseSize - 1, myResponse + 1 };
     }
   #endif
 
@@ -196,7 +174,9 @@ class PlusROMRequest {
     std::array<uInt8, 256> myRequest;
     uInt8 myRequestSize{0};
 
-    string myResponse;
+    // The response body as received, its first byte holds the size of the rest
+    uInt8* myResponse{nullptr};
+    size_t myResponseSize{0};
 
   private:
     PlusROMRequest(const PlusROMRequest&) = delete;
@@ -454,7 +434,7 @@ void PlusROM::send()
     // Thus we can safely evict the request from the deque at any time, and
     // the thread doesn't touch anything else. receive() reports the outcome.
     auto* job = new shared_ptr<PlusROMRequest>(request);
-    sthread_t* thread = sthread_create(&executeRequest, job);
+    sthread_t* thread = network_init() ? sthread_create(&executeRequest, job) : nullptr;
 
     if(thread)
       sthread_detach(thread);

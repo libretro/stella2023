@@ -331,8 +331,6 @@
 		DC4AC6F30DC8DAEF00CD3AD2 /* SaveKey.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC4AC6F10DC8DAEF00CD3AD2 /* SaveKey.cxx */; };
 		DC4AC6F40DC8DAEF00CD3AD2 /* SaveKey.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC4AC6F20DC8DAEF00CD3AD2 /* SaveKey.hxx */; };
 		DC53B6AE1F3622DA00AA6BFB /* PointingDevice.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC53B6AD1F3622DA00AA6BFB /* PointingDevice.cxx */; };
-		DC564F6028C10A8500177588 /* http_lib.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC564F5E28C10A8500177588 /* http_lib.hxx */; };
-		DC564F6128C10A8500177588 /* httplib.h in Headers */ = {isa = PBXBuildFile; fileRef = DC564F5F28C10A8500177588 /* httplib.h */; };
 		DC564F6528C114D200177588 /* sqlite3.c in Sources */ = {isa = PBXBuildFile; fileRef = DC564F6328C114D200177588 /* sqlite3.c */; };
 		DC564F6628C114D200177588 /* sqlite3.h in Headers */ = {isa = PBXBuildFile; fileRef = DC564F6428C114D200177588 /* sqlite3.h */; };
 		DC564F6C28C1152100177588 /* nanojpeg_lib.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC564F6A28C1152100177588 /* nanojpeg_lib.hxx */; };
@@ -802,6 +800,15 @@
 		DCA70001F1C0D0E000000001 /* retro_eventcount.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA70011F1C0D0E000000001 /* retro_eventcount.c */; };
 		DCA70002F1C0D0E000000001 /* rthreads.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA70012F1C0D0E000000001 /* rthreads.c */; };
 		DCA70003F1C0D0E000000001 /* tpool.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA70013F1C0D0E000000001 /* tpool.c */; };
+		DCA70020F1C0D0E000000001 /* net_http.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA70030F1C0D0E000000001 /* net_http.c */; };
+		DCA70021F1C0D0E000000001 /* net_compat.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA70031F1C0D0E000000001 /* net_compat.c */; };
+		DCA70022F1C0D0E000000001 /* net_socket.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA70032F1C0D0E000000001 /* net_socket.c */; };
+		DCA70023F1C0D0E000000001 /* stdstring.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA70033F1C0D0E000000001 /* stdstring.c */; };
+		DCA70024F1C0D0E000000001 /* encoding_base64.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA70034F1C0D0E000000001 /* encoding_base64.c */; };
+		DCA70025F1C0D0E000000001 /* encoding_utf.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA70035F1C0D0E000000001 /* encoding_utf.c */; };
+		DCA70026F1C0D0E000000001 /* features_cpu.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA70036F1C0D0E000000001 /* features_cpu.c */; };
+		DCA70027F1C0D0E000000001 /* compat_strl.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA70037F1C0D0E000000001 /* compat_strl.c */; };
+		DCA70028F1C0D0E000000001 /* rtime.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA70038F1C0D0E000000001 /* rtime.c */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXBuildRule section */
@@ -1185,8 +1192,6 @@
 		DC4AC6F10DC8DAEF00CD3AD2 /* SaveKey.cxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = SaveKey.cxx; sourceTree = "<group>"; };
 		DC4AC6F20DC8DAEF00CD3AD2 /* SaveKey.hxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.h; path = SaveKey.hxx; sourceTree = "<group>"; };
 		DC53B6AD1F3622DA00AA6BFB /* PointingDevice.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = PointingDevice.cxx; sourceTree = "<group>"; };
-		DC564F5E28C10A8500177588 /* http_lib.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; name = http_lib.hxx; path = ../../lib/httplib/http_lib.hxx; sourceTree = "<group>"; };
-		DC564F5F28C10A8500177588 /* httplib.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = httplib.h; path = ../../lib/httplib/httplib.h; sourceTree = "<group>"; };
 		DC564F6328C114D200177588 /* sqlite3.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = sqlite3.c; sourceTree = "<group>"; };
 		DC564F6428C114D200177588 /* sqlite3.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = sqlite3.h; sourceTree = "<group>"; };
 		DC564F6A28C1152100177588 /* nanojpeg_lib.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = nanojpeg_lib.hxx; sourceTree = "<group>"; };
@@ -1661,6 +1666,15 @@
 		DCA70011F1C0D0E000000001 /* retro_eventcount.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = retro_eventcount.c; path = "../../../libretro-common/rthreads/retro_eventcount.c"; sourceTree = SOURCE_ROOT; };
 		DCA70012F1C0D0E000000001 /* rthreads.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = rthreads.c; path = "../../../libretro-common/rthreads/rthreads.c"; sourceTree = SOURCE_ROOT; };
 		DCA70013F1C0D0E000000001 /* tpool.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = tpool.c; path = "../../../libretro-common/rthreads/tpool.c"; sourceTree = SOURCE_ROOT; };
+		DCA70030F1C0D0E000000001 /* net_http.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = net_http.c; path = "../../../libretro-common/net/net_http.c"; sourceTree = SOURCE_ROOT; };
+		DCA70031F1C0D0E000000001 /* net_compat.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = net_compat.c; path = "../../../libretro-common/net/net_compat.c"; sourceTree = SOURCE_ROOT; };
+		DCA70032F1C0D0E000000001 /* net_socket.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = net_socket.c; path = "../../../libretro-common/net/net_socket.c"; sourceTree = SOURCE_ROOT; };
+		DCA70033F1C0D0E000000001 /* stdstring.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = stdstring.c; path = "../../../libretro-common/string/stdstring.c"; sourceTree = SOURCE_ROOT; };
+		DCA70034F1C0D0E000000001 /* encoding_base64.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = encoding_base64.c; path = "../../../libretro-common/encodings/encoding_base64.c"; sourceTree = SOURCE_ROOT; };
+		DCA70035F1C0D0E000000001 /* encoding_utf.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = encoding_utf.c; path = "../../../libretro-common/encodings/encoding_utf.c"; sourceTree = SOURCE_ROOT; };
+		DCA70036F1C0D0E000000001 /* features_cpu.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = features_cpu.c; path = "../../../libretro-common/features/features_cpu.c"; sourceTree = SOURCE_ROOT; };
+		DCA70037F1C0D0E000000001 /* compat_strl.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = compat_strl.c; path = "../../../libretro-common/compat/compat_strl.c"; sourceTree = SOURCE_ROOT; };
+		DCA70038F1C0D0E000000001 /* rtime.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = rtime.c; path = "../../../libretro-common/time/rtime.c"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -2016,6 +2030,15 @@
 				DC6F394C21B897F300897AD8 /* ThreadDebugging.hxx */,
 				DC30924B212F74930020DAD0 /* TimerManager.hxx */,
 				DCA70010F1C0D0E000000001 /* retro_spsc.c */,
+				DCA70030F1C0D0E000000001 /* net_http.c */,
+				DCA70031F1C0D0E000000001 /* net_compat.c */,
+				DCA70032F1C0D0E000000001 /* net_socket.c */,
+				DCA70033F1C0D0E000000001 /* stdstring.c */,
+				DCA70034F1C0D0E000000001 /* encoding_base64.c */,
+				DCA70035F1C0D0E000000001 /* encoding_utf.c */,
+				DCA70036F1C0D0E000000001 /* features_cpu.c */,
+				DCA70037F1C0D0E000000001 /* compat_strl.c */,
+				DCA70038F1C0D0E000000001 /* rtime.c */,
 				DCA70011F1C0D0E000000001 /* retro_eventcount.c */,
 				DCA70012F1C0D0E000000001 /* rthreads.c */,
 				DCA70013F1C0D0E000000001 /* tpool.c */,
@@ -2489,15 +2512,6 @@
 			path = zlib;
 			sourceTree = "<group>";
 		};
-		DC564F5D28C10A6700177588 /* httplib */ = {
-			isa = PBXGroup;
-			children = (
-				DC564F5E28C10A8500177588 /* http_lib.hxx */,
-				DC564F5F28C10A8500177588 /* httplib.h */,
-			);
-			path = httplib;
-			sourceTree = "<group>";
-		};
 		DC564F6228C114A400177588 /* sqlite */ = {
 			isa = PBXGroup;
 			children = (
@@ -2656,7 +2670,6 @@
 		DCED2B5F28C1052300243559 /* lib */ = {
 			isa = PBXGroup;
 			children = (
-				DC564F5D28C10A6700177588 /* httplib */,
 				DC816CF32572F8B400FBCCDA /* json */,
 				DCD6FC5A11C281A1005DA767 /* libpng */,
 				DC564F6728C114ED00177588 /* nanojpeg */,
@@ -2761,7 +2774,6 @@
 				E034A5EF209FB25D00C89E9E /* EmulationTiming.hxx in Headers */,
 				DC3EE86A1E2C0E6D00905161 /* trees.h in Headers */,
 				2D9173D009BA90380026E9FF /* Cart4K.hxx in Headers */,
-				DC564F6028C10A8500177588 /* http_lib.hxx in Headers */,
 				2D9173D109BA90380026E9FF /* CartAR.hxx in Headers */,
 				2D9173D209BA90380026E9FF /* CartCV.hxx in Headers */,
 				2D9173D309BA90380026E9FF /* CartDPC.hxx in Headers */,
@@ -2811,7 +2823,6 @@
 				2D9173FA09BA90380026E9FF /* FrameBuffer.hxx in Headers */,
 				E08FCD5923A037EB0051F59B /* BlitterFactory.hxx in Headers */,
 				2D9173FB09BA90380026E9FF /* Settings.hxx in Headers */,
-				DC564F6128C10A8500177588 /* httplib.h in Headers */,
 				2D91740009BA90380026E9FF /* AboutDialog.hxx in Headers */,
 				DC2ABA64259BD56F007E57D3 /* AbstractKeyValueRepositorySqlite.hxx in Headers */,
 				DCF3A6EE1DFC75E3008A8AF3 /* DelayQueueMember.hxx in Headers */,
@@ -3551,6 +3562,15 @@
 				DCE395F016CB0B5F008DB1E5 /* FSNodeZIP.cxx in Sources */,
 				DC564F6528C114D200177588 /* sqlite3.c in Sources */,
 				DCA70000F1C0D0E000000001 /* retro_spsc.c in Sources */,
+				DCA70020F1C0D0E000000001 /* net_http.c in Sources */,
+				DCA70021F1C0D0E000000001 /* net_compat.c in Sources */,
+				DCA70022F1C0D0E000000001 /* net_socket.c in Sources */,
+				DCA70023F1C0D0E000000001 /* stdstring.c in Sources */,
+				DCA70024F1C0D0E000000001 /* encoding_base64.c in Sources */,
+				DCA70025F1C0D0E000000001 /* encoding_utf.c in Sources */,
+				DCA70026F1C0D0E000000001 /* features_cpu.c in Sources */,
+				DCA70027F1C0D0E000000001 /* compat_strl.c in Sources */,
+				DCA70028F1C0D0E000000001 /* rtime.c in Sources */,
 				DCA70001F1C0D0E000000001 /* retro_eventcount.c in Sources */,
 				DCA70002F1C0D0E000000001 /* rthreads.c in Sources */,
 				DCA70003F1C0D0E000000001 /* tpool.c in Sources */,
@@ -3691,7 +3711,6 @@
 					../../emucore/tia,
 					"../../../libretro-common/include",
 					../../gui,
-					../../lib/httplib,
 					../../lib/json,
 					../../lib/libpng,
 					../../lib/nanojpeg,
@@ -3763,7 +3782,6 @@
 					../../emucore/tia,
 					"../../../libretro-common/include",
 					../../gui,
-					../../lib/httplib,
 					../../lib/json,
 					../../lib/libpng,
 					../../lib/nanojpeg,

@@ -49,9 +49,6 @@
     <Filter Include="Header Files\lib">
       <UniqueIdentifier>{456bc377-aa1c-4601-894a-2385d91f83c4}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Header Files\lib\httplib">
-      <UniqueIdentifier>{e216a718-4078-4a08-b134-4987ec071e31}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Header Files\lib\json">
       <UniqueIdentifier>{966c18c1-dae3-4dae-8e00-c621187898b1}</UniqueIdentifier>
     </Filter>
@@ -1122,6 +1119,33 @@
     <ClCompile Include="..\..\debugger\gui\Cart03E0Widget.cxx">
       <Filter>Source Files\debugger\gui</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\net\net_http.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\net\net_compat.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\net\net_socket.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\string\stdstring.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\encodings\encoding_base64.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\encodings\encoding_utf.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\features\features_cpu.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\compat\compat_strl.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\time\rtime.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\..\libretro-common\queues\retro_spsc.c">
       <Filter>Source Files\common</Filter>
     </ClCompile>
@@ -2026,12 +2050,6 @@
     </ClInclude>
     <ClInclude Include="..\..\gui\NavigationWidget.hxx">
       <Filter>Header Files\gui</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\lib\httplib\http_lib.hxx">
-      <Filter>Header Files\lib\httplib</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\lib\httplib\httplib.h">
-      <Filter>Header Files\lib\httplib</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\ConsoleIO.hxx">
       <Filter>Header Files\emucore</Filter>
