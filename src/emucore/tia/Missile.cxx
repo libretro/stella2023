@@ -16,7 +16,7 @@
 //============================================================================
 
 #include "Missile.hxx"
-#include "DrawCounterDecodes.hxx"
+#include "draw_counter_decodes.h"
 #include "TIA.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -28,7 +28,7 @@ Missile::Missile(uInt32 collisionMask)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Missile::reset()
 {
-  myDecodes = DrawCounterDecodes::get().missileDecodes()[myDecodesOffset];
+  myDecodes = draw_counter_decodes[myDecodesOffset];
   myIsEnabled = false;
   myEnam = false;
   myResmp = 0;
@@ -142,7 +142,7 @@ void Missile::nusiz(uInt8 value)
 
   myDecodesOffset = value & 0x07;
   myWidth = ourWidths[(value & 0x30) >> 4];
-  myDecodes = DrawCounterDecodes::get().missileDecodes()[myDecodesOffset];
+  myDecodes = draw_counter_decodes[myDecodesOffset];
 
   if (myIsRendering && myRenderCounter >= myWidth)
     myIsRendering = false;
@@ -319,7 +319,7 @@ bool Missile::load(serializer_t* in)
   myCopy = serializer_get_byte(in);
 
   myDecodesOffset = serializer_get_byte(in);
-  myDecodes = DrawCounterDecodes::get().missileDecodes()[myDecodesOffset];
+  myDecodes = draw_counter_decodes[myDecodesOffset];
 
   myColor = serializer_get_byte(in);
   myObjectColor = serializer_get_byte(in);  myDebugColor = serializer_get_byte(in);

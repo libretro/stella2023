@@ -29,7 +29,7 @@
 #include "Dialog.hxx"
 #include "ToolTip.hxx"
 #include "ContextMenu.hxx"
-#include "FrameManager.hxx"
+#include "frame-manager/frame_manager.h"
 #include "TiaZoomWidget.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -44,7 +44,7 @@ TiaZoomWidget::TiaZoomWidget(GuiObject* boss, const GUI::Font& font,
 
   // Use all available space, up to the maximum bounds of the TIA image
   _w = std::min(w, 320);
-  _h = std::min(h, static_cast<int>(FrameManager::Metrics::maxHeight));
+  _h = std::min(h, static_cast<int>(FRAME_MANAGER_MAX_HEIGHT));
 
   addFocusWidget(this);
 

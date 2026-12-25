@@ -48,7 +48,7 @@
 #include "OptionsDialog.hxx"
 #include "BrowserDialog.hxx"
 #include "StateManager.hxx"
-#include "FrameManager.hxx"
+#include "frame-manager/frame_manager.h"
 #include "OSystem.hxx"
 #include "Console.hxx"
 #include "DebuggerDialog.hxx"
@@ -717,7 +717,7 @@ Common::Rect DebuggerDialog::getTiaBounds() const
   // The area showing the TIA image (NTSC and PAL supported, up to 274 lines without scaling)
   return {
     0, 0, 320,
-    std::max<uInt32>(FrameManager::Metrics::baseHeightPAL, _h * 0.35)
+    std::max<uInt32>(FRAME_MANAGER_BASE_HEIGHT_PAL, _h * 0.35)
   };
 }
 

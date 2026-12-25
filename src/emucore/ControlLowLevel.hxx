@@ -45,10 +45,10 @@ class ControllerLowLevel
     inline bool getPin(Controller::DigitalPin pin) const {
       return myController.getPin(pin);
     }
-    inline void setPin(Controller::AnalogPin pin, AnalogReadout::Connection value) {
+    inline void setPin(Controller::AnalogPin pin, analog_connection_t value) {
       myController.setPin(pin, value);
     }
-    inline AnalogReadout::Connection getPin(Controller::AnalogPin pin) const {
+    inline analog_connection_t getPin(Controller::AnalogPin pin) const {
       return myController.getPin(pin);
     }
     inline void resetDigitalPins() {

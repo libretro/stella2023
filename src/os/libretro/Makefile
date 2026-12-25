@@ -625,7 +625,22 @@ ifeq ($(STATIC_LINKING), 1)
       serializer_put_byte_array serializer_put_double serializer_put_int \
       serializer_put_int_array serializer_put_long serializer_put_short \
       serializer_put_short_array serializer_put_string serializer_reserve \
-      serializer_rewind serializer_set_position serializer_size,\
+      serializer_rewind serializer_set_position serializer_size \
+      analog_connection_load analog_connection_save analog_readout_init \
+      analog_readout_inpt analog_readout_load analog_readout_reset \
+      analog_readout_save analog_readout_update analog_readout_vblank \
+      delay_queue_iterator_next delay_queue_iterator_start delay_queue_load \
+      delay_queue_push delay_queue_reset delay_queue_save \
+      delay_queue_save_room draw_counter_decodes \
+      frame_manager_detected_layout frame_manager_init frame_manager_load \
+      frame_manager_load_vsync frame_manager_next_line frame_manager_reset \
+      frame_manager_save frame_manager_save_vsync \
+      frame_manager_set_jitter_sensitivity frame_manager_set_layout \
+      frame_manager_set_vblank frame_manager_set_vcenter \
+      frame_manager_set_vsize_adjust frame_manager_set_vsync \
+      latched_input_inpt latched_input_vblank tia_audio_channel_phase0 \
+      tia_audio_free tia_audio_init tia_audio_load tia_audio_phase1 \
+      tia_audio_reset tia_audio_save tia_audio_set_queue,\
       -D$(f)=$(TARGET_NAME)_$(f))
 endif
 

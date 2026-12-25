@@ -91,9 +91,9 @@ void Joy2BPlusWidget::loadConfig()
   myPins[kJButtonB]->setState(!getPin(ourPinNo[kJButtonB]));
 
   myPins[kJButton3]->setState(
-    getPin(Controller::AnalogPin::Five) == AnalogReadout::connectToGround());
+    getPin(Controller::AnalogPin::Five) == analog_connect_to_ground(0));
   myPins[kJButtonC]->setState(
-    getPin(Controller::AnalogPin::Nine) == AnalogReadout::connectToGround());
+    getPin(Controller::AnalogPin::Nine) == analog_connect_to_ground(0));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -113,13 +113,13 @@ void Joy2BPlusWidget::handleCommand(
         break;
       case kJButtonC:
         setPin(Controller::AnalogPin::Nine,
-          myPins[id]->getState() ? AnalogReadout::connectToGround()
-                                 : AnalogReadout::connectToVcc());
+          myPins[id]->getState() ? analog_connect_to_ground(0)
+                                 : analog_connect_to_vcc(0));
         break;
       case kJButton3:
         setPin(Controller::AnalogPin::Five,
-          myPins[id]->getState() ? AnalogReadout::connectToGround()
-                                 : AnalogReadout::connectToVcc());
+          myPins[id]->getState() ? analog_connect_to_ground(0)
+                                 : analog_connect_to_vcc(0));
         break;
       default:
         break;

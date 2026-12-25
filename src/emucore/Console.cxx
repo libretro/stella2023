@@ -58,14 +58,13 @@
 #endif
 #include "Version.hxx"
 #include "TIAConstants.hxx"
-#include "FrameLayout.hxx"
+#include "frame-manager/frame_manager.h"
 #ifndef __LIB_RETRO__
   #include "AudioQueue.hxx"
 #endif
 #include "AudioSettings.hxx"
 #include "DevSettingsHandler.hxx"
-#include "frame-manager/FrameManager.hxx"
-#include "frame-manager/FrameLayoutDetector.hxx"
+#include "frame-manager/frame_manager.h"
 
 #ifdef CHEATCODE_SUPPORT
   #include "CheatManager.hxx"
@@ -138,10 +137,10 @@ Console::Console(OSystem& osystem, unique_ptr<Cartridge>& cart,
 #endif
   };
   myTIA  = make_unique<TIA>(*this, [this]() { return timing(); }, myOSystem.settings(), callback);
-  myFrameManager = make_unique<FrameManager>();
+  frame_manager_init(&myFrameManager, FRAME_MANAGER_DISPLAY);
   mySwitches = make_unique<Switches>(myEvent, myProperties, myOSystem.settings());
 
-  myTIA->setFrameManager(myFrameManager.get());
+  myTIA->setFrameManager(&myFrameManager);
   myOSystem.sound().stopWav();
 
   // Reinitialize the RNG
@@ -297,6 +296,27 @@ void Console::setConsoleTiming()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Console::simulateInput(bool pressed)
+{
+  EventHandler& eventHandler = myOSystem.eventHandler();
+
+  // Console
+  eventHandler.handleEvent(Event::ConsoleSelect, pressed);
+  eventHandler.handleEvent(Event::ConsoleReset, pressed);
+  // Various controller types
+  eventHandler.handleEvent(Event::LeftJoystickFire, pressed);
+  eventHandler.handleEvent(Event::RightJoystickFire, pressed);
+  // Required for Console::redetectFrameLayout
+  eventHandler.handleEvent(Event::LeftPaddleAFire, pressed);
+  eventHandler.handleEvent(Event::LeftPaddleBFire, pressed);
+  eventHandler.handleEvent(Event::RightPaddleAFire, pressed);
+  eventHandler.handleEvent(Event::RightPaddleBFire, pressed);
+  eventHandler.handleEvent(Event::LeftDrivingFire, pressed);
+  eventHandler.handleEvent(Event::RightDrivingFire, pressed);
+  myRiot->update();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::autodetectFrameLayout(bool reset)
 {
   // Run the TIA, looking for PAL scanline patterns
@@ -307,7 +327,8 @@ void Console::autodetectFrameLayout(bool reset)
   const bool fastscbios = settings.getBool("fastscbios");
   settings.setValue("fastscbios", true);
 
-  FrameLayoutDetector frameLayoutDetector;
+  frame_manager_t frameLayoutDetector;
+  frame_manager_init(&frameLayoutDetector, FRAME_MANAGER_DETECTOR);
   myTIA->setFrameManager(&frameLayoutDetector, true);
 
   if (reset) {
@@ -319,27 +340,28 @@ void Console::autodetectFrameLayout(bool reset)
   for(int i = 0; i < 20; ++i)
     myTIA->update();
 
-  FrameLayoutDetector::simulateInput(*myRiot, myOSystem.eventHandler(), true);
+  simulateInput(true);
   myTIA->update();
-  FrameLayoutDetector::simulateInput(*myRiot, myOSystem.eventHandler(), false);
+  simulateInput(false);
 
   for(int i = 0; i < 40; ++i)
     myTIA->update();
 
-  switch(frameLayoutDetector.detectedLayout(
-    settings.getBool("detectpal60"), settings.getBool("detectntsc50"),
-    myProperties.get(PropType::Cart_Name)))
+  switch(frame_manager_detected_layout(&frameLayoutDetector,
+    settings.getBool("detectpal60"), settings.getBool("detectntsc50")))
   {
-    case FrameLayout::pal:
+    case FRAME_LAYOUT_PAL:
       myDisplayFormat = "PAL";
       break;
 
-    case FrameLayout::pal60:
+    case FRAME_LAYOUT_PAL60:
       myDisplayFormat = "PAL60";
+      Logger::debug("TV format changed from NTSC to PAL-60");
       break;
 
-    case FrameLayout::ntsc50:
+    case FRAME_LAYOUT_NTSC50:
       myDisplayFormat = "NTSC50";
+      Logger::debug("TV format changed from PAL to NTSC-50");
       break;
 
     default:
@@ -347,7 +369,7 @@ void Console::autodetectFrameLayout(bool reset)
       break;
   }
 
-  myTIA->setFrameManager(myFrameManager.get());
+  myTIA->setFrameManager(&myFrameManager);
 
   // Don't forget to reset the SC progress bars again
   settings.setValue("fastscbios", fastscbios);
@@ -881,18 +903,18 @@ void Console::toggleCorrectAspectRatio(bool toggle)
 void Console::setTIAProperties()
 {
   const Int32 vcenter = BSPF::clamp(
-    static_cast<Int32>(BSPF::stoi(myProperties.get(PropType::Display_VCenter))), TIAConstants::minVcenter, TIAConstants::maxVcenter
+    static_cast<Int32>(BSPF::stoi(myProperties.get(PropType::Display_VCenter))), FRAME_MANAGER_MIN_VCENTER, FRAME_MANAGER_MAX_VCENTER
   );
 
   if(gameRefreshRate() == 60)
   {
     // Assume we've got ~262 scanlines (NTSC-like format)
-    myTIA->setLayout(FrameLayout::ntsc);
+    myTIA->setLayout(FRAME_LAYOUT_NTSC);
   }
   else
   {
     // Assume we've got ~312 scanlines (PAL-like format)
-    myTIA->setLayout(FrameLayout::pal);
+    myTIA->setLayout(FRAME_LAYOUT_PAL);
   }
 
   myTIA->setAdjustVSize(myOSystem.settings().getInt("tia.vsizeadjust"));
@@ -1408,7 +1430,7 @@ void Console::changeJitterSense(int direction) const
     direction = 0;
 
   sensitivity = BSPF::clamp(static_cast<Int32>(sensitivity + direction),
-    JitterEmulation::MIN_SENSITIVITY, JitterEmulation::MAX_SENSITIVITY);
+    JITTER_MIN_SENSITIVITY, JITTER_MAX_SENSITIVITY);
   myOSystem.settings().setValue(prefix + "tv.jitter", enabled);
 
   if(enabled)
@@ -1420,7 +1442,7 @@ void Console::changeJitterSense(int direction) const
     myOSystem.settings().setValue(prefix + "tv.jitter_sense", sensitivity);
     val << sensitivity;
     myOSystem.frameBuffer().showGaugeMessage("TV jitter sensitivity", val.str(), sensitivity,
-      0, JitterEmulation::MAX_SENSITIVITY);
+      0, JITTER_MAX_SENSITIVITY);
   }
   else
   {
@@ -1441,7 +1463,7 @@ void Console::changeJitterRecovery(int direction) const
     direction = 0;
 
   recovery = BSPF::clamp(static_cast<Int32>(recovery + direction),
-    JitterEmulation::MIN_RECOVERY, JitterEmulation::MAX_RECOVERY);
+    JITTER_MIN_RECOVERY, JITTER_MAX_RECOVERY);
   myOSystem.settings().setValue(prefix + "tv.jitter", enabled);
 
   if(enabled)
@@ -1453,7 +1475,7 @@ void Console::changeJitterRecovery(int direction) const
     myOSystem.settings().setValue(prefix + "tv.jitter_recovery", recovery);
     val << recovery;
     myOSystem.frameBuffer().showGaugeMessage("TV jitter roll", val.str(), recovery,
-      0, JitterEmulation::MAX_RECOVERY);
+      0, JITTER_MAX_RECOVERY);
   }
   else
   {

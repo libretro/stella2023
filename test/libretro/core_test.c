@@ -70,6 +70,8 @@ static int failures;
 static const unsigned char *input_signature; /* 9 bytes to plug a controller in */
 static int input_frame;                      /* what is pressed depends on it */
 static int option_analog;
+static int input_override;                   /* left is held, whatever the frame */
+static int ahead_override;                   /* ... in the frames that are undone */
 static const char *opt_phosphor;
 static const char *opt_filter;
 static int av_enable = -1;                   /* -1: the frontend doesn't tell */
@@ -189,6 +191,8 @@ static int16_t RETRO_CALLCONV input_state(unsigned port, unsigned device,
    (void)index;
    if (!input_signature || port)
       return 0;
+   if (input_override)
+      return device == RETRO_DEVICE_JOYPAD && id == RETRO_DEVICE_ID_JOYPAD_LEFT;
    if (device == RETRO_DEVICE_JOYPAD && !option_analog)
       return (id == RETRO_DEVICE_ID_JOYPAD_LEFT && left)
          ||  (id == RETRO_DEVICE_ID_JOYPAD_RIGHT && !left && (input_frame & 32));
@@ -736,9 +740,11 @@ static void run_ahead_test(const unsigned char *signature, int analog,
       bad_ram     += o.ram   != plain[i].ram;
       core.serialize(state, size);
       video_calls = 0;
-      av_enable   = hidden ? 0 : -1;
+      av_enable      = hidden ? 0 : -1;
+      input_override = ahead_override;
       core.run();
-      av_enable   = -1;
+      input_override = 0;
+      av_enable      = -1;
       shown      += video_calls;
       core.unserialize(state, size);
    }
@@ -948,6 +954,12 @@ static void run_ahead_tests(void)
    run_ahead_test(paddles,  1, 0, 0, "paddle stick");
    run_ahead_test(trakball, 0, 0, 0, "trakball");
    run_ahead_test(paddles,  1, 0, 1, "phosphor");
+
+   /* The frontend runs ahead with the input of the moment, which may be gone
+    * when the frame is run for real */
+   ahead_override = 1;
+   run_ahead_test(paddles,  0, 0, 0, "paddle moved in undone frames only");
+   ahead_override = 0;
 }
 
 static void run_video_tests(void)

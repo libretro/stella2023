@@ -19,16 +19,17 @@
 #define TIA_CONSTANTS_HXX
 
 #include "bspf.hxx"
+#include "frame-manager/frame_manager.h"
 
 namespace TIAConstants {
 
   static constexpr uInt32 frameBufferWidth = 160;
   static constexpr uInt32 frameBufferHeight = 320;
-  static constexpr Int32 minVcenter = -20; // limit to reasonable values
-  static constexpr Int32 maxVcenter = 20; // limit to reasonable values
+  static constexpr Int32 minVcenter = FRAME_MANAGER_MIN_VCENTER; // limit to reasonable values
+  static constexpr Int32 maxVcenter = FRAME_MANAGER_MAX_VCENTER; // limit to reasonable values
   static constexpr uInt32 viewableWidth = 320;
   static constexpr uInt32 viewableHeight = 240;
-  static constexpr uInt32 initialGarbageFrames = 10;
+  static constexpr uInt32 initialGarbageFrames = FRAME_MANAGER_INITIAL_GARBAGE_FRAMES;
 
   static constexpr uInt16
     H_PIXEL = 160, H_CYCLES = 76, CYCLE_CLOCKS = 3,

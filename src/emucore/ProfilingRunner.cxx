@@ -27,8 +27,7 @@
 #include "M6532.hxx"
 #include "TIA.hxx"
 #include "ConsoleTiming.hxx"
-#include "FrameManager.hxx"
-#include "FrameLayoutDetector.hxx"
+#include "frame-manager/frame_manager.h"
 #include "EmulationTiming.hxx"
 #include "System.hxx"
 #include "Joystick.hxx"
@@ -141,23 +140,24 @@ bool ProfilingRunner::runOne(const ProfilingRun& run)
   cartridge->setStartBankFromPropsFunc([]() { return -1; });
   system.initialize();
 
-  FrameLayoutDetector frameLayoutDetector;
+  frame_manager_t frameLayoutDetector;
+  frame_manager_init(&frameLayoutDetector, FRAME_MANAGER_DETECTOR);
   tia.setFrameManager(&frameLayoutDetector);
   system.reset();
 
   (cout << "detecting frame layout... ").flush();
   for(int i = 0; i < 60; ++i) tia.update();
 
-  const FrameLayout frameLayout = frameLayoutDetector.detectedLayout();
+  const enum frame_layout frameLayout = frame_manager_detected_layout(&frameLayoutDetector, false, false);
   ConsoleTiming consoleTiming = ConsoleTiming::ntsc;
 
   switch (frameLayout) {
-    case FrameLayout::ntsc:
+    case FRAME_LAYOUT_NTSC:
       cout << "NTSC";
       consoleTiming = ConsoleTiming::ntsc;
       break;
 
-    case FrameLayout::pal:
+    case FRAME_LAYOUT_PAL:
       cout << "PAL";
       consoleTiming = ConsoleTiming::pal;
       break;
@@ -168,7 +168,8 @@ bool ProfilingRunner::runOne(const ProfilingRun& run)
 
   (cout << '\n').flush();
 
-  FrameManager frameManager;
+  frame_manager_t frameManager;
+  frame_manager_init(&frameManager, FRAME_MANAGER_DISPLAY);
   tia.setFrameManager(&frameManager);
   tia.setLayout(frameLayout);
 

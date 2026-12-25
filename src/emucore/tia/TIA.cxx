@@ -19,7 +19,6 @@
 #include "M6502.hxx"
 #include "M6532.hxx"
 #include "Control.hxx"
-#include "DelayQueueIteratorImpl.hxx"
 #include "TIAConstants.hxx"
 #ifndef __LIB_RETRO__
   #include "AudioQueue.hxx"
@@ -86,43 +85,58 @@ TIA::TIA(ConsoleIO& console, const ConsoleTimingProvider& timingProvider,
   myMissile1.setTIA(this);
   myBall.setTIA(this);
 
+  tia_audio_init(&myAudio);
+#ifdef GUI_SUPPORT
+  myAudio.rewind_state = true;
+#endif
+  for (analog_readout_t& analogReadout : myAnalogReadouts)
+    analog_readout_init(&analogReadout);
+
   initialize();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void TIA::setFrameManager(AbstractFrameManager* frameManager, bool layoutDetector)
+TIA::~TIA()
+{
+  tia_audio_free(&myAudio);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void TIA::setFrameManager(frame_manager_t* frameManager, bool layoutDetector)
 {
   clearFrameManager();
 
   myFrameManager = frameManager;
   myIsLayoutDetector = layoutDetector;
 
-  myFrameManager->setHandlers(
-    [this] () {
-      onFrameStart();
-    },
-    [this] () {
-      onFrameComplete();
-    }
-  );
+  myFrameManager->callback_data = this;
+  myFrameManager->on_frame_start =
+    [] (void* tia) { static_cast<TIA*>(tia)->onFrameStart(); };
+  myFrameManager->on_frame_complete =
+    [] (void* tia) { static_cast<TIA*>(tia)->onFrameComplete(); };
 
-  myFrameManager->enableJitter(myEnableJitter);
-  myFrameManager->setJitterSensitivity(myJitterSensitivity);
-  myFrameManager->setJitterRecovery(myJitterRecovery);
+  frame_manager_enable_jitter(myFrameManager, myEnableJitter);
+  frame_manager_set_jitter_sensitivity(myFrameManager, myJitterSensitivity);
+  myFrameManager->jitter_recovery = myJitterRecovery;
 }
 
 #ifndef __LIB_RETRO__
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIA::setAudioQueue(const shared_ptr<AudioQueue>& queue)
 {
-  myAudio.setAudioQueue(queue);
+  // The console keeps the queue for as long as we use it
+  tia_audio_set_queue(&myAudio,
+    [] (void* q, Int16* fragment) { return static_cast<AudioQueue*>(q)->enqueue(fragment); },
+    queue.get(), queue->enqueue(), queue->fragmentSize(), queue->isStereo());
 }
 #endif
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIA::setAudioRewindMode(bool enable)
 {
-  myAudio.setAudioRewindMode(enable);
+#ifdef GUI_SUPPORT
+  myAudio.rewind_mode = enable;
+#endif
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -130,7 +144,7 @@ void TIA::clearFrameManager()
 {
   if (!myFrameManager) return;
 
-  myFrameManager->clearHandlers();
+  myFrameManager->on_frame_start = myFrameManager->on_frame_complete = nullptr;
 
   myFrameManager = nullptr;
 }
@@ -164,16 +178,16 @@ void TIA::initialize()
   myPlayer1.reset();
   myBall.reset();
 
-  myInput0.reset();
-  myInput1.reset();
+  myInput0 = latched_input_t();
+  myInput1 = latched_input_t();
 
-  myAudio.reset();
+  tia_audio_reset(&myAudio);
 
   myTimestamp = 0;
-  for (AnalogReadout& analogReadout : myAnalogReadouts)
-    analogReadout.reset(myTimestamp);
+  for (analog_readout_t& analogReadout : myAnalogReadouts)
+    analog_readout_reset(&analogReadout, myTimestamp);
 
-  myDelayQueue.reset();
+  delay_queue_reset(&myDelayQueue);
 
 #ifdef DEBUGGER_SUPPORT
   myCyclesAtFrameStart = 0;
@@ -181,7 +195,7 @@ void TIA::initialize()
 #endif
 
   if (myFrameManager)
-    myFrameManager->reset();
+    frame_manager_reset(myFrameManager);
 
   myFrontBufferScanlines = myFrameBufferScanlines = 0;
 
@@ -275,8 +289,8 @@ void TIA::installDelegate(System& system, Device& device)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool TIA::save(serializer_t* out) const
 {
-  if(!myDelayQueue.save(out))   return false;
-  if(!myFrameManager->save(out)) return false;
+  if(!delay_queue_save(&myDelayQueue, out))   return false;
+  if(!frame_manager_save(myFrameManager, out)) return false;
 
   if(!myBackground.save(out)) return false;
   if(!myPlayfield.save(out))  return false;
@@ -285,13 +299,15 @@ bool TIA::save(serializer_t* out) const
   if(!myPlayer0.save(out))    return false;
   if(!myPlayer1.save(out))    return false;
   if(!myBall.save(out))       return false;
-  if(!myAudio.save(out))      return false;
+  if(!tia_audio_save(&myAudio, out)) return false;
 
-  for (const AnalogReadout& analogReadout : myAnalogReadouts)
-    if(!analogReadout.save(out)) return false;
+  for (const analog_readout_t& analogReadout : myAnalogReadouts)
+    if(!analog_readout_save(&analogReadout, out)) return false;
 
-  if(!myInput0.save(out)) return false;
-  if(!myInput1.save(out)) return false;
+  serializer_put_bool(out, myInput0.mode_latched);
+  serializer_put_byte(out, myInput0.latched_value);
+  serializer_put_bool(out, myInput1.mode_latched);
+  serializer_put_byte(out, myInput1.latched_value);
 
   serializer_put_int(out, static_cast<int>(myHstate));
 
@@ -342,8 +358,8 @@ bool TIA::save(serializer_t* out) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool TIA::load(serializer_t* in)
 {
-  if(!myDelayQueue.load(in))   return false;
-  if(!myFrameManager->load(in)) return false;
+  if(!delay_queue_load(&myDelayQueue, in))   return false;
+  if(!frame_manager_load(myFrameManager, in)) return false;
 
   if(!myBackground.load(in)) return false;
   if(!myPlayfield.load(in))  return false;
@@ -352,13 +368,15 @@ bool TIA::load(serializer_t* in)
   if(!myPlayer0.load(in))    return false;
   if(!myPlayer1.load(in))    return false;
   if(!myBall.load(in))       return false;
-  if(!myAudio.load(in))       return false;
+  if(!tia_audio_load(&myAudio, in)) return false;
 
-  for (AnalogReadout& analogReadout : myAnalogReadouts)
-    if(!analogReadout.load(in)) return false;
+  for (analog_readout_t& analogReadout : myAnalogReadouts)
+    if(!analog_readout_load(&analogReadout, in)) return false;
 
-  if(!myInput0.load(in)) return false;
-  if(!myInput1.load(in)) return false;
+  myInput0.mode_latched = serializer_get_bool(in);
+  myInput0.latched_value = serializer_get_byte(in);
+  myInput1.mode_latched = serializer_get_bool(in);
+  myInput1.latched_value = serializer_get_byte(in);
 
   myHstate = static_cast<HState>(serializer_get_int(in));
 
@@ -492,31 +510,31 @@ uInt8 TIA::peek(uInt16 address)
 
     case INPT0:
       updateAnalogReadout(0);
-      result = myAnalogReadouts[0].inpt(myTimestamp) & 0b10000000;
+      result = analog_readout_inpt(&myAnalogReadouts[0], myTimestamp) & 0b10000000;
       break;
 
     case INPT1:
       updateAnalogReadout(1);
-      result = myAnalogReadouts[1].inpt(myTimestamp) & 0b10000000;
+      result = analog_readout_inpt(&myAnalogReadouts[1], myTimestamp) & 0b10000000;
       break;
 
     case INPT2:
       updateAnalogReadout(2);
-      result = myAnalogReadouts[2].inpt(myTimestamp) & 0b10000000;
+      result = analog_readout_inpt(&myAnalogReadouts[2], myTimestamp) & 0b10000000;
       break;
 
     case INPT3:
       updateAnalogReadout(3);
-      result = myAnalogReadouts[3].inpt(myTimestamp) & 0b10000000;
+      result = analog_readout_inpt(&myAnalogReadouts[3], myTimestamp) & 0b10000000;
       break;
 
     case INPT4:
-      result = myInput0.inpt(!myConsole.leftController().read(Controller::DigitalPin::Six))
+      result = latched_input_inpt(&myInput0, !myConsole.leftController().read(Controller::DigitalPin::Six))
           & 0b10000000;
       break;
 
     case INPT5:
-      result = myInput1.inpt(!myConsole.rightController().read(Controller::DigitalPin::Six))
+      result = latched_input_inpt(&myInput1, !myConsole.rightController().read(Controller::DigitalPin::Six))
           & 0b10000000;
       break;
 
@@ -550,25 +568,25 @@ bool TIA::poke(uInt16 address, uInt8 value)
       break;
 
     case VSYNC:
-      myFrameManager->setVsync(value & 0x02, mySystem->cycles());
+      frame_manager_set_vsync(myFrameManager, (value & 0x02) != 0, mySystem->cycles());
       myShadowRegisters[address] = value;
       break;
 
     case VBLANK:
-      myInput0.vblank(value);
-      myInput1.vblank(value);
+      latched_input_vblank(&myInput0, value);
+      latched_input_vblank(&myInput1, value);
 
-      for (AnalogReadout& analogReadout : myAnalogReadouts)
-        analogReadout.vblank(value, myTimestamp);
+      for (analog_readout_t& analogReadout : myAnalogReadouts)
+        analog_readout_vblank(&analogReadout, value, myTimestamp);
       updateDumpPorts(value);
 
-      myDelayQueue.push(VBLANK, value, Delay::vblank);
+      delay_queue_push(&myDelayQueue, VBLANK, value, Delay::vblank);
 
       break;
 
     case AUDV0:
     {
-      myAudio.channel0().audv(value);
+      tia_audio_channel_audv(&myAudio.channel0, value);
       myShadowRegisters[address] = value;
     #ifdef DEBUGGER_SUPPORT
       const uInt16 dataAddr = mySystem->m6502().lastDataAddressForPoke();
@@ -580,7 +598,7 @@ bool TIA::poke(uInt16 address, uInt8 value)
 
     case AUDV1:
     {
-      myAudio.channel1().audv(value);
+      tia_audio_channel_audv(&myAudio.channel1, value);
       myShadowRegisters[address] = value;
     #ifdef DEBUGGER_SUPPORT
       const uInt16 dataAddr = mySystem->m6502().lastDataAddressForPoke();
@@ -592,7 +610,7 @@ bool TIA::poke(uInt16 address, uInt8 value)
 
     case AUDF0:
     {
-      myAudio.channel0().audf(value);
+      tia_audio_channel_audf(&myAudio.channel0, value);
       myShadowRegisters[address] = value;
     #ifdef DEBUGGER_SUPPORT
       const uInt16 dataAddr = mySystem->m6502().lastDataAddressForPoke();
@@ -604,7 +622,7 @@ bool TIA::poke(uInt16 address, uInt8 value)
 
     case AUDF1:
     {
-      myAudio.channel1().audf(value);
+      tia_audio_channel_audf(&myAudio.channel1, value);
       myShadowRegisters[address] = value;
     #ifdef DEBUGGER_SUPPORT
       const uInt16 dataAddr = mySystem->m6502().lastDataAddressForPoke();
@@ -616,7 +634,7 @@ bool TIA::poke(uInt16 address, uInt8 value)
 
     case AUDC0:
     {
-      myAudio.channel0().audc(value);
+      tia_audio_channel_audc(&myAudio.channel0, value);
       myShadowRegisters[address] = value;
     #ifdef DEBUGGER_SUPPORT
       const uInt16 dataAddr = mySystem->m6502().lastDataAddressForPoke();
@@ -628,7 +646,7 @@ bool TIA::poke(uInt16 address, uInt8 value)
 
     case AUDC1:
     {
-      myAudio.channel1().audc(value);
+      tia_audio_channel_audc(&myAudio.channel1, value);
       myShadowRegisters[address] = value;
     #ifdef DEBUGGER_SUPPORT
       const uInt16 dataAddr = mySystem->m6502().lastDataAddressForPoke();
@@ -639,14 +657,14 @@ bool TIA::poke(uInt16 address, uInt8 value)
     }
 
     case HMOVE:
-      myDelayQueue.push(HMOVE, value, Delay::hmove);
+      delay_queue_push(&myDelayQueue, HMOVE, value, Delay::hmove);
       break;
 
     case COLUBK:
     {
       value &= 0xFE;
       if(myBKColorDelay)
-        myDelayQueue.push(COLUBK, value, 1);
+        delay_queue_push(&myDelayQueue, COLUBK, value, 1);
       else
       {
         myBackground.setColor(value);
@@ -704,7 +722,7 @@ bool TIA::poke(uInt16 address, uInt8 value)
       flushLineCache();
       value &= 0xFE;
       if(myPFColorDelay)
-        myDelayQueue.push(COLUPF, value, 1);
+        delay_queue_push(&myDelayQueue, COLUPF, value, 1);
       else
       {
         myPlayfield.setColor(value);
@@ -721,7 +739,7 @@ bool TIA::poke(uInt16 address, uInt8 value)
 
     case PF0:
     {
-      myDelayQueue.push(PF0, value, myPFBitsDelay);
+      delay_queue_push(&myDelayQueue, PF0, value, myPFBitsDelay);
     #ifdef DEBUGGER_SUPPORT
       const uInt16 dataAddr = mySystem->m6502().lastDataAddressForPoke();
       if(dataAddr)
@@ -732,7 +750,7 @@ bool TIA::poke(uInt16 address, uInt8 value)
 
     case PF1:
     {
-      myDelayQueue.push(PF1, value, myPFBitsDelay);
+      delay_queue_push(&myDelayQueue, PF1, value, myPFBitsDelay);
     #ifdef DEBUGGER_SUPPORT
       const uInt16 dataAddr = mySystem->m6502().lastDataAddressForPoke();
       if(dataAddr)
@@ -743,7 +761,7 @@ bool TIA::poke(uInt16 address, uInt8 value)
 
     case PF2:
     {
-      myDelayQueue.push(PF2, value, myPFBitsDelay);
+      delay_queue_push(&myDelayQueue, PF2, value, myPFBitsDelay);
     #ifdef DEBUGGER_SUPPORT
       const uInt16 dataAddr = mySystem->m6502().lastDataAddressForPoke();
       if(dataAddr)
@@ -753,11 +771,11 @@ bool TIA::poke(uInt16 address, uInt8 value)
     }
 
     case ENAM0:
-      myDelayQueue.push(ENAM0, value, Delay::enam);
+      delay_queue_push(&myDelayQueue, ENAM0, value, Delay::enam);
       break;
 
     case ENAM1:
-      myDelayQueue.push(ENAM1, value, Delay::enam);
+      delay_queue_push(&myDelayQueue, ENAM1, value, Delay::enam);
       break;
 
     case RESM0:
@@ -797,21 +815,21 @@ bool TIA::poke(uInt16 address, uInt8 value)
       break;
 
     case HMM0:
-      myDelayQueue.push(HMM0, value, Delay::hmm);
+      delay_queue_push(&myDelayQueue, HMM0, value, Delay::hmm);
       break;
 
     case HMM1:
-      myDelayQueue.push(HMM1, value, Delay::hmm);
+      delay_queue_push(&myDelayQueue, HMM1, value, Delay::hmm);
       break;
 
     case HMCLR:
-      myDelayQueue.push(HMCLR, value, Delay::hmclr);
+      delay_queue_push(&myDelayQueue, HMCLR, value, Delay::hmclr);
       break;
 
     case GRP0:
     {
-      myDelayQueue.push(GRP0, value, Delay::grp);
-      myDelayQueue.push(DummyRegisters::shuffleP1, 0, myPlSwapDelay);
+      delay_queue_push(&myDelayQueue, GRP0, value, Delay::grp);
+      delay_queue_push(&myDelayQueue, DummyRegisters::shuffleP1, 0, myPlSwapDelay);
     #ifdef DEBUGGER_SUPPORT
       const uInt16 dataAddr = mySystem->m6502().lastDataAddressForPoke();
       if(dataAddr)
@@ -822,9 +840,9 @@ bool TIA::poke(uInt16 address, uInt8 value)
 
     case GRP1:
     {
-      myDelayQueue.push(GRP1, value, Delay::grp);
-      myDelayQueue.push(DummyRegisters::shuffleP0, 0, myPlSwapDelay);
-      myDelayQueue.push(DummyRegisters::shuffleBL, 0, Delay::shuffleBall);
+      delay_queue_push(&myDelayQueue, GRP1, value, Delay::grp);
+      delay_queue_push(&myDelayQueue, DummyRegisters::shuffleP0, 0, myPlSwapDelay);
+      delay_queue_push(&myDelayQueue, DummyRegisters::shuffleBL, 0, Delay::shuffleBall);
     #ifdef DEBUGGER_SUPPORT
       const uInt16 dataAddr = mySystem->m6502().lastDataAddressForPoke();
       if(dataAddr)
@@ -846,11 +864,11 @@ bool TIA::poke(uInt16 address, uInt8 value)
       break;
 
     case REFP0:
-      myDelayQueue.push(REFP0, value, Delay::refp);
+      delay_queue_push(&myDelayQueue, REFP0, value, Delay::refp);
       break;
 
     case REFP1:
-      myDelayQueue.push(REFP1, value, Delay::refp);
+      delay_queue_push(&myDelayQueue, REFP1, value, Delay::refp);
       break;
 
     case VDELP0:
@@ -864,15 +882,15 @@ bool TIA::poke(uInt16 address, uInt8 value)
       break;
 
     case HMP0:
-      myDelayQueue.push(HMP0, value, Delay::hmp);
+      delay_queue_push(&myDelayQueue, HMP0, value, Delay::hmp);
       break;
 
     case HMP1:
-      myDelayQueue.push(HMP1, value, Delay::hmp);
+      delay_queue_push(&myDelayQueue, HMP1, value, Delay::hmp);
       break;
 
     case ENABL:
-      myDelayQueue.push(ENABL, value, Delay::enabl);
+      delay_queue_push(&myDelayQueue, ENABL, value, Delay::enabl);
       break;
 
     case RESBL:
@@ -887,7 +905,7 @@ bool TIA::poke(uInt16 address, uInt8 value)
       break;
 
     case HMBL:
-      myDelayQueue.push(HMBL, value, Delay::hmbl);
+      delay_queue_push(&myDelayQueue, HMBL, value, Delay::hmbl);
       break;
 
     case CXCLR:
@@ -1028,7 +1046,7 @@ bool TIA::enableColorLoss(bool enabled)
   if(allowColorLoss && enabled)
   {
     myColorLossEnabled = true;
-    myColorLossActive = myFrameManager->scanlinesLastFrame() & 0x1;
+    myColorLossActive = myFrameManager->current_frame_final_lines & 0x1;
   }
   else
   {
@@ -1052,7 +1070,7 @@ bool TIA::electronBeamPos(uInt32& x, uInt32& y) const
   const uInt8 clocks = clocksThisLine();
 
   x = (clocks < TIAConstants::H_BLANK_CLOCKS) ? 0 : clocks - TIAConstants::H_BLANK_CLOCKS;
-  y = myFrameManager->getY();
+  y = myFrameManager->y;
 
   return isRendering();
 }
@@ -1265,7 +1283,7 @@ bool TIA::toggleJitter(uInt8 mode)
       throw runtime_error("invalid argument for toggleJitter");
   }
 
-  if (myFrameManager) myFrameManager->enableJitter(myEnableJitter);
+  if (myFrameManager) frame_manager_enable_jitter(myFrameManager, myEnableJitter);
 
   return myEnableJitter;
 }
@@ -1275,7 +1293,7 @@ void TIA::setJitterSensitivity(Int32 sensitivity)
 {
   myJitterSensitivity = sensitivity;
 
-  if (myFrameManager) myFrameManager->setJitterSensitivity(sensitivity);
+  if (myFrameManager) frame_manager_set_jitter_sensitivity(myFrameManager, sensitivity);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1283,15 +1301,7 @@ void TIA::setJitterRecoveryFactor(Int32 factor)
 {
   myJitterRecovery = factor;
 
-  if (myFrameManager) myFrameManager->setJitterRecovery(myJitterRecovery);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-shared_ptr<DelayQueueIterator> TIA::delayQueueIterator() const
-{
-  return make_shared<DelayQueueIteratorImpl<delayQueueLength, delayQueueSize>>(
-    myDelayQueue
-  );
+  if (myFrameManager) myFrameManager->jitter_recovery = myJitterRecovery;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1350,9 +1360,9 @@ void TIA::onFrameStart()
   {
     // Only activate it when necessary, since changing colours in
     // the graphical object forces the TIA cached line to be flushed
-    if (myFrameManager->scanlineParityChanged())
+    if (frame_manager_scanline_parity_changed(myFrameManager))
     {
-      myColorLossActive = myFrameManager->scanlinesLastFrame() & 0x1;
+      myColorLossActive = myFrameManager->current_frame_final_lines & 0x1;
 
       myMissile0.applyColorLoss();
       myMissile1.applyColorLoss();
@@ -1377,10 +1387,10 @@ void TIA::onFrameComplete()
     std::fill_n(myBackBuffer.begin(), myXAtRenderingStart, 0);
 
   // Blank out any extra lines not drawn this frame
-  const Int32 missingScanlines = myFrameManager->missingScanlines();
+  const Int32 missingScanlines = frame_manager_missing_scanlines(myFrameManager);
   if (missingScanlines > 0)
     std::fill_n(myBackBuffer.begin() +
-      static_cast<size_t>(TIAConstants::H_PIXEL * myFrameManager->getY()),
+      static_cast<size_t>(TIAConstants::H_PIXEL * myFrameManager->y),
       missingScanlines * TIAConstants::H_PIXEL, 0);
 
   myFrontBuffer = myBackBuffer;
@@ -1484,9 +1494,15 @@ void TIA::cycle(uInt32 colorClocks)
 {
   for (uInt32 i = 0; i < colorClocks; ++i)
   {
-    myDelayQueue.execute(
-      [this] (uInt8 address, uInt8 value) {delayedWrite(address, value);}
-    );
+    // The writes that take effect with this color clock
+    delay_queue_member_t& due = myDelayQueue.members[myDelayQueue.index];
+
+    for (uInt8 j = 0; j < due.size; ++j) {
+      delayedWrite(due.entries[j].address, due.entries[j].value);
+      myDelayQueue.indices[due.entries[j].address] = 0xFF;
+    }
+    due.size = 0;
+    myDelayQueue.index = (myDelayQueue.index + 1) % DELAY_QUEUE_LENGTH;
 
     myCollisionUpdateRequired = myCollisionUpdateScheduled;
     myCollisionUpdateScheduled = false;
@@ -1499,14 +1515,14 @@ void TIA::cycle(uInt32 colorClocks)
       else
         tickHframe();
 
-      if (myCollisionUpdateRequired && !myFrameManager->vblank()) updateCollision();
+      if (myCollisionUpdateRequired && !myFrameManager->vblank) updateCollision();
     }
 
     if (++myHctr >= TIAConstants::H_CLOCKS)
       nextLine();
 
   #ifdef SOUND_SUPPORT
-    myAudio.tick();
+    tia_audio_tick(&myAudio);
   #endif
 
     ++myTimestamp;
@@ -1568,7 +1584,7 @@ void TIA::tickHblank()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIA::tickHframe()
 {
-  const uInt32 y = myFrameManager->getY();
+  const uInt32 y = myFrameManager->y;
   const uInt32 x = myHctr - TIAConstants::H_BLANK_CLOCKS - myHctrDelta;
 
   myCollisionUpdateRequired = true;
@@ -1580,7 +1596,7 @@ void TIA::tickHframe()
   myPlayer1.tick();
   myBall.tick();
 
-  if (myFrameManager->isRendering())
+  if (myFrameManager->is_rendering)
     renderPixel(x, y);
 }
 
@@ -1591,9 +1607,9 @@ void TIA::applyRsync()
       ? myHctr - TIAConstants::H_BLANK_CLOCKS : 0;
 
   myHctrDelta = TIAConstants::H_CLOCKS - 3 - myHctr;
-  if (myFrameManager->isRendering())
+  if (myFrameManager->is_rendering)
     std::fill_n(myBackBuffer.begin() +
-      static_cast<size_t>(myFrameManager->getY() * TIAConstants::H_PIXEL + x),
+      static_cast<size_t>(myFrameManager->y * TIAConstants::H_PIXEL + x),
       TIAConstants::H_PIXEL - x, 0);
 
   myHctr = TIAConstants::H_CLOCKS - 3;
@@ -1615,7 +1631,7 @@ FORCE_INLINE void TIA::nextLine()
   myHstate = HState::blank;
   myHctrDelta = 0;
 
-  myFrameManager->nextLine();
+  frame_manager_next_line(myFrameManager);
   myMissile0.nextLine();
   myMissile1.nextLine();
   myPlayer0.nextLine();
@@ -1623,9 +1639,9 @@ FORCE_INLINE void TIA::nextLine()
   myBall.nextLine();
   myPlayfield.nextLine();
 
-  if(myFrameManager->isRendering())
+  if(myFrameManager->is_rendering)
   {
-    if(myFrameManager->getY() == 0)
+    if(myFrameManager->y == 0)
       flushLineCache();
 
     // Save positions of objects for auto-phosphor
@@ -1645,7 +1661,7 @@ FORCE_INLINE void TIA::nextLine()
       //   x Fathom: seaweed (many sprites moving vertically)
       //   x FourPlay: game start (???)
       //   x Freeway: always (too many sprites?)
-      const uInt32 y = myFrameManager->getY();
+      const uInt32 y = myFrameManager->y;
 
       myPosP0[y][myFlickerFrame] = myPlayer0.getPosition();
       myPosP1[y][myFlickerFrame] = myPlayer1.getPosition();
@@ -1676,13 +1692,13 @@ void TIA::cloneLastLine()
   {
     // y is always 0 in FrameLayoutDetector
     for(uInt32 i = 0 ; i < TIAConstants::H_PIXEL; ++i)
-      myFrameManager->pixelColor(myBackBuffer[i]);
+      frame_manager_pixel_color(myFrameManager, myBackBuffer[i]);
   }
   else
   {
-    const size_t y = myFrameManager->getY();
+    const size_t y = myFrameManager->y;
 
-    if(!myFrameManager->isRendering() || y == 0) return;
+    if(!myFrameManager->is_rendering || y == 0) return;
 
     std::copy_n(myBackBuffer.begin() + (y - 1) * TIAConstants::H_PIXEL,
       TIAConstants::H_PIXEL, myBackBuffer.begin() + y * TIAConstants::H_PIXEL);
@@ -1726,7 +1742,7 @@ FORCE_INLINE void TIA::renderPixel(uInt32 x, uInt32 y)
 
   uInt8 color = 0;
 
-  if (!myFrameManager->vblank())
+  if (!myFrameManager->vblank)
   {
     switch (myPriority)
     {
@@ -1776,7 +1792,7 @@ FORCE_INLINE void TIA::renderPixel(uInt32 x, uInt32 y)
 
   myBackBuffer[y * TIAConstants::H_PIXEL + x] = color;
   if (myIsLayoutDetector)
-    myFrameManager->pixelColor(color);
+    frame_manager_pixel_color(myFrameManager, color);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1801,9 +1817,9 @@ void TIA::flushLineCache()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIA::clearHmoveComb()
 {
-  if (myFrameManager->isRendering() && myHstate == HState::blank)
+  if (myFrameManager->is_rendering && myHstate == HState::blank)
     std::fill_n(myBackBuffer.begin() +
-      static_cast<size_t>(myFrameManager->getY() * TIAConstants::H_PIXEL),
+      static_cast<size_t>(myFrameManager->y * TIAConstants::H_PIXEL),
       8, myColorHBlank);
 }
 
@@ -1873,7 +1889,7 @@ void TIA::delayedWrite(uInt8 address, uInt8 value)
   {
     case VBLANK:
       flushLineCache();
-      myFrameManager->setVblank(value & 0x02);
+      frame_manager_set_vblank(myFrameManager, (value & 0x02) != 0);
       break;
 
     case HMOVE:
@@ -1992,7 +2008,7 @@ void TIA::delayedWrite(uInt8 address, uInt8 value)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIA::updateAnalogReadout(uInt8 idx)
 {
-  AnalogReadout::Connection connection{};
+  analog_connection_t connection = analog_disconnect();
   switch (idx) {
     case 0:
       connection = myConsole.leftController().read(Controller::AnalogPin::Nine);
@@ -2014,11 +2030,8 @@ void TIA::updateAnalogReadout(uInt8 idx)
       throw runtime_error("invalid analog input");
   }
 
-  myAnalogReadouts[idx].update(
-    connection,
-    myTimestamp,
-    myTimingProvider()
-  );
+  analog_readout_update(&myAnalogReadouts[idx], connection, myTimestamp,
+                        static_cast<uInt32>(myTimingProvider()));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

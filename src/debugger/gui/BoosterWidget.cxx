@@ -91,9 +91,9 @@ void BoosterWidget::loadConfig()
   myPins[kJFire]->setState(!getPin(ourPinNo[kJFire]));
 
   myPins[kJBooster]->setState(
-    getPin(Controller::AnalogPin::Five) == AnalogReadout::connectToVcc());
+    getPin(Controller::AnalogPin::Five) == analog_connect_to_vcc(0));
   myPins[kJTrigger]->setState(
-    getPin(Controller::AnalogPin::Nine) == AnalogReadout::connectToVcc());
+    getPin(Controller::AnalogPin::Nine) == analog_connect_to_vcc(0));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -113,13 +113,13 @@ void BoosterWidget::handleCommand(
         break;
       case kJBooster:
         setPin(Controller::AnalogPin::Five,
-          myPins[id]->getState() ? AnalogReadout::connectToVcc() :
-                                   AnalogReadout::disconnect());
+          myPins[id]->getState() ? analog_connect_to_vcc(0) :
+                                   analog_disconnect());
         break;
       case kJTrigger:
         setPin(Controller::AnalogPin::Nine,
-          myPins[id]->getState() ? AnalogReadout::connectToVcc() :
-                                   AnalogReadout::disconnect());
+          myPins[id]->getState() ? analog_connect_to_vcc(0) :
+                                   analog_disconnect());
         break;
       default:
         break;

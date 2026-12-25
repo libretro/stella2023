@@ -48,7 +48,7 @@ bool Controller::read(DigitalPin pin)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-AnalogReadout::Connection Controller::read(AnalogPin pin)
+analog_connection_t Controller::read(AnalogPin pin)
 {
   return getPin(pin);
 }
@@ -64,8 +64,8 @@ bool Controller::save(serializer_t* out) const
   serializer_put_bool(out, getPin(DigitalPin::Six));
 
   // Output the analog pins
-  getPin(AnalogPin::Five).save(out);
-  getPin(AnalogPin::Nine).save(out);
+  analog_connection_save(getPin(AnalogPin::Five), out);
+  analog_connection_save(getPin(AnalogPin::Nine), out);
 
   return serializer_ok(out);
 }
@@ -81,8 +81,10 @@ bool Controller::load(serializer_t* in)
   setPin(DigitalPin::Six,   serializer_get_bool(in));
 
   // Input the analog pins
-  getPin(AnalogPin::Five).load(in);
-  getPin(AnalogPin::Nine).load(in);
+  // The TIA has its own state of what it has seen on these pins, and is
+  // not told about them here
+  myAnalogPinValue[static_cast<uInt8>(AnalogPin::Five)] = analog_connection_load(in);
+  myAnalogPinValue[static_cast<uInt8>(AnalogPin::Nine)] = analog_connection_load(in);
 
   return serializer_ok(in);
 }

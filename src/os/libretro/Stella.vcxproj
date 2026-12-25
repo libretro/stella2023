@@ -175,6 +175,21 @@
     <ClCompile Include="..\..\..\libretro-common\utils\md5.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
+    <ClCompile Include="..\..\emucore\tia\delay_queue.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\tia\draw_counter_decodes.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\tia\frame-manager\frame_manager.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\tia\tia_audio.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\tia\tia_input.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
     <ClCompile Include="..\..\common\json_text.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
@@ -214,18 +229,9 @@
     <ClCompile Include="..\..\emucore\PointingDevice.cxx" />
     <ClCompile Include="..\..\emucore\ProfilingRunner.cxx" />
     <ClCompile Include="..\..\emucore\TIASurface.cxx" />
-    <ClCompile Include="..\..\emucore\tia\Audio.cxx" />
-    <ClCompile Include="..\..\emucore\tia\AudioChannel.cxx" />
     <ClCompile Include="..\..\emucore\tia\Background.cxx" />
     <ClCompile Include="..\..\emucore\tia\Ball.cxx" />
-    <ClCompile Include="..\..\emucore\tia\DrawCounterDecodes.cxx" />
-    <ClCompile Include="..\..\emucore\tia\frame-manager\AbstractFrameManager.cxx" />
-    <ClCompile Include="..\..\emucore\tia\frame-manager\FrameLayoutDetector.cxx" />
-    <ClCompile Include="..\..\emucore\tia\frame-manager\FrameManager.cxx" />
-    <ClCompile Include="..\..\emucore\tia\frame-manager\JitterEmulation.cxx" />
-    <ClCompile Include="..\..\emucore\tia\LatchedInput.cxx" />
     <ClCompile Include="..\..\emucore\tia\Missile.cxx" />
-    <ClCompile Include="..\..\emucore\tia\AnalogReadout.cxx" />
     <ClCompile Include="..\..\emucore\tia\Player.cxx" />
     <ClCompile Include="..\..\emucore\tia\Playfield.cxx" />
     <ClCompile Include="..\..\emucore\tia\TIA.cxx" />
@@ -363,23 +369,9 @@
     <ClInclude Include="..\..\emucore\ProfilingRunner.hxx" />
     <ClInclude Include="..\..\emucore\QuadTari.hxx" />
     <ClInclude Include="..\..\emucore\TIASurface.hxx" />
-    <ClInclude Include="..\..\emucore\tia\Audio.hxx" />
-    <ClInclude Include="..\..\emucore\tia\AudioChannel.hxx" />
     <ClInclude Include="..\..\emucore\tia\Background.hxx" />
     <ClInclude Include="..\..\emucore\tia\Ball.hxx" />
-    <ClInclude Include="..\..\emucore\tia\DelayQueue.hxx" />
-    <ClInclude Include="..\..\emucore\tia\DelayQueueIterator.hxx" />
-    <ClInclude Include="..\..\emucore\tia\DelayQueueIteratorImpl.hxx" />
-    <ClInclude Include="..\..\emucore\tia\DelayQueueMember.hxx" />
-    <ClInclude Include="..\..\emucore\tia\DrawCounterDecodes.hxx" />
-    <ClInclude Include="..\..\emucore\tia\frame-manager\AbstractFrameManager.hxx" />
-    <ClInclude Include="..\..\emucore\tia\frame-manager\FrameLayoutDetector.hxx" />
-    <ClInclude Include="..\..\emucore\tia\frame-manager\FrameManager.hxx" />
-    <ClInclude Include="..\..\emucore\tia\frame-manager\JitterEmulation.hxx" />
-    <ClInclude Include="..\..\emucore\tia\FrameLayout.hxx" />
-    <ClInclude Include="..\..\emucore\tia\LatchedInput.hxx" />
     <ClInclude Include="..\..\emucore\tia\Missile.hxx" />
-    <ClInclude Include="..\..\emucore\tia\AnalogReadout.hxx" />
     <ClInclude Include="..\..\emucore\tia\Player.hxx" />
     <ClInclude Include="..\..\emucore\tia\Playfield.hxx" />
     <ClInclude Include="..\..\emucore\tia\TIA.hxx" />
@@ -445,6 +437,11 @@
     <ClInclude Include="..\..\emucore\SaveKey.hxx" />
     <ClInclude Include="..\..\emucore\Serializable.hxx" />
     <ClInclude Include="..\..\emucore\serializer.h" />
+    <ClInclude Include="..\..\emucore\tia\delay_queue.h" />
+    <ClInclude Include="..\..\emucore\tia\draw_counter_decodes.h" />
+    <ClInclude Include="..\..\emucore\tia\frame-manager\frame_manager.h" />
+    <ClInclude Include="..\..\emucore\tia\tia_audio.h" />
+    <ClInclude Include="..\..\emucore\tia\tia_input.h" />
     <ClInclude Include="..\..\emucore\Settings.hxx" />
     <ClInclude Include="..\..\emucore\Sound.hxx" />
     <ClInclude Include="..\..\emucore\Switches.hxx" />

@@ -32,8 +32,8 @@ Joy2BPlus::Joy2BPlus(Jack jack, const Event& event, const System& system)
     myButton3Event = Event::RightJoystickFire9;
   }
 
-  setPin(AnalogPin::Five, AnalogReadout::connectToVcc());
-  setPin(AnalogPin::Nine, AnalogReadout::connectToVcc());
+  setPin(AnalogPin::Five, analog_connect_to_vcc(0));
+  setPin(AnalogPin::Nine, analog_connect_to_vcc(0));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -48,6 +48,6 @@ void Joy2BPlus::updateButtons()
   updateMouseButtons(firePressed, buttonCPressed);
 
   setPin(DigitalPin::Six, !getAutoFireState(firePressed));
-  setPin(AnalogPin::Five, buttonCPressed ? AnalogReadout::connectToGround() : AnalogReadout::connectToVcc());
-  setPin(AnalogPin::Nine, button3Pressed ? AnalogReadout::connectToGround() : AnalogReadout::connectToVcc());
+  setPin(AnalogPin::Five, buttonCPressed ? analog_connect_to_ground(0) : analog_connect_to_vcc(0));
+  setPin(AnalogPin::Nine, button3Pressed ? analog_connect_to_ground(0) : analog_connect_to_vcc(0));
 }

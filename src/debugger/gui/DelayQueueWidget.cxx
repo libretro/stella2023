@@ -16,7 +16,6 @@
 //============================================================================
 
 #include "DelayQueueWidget.hxx"
-#include "DelayQueueIterator.hxx"
 #include "OSystem.hxx"
 #include "Debugger.hxx"
 #include "CartDebug.hxx"
@@ -44,12 +43,13 @@ DelayQueueWidget::DelayQueueWidget(
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void DelayQueueWidget::loadConfig() {
-  const shared_ptr<DelayQueueIterator> delayQueueIterator =
-      instance().debugger().tiaDebug().delayQueueIterator();
+  delay_queue_iterator_t delayQueueIterator;
+  delay_queue_iterator_start(&delayQueueIterator,
+      instance().debugger().tiaDebug().delayQueue());
 
   using Common::Base;
   for (auto&& line : myLines) {
-    if (!delayQueueIterator->isValid()) {
+    if (!delay_queue_iterator_is_valid(&delayQueueIterator)) {
       if(!line.empty())
       {
         setDirty();
@@ -59,8 +59,8 @@ void DelayQueueWidget::loadConfig() {
     }
 
     stringstream ss;
-    const auto address = delayQueueIterator->address();
-    const int delay = delayQueueIterator->delay();
+    const auto address = delay_queue_iterator_entry(&delayQueueIterator)->address;
+    const int delay = delayQueueIterator.delay_cycle;
 
     switch (address) {
       case TIA::DummyRegisters::shuffleP0:
@@ -79,7 +79,7 @@ void DelayQueueWidget::loadConfig() {
         if (address < 64) ss
           << delay
           << " clk, $"
-          << Base::toString(delayQueueIterator->value(), Base::Fmt::_16_2)
+          << Base::toString(delay_queue_iterator_entry(&delayQueueIterator)->value, Base::Fmt::_16_2)
           << " -> "
           << instance().debugger().cartDebug().getLabel(address, false);
         break;
@@ -90,7 +90,7 @@ void DelayQueueWidget::loadConfig() {
       setDirty();
       line = ss.str();
     }
-    delayQueueIterator->next();
+    delay_queue_iterator_next(&delayQueueIterator);
   }
 }
 

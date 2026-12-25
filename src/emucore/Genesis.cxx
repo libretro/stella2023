@@ -26,8 +26,8 @@ Genesis::Genesis(Jack jack, const Event& event, const System& system)
   else
     myButtonCEvent = Event::RightJoystickFire5;
 
-  setPin(AnalogPin::Five, AnalogReadout::connectToVcc());
-  setPin(AnalogPin::Nine, AnalogReadout::connectToVcc());
+  setPin(AnalogPin::Five, analog_connect_to_vcc(0));
+  setPin(AnalogPin::Nine, analog_connect_to_vcc(0));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -42,5 +42,5 @@ void Genesis::updateButtons()
   updateMouseButtons(firePressed, buttonCPressed);
 
   setPin(DigitalPin::Six, !getAutoFireState(firePressed));
-  setPin(AnalogPin::Five, buttonCPressed ? AnalogReadout::connectToGround() : AnalogReadout::connectToVcc());
+  setPin(AnalogPin::Five, buttonCPressed ? analog_connect_to_ground(0) : analog_connect_to_vcc(0));
 }

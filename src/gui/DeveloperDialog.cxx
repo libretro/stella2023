@@ -30,7 +30,7 @@
 #include "Font.hxx"
 #include "Console.hxx"
 #include "TIA.hxx"
-#include "JitterEmulation.hxx"
+#include "frame-manager/frame_manager.h"
 #include "EventHandler.hxx"
 #include "StateManager.hxx"
 #include "RewindManager.hxx"
@@ -387,8 +387,8 @@ void DeveloperDialog::addVideoTab(const GUI::Font& font)
                                            myTVJitterWidget->getLeft() + CheckboxWidget::prefixSize(font), ypos - 1,
                                            fontWidth * 9, lineHeight,
                                            "Sensitivity ", 0, 0, fontWidth * 2);
-  myTVJitterSenseWidget->setMinValue(JitterEmulation::MIN_SENSITIVITY);
-  myTVJitterSenseWidget->setMaxValue(JitterEmulation::MAX_SENSITIVITY);
+  myTVJitterSenseWidget->setMinValue(JITTER_MIN_SENSITIVITY);
+  myTVJitterSenseWidget->setMaxValue(JITTER_MAX_SENSITIVITY);
   myTVJitterSenseWidget->setTickmarkIntervals(3);
   myTVJitterSenseWidget->setToolTip("Define sensitivity to unstable frames.",
     Event::JitterSenseDecrease, Event::JitterSenseIncrease);
@@ -398,8 +398,8 @@ void DeveloperDialog::addVideoTab(const GUI::Font& font)
                                          myTVJitterSenseWidget->getRight() + fontWidth * 2, ypos - 1,
                                          fontWidth * 9, lineHeight,
                                          "Recovery ", 0, 0, fontWidth * 2);
-  myTVJitterRecWidget->setMinValue(JitterEmulation::MIN_RECOVERY);
-  myTVJitterRecWidget->setMaxValue(JitterEmulation::MAX_RECOVERY);
+  myTVJitterRecWidget->setMinValue(JITTER_MIN_RECOVERY);
+  myTVJitterRecWidget->setMaxValue(JITTER_MAX_RECOVERY);
   myTVJitterRecWidget->setTickmarkIntervals(5);
   myTVJitterRecWidget->setToolTip("Define speed of sync recovery.",
     Event::JitterRecDecrease, Event::JitterRecIncrease);
@@ -960,8 +960,8 @@ void DeveloperDialog::setDefaults()
       // Jitter
       myTVJitter[set] = true;
       myTVJitterSense[set] = devSettings
-        ? JitterEmulation::DEV_SENSITIVITY
-        : JitterEmulation::PLR_SENSITIVITY;
+        ? JITTER_DEV_SENSITIVITY
+        : JITTER_PLR_SENSITIVITY;
       myTVJitterRec[set] = devSettings ? 2 : 10;
       // PAL color-loss effect
       myColorLoss[set] = devSettings;

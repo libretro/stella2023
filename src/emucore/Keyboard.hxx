@@ -70,7 +70,7 @@ class Keyboard : public Controller
   private:
     ColumnState processColumn(const Event::Type buttons[]);
 
-    static AnalogReadout::Connection columnStateToAnalogSignal(ColumnState state);
+    static analog_connection_t columnStateToAnalogSignal(ColumnState state);
 
   private:
     // Pre-compute the events we care about based on given port

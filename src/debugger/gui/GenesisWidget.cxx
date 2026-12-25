@@ -85,7 +85,7 @@ void GenesisWidget::loadConfig()
   myPins[kJBbtn]->setState(!getPin(ourPinNo[kJBbtn]));
 
   myPins[kJCbtn]->setState(
-    getPin(Controller::AnalogPin::Five) == AnalogReadout::connectToGround());
+    getPin(Controller::AnalogPin::Five) == analog_connect_to_ground(0));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -105,8 +105,8 @@ void GenesisWidget::handleCommand(
         break;
       case kJCbtn:
         setPin(Controller::AnalogPin::Five,
-          myPins[id]->getState() ? AnalogReadout::connectToGround() :
-                                   AnalogReadout::connectToVcc());
+          myPins[id]->getState() ? analog_connect_to_ground(0) :
+                                   analog_connect_to_vcc(0));
         break;
       default:
         break;

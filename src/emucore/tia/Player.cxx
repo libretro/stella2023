@@ -16,7 +16,7 @@
 //============================================================================
 
 #include "Player.hxx"
-#include "DrawCounterDecodes.hxx"
+#include "draw_counter_decodes.h"
 #include "TIA.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -28,7 +28,7 @@ Player::Player(uInt32 collisionMask)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Player::reset()
 {
-  myDecodes = DrawCounterDecodes::get().playerDecodes()[myDecodesOffset];
+  myDecodes = draw_counter_decodes[myDecodesOffset];
   myHmmClocks = 0;
   myCounter = 0;
   isMoving = false;
@@ -92,7 +92,7 @@ void Player::nusiz(uInt8 value, bool hblank)
 
   const uInt8* oldDecodes = myDecodes;
 
-  myDecodes = DrawCounterDecodes::get().playerDecodes()[myDecodesOffset];
+  myDecodes = draw_counter_decodes[myDecodesOffset];
 
   // Changing NUSIZ can trigger a decode in the same cycle
   // (https://github.com/stella-emu/stella/issues/1012)
@@ -478,7 +478,7 @@ bool Player::load(serializer_t* in)
   myDividerChangeCounter = serializer_get_byte(in);
 
   myDecodesOffset = serializer_get_byte(in);
-  myDecodes = DrawCounterDecodes::get().playerDecodes()[myDecodesOffset];
+  myDecodes = draw_counter_decodes[myDecodesOffset];
 
   myPatternOld = serializer_get_byte(in);
   myPatternNew = serializer_get_byte(in);

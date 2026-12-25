@@ -205,7 +205,7 @@ class Paddles : public Controller
     static int DIGITAL_SENSITIVITY, DIGITAL_DISTANCE;
     static int DEJITTER_BASE, DEJITTER_DIFF;
 
-    static AnalogReadout::Connection getReadOut(int lastAxis,
+    static analog_connection_t getReadOut(int lastAxis,
                                                 int& newAxis, int center);
 
     void updateA();

@@ -19,16 +19,16 @@
 #define EMULATION_TIMING_HXX
 
 #include "bspf.hxx"
-#include "FrameLayout.hxx"
+#include "frame-manager/frame_manager.h"
 #include "ConsoleTiming.hxx"
 
 class EmulationTiming {
   public:
 
-    EmulationTiming(FrameLayout frameLayout = FrameLayout::ntsc,
+    EmulationTiming(enum frame_layout frameLayout = FRAME_LAYOUT_NTSC,
                     ConsoleTiming consoleTiming = ConsoleTiming::ntsc);
 
-    EmulationTiming& updateFrameLayout(FrameLayout frameLayout);
+    EmulationTiming& updateFrameLayout(enum frame_layout frameLayout);
 
     EmulationTiming& updateConsoleTiming(ConsoleTiming consoleTiming);
 
@@ -66,7 +66,7 @@ class EmulationTiming {
 
   private:
 
-    FrameLayout myFrameLayout{FrameLayout::ntsc};
+    enum frame_layout myFrameLayout{FRAME_LAYOUT_NTSC};
     ConsoleTiming myConsoleTiming{ConsoleTiming::ntsc};
 
     uInt32 myPlaybackRate{44100};

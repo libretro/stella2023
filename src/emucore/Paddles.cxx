@@ -28,8 +28,8 @@ Paddles::Paddles(Jack jack, const Event& event, const System& system,
 {
   // We must start with a physical valid resistance (e.g. 0);
   // see commit 38b452e1a047a0dca38c5bcce7c271d40f76736e for more information
-  setPin(AnalogPin::Five, AnalogReadout::connectToVcc());
-  setPin(AnalogPin::Nine, AnalogReadout::connectToVcc());
+  setPin(AnalogPin::Five, analog_connect_to_vcc(0));
+  setPin(AnalogPin::Nine, analog_connect_to_vcc(0));
 
   // The following logic reflects that mapping paddles to different
   // devices can be extremely complex
@@ -207,7 +207,7 @@ void Paddles::updateA()
     // Only change state if the charge has actually changed
     if(myCharge[0] != myLastCharge[0])
     {
-      setPin(AnalogPin::Nine, AnalogReadout::connectToVcc(MAX_RESISTANCE * (myCharge[0] / double{TRIGMAX})));
+      setPin(AnalogPin::Nine, analog_connect_to_vcc(MAX_RESISTANCE * (myCharge[0] / double{TRIGMAX})));
       myLastCharge[0] = myCharge[0];
     }
   }
@@ -216,7 +216,7 @@ void Paddles::updateA()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-AnalogReadout::Connection
+analog_connection_t
 Paddles::getReadOut(int lastAxis,int& newAxis, int center)
 {
   const float range = ANALOG_RANGE - analogDeadZone() * 2;
@@ -266,7 +266,7 @@ Paddles::getReadOut(int lastAxis,int& newAxis, int center)
   const Int32 scaledAxis = newAxis * ANALOG_RANGE / range;
 
   // scale result
-  return AnalogReadout::connectToVcc(MAX_RESISTANCE *
+  return analog_connect_to_vcc(MAX_RESISTANCE *
         BSPF::clamp((ANALOG_MAX_VALUE - (scaledAxis * SENSITIVITY + center)) /
                     float{ANALOG_RANGE}, 0.F, 1.F));
 }
@@ -380,7 +380,7 @@ void Paddles::updateB()
     // Only change state if the charge has actually changed
     if(myCharge[1] != myLastCharge[1])
     {
-      setPin(AnalogPin::Five, AnalogReadout::connectToVcc(MAX_RESISTANCE * (myCharge[1] / double{TRIGMAX})));
+      setPin(AnalogPin::Five, analog_connect_to_vcc(MAX_RESISTANCE * (myCharge[1] / double{TRIGMAX})));
       myLastCharge[1] = myCharge[1];
     }
   }

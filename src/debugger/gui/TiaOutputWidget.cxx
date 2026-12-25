@@ -32,7 +32,7 @@
 #include "TIASurface.hxx"
 #include "TIA.hxx"
 #include "TimerManager.hxx"
-#include "FrameManager.hxx"
+#include "frame-manager/frame_manager.h"
 
 #include "TiaOutputWidget.hxx"
 
@@ -215,8 +215,8 @@ string TiaOutputWidget::getToolTip(const Common::Point& pos) const
   const uInt32 startLine = instance().console().tia().startLine();
   const uInt32 height = instance().console().tia().height();
   // limit to 274 lines (PAL default without scaling)
-  const uInt32 yStart = height <= FrameManager::Metrics::baseHeightPAL
-    ? 0 : (height - FrameManager::Metrics::baseHeightPAL) >> 1;
+  const uInt32 yStart = height <= FRAME_MANAGER_BASE_HEIGHT_PAL
+    ? 0 : (height - FRAME_MANAGER_BASE_HEIGHT_PAL) >> 1;
   const Int32 i = idx.x + (yStart + idx.y) * instance().console().tia().width();
   const uInt8* tiaOutputBuffer = instance().console().tia().outputBuffer();
   ostringstream buf;
@@ -243,9 +243,9 @@ void TiaOutputWidget::drawWidget(bool hilite)
   const uInt32 width = instance().console().tia().width();
   uInt32 height = instance().console().tia().height();
   // limit to 274 lines (PAL default without scaling)
-  const uInt32 yStart = height <= FrameManager::Metrics::baseHeightPAL ? 0 :
-      (height - FrameManager::Metrics::baseHeightPAL) / 2;
-  height = std::min<uInt32>(height, FrameManager::Metrics::baseHeightPAL);
+  const uInt32 yStart = height <= FRAME_MANAGER_BASE_HEIGHT_PAL ? 0 :
+      (height - FRAME_MANAGER_BASE_HEIGHT_PAL) / 2;
+  height = std::min<uInt32>(height, FRAME_MANAGER_BASE_HEIGHT_PAL);
   FBSurface& s = dialog().surface();
 
   s.vLine(_x + _w + 1, _y, height, kColor);

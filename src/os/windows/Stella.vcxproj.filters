@@ -264,6 +264,21 @@
     <ClCompile Include="..\..\emucore\serializer.c">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\emucore\tia\delay_queue.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\tia\draw_counter_decodes.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\tia\frame-manager\frame_manager.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\tia\tia_audio.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\tia\tia_input.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\emucore\Settings.cxx">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
@@ -474,16 +489,7 @@
     <ClCompile Include="..\..\emucore\tia\Ball.cxx">
       <Filter>Source Files\emucore\tia</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\emucore\tia\DrawCounterDecodes.cxx">
-      <Filter>Source Files\emucore\tia</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\emucore\tia\LatchedInput.cxx">
-      <Filter>Source Files\emucore\tia</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\emucore\tia\Missile.cxx">
-      <Filter>Source Files\emucore\tia</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\emucore\tia\AnalogReadout.cxx">
       <Filter>Source Files\emucore\tia</Filter>
     </ClCompile>
     <ClCompile Include="..\..\emucore\tia\Player.cxx">
@@ -522,26 +528,8 @@
     <ClCompile Include="..\..\gui\TimeMachineDialog.cxx">
       <Filter>Source Files\gui</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\emucore\tia\frame-manager\AbstractFrameManager.cxx">
-      <Filter>Source Files\emucore\tia</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\emucore\tia\frame-manager\FrameLayoutDetector.cxx">
-      <Filter>Source Files\emucore\tia</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\emucore\tia\frame-manager\FrameManager.cxx">
-      <Filter>Source Files\emucore\tia</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\emucore\tia\frame-manager\JitterEmulation.cxx">
-      <Filter>Source Files\emucore\tia</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\gui\TimeLineWidget.cxx">
       <Filter>Source Files\gui</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\emucore\tia\Audio.cxx">
-      <Filter>Source Files\emucore\tia</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\emucore\tia\AudioChannel.cxx">
-      <Filter>Source Files\emucore\tia</Filter>
     </ClCompile>
     <ClCompile Include="..\..\emucore\EmulationTiming.cxx">
       <Filter>Source Files\emucore</Filter>
@@ -1376,6 +1364,21 @@
     <ClInclude Include="..\..\emucore\serializer.h">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\emucore\tia\delay_queue.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\emucore\tia\draw_counter_decodes.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\emucore\tia\frame-manager\frame_manager.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\emucore\tia\tia_audio.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\emucore\tia\tia_input.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\emucore\Settings.hxx">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
@@ -1625,22 +1628,7 @@
     <ClInclude Include="..\..\emucore\tia\Ball.hxx">
       <Filter>Header Files\emucore\tia</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\emucore\tia\DelayQueue.hxx">
-      <Filter>Header Files\emucore\tia</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\tia\DelayQueueMember.hxx">
-      <Filter>Header Files\emucore\tia</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\tia\DrawCounterDecodes.hxx">
-      <Filter>Header Files\emucore\tia</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\tia\LatchedInput.hxx">
-      <Filter>Header Files\emucore\tia</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\emucore\tia\Missile.hxx">
-      <Filter>Header Files\emucore\tia</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\tia\AnalogReadout.hxx">
       <Filter>Header Files\emucore\tia</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\tia\Player.hxx">
@@ -1661,20 +1649,11 @@
     <ClInclude Include="..\..\emucore\TrakBall.hxx">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\emucore\tia\FrameLayout.hxx">
-      <Filter>Header Files\emucore\tia</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\emucore\CartBUS.hxx">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\CartCDF.hxx">
       <Filter>Header Files\emucore</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\tia\DelayQueueIterator.hxx">
-      <Filter>Header Files\emucore\tia</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\tia\DelayQueueIteratorImpl.hxx">
-      <Filter>Header Files\emucore\tia</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\CartDetector.hxx">
       <Filter>Header Files\emucore</Filter>
@@ -1706,29 +1685,11 @@
     <ClInclude Include="..\..\gui\TimeMachineDialog.hxx">
       <Filter>Header Files\gui</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\emucore\tia\frame-manager\AbstractFrameManager.hxx">
-      <Filter>Header Files\emucore\tia</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\tia\frame-manager\FrameLayoutDetector.hxx">
-      <Filter>Header Files\emucore\tia</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\tia\frame-manager\FrameManager.hxx">
-      <Filter>Header Files\emucore\tia</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\tia\frame-manager\JitterEmulation.hxx">
-      <Filter>Header Files\emucore\tia</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\emucore\tia\TIAConstants.hxx">
       <Filter>Header Files\emucore\tia</Filter>
     </ClInclude>
     <ClInclude Include="..\..\gui\TimeLineWidget.hxx">
       <Filter>Header Files\gui</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\tia\Audio.hxx">
-      <Filter>Header Files\emucore\tia</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\tia\AudioChannel.hxx">
-      <Filter>Header Files\emucore\tia</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\EmulationTiming.hxx">
       <Filter>Header Files\emucore</Filter>
@@ -2349,9 +2310,6 @@
       <Filter>Header Files\common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\SDL_lib.hxx">
-      <Filter>Header Files\common</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\common\smartmod.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\SoundSDL2.hxx">

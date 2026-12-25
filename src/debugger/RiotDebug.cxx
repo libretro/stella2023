@@ -166,9 +166,9 @@ uInt8 RiotDebug::inpt(int x)
 bool RiotDebug::vblank(int bit)
 {
   if(bit == 6)       // latches
-    return myConsole.tia().myInput0.vblankLatched();
+    return myConsole.tia().myInput0.mode_latched;
   else if(bit == 7)  // dump to ground
-    return myConsole.tia().myAnalogReadouts[0].vblankDumped();
+    return myConsole.tia().myAnalogReadouts[0].is_dumped;
   else
     return true;
 }

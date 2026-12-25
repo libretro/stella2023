@@ -19,7 +19,6 @@
 #include "System.hxx"
 #include "Debugger.hxx"
 #include "TIA.hxx"
-#include "DelayQueueIterator.hxx"
 #include "RiotDebug.hxx"
 
 #include "TIADebug.hxx"
@@ -989,9 +988,9 @@ bool TIADebug::vblank() const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-shared_ptr<DelayQueueIterator> TIADebug::delayQueueIterator() const
+const delay_queue_t* TIADebug::delayQueue() const
 {
-  return myTIA.delayQueueIterator();
+  return myTIA.delayQueue();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1319,7 +1318,7 @@ string TIADebug::toString()
                         (riotState.INPT4 & 0x80) != (oldRiotState.INPT4 & 0x80)) << " "
       << boolWithLabel("inpt5", myTIA.peek(0x0d) & 0x80,
                         (riotState.INPT5 & 0x80) != (oldRiotState.INPT5 & 0x80)) << " "
-      << boolWithLabel("dump_gnd_0123", myTIA.myAnalogReadouts[0].vblankDumped(),
+      << boolWithLabel("dump_gnd_0123", myTIA.myAnalogReadouts[0].is_dumped,
                         riotState.INPTDump != oldRiotState.INPTDump)
       << '\n'
       << "AUDF0: "

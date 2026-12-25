@@ -25,7 +25,7 @@
 #include "Joystick.hxx"
 #include "Paddles.hxx"
 #ifdef GUI_SUPPORT
-  #include "JitterEmulation.hxx"
+  #include "frame-manager/frame_manager.h"
 #endif
 
 #ifdef DEBUGGER_SUPPORT
@@ -254,8 +254,8 @@ Settings::Settings()
   setPermanent("plr.colorloss", "false");
 #ifdef GUI_SUPPORT
   setPermanent("plr.tv.jitter", "true");
-  setPermanent("plr.tv.jitter_sense", JitterEmulation::PLR_SENSITIVITY);
-  setPermanent("plr.tv.jitter_recovery", JitterEmulation::PLR_RECOVERY);
+  setPermanent("plr.tv.jitter_sense", JITTER_PLR_SENSITIVITY);
+  setPermanent("plr.tv.jitter_recovery", JITTER_PLR_RECOVERY);
 #else
   setPermanent("plr.tv.jitter", "false");
   setPermanent("plr.tv.jitter_sense", 1);
@@ -282,8 +282,8 @@ Settings::Settings()
   setPermanent("dev.colorloss", "true");
 #ifdef GUI_SUPPORT
   setPermanent("dev.tv.jitter", "true");
-  setPermanent("dev.tv.jitter_sense", JitterEmulation::DEV_SENSITIVITY);
-  setPermanent("dev.tv.jitter_recovery", JitterEmulation::DEV_RECOVERY);
+  setPermanent("dev.tv.jitter_sense", JITTER_DEV_SENSITIVITY);
+  setPermanent("dev.tv.jitter_recovery", JITTER_DEV_RECOVERY);
 #else
   setPermanent("dev.tv.jitter", "false");
   setPermanent("dev.tv.jitter_sense", 1);
@@ -382,12 +382,12 @@ void Settings::validate()
 
 #ifdef GUI_SUPPORT
   i = getInt("dev.tv.jitter_sense");
-  if(i < JitterEmulation::MIN_SENSITIVITY || i > JitterEmulation::MAX_SENSITIVITY)
-    setValue("dev.tv.jitter_sense", JitterEmulation::DEV_SENSITIVITY);
+  if(i < JITTER_MIN_SENSITIVITY || i > JITTER_MAX_SENSITIVITY)
+    setValue("dev.tv.jitter_sense", JITTER_DEV_SENSITIVITY);
 
   i = getInt("dev.tv.jitter_recovery");
-  if(i < JitterEmulation::MIN_RECOVERY || i > JitterEmulation::MAX_RECOVERY)
-    setValue("dev.tv.jitter_recovery", JitterEmulation::DEV_RECOVERY);
+  if(i < JITTER_MIN_RECOVERY || i > JITTER_MAX_RECOVERY)
+    setValue("dev.tv.jitter_recovery", JITTER_DEV_RECOVERY);
 #endif
 
   int size = getInt("dev.tm.size");
@@ -408,11 +408,11 @@ void Settings::validate()
 
 #ifdef GUI_SUPPORT
   i = getInt("plr.tv.jitter_sense");
-  if(i < JitterEmulation::MIN_SENSITIVITY || i > JitterEmulation::MAX_SENSITIVITY)
-    setValue("plr.tv.jitter_sense", JitterEmulation::PLR_SENSITIVITY);
+  if(i < JITTER_MIN_SENSITIVITY || i > JITTER_MAX_SENSITIVITY)
+    setValue("plr.tv.jitter_sense", JITTER_PLR_SENSITIVITY);
 
   i = getInt("plr.tv.jitter_recovery");
-  if(i < 1 || i > 20) setValue("plr.tv.jitter_recovery", JitterEmulation::PLR_RECOVERY);
+  if(i < 1 || i > 20) setValue("plr.tv.jitter_recovery", JITTER_PLR_RECOVERY);
 #endif
 
   size = getInt("plr.tm.size");

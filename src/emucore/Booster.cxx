@@ -32,8 +32,8 @@ BoosterGrip::BoosterGrip(Jack jack, const Event& event, const System& system)
     myTriggerEvent = Event::RightJoystickFire9;
   }
 
-  setPin(AnalogPin::Five, AnalogReadout::disconnect());
-  setPin(AnalogPin::Nine, AnalogReadout::disconnect());
+  setPin(AnalogPin::Five, analog_disconnect());
+  setPin(AnalogPin::Nine, analog_disconnect());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -48,6 +48,6 @@ void BoosterGrip::updateButtons()
   updateMouseButtons(firePressed, boosterPressed);
 
   setPin(DigitalPin::Six, !getAutoFireState(firePressed));
-  setPin(AnalogPin::Five, boosterPressed ? AnalogReadout::connectToVcc() : AnalogReadout::disconnect());
-  setPin(AnalogPin::Nine, triggerPressed ? AnalogReadout::connectToVcc() : AnalogReadout::disconnect());
+  setPin(AnalogPin::Five, boosterPressed ? analog_connect_to_vcc(0) : analog_disconnect());
+  setPin(AnalogPin::Nine, triggerPressed ? analog_connect_to_vcc(0) : analog_disconnect());
 }

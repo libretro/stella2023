@@ -29,7 +29,7 @@ namespace {
 } // namespace
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-EmulationTiming::EmulationTiming(FrameLayout frameLayout, ConsoleTiming consoleTiming)
+EmulationTiming::EmulationTiming(enum frame_layout frameLayout, ConsoleTiming consoleTiming)
   : myFrameLayout{frameLayout},
     myConsoleTiming{consoleTiming}
 {
@@ -37,7 +37,7 @@ EmulationTiming::EmulationTiming(FrameLayout frameLayout, ConsoleTiming consoleT
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-EmulationTiming& EmulationTiming::updateFrameLayout(FrameLayout frameLayout)
+EmulationTiming& EmulationTiming::updateFrameLayout(enum frame_layout frameLayout)
 {
   myFrameLayout = frameLayout;
   recalculate();
@@ -157,11 +157,11 @@ uInt32 EmulationTiming::prebufferFragmentCount() const
 void EmulationTiming::recalculate()
 {
   switch (myFrameLayout) {
-    case FrameLayout::ntsc:
+    case FRAME_LAYOUT_NTSC:
       myLinesPerFrame = 262;
       break;
 
-    case FrameLayout::pal:
+    case FRAME_LAYOUT_PAL:
       myLinesPerFrame = 312;
       break;
 

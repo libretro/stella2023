@@ -79,8 +79,8 @@ QuadTari::QuadTari(Jack jack, const OSystem& osystem, const System& system,
   mySecondController = addController(secondType, true);
 
   // QuadTari auto detection setting
-  setPin(AnalogPin::Five, AnalogReadout::connectToVcc());
-  setPin(AnalogPin::Nine, AnalogReadout::connectToGround());
+  setPin(AnalogPin::Five, analog_connect_to_vcc(0));
+  setPin(AnalogPin::Nine, analog_connect_to_ground(0));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

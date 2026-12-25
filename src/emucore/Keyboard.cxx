@@ -70,19 +70,19 @@ Keyboard::ColumnState Keyboard::processColumn(const Event::Type buttons[])
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-AnalogReadout::Connection
+analog_connection_t
 Keyboard::columnStateToAnalogSignal(ColumnState state)
 {
   switch (state)
   {
     case ColumnState::gnd:
-      return AnalogReadout::connectToGround();
+      return analog_connect_to_ground(0);
 
     case ColumnState::vcc:
-       return AnalogReadout::connectToVcc();
+       return analog_connect_to_vcc(0);
 
     case ColumnState::notConnected:
-      return AnalogReadout::connectToVcc(INTERNAL_RESISTANCE);
+      return analog_connect_to_vcc(INTERNAL_RESISTANCE);
 
     default:
       throw runtime_error("unreachable");

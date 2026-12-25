@@ -27,7 +27,7 @@ class System;
 
 #include "bspf.hxx"
 #include "Serializable.hxx"
-#include "AnalogReadout.hxx"
+#include "tia_input.h"
 
 /**
   A controller is a device that plugs into either the left or right
@@ -163,7 +163,7 @@ class Controller : public Serializable
       @param pin The pin of the controller jack to read
       @return The resistance at the specified pin
     */
-    virtual AnalogReadout::Connection read(AnalogPin pin);
+    virtual analog_connection_t read(AnalogPin pin);
 
     /**
       Write the given value to the specified digital pin for this
@@ -352,12 +352,12 @@ class Controller : public Serializable
     inline bool getPin(DigitalPin pin) const {
       return myDigitalPinState[static_cast<int>(pin)];
     }
-    inline void setPin(AnalogPin pin, AnalogReadout::Connection value) {
+    inline void setPin(AnalogPin pin, analog_connection_t value) {
       myAnalogPinValue[static_cast<int>(pin)] = value;
       if(myOnAnalogPinUpdateCallback)
         myOnAnalogPinUpdateCallback(pin);
     }
-    inline AnalogReadout::Connection getPin(AnalogPin pin) const {
+    inline analog_connection_t getPin(AnalogPin pin) const {
       return myAnalogPinValue[static_cast<int>(pin)];
     }
     inline void resetDigitalPins() {
@@ -368,8 +368,8 @@ class Controller : public Serializable
       setPin(DigitalPin::Six,   true);
     }
     inline void resetAnalogPins() {
-      setPin(AnalogPin::Five, AnalogReadout::disconnect());
-      setPin(AnalogPin::Nine, AnalogReadout::disconnect());
+      setPin(AnalogPin::Five, analog_disconnect());
+      setPin(AnalogPin::Nine, analog_disconnect());
     }
 
     /**
@@ -449,8 +449,8 @@ class Controller : public Serializable
     std::array<bool, 5> myDigitalPinState{true, true, true, true, true};
 
     /// The analog value on each analog pin
-    std::array<AnalogReadout::Connection, 2>
-      myAnalogPinValue{AnalogReadout::disconnect(), AnalogReadout::disconnect()};
+    std::array<analog_connection_t, 2>
+      myAnalogPinValue{analog_disconnect(), analog_disconnect()};
 
   private:
     // Following constructors and assignment operators not supported

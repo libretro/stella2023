@@ -42,7 +42,7 @@ class DevSettingsHandler;
 #include "EventHandlerConstants.hxx"
 #include "EmulationTiming.hxx"
 #include "ConsoleTiming.hxx"
-#include "frame-manager/AbstractFrameManager.hxx"
+#include "frame-manager/frame_manager.h"
 
 /**
   Contains detailed info about a console.
@@ -375,7 +375,7 @@ class Console : public Serializable, public ConsoleIO
     /**
       Return whether vertical sync length is according to spec.
     */
-    bool vsyncCorrect() const { return myFrameManager->vsyncCorrect(); }
+    bool vsyncCorrect() const { return frame_manager_vsync_correct(&myFrameManager); }
 
     /**
      * Update vcenter
@@ -408,6 +408,11 @@ class Console : public Serializable, public ConsoleIO
      * Dry-run the emulation and detect the frame layout (PAL / NTSC).
      */
     void autodetectFrameLayout(bool reset = true);
+
+    /**
+      Simulate some input to pass a potential title screen.
+    */
+    void simulateInput(bool pressed);
 
     /**
      * Rerun frame layout autodetection
@@ -468,7 +473,7 @@ class Console : public Serializable, public ConsoleIO
     unique_ptr<TIA> myTIA;
 
     // The frame manager instance that is used during emulation
-    unique_ptr<AbstractFrameManager> myFrameManager;
+    frame_manager_t myFrameManager;
 
   #ifndef __LIB_RETRO__
     // The audio fragment queue that connects TIA and audio driver

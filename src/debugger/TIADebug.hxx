@@ -20,7 +20,7 @@
 
 class Debugger;
 class TIA;
-class DelayQueueIterator;
+#include "delay_queue.h"
 
 // Function type for TIADebug instance methods
 class TIADebug;
@@ -181,7 +181,7 @@ class TIADebug : public DebuggerSystem
     int vsyncAsInt() const  { return static_cast<int>(vsync());  } // so we can use _vsync pseudo-register
     int vblankAsInt() const { return static_cast<int>(vblank()); } // so we can use _vblank pseudo-register
 
-    shared_ptr<DelayQueueIterator> delayQueueIterator() const;
+    const delay_queue_t* delayQueue() const;
 
   private:
     /** Display a color patch for color at given index in the palette */

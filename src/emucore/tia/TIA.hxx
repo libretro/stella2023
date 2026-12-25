@@ -27,19 +27,15 @@
 #include "Device.hxx"
 #include "serializer.h"
 #include "TIAConstants.hxx"
-#include "DelayQueue.hxx"
-#include "DelayQueueIterator.hxx"
-#include "frame-manager/AbstractFrameManager.hxx"
-#include "FrameLayout.hxx"
-#include "Audio.hxx"
+#include "delay_queue.h"
+#include "frame-manager/frame_manager.h"
+#include "tia_audio.h"
+#include "tia_input.h"
 #include "Background.hxx"
 #include "Playfield.hxx"
 #include "Missile.hxx"
 #include "Player.hxx"
 #include "Ball.hxx"
-#include "LatchedInput.hxx"
-#include "AnalogReadout.hxx"
-#include "DelayQueueIterator.hxx"
 #include "Control.hxx"
 #include "System.hxx"
 
@@ -119,31 +115,36 @@ class TIA : public Device
     */
     TIA(ConsoleIO& console, const ConsoleTimingProvider& timingProvider,
         Settings& settings, const onPhosphorCallback callback);
-    ~TIA() override = default;
+    ~TIA() override;
 
   public:
     /**
       Configure the frame manager.
      */
-    void setFrameManager(AbstractFrameManager* frameManager, bool layoutDetector = false);
+    void setFrameManager(frame_manager_t* frameManager, bool layoutDetector = false);
 
   #ifdef __LIB_RETRO__
     /**
       How many bytes 'save' stays below its maximum.
     */
-    size_t saveRoom() const { return myDelayQueue.saveRoom(); }
+    size_t saveRoom() const { return delay_queue_save_room(&myDelayQueue); }
 
     /**
       Saves or loads when the TV has last seen a VSYNC, which 'save' leaves out.
     */
-    void saveVsync(serializer_t* out) const { myFrameManager->saveVsync(out); }
-    void loadVsync(serializer_t* in) { myFrameManager->loadVsync(in); }
+    void saveVsync(serializer_t* out) const { frame_manager_save_vsync(myFrameManager, out); }
+    void loadVsync(serializer_t* in) { frame_manager_load_vsync(myFrameManager, in); }
 
     /**
       The samples of a frame, see the Audio class.
     */
-    void setAudioStereo(bool stereo) { myAudio.setStereo(stereo); }
-    Int16* takeAudioFrame(uInt32& frames) { return myAudio.takeFrame(frames); }
+    void setAudioStereo(bool stereo) { myAudio.is_stereo = stereo; }
+    Int16* takeAudioFrame(uInt32& frames)
+    {
+      frames = myAudio.sample_index;
+      myAudio.sample_index = 0;
+      return myAudio.frame;
+    }
   #else
     /**
       Set the audio queue. This needs to be dynamic as the queue is created after
@@ -282,22 +283,22 @@ class TIA : public Device
       Answers dimensional info about the framebuffer.
     */
     uInt32 width() const  { return TIAConstants::H_PIXEL; }
-    uInt32 height() const { return myFrameManager->height(); }
-    Int32 vcenter() const { return myFrameManager->vcenter(); }
-    Int32 minVcenter() const { return myFrameManager->minVcenter(); }
-    Int32 maxVcenter() const { return myFrameManager->maxVcenter(); }
-    uInt32 startLine() const { return myFrameManager->startLine(); }
+    uInt32 height() const { return myFrameManager->height; }
+    Int32 vcenter() const { return myFrameManager->vcenter; }
+    Int32 minVcenter() const { return frame_manager_min_vcenter(myFrameManager); }
+    Int32 maxVcenter() const { return myFrameManager->max_vcenter; }
+    uInt32 startLine() const { return myFrameManager->y_start; }
 
     /**
       Changes the current vcenter property.
     */
-    void setVcenter(Int32 vcenter) { myFrameManager->setVcenter(vcenter); }
+    void setVcenter(Int32 vcenter) { frame_manager_set_vcenter(myFrameManager, vcenter); }
 
-    void setLayout(FrameLayout layout) { myFrameManager->setLayout(layout); }
-    FrameLayout frameLayout() const { return myFrameManager->layout(); }
+    void setLayout(enum frame_layout layout) { frame_manager_set_layout(myFrameManager, layout); }
+    enum frame_layout frameLayout() const { return static_cast<enum frame_layout>(myFrameManager->layout); }
 
-    void setAdjustVSize(Int32 adjustVSize) { myFrameManager->setAdjustVSize(adjustVSize); }
-    Int32 adjustVSize() const { return myFrameManager->adjustVSize(); }
+    void setAdjustVSize(Int32 adjustVSize) { frame_manager_set_vsize_adjust(myFrameManager, adjustVSize); }
+    Int32 adjustVSize() const { return myFrameManager->vsize_adjust; }
 
     /**
       Enables/disables color-loss for PAL modes only.
@@ -349,7 +350,7 @@ class TIA : public Device
 
       @return The total number of scanlines generated
     */
-    uInt32 scanlines() const { return myFrameManager->scanlines(); }
+    uInt32 scanlines() const { return frame_manager_scanlines(myFrameManager); }
 
     /**
       Answers the total number of scanlines the TIA generated in the
@@ -357,7 +358,7 @@ class TIA : public Device
 
       @return The total number of scanlines generated in the last frame.
     */
-    uInt32 scanlinesLastFrame() const { return myFrameManager->scanlinesLastFrame(); }
+    uInt32 scanlinesLastFrame() const { return myFrameManager->current_frame_final_lines; }
 
     /**
       The same, but for the frame in the frame buffer.
@@ -373,7 +374,7 @@ class TIA : public Device
     /**
       Answers the frame count from the start of the emulation.
     */
-    uInt32 frameCount() const { return myFrameManager->frameCount(); }
+    uInt32 frameCount() const { return myFrameManager->total_frames; }
 
     /**
       Answers the system cycles from the start of the current frame.
@@ -403,7 +404,7 @@ class TIA : public Device
 
       @return If the frame is in rendering mode
     */
-    bool isRendering() const { return myFrameManager->isRendering(); }
+    bool isRendering() const { return myFrameManager->is_rendering; }
 
     /**
       Answers the current position of the virtual 'electron beam' used
@@ -585,9 +586,9 @@ class TIA : public Device
     void scheduleCollisionUpdate();
 
     /**
-      Create a new delayQueueIterator for the debugger.
+      The queue of delayed writes, for the debugger.
     */
-    shared_ptr<DelayQueueIterator> delayQueueIterator() const;
+    const delay_queue_t* delayQueue() const { return &myDelayQueue; }
 
     /**
       Save the current state of this device to the given Serializer.
@@ -804,21 +805,11 @@ class TIA : public Device
     Settings& mySettings;
 
     /**
-     * The length of the delay queue (maximum number of clocks delay)
-     */
-    static constexpr unsigned delayQueueLength = 16;
-
-    /**
-     * The size of the delay queue (maximum number of writes scheduled in a single slot).
-     */
-    static constexpr unsigned delayQueueSize = 16;
-
-    /**
      * A list of delayed writes that are queued up for future execution. Delayed
      * writes can be both actual writes whose effect is delayed by one or more clocks
      * on real hardware and delayed side effects of certain operations (GRPx!).
      */
-    DelayQueue<delayQueueLength, delayQueueSize> myDelayQueue;
+    delay_queue_t myDelayQueue;
 
     /**
       Variable delay values for TIA writes.
@@ -833,7 +824,7 @@ class TIA : public Device
      * The frame manager is responsible for detecting frame boundaries and the visible
      * region of each frame.
      */
-    AbstractFrameManager* myFrameManager{nullptr};
+    frame_manager_t* myFrameManager{nullptr};
 
     /**
      * The frame manager type.
@@ -851,18 +842,18 @@ class TIA : public Device
     Player myPlayer1;
     Ball myBall;
 
-    Audio myAudio;
+    mutable tia_audio_t myAudio;
 
     /**
      * The paddle readout circuits.
      */
-    std::array<AnalogReadout, 4> myAnalogReadouts;
+    std::array<analog_readout_t, 4> myAnalogReadouts;
 
     /**
      * Circuits for the "latched inputs".
      */
-    LatchedInput myInput0;
-    LatchedInput myInput1;
+    latched_input_t myInput0{};
+    latched_input_t myInput1{};
 
     // Pointer to the internal color-index-based frame buffer
     std::array<uInt8, TIAConstants::H_PIXEL * TIAConstants::frameBufferHeight> myFramebuffer;
