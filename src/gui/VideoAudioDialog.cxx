@@ -19,7 +19,7 @@
 #include "Base.hxx"
 #include "Control.hxx"
 #include "Cart.hxx"
-#include "CartDPC.hxx"
+#include "CartEnhanced.hxx"
 #include "Dialog.hxx"
 #include "BrowserDialog.hxx"
 #include "OSystem.hxx"
@@ -963,8 +963,8 @@ void VideoAudioDialog::saveConfig()
   if (instance().hasConsole() &&
       instance().console().cartridge().name() == "CartridgeDPC")
   {
-    auto& cart = static_cast<CartridgeDPC&>(instance().console().cartridge());
-    cart.setDpcPitch(myDpcPitch->getValue());
+    auto& cart = static_cast<CartridgeEnhanced&>(instance().console().cartridge());
+    cart.dpc.pitch = myDpcPitch->getValue();
   }
 
   const auto preset = static_cast<AudioSettings::Preset>

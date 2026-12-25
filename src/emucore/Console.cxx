@@ -974,7 +974,7 @@ void Console::setControllers(string_view romMd5)
     controller_type rightType =
         controller_type_from_prop(myProperties.get(PropType::Controller_Right).c_str());
     size_t size = 0;
-    const ByteBuffer& image = myCart->getImage(size);
+    const uInt8* const image = myCart->getImage(size);
     const bool swappedPorts =
         myProperties.get(PropType::Console_SwapPorts) == "YES";
 
@@ -982,9 +982,9 @@ void Console::setControllers(string_view romMd5)
     if(image != nullptr && size != 0)
     {
       logger_debug((myProperties.get(PropType::Cart_Name) + ":").c_str());
-      leftType = rom_detect_controller(image.get(), size, leftType,
+      leftType = rom_detect_controller(image, size, leftType,
           !swappedPorts ? CONTROLLER_JACK_LEFT : CONTROLLER_JACK_RIGHT, myOSystem.settings().getBool("rominfo"), false);
-      rightType = rom_detect_controller(image.get(), size, rightType,
+      rightType = rom_detect_controller(image, size, rightType,
           !swappedPorts ? CONTROLLER_JACK_RIGHT : CONTROLLER_JACK_LEFT, myOSystem.settings().getBool("rominfo"), false);
     }
 

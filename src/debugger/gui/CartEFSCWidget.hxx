@@ -18,7 +18,7 @@
 #ifndef CARTRIDGEEFSC_WIDGET_HXX
 #define CARTRIDGEEFSC_WIDGET_HXX
 
-class CartridgeEFSC;
+class CartridgeEnhanced;
 
 #include "CartEnhancedWidget.hxx"
 
@@ -28,7 +28,7 @@ class CartridgeEFSCWidget : public CartridgeEnhancedWidget
     CartridgeEFSCWidget(GuiObject* boss, const GUI::Font& lfont,
                         const GUI::Font& nfont,
                         int x, int y, int w, int h,
-                        CartridgeEFSC& cart);
+                        CartridgeEnhanced& cart);
     ~CartridgeEFSCWidget() override = default;
 
   private:

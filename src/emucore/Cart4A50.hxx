@@ -98,7 +98,7 @@ class Cartridge4A50 : public Cartridge
       @param size  Set to the size of the internal ROM image data
       @return  A reference to the internal ROM image data
     */
-    const ByteBuffer& getImage(size_t& size) const override;
+    const uInt8* getImage(size_t& size) const override;
 
     /**
       Save the current state of this cart to the given Serializer.
@@ -180,42 +180,42 @@ class Cartridge4A50 : public Cartridge
     {
       myIsRomLow = true;
       mySliceLow = value << 11;
-      myBankChanged = true;
+      myCore->bank_changed = true;
     }
 
     inline void bankRAMLower(uInt16 value)
     {
       myIsRomLow = false;
       mySliceLow = value << 11;
-      myBankChanged = true;
+      myCore->bank_changed = true;
     }
 
     inline void bankROMMiddle(uInt16 value)
     {
       myIsRomMiddle = true;
       mySliceMiddle = value << 11;
-      myBankChanged = true;
+      myCore->bank_changed = true;
     }
 
     inline void bankRAMMiddle(uInt16 value)
     {
       myIsRomMiddle = false;
       mySliceMiddle = value << 11;
-      myBankChanged = true;
+      myCore->bank_changed = true;
     }
 
     inline void bankROMHigh(uInt16 value)
     {
       myIsRomHigh = true;
       mySliceHigh = value << 8;
-      myBankChanged = true;
+      myCore->bank_changed = true;
     }
 
     inline void bankRAMHigh(uInt16 value)
     {
       myIsRomHigh = false;
       mySliceHigh = value << 8;
-      myBankChanged = true;
+      myCore->bank_changed = true;
     }
 
   private:

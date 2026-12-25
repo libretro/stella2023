@@ -65,7 +65,7 @@ class FSNodeZIP : public AbstractFSNode
 
     size_t read(ByteBuffer& buffer, size_t) const override;
     size_t read(stringstream& buffer) const override;
-    size_t write(const ByteBuffer& buffer, size_t) const override;
+    size_t write(const uInt8* buffer, size_t) const override;
     size_t write(const stringstream& buffer) const override;
 
   private:

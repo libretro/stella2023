@@ -68,6 +68,7 @@ Device::Device()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 System::System(rng_t* random, M6502& m6502, M6532& m6532,
                TIA& mTIA, Cartridge& mCart)
+  : myCart{mCart}
 {
   system_init(this, random, &m6502, &m6532, &mTIA, mCart.device());
 }
@@ -76,6 +77,3 @@ System::System(rng_t* random, M6502& m6502, M6532& m6532,
 M6502& System::m6502() const { return *static_cast<M6502*>(cpu); }
 M6532& System::m6532() const { return *static_cast<M6532*>(riot); }
 TIA& System::tia() const { return *static_cast<TIA*>(system_t::tia); }
-Cartridge& System::cart() const {
-  return *static_cast<Cartridge*>(static_cast<Device*>(system_t::cart->data));
-}

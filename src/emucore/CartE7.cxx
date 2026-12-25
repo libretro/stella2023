@@ -44,7 +44,7 @@ void CartridgeE7::initialize(const ByteBuffer& image, size_t size)
 
 
   // Determine whether we have a PlusROM cart
-  plus_rom_initialize(&myPlusROM, myImage.get(), mySize);
+  plus_rom_initialize(&myCore->plus_rom, myImage.get(), mySize);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -60,10 +60,10 @@ void CartridgeE7::reset()
   bankRAM(ramBank);
   bank(startBank());
 
-  myBankChanged = true;
+  myCore->bank_changed = true;
 
-  if (plus_rom_is_valid(&myPlusROM))
-      plus_rom_reset(&myPlusROM);
+  if (plus_rom_is_valid(&myCore->plus_rom))
+      plus_rom_reset(&myCore->plus_rom);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -81,9 +81,9 @@ void CartridgeE7::setAccess(uInt16 addrFrom, uInt16 size,
       access.direct_peek_base = &directData[directOffset + (addr & addrMask)];
     else if(type == System::PageAccessType::WRITE)  // all RAM writes mapped to ::poke()
       access.direct_poke_base = nullptr;
-    access.rom_access_base = &myRomAccessBase[codeOffset + (addr & addrMask)];
-    access.rom_peek_counter = &myRomAccessCounter[codeOffset + (addr & addrMask)];
-    access.rom_poke_counter = &myRomAccessCounter[codeOffset + (addr & addrMask) + myAccessSize];
+    access.rom_access_base = &myCore->rom_access_base[codeOffset + (addr & addrMask)];
+    access.rom_peek_counter = &myCore->rom_access_counter[codeOffset + (addr & addrMask)];
+    access.rom_poke_counter = &myCore->rom_access_counter[codeOffset + (addr & addrMask) + myCore->access_size];
     mySystem->setPageAccess(addr, access);
   }
 }
@@ -92,6 +92,7 @@ void CartridgeE7::setAccess(uInt16 addrFrom, uInt16 size,
 void CartridgeE7::install(System& system)
 {
   mySystem = &system;
+  myCore->system = &system;
 
   System::PageAccess access(this, System::PageAccessType::READ);
 
@@ -99,9 +100,9 @@ void CartridgeE7::install(System& system)
   for(uInt16 addr = (0x1FE0 & ~System::PAGE_MASK); addr < 0x2000;
       addr += System::PAGE_SIZE)
   {
-    access.rom_access_base = &myRomAccessBase[0x1fc0];
-    access.rom_peek_counter = &myRomAccessCounter[0x1fc0];
-    access.rom_poke_counter = &myRomAccessCounter[0x1fc0 + myAccessSize];
+    access.rom_access_base = &myCore->rom_access_base[0x1fc0];
+    access.rom_peek_counter = &myCore->rom_access_counter[0x1fc0];
+    access.rom_poke_counter = &myCore->rom_access_counter[0x1fc0 + myCore->access_size];
     mySystem->setPageAccess(addr, access);
   }
   /*setAccess(0x1FE0 & ~System::PAGE_MASK, System::PAGE_SIZE,
@@ -151,10 +152,10 @@ uInt8 CartridgeE7::peek(uInt16 address)
   const uInt16 peekAddress = address;
 
   // Is this a PlusROM?
-  if (plus_rom_is_valid(&myPlusROM))
+  if (plus_rom_is_valid(&myCore->plus_rom))
   {
       uInt8 value = 0;
-      if (plus_rom_peek_hotspot(&myPlusROM, address, &value))
+      if (plus_rom_peek_hotspot(&myCore->plus_rom, address, &value))
           return value;
   }
 
@@ -181,7 +182,7 @@ uInt8 CartridgeE7::peek(uInt16 address)
 bool CartridgeE7::poke(uInt16 address, uInt8 value)
 {
   // Is this a PlusROM?
-  if (plus_rom_is_valid(&myPlusROM) && plus_rom_poke_hotspot(&myPlusROM, address, value))
+  if (plus_rom_is_valid(&myCore->plus_rom) && plus_rom_poke_hotspot(&myCore->plus_rom, address, value))
     return true;
 
   const uInt16 pokeAddress = address;
@@ -205,7 +206,7 @@ bool CartridgeE7::poke(uInt16 address, uInt8 value)
       uInt8 dummy{0};
 
       pokeRAM(dummy, pokeAddress, value);
-      myRamWriteAccess = pokeAddress;
+      myCore->ram_write_access = pokeAddress;
       return false;
     }
   }
@@ -225,7 +226,7 @@ bool CartridgeE7::poke(uInt16 address, uInt8 value)
         uInt8 dummy{0};
 
         pokeRAM(dummy, pokeAddress, value);
-        myRamWriteAccess = pokeAddress;
+        myCore->ram_write_access = pokeAddress;
         return false;
       }
     }
@@ -249,7 +250,7 @@ void CartridgeE7::bankRAM(uInt16 bank)
   // Set the page accessing method for the 256 bytes of RAM reading pages
   setAccess(0x1900, 0x100, 0x0400 + offset, myRAM.data(), romSize() + BANK_SIZE / 2, System::PageAccessType::READ);
 
-  myBankChanged = true;
+  myCore->bank_changed = true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -275,7 +276,7 @@ bool CartridgeE7::bank(uInt16 bank, uInt16)
     // Set the page accessing method for the 1K bank of RAM reading pages
     setAccess(0x1000 + BANK_SIZE / 2, BANK_SIZE / 2, 0, myRAM.data(), romSize(), System::PageAccessType::READ);
   }
-  return myBankChanged = true;
+  return myCore->bank_changed = true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -311,14 +312,14 @@ bool CartridgeE7::patch(uInt16 address, uInt8 value)
   else
     myImage[(myCurrentBank[address >> 11] << 11) + (address & (BANK_SIZE-1))] = value;
 
-  return myBankChanged = true;
+  return myCore->bank_changed = true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-const ByteBuffer& CartridgeE7::getImage(size_t& size) const
+const uInt8* CartridgeE7::getImage(size_t& size) const
 {
   size = romBankCount() * BANK_SIZE;
-  return myImage;
+  return myImage.get();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -327,7 +328,7 @@ bool CartridgeE7::save(serializer_t* out) const
   serializer_put_short_array(out, myCurrentBank.data(), myCurrentBank.size());
   serializer_put_short(out, myCurrentRAM);
   serializer_put_byte_array(out, myRAM.data(), myRAM.size());
-  if (plus_rom_is_valid(&myPlusROM) && !plus_rom_save(&myPlusROM, out))
+  if (plus_rom_is_valid(&myCore->plus_rom) && !plus_rom_save(&myCore->plus_rom, out))
       return false;
 
   return serializer_ok(out);
@@ -341,7 +342,7 @@ bool CartridgeE7::load(serializer_t* in)
     serializer_get_short_array(in, myCurrentBank.data(), myCurrentBank.size());
     myCurrentRAM = serializer_get_short(in);
     serializer_get_byte_array(in, myRAM.data(), myRAM.size());
-    if (plus_rom_is_valid(&myPlusROM) && !plus_rom_load(&myPlusROM, in))
+    if (plus_rom_is_valid(&myCore->plus_rom) && !plus_rom_load(&myCore->plus_rom, in))
         return false;
   }
   catch(...)

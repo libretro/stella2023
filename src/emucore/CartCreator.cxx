@@ -17,52 +17,16 @@
 
 #include "bspf.hxx"
 #include "Cart.hxx"
-#include "Cart03E0.hxx"
-#include "Cart0840.hxx"
-#include "Cart0FA0.hxx"
-#include "Cart2K.hxx"
-#include "Cart3E.hxx"
-#include "Cart3EX.hxx"
-#include "Cart3EPlus.hxx"
-#include "Cart3F.hxx"
 #include "Cart4A50.hxx"
-#include "Cart4K.hxx"
-#include "Cart4KSC.hxx"
+#include "CartEnhanced.hxx"
 #include "CartAR.hxx"
-#include "CartBF.hxx"
-#include "CartBFSC.hxx"
 #include "CartBUS.hxx"
 #include "CartCDF.hxx"
 #include "CartCM.hxx"
 #include "CartCTY.hxx"
-#include "CartCV.hxx"
-#include "CartDF.hxx"
-#include "CartDFSC.hxx"
-#include "CartDPC.hxx"
 #include "CartDPCPlus.hxx"
-#include "CartE0.hxx"
 #include "CartE7.hxx"
-#include "CartEF.hxx"
-#include "CartEFSC.hxx"
-#include "CartF0.hxx"
-#include "CartF4.hxx"
-#include "CartF4SC.hxx"
-#include "CartF6.hxx"
-#include "CartF6SC.hxx"
-#include "CartF8.hxx"
-#include "CartF8SC.hxx"
-#include "CartFA.hxx"
-#include "CartFA2.hxx"
-#include "CartFC.hxx"
-#include "CartFE.hxx"
-#include "CartGL.hxx"
-#include "CartMDM.hxx"
 #include "CartMVC.hxx"
-#include "CartSB.hxx"
-#include "CartTVBoy.hxx"
-#include "CartUA.hxx"
-#include "CartWD.hxx"
-#include "CartX07.hxx"
 #include "md5_text.h"
 #include "Settings.hxx"
 
@@ -234,34 +198,10 @@ CartCreator::createFromImage(const ByteBuffer& image, size_t size,
   // We should know the cart's type by now so let's create it
   switch(type)
   {
-    case BS_03E0:
-      return make_unique<Cartridge03E0>(image, size, md5, settings);
-    case BS_0840:
-      return make_unique<Cartridge0840>(image, size, md5, settings);
-    case BS_0FA0:
-      return make_unique<Cartridge0FA0>(image, size, md5, settings);
-    case BS_2K:
-      return make_unique<Cartridge2K>(image, size, md5, settings);
-    case BS_3E:
-      return make_unique<Cartridge3E>(image, size, md5, settings);
-    case BS_3EX:
-      return make_unique<Cartridge3EX>(image, size, md5, settings);
-    case BS_3EP:
-      return make_unique<Cartridge3EPlus>(image, size, md5, settings);
-    case BS_3F:
-      return make_unique<Cartridge3F>(image, size, md5, settings);
     case BS_4A50:
       return make_unique<Cartridge4A50>(image, size, md5, settings);
-    case BS_4K:
-      return make_unique<Cartridge4K>(image, size, md5, settings);
-    case BS_4KSC:
-      return make_unique<Cartridge4KSC>(image, size, md5, settings);
     case BS_AR:
       return make_unique<CartridgeAR>(image, size, md5, settings);
-    case BS_BF:
-      return make_unique<CartridgeBF>(image, size, md5, settings);
-    case BS_BFSC:
-      return make_unique<CartridgeBFSC>(image, size, md5, settings);
     case BS_BUS:
       return make_unique<CartridgeBUS>(image, size, md5, settings);
     case BS_CDF:
@@ -270,64 +210,13 @@ CartCreator::createFromImage(const ByteBuffer& image, size_t size,
       return make_unique<CartridgeCM>(image, size, md5, settings);
     case BS_CTY:
       return make_unique<CartridgeCTY>(image, size, md5, settings);
-    case BS_CV:
-      return make_unique<CartridgeCV>(image, size, md5, settings);
-    case BS_DF:
-      return make_unique<CartridgeDF>(image, size, md5, settings);
-    case BS_DFSC:
-      return make_unique<CartridgeDFSC>(image, size, md5, settings);
-    case BS_DPC:
-      return make_unique<CartridgeDPC>(image, size, md5, settings);
     case BS_DPCP:
       return make_unique<CartridgeDPCPlus>(image, size, md5, settings);
-    case BS_E0:
-      return make_unique<CartridgeE0>(image, size, md5, settings);
     case BS_E7:
       return make_unique<CartridgeE7>(image, size, md5, settings);
-    case BS_EF:
-      return make_unique<CartridgeEF>(image, size, md5, settings);
-    case BS_EFSC:
-      return make_unique<CartridgeEFSC>(image, size, md5, settings);
-    case BS_F0:
-      return make_unique<CartridgeF0>(image, size, md5, settings);
-    case BS_F4:
-      return make_unique<CartridgeF4>(image, size, md5, settings);
-    case BS_F4SC:
-      return make_unique<CartridgeF4SC>(image, size, md5, settings);
-    case BS_F6:
-      return make_unique<CartridgeF6>(image, size, md5, settings);
-    case BS_F6SC:
-      return make_unique<CartridgeF6SC>(image, size, md5, settings);
-    case BS_F8:
-      return make_unique<CartridgeF8>(image, size, md5, settings);
-    case BS_F8SC:
-      return make_unique<CartridgeF8SC>(image, size, md5, settings);
-    case BS_FA:
-      return make_unique<CartridgeFA>(image, size, md5, settings);
-    case BS_FA2:
-      return make_unique<CartridgeFA2>(image, size, md5, settings);
-    case BS_FC:
-      return make_unique<CartridgeFC>(image, size, md5, settings);
-    case BS_FE:
-      return make_unique<CartridgeFE>(image, size, md5, settings, size);
-    case BS_GL:
-      return make_unique<CartridgeGL>(image, size, md5, settings);
-    case BS_MDM:
-      return make_unique<CartridgeMDM>(image, size, md5, settings);
-    case BS_UA:
-      return make_unique<CartridgeUA>(image, size, md5, settings);
-    case BS_UASW:
-      return make_unique<CartridgeUA>(image, size, md5, settings, true);
-    case BS_SB:
-      return make_unique<CartridgeSB>(image, size, md5, settings);
-    case BS_TVBOY:
-      return make_unique<CartridgeTVBoy>(image, size, md5, settings);
-    case BS_WD:
-    case BS_WDSW:
-      return make_unique<CartridgeWD>(image, size, md5, settings);
-    case BS_X07:
-      return make_unique<CartridgeX07>(image, size, md5, settings);
     default:
+      if(cart_enhanced_type(type))
+        return make_unique<CartridgeEnhanced>(image, size, md5, settings, type);
       return nullptr;  // The remaining types have already been handled
   }
 }

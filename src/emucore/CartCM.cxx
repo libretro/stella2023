@@ -48,6 +48,7 @@ void CartridgeCM::reset()
 void CartridgeCM::install(System& system)
 {
   mySystem = &system;
+  myCore->system = &system;
 
   // Mirror all access in RIOT; by doing so we're taking responsibility
   // for that address space in peek and poke below.
@@ -89,7 +90,7 @@ bool CartridgeCM::poke(uInt16 address, uInt8 value)
     }
     mySystem->m6532().poke(address, value);
   }
-  return myBankChanged;
+  return myCore->bank_changed;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -120,9 +121,9 @@ bool CartridgeCM::bank(uInt16 bank, uInt16)
   for(uInt16 addr = 0x1000; addr < 0x1800; addr += System::PAGE_SIZE)
   {
     access.direct_peek_base = &myImage[myBankOffset + (addr & 0x0FFF)];
-    access.rom_access_base = &myRomAccessBase[myBankOffset + (addr & 0x0FFF)];
-    access.rom_peek_counter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFF)];
-    access.rom_poke_counter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFF) + myAccessSize];
+    access.rom_access_base = &myCore->rom_access_base[myBankOffset + (addr & 0x0FFF)];
+    access.rom_peek_counter = &myCore->rom_access_counter[myBankOffset + (addr & 0x0FFF)];
+    access.rom_poke_counter = &myCore->rom_access_counter[myBankOffset + (addr & 0x0FFF) + myCore->access_size];
     mySystem->setPageAccess(addr, access);
   }
 
@@ -134,16 +135,16 @@ bool CartridgeCM::bank(uInt16 bank, uInt16)
     if(mySWCHA & 0x10)
     {
       access.direct_peek_base = &myImage[myBankOffset + (addr & 0x0FFF)];
-      access.rom_access_base = &myRomAccessBase[myBankOffset + (addr & 0x0FFF)];
-      access.rom_peek_counter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFF)];
-      access.rom_poke_counter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFF) + myAccessSize];
+      access.rom_access_base = &myCore->rom_access_base[myBankOffset + (addr & 0x0FFF)];
+      access.rom_peek_counter = &myCore->rom_access_counter[myBankOffset + (addr & 0x0FFF)];
+      access.rom_poke_counter = &myCore->rom_access_counter[myBankOffset + (addr & 0x0FFF) + myCore->access_size];
     }
     else
     {
       access.direct_peek_base = &myRAM[addr & 0x7FF];
-      access.rom_access_base = &myRomAccessBase[myBankOffset + (addr & 0x07FF)];
-      access.rom_peek_counter = &myRomAccessCounter[myBankOffset + (addr & 0x07FF)];
-      access.rom_poke_counter = &myRomAccessCounter[myBankOffset + (addr & 0x07FF) + myAccessSize];
+      access.rom_access_base = &myCore->rom_access_base[myBankOffset + (addr & 0x07FF)];
+      access.rom_peek_counter = &myCore->rom_access_counter[myBankOffset + (addr & 0x07FF)];
+      access.rom_poke_counter = &myCore->rom_access_counter[myBankOffset + (addr & 0x07FF) + myCore->access_size];
     }
 
     if((mySWCHA & 0x30) == 0x20)
@@ -154,7 +155,7 @@ bool CartridgeCM::bank(uInt16 bank, uInt16)
     mySystem->setPageAccess(addr, access);
   }
 
-  return myBankChanged = true;
+  return myCore->bank_changed = true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -181,14 +182,14 @@ bool CartridgeCM::patch(uInt16 address, uInt8 value)
   else
     myImage[myBankOffset + address] = value;
 
-  return myBankChanged = true;
+  return myCore->bank_changed = true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-const ByteBuffer& CartridgeCM::getImage(size_t& size) const
+const uInt8* CartridgeCM::getImage(size_t& size) const
 {
   size = 16_KB;
-  return myImage;
+  return myImage.get();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

@@ -29,7 +29,7 @@ class Settings;
 
 #include "bspf.hxx"
 #include "Device.hxx"
-#include "plus_rom.h"
+#include "cartridge.h"
 #ifdef DEBUGGER_SUPPORT
   namespace GUI {
     class Font;
@@ -64,7 +64,7 @@ class Cartridge : public Device
       @param settings  A reference to the various settings (read-only)
       @param md5       The md5sum of the cart image
     */
-    Cartridge(const Settings& settings, string_view md5);
+    Cartridge(const Settings& settings, string_view md5, cartridge_t* core = nullptr);
     ~Cartridge() override;
 
     /**
@@ -94,11 +94,11 @@ class Cartridge : public Device
       will lock the hotspots before querying the cart state, otherwise reading
       values could inadvertantly cause e.g. a bankswitch to occur.
     */
-    void lockHotspots()   { myHotspotsLocked = true;  }
-    void unlockHotspots() { myHotspotsLocked = false; }
-    bool hotspotsLocked() const { return myHotspotsLocked; }
+    void lockHotspots()   { myCore->hotspots_locked = true;  }
+    void unlockHotspots() { myCore->hotspots_locked = false; }
+    bool hotspotsLocked() const { return myCore->hotspots_locked; }
 
-    void enableRandomHotspots(bool enable) { myRandomHotspots = enable; }
+    void enableRandomHotspots(bool enable) { myCore->random_hotspots = enable; }
 
     /**
       Get the default startup bank for a cart.  This is the bank where
@@ -107,7 +107,7 @@ class Cartridge : public Device
 
       @return  The startup bank
     */
-    uInt16 startBank() const { return myStartBank; }
+    uInt16 startBank() const { return myCore->start_bank; }
 
     /**
       Set the function to use when we want to query the 'Cartridge.StartBank'
@@ -148,7 +148,7 @@ class Cartridge : public Device
 
       @return  Whether this is actually a PlusROM cart
     */
-    bool isPlusROM() const { return plus_rom_is_valid(&myPlusROM); }
+    bool isPlusROM() const { return plus_rom_is_valid(&myCore->plus_rom); }
 
     /**
       Set the callback for displaying messages
@@ -164,8 +164,8 @@ class Cartridge : public Device
       Clears information about all accesses to cart RAM.
     */
     void clearAllRAMAccesses() {
-      myRamReadAccesses.clear();
-      myRamWriteAccess = 0;
+      myCore->ram_read_count = 0;
+      myCore->ram_write_access = 0;
     }
 
     /**
@@ -176,7 +176,7 @@ class Cartridge : public Device
       @return  Address of illegal access if one occurred, else 0
     */
     inline uInt16 getIllegalRAMReadAccess() const {
-      return myRamReadAccesses.size() > 0 ? myRamReadAccesses[0] : 0;
+      return myCore->ram_read_count > 0 ? myCore->ram_reads[0] : 0;
     }
 
     /**
@@ -186,7 +186,7 @@ class Cartridge : public Device
 
       @return  Address of illegal access if one occurred, else 0
     */
-    inline uInt16 getIllegalRAMWriteAccess() const { return myRamWriteAccess; }
+    inline uInt16 getIllegalRAMWriteAccess() const { return myCore->ram_write_access; }
 
     /**
       Query the access counters
@@ -299,7 +299,7 @@ class Cartridge : public Device
       @param size  Set to the size of the internal ROM image data
       @return  A reference to the internal ROM image data
     */
-    virtual const ByteBuffer& getImage(size_t& size) const = 0;
+    virtual const uInt8* getImage(size_t& size) const = 0;
 
     /**
       Get a descriptor for the cart name.
@@ -423,43 +423,14 @@ class Cartridge : public Device
     // Settings class for the application
     const Settings& mySettings;
 
-    // Indicates if the bank has changed somehow (a bankswitch has occurred)
-    bool myBankChanged{true};
-
-    // The array containing information about every byte of ROM indicating
-    // whether it is used as code, data, graphics etc.
-    std::unique_ptr<Device::AccessFlags[]> myRomAccessBase;
-
-    // The array containing information about every byte of ROM indicating
-    // how often it is accessed.
-    std::unique_ptr<Device::AccessCounter[]> myRomAccessCounter;
-
-
-    // Contains address of illegal RAM write access or 0
-    uInt16 myRamWriteAccess{0};
-
-    // Total size of ROM access area (might include RAM too)
-    uInt32 myAccessSize{0};
 
     // Callback to output messages
+    // The state that is in C, of the derived class if it has one
+    cartridge_t* const myCore;
+
     messageCallback myMsgCallback{nullptr};
 
-    // Handle PlusROM functionality, if available
-    plus_rom_t myPlusROM;
-
-    // Semi-random values to use when a read from write port occurs
-    std::array<uInt8, 256> myRWPRandomValues;
-
-    // If myRandomHotspots is true, peeks to hotspots return semi-random values.
-    bool myRandomHotspots{false};
-
   private:
-    // The startup bank to use (where to look for the reset vector address)
-    uInt16 myStartBank{0};
-
-    // If myHotspotsLocked is true, ignore attempts at bankswitching. This is used
-    // by the debugger, when disassembling/dumping ROM.
-    bool myHotspotsLocked{false};
 
     // Contains various info about this cartridge
     // This needs to be stored separately from child classes, since
@@ -470,10 +441,7 @@ class Cartridge : public Device
     // Used when we want the 'Cartridge.StartBank' ROM property
     StartBankFromPropsFunc myStartBankFromPropsFunc;
 
-    // Used to answer whether an access in the last instruction cycle
-    // generated an illegal read RAM access. Contains address of illegal
-    // access.
-    ShortArray myRamReadAccesses;
+    cartridge_t myOwnCore;
 
     // Following constructors and assignment operators not supported
     Cartridge() = delete;

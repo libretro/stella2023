@@ -18,7 +18,7 @@
 #ifndef CARTRIDGEMDM_WIDGET_HXX
 #define CARTRIDGEMDM_WIDGET_HXX
 
-class CartridgeMDM;
+class CartridgeEnhanced;
 class CheckboxWidget;
 
 #include "CartEnhancedWidget.hxx"
@@ -29,7 +29,7 @@ class CartridgeMDMWidget : public CartridgeEnhancedWidget
     CartridgeMDMWidget(GuiObject* boss, const GUI::Font& lfont,
                        const GUI::Font& nfont,
                        int x, int y, int w, int h,
-                       CartridgeMDM& cart);
+                       CartridgeEnhanced& cart);
     ~CartridgeMDMWidget() override = default;
 
   private:
@@ -39,7 +39,7 @@ class CartridgeMDMWidget : public CartridgeEnhancedWidget
 
     void bankSelect(int& ypos) override;
 
-    CartridgeMDM& myCartMDM;
+    CartridgeEnhanced& myCartMDM;
     CheckboxWidget* myBankDisabled{nullptr};
 
     enum {

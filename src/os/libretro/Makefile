@@ -674,7 +674,16 @@ ifeq ($(STATIC_LINKING), 1)
       plus_rom_load plus_rom_peek_hotspot plus_rom_poke_hotspot plus_rom_reset plus_rom_save \
       bankswitch_from_extension bankswitch_from_name bankswitch_list bankswitch_rom_extension \
       controller_list controller_type_from_prop libretro_logger logger_log \
-      logger_set_parameters rom_detect_bankswitch rom_detect_controller rom_detect_streamed,\
+      logger_set_parameters rom_detect_bankswitch rom_detect_controller rom_detect_streamed \
+      cart_enhanced_bank cart_enhanced_can_execute cart_enhanced_console_changed \
+      cart_enhanced_device cart_enhanced_free cart_enhanced_get_bank \
+      cart_enhanced_init cart_enhanced_install cart_enhanced_load \
+      cart_enhanced_load_carried cart_enhanced_patch cart_enhanced_peek \
+      cart_enhanced_poke cart_enhanced_reset cart_enhanced_save \
+      cart_enhanced_save_carried cart_enhanced_type cart_fa2_flash \
+      cart_fa2_set_flash_file cart_wd_segments cartridge_create_access_arrays \
+      cartridge_free cartridge_init cartridge_initialize_ram \
+      cartridge_initialize_start_bank cartridge_peek_ram cartridge_poke_ram,\
       -D$(f)=$(TARGET_NAME)_$(f))
 endif
 

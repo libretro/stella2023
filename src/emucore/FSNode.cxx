@@ -404,7 +404,7 @@ size_t FSNode::read(stringstream& buffer) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-size_t FSNode::write(const ByteBuffer& buffer, size_t size) const
+size_t FSNode::write(const uInt8* buffer, size_t size) const
 {
   size_t sizeWritten = 0;
 
@@ -416,7 +416,7 @@ size_t FSNode::write(const ByteBuffer& buffer, size_t size) const
   std::ofstream out(getPath(), std::ios::binary);
   if (out)
   {
-    out.write(reinterpret_cast<const char*>(buffer.get()), size);
+    out.write(reinterpret_cast<const char*>(buffer), size);
 
     out.seekp(0, std::ios::end);
     sizeWritten = static_cast<size_t>(out.tellp());

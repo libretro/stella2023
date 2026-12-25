@@ -69,7 +69,7 @@ class System : public system_t
     M6502& m6502() const;
     M6532& m6532() const;
     TIA& tia() const;
-    Cartridge& cart() const;
+    Cartridge& cart() const { return myCart; }
 
     rng_t* randGenerator() const { return rng; }
 
@@ -155,6 +155,10 @@ class System : public system_t
     bool save(serializer_t* out) { return system_save(this, out); }
 
     bool load(serializer_t* in) { return system_load(this, in); }
+
+  private:
+    // What the system calls may be a C part of it
+    Cartridge& myCart;
 
   private:
     // Following constructors and assignment operators not supported

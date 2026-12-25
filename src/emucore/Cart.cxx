@@ -27,20 +27,35 @@
 #include "Cart.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Cartridge::Cartridge(const Settings& settings, string_view md5)
-  : mySettings{settings}
+Cartridge::Cartridge(const Settings& settings, string_view md5, cartridge_t* core)
+  : mySettings{settings},
+    myCore{core ? core : &myOwnCore}
 {
   const uInt32 seed =
     BSPF::stoi<16>(md5.substr(0, 8))  ^ BSPF::stoi<16>(md5.substr(8, 8)) ^
     BSPF::stoi<16>(md5.substr(16, 8)) ^ BSPF::stoi<16>(md5.substr(24, 8));
 
-  rng_t rand = { seed };
-  for(uInt32 i = 0; i < 256; ++i)
-    myRWPRandomValues[i] = rng_next(&rand);
+  cartridge_host_t config;
 
-  const bool devSettings = mySettings.getBool("dev.settings");
-  myRandomHotspots = devSettings ? mySettings.getBool("dev.randomhs") : false;
-  myRamReadAccesses.reserve(5);
+  config.data = this;
+  config.config = [] (void* self, cartridge_config which) {
+    const Cartridge* cart = static_cast<Cartridge*>(self);
+    const Settings& s = cart->mySettings;
+    const bool dev = s.getBool("dev.settings");
+
+    switch(which)
+    {
+      case CARTRIDGE_RANDOM_RAM:
+        return s.getBool(dev ? "dev.ramrandom" : "plr.ramrandom") ? 1 : 0;
+      case CARTRIDGE_RANDOM_BANK:
+        return s.getBool(dev ? "dev.bankrandom" : "plr.bankrandom") ? 1 : 0;
+      case CARTRIDGE_START_BANK:
+        return cart->myStartBankFromPropsFunc();
+      case CARTRIDGE_DPC_PITCH:
+        return s.getInt("audio.dpc_pitch");
+    }
+    return 0;
+  };
 
   plus_rom_host_t host;
 
@@ -66,13 +81,14 @@ Cartridge::Cartridge(const Settings& settings, string_view md5)
   host.error = [] (void*, const char* text) {
     logger_error(text);
   };
-  plus_rom_init(&myPlusROM, &host);
+  cartridge_init(myCore, seed, device(), &config, &host);
+  myCore->random_hotspots = mySettings.getBool("dev.settings") && mySettings.getBool("dev.randomhs");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Cartridge::~Cartridge()
 {
-  plus_rom_free(&myPlusROM);
+  cartridge_free(myCore);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -89,7 +105,7 @@ bool Cartridge::saveROM(const FSNode& out) const
   try
   {
     size_t size = 0;
-    const ByteBuffer& image = getImage(size);
+    const uInt8* const image = getImage(size);
     if(size == 0)
     {
       cerr << "save not supported\n";
@@ -108,8 +124,8 @@ bool Cartridge::saveROM(const FSNode& out) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool Cartridge::bankChanged()
 {
-  const bool changed = myBankChanged;
-  myBankChanged = false;
+  const bool changed = myCore->bank_changed;
+  myCore->bank_changed = false;
   return changed;
 }
 
@@ -126,51 +142,20 @@ uInt16 Cartridge::bankSize(uInt16 bank) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 Cartridge::peekRAM(uInt8& dest, uInt16 address)
 {
-  const uInt8 value = myRWPRandomValues[address & 0xFF];
-
-  // Reading from the write port triggers an unwanted write
-  // But this only happens when in normal emulation mode
-#ifdef DEBUGGER_SUPPORT
-  if(!hotspotsLocked() && !mySystem->autodetectMode())
-  {
-    // Record access here; final determination will happen in ::pokeRAM()
-    myRamReadAccesses.push_back(address);
-    dest = value;
-  }
-#else
-  if(!mySystem->autodetectMode())
-    dest = value;
-#endif
-  return value;
+  return cartridge_peek_ram(myCore, &dest, address);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Cartridge::pokeRAM(uInt8& dest, uInt16 address, uInt8 value)
 {
-#ifdef DEBUGGER_SUPPORT
-  for(auto i = myRamReadAccesses.begin(); i != myRamReadAccesses.end(); ++i)
-  {
-    if(*i == address)
-    {
-      myRamReadAccesses.erase(i);
-      break;
-    }
-  }
-#endif
-  dest = value;
+  cartridge_poke_ram(myCore, &dest, address, value);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Cartridge::createRomAccessArrays(size_t size)
 {
-  myAccessSize = static_cast<uInt32>(size);
-
-  // Always create ROM access base even if DEBUGGER_SUPPORT is disabled,
-  // since other parts of the code depend on it existing
-  myRomAccessBase = make_unique<Device::AccessFlags[]>(size);
-  std::fill_n(myRomAccessBase.get(), size, Device::ROW);
-  myRomAccessCounter = make_unique<Device::AccessCounter[]>(size * 2);
-  std::fill_n(myRomAccessCounter.get(), size * 2, 0);
+  if(!cartridge_create_access_arrays(myCore, size))
+    throw std::bad_alloc();
 }
 
 #ifdef DEBUGGER_SUPPORT
@@ -190,7 +175,7 @@ string Cartridge::getAccessCounters() const
     for(uInt16 addr = 0; addr < bankSize; ++addr)
     {
       out << Common::Base::HEX4 << (addr | origin) << ","
-        << Common::Base::toString(myRomAccessCounter[offset + addr], Common::Base::Fmt::_10_8) << ", ";
+        << Common::Base::toString(myCore->rom_access_counter[offset + addr], Common::Base::Fmt::_10_8) << ", ";
     }
     out << "\n";
     out << "Bank " << Common::Base::toString(bank, Common::Base::Fmt::_10_8) << " / 0.."
@@ -198,7 +183,7 @@ string Cartridge::getAccessCounters() const
     for(uInt16 addr = 0; addr < bankSize; ++addr)
     {
       out << Common::Base::HEX4 << (addr | origin) << ","
-        << Common::Base::toString(myRomAccessCounter[offset + addr + myAccessSize], Common::Base::Fmt::_10_8) << ", ";
+        << Common::Base::toString(myCore->rom_access_counter[offset + addr + myCore->access_size], Common::Base::Fmt::_10_8) << ", ";
     }
     out << "\n";
 
@@ -229,7 +214,7 @@ uInt16 Cartridge::bankOrigin(uInt16 bank, uInt16 PC) const
     count[PC >> 13]++;
   for(uInt16 addr = 0x0000; addr < bankSize(bank); ++addr)
   {
-    const Device::AccessFlags flags = myRomAccessBase[offset + addr];
+    const Device::AccessFlags flags = myCore->rom_access_base[offset + addr];
     // only count really accessed addresses
     if(flags & ~Device::ROW)
     {
@@ -253,34 +238,23 @@ uInt16 Cartridge::bankOrigin(uInt16 bank, uInt16 PC) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Cartridge::initializeRAM(uInt8* arr, size_t size, uInt8 val) const
 {
-  if(randomInitialRAM())
-    for(size_t i = 0; i < size; ++i)
-      arr[i] = rng_next(mySystem->randGenerator());
-  else
-    std::fill_n(arr, size, val);
+  cartridge_initialize_ram(myCore, arr, size, val);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt16 Cartridge::initializeStartBank(uInt16 defaultBank)
 {
-  const int propsBank = myStartBankFromPropsFunc();
-
-  if(randomStartBank())
-    return myStartBank = rng_next(mySystem->randGenerator()) % romBankCount();
-  else if(propsBank >= 0)
-    return myStartBank = BSPF::clamp(propsBank, 0, romBankCount() - 1);
-  else
-    return myStartBank = BSPF::clamp(static_cast<int>(defaultBank), 0, romBankCount() - 1);
+  return cartridge_initialize_start_bank(myCore, defaultBank, romBankCount(), randomStartBank());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool Cartridge::randomInitialRAM() const
 {
-  return mySettings.getBool(mySettings.getBool("dev.settings") ? "dev.ramrandom" : "plr.ramrandom");
+  return cartridge_config_bool(myCore, CARTRIDGE_RANDOM_RAM);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool Cartridge::randomStartBank() const
 {
-  return mySettings.getBool(mySettings.getBool("dev.settings") ? "dev.bankrandom" : "plr.bankrandom");
+  return cartridge_config_bool(myCore, CARTRIDGE_RANDOM_BANK);
 }

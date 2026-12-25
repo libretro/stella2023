@@ -15,13 +15,13 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "CartWD.hxx"
+#include "CartEnhanced.hxx"
 #include "CartWDWidget.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartridgeWDWidget::CartridgeWDWidget(
       GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
-      int x, int y, int w, int h, CartridgeWD& cart)
+      int x, int y, int w, int h, CartridgeEnhanced& cart)
   : CartridgeEnhancedWidget(boss, lfont, nfont, x, y, w, h, cart)
 {
   initialize();
@@ -45,14 +45,14 @@ string CartridgeWDWidget::description()
 string CartridgeWDWidget::hotspotStr(int bank, int segment, bool prefix)
 {
   ostringstream info;
-  const CartridgeWD::BankOrg banks = CartridgeWD::ourBankOrg[bank];
+  const uInt8* const banks = cart_wd_segments[bank];
 
   info << "(" << (prefix ? "hotspot " : "")
        << "$" << Common::Base::HEX1 << (myCart.hotspot() + bank) << ") ["
-       << static_cast<uInt16>(banks.zero) << ", "
-       << static_cast<uInt16>(banks.one) << ", "
-       << static_cast<uInt16>(banks.two) << ", "
-       << static_cast<uInt16>(banks.three) << "]";
+       << static_cast<uInt16>(banks[0]) << ", "
+       << static_cast<uInt16>(banks[1]) << ", "
+       << static_cast<uInt16>(banks[2]) << ", "
+       << static_cast<uInt16>(banks[3]) << "]";
 
   return info.str();
 }

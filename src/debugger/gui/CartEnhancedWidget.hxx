@@ -39,6 +39,14 @@ class CartridgeEnhancedWidget : public CartDebugWidget
                             CartridgeEnhanced& cart);
     ~CartridgeEnhancedWidget() override = default;
 
+    /**
+      Creates the widget that fits the scheme of the cartridge
+    */
+    static CartDebugWidget* create(GuiObject* boss, const GUI::Font& lfont,
+                                   const GUI::Font& nfont,
+                                   int x, int y, int w, int h,
+                                   CartridgeEnhanced& cart);
+
   protected:
     int initialize();
 
@@ -62,7 +70,7 @@ class CartridgeEnhancedWidget : public CartDebugWidget
 
     virtual string hotspotStr(int bank = 0, int segment = 0, bool prefix = false);
 
-    virtual uInt16 bankSegs(); // { return myCart.myBankSegs; }
+    virtual uInt16 bankSegs(); // { return myCart.bank_segments; }
 
     void saveOldState() override;
     void loadConfig() override;

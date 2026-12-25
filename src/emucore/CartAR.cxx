@@ -82,6 +82,7 @@ void CartridgeAR::reset()
 void CartridgeAR::install(System& system)
 {
   mySystem = &system;
+  myCore->system = &system;
 
   // Map all of the accesses to call peek and poke (we don't yet indicate RAM areas)
   const System::PageAccess access(this, System::PageAccessType::READ);
@@ -204,14 +205,14 @@ bool CartridgeAR::poke(uInt16 addr, uInt8)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Device::AccessFlags CartridgeAR::getAccessFlags(uInt16 address) const
 {
-  return myRomAccessBase[(address & 0x07FF) +
+  return myCore->rom_access_base[(address & 0x07FF) +
            myImageOffset[(address & 0x0800) ? 1 : 0]];
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeAR::setAccessFlags(uInt16 address, Device::AccessFlags flags)
 {
-  myRomAccessBase[(address & 0x07FF) +
+  myCore->rom_access_base[(address & 0x07FF) +
     myImageOffset[(address & 0x0800) ? 1 : 0]] |= flags;
 }
 #endif
@@ -252,7 +253,7 @@ bool CartridgeAR::bankConfiguration(uInt8 configuration)
   myImageOffset[0] = OFFSET_0[bankConfig];
   myImageOffset[1] = OFFSET_1[bankConfig];
 
-  return myBankChanged = true;
+  return myCore->bank_changed = true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -341,7 +342,7 @@ void CartridgeAR::loadIntoRAM(uInt8 load)
       mySystem->poke(0xff, myHeader[1]);
       mySystem->poke(0x80, myHeader[2]);
 
-      myBankChanged = true;
+      myCore->bank_changed = true;
       if(success)
         myMsgCallback("Supercharger load #" + std::to_string(load) + " done");
       return;
@@ -382,10 +383,10 @@ bool CartridgeAR::patch(uInt16 address, uInt8 value)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-const ByteBuffer& CartridgeAR::getImage(size_t& size) const
+const uInt8* CartridgeAR::getImage(size_t& size) const
 {
   size = mySize;
-  return myLoadImages;
+  return myLoadImages.get();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

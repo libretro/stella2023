@@ -56,13 +56,14 @@ void Cartridge4A50::reset()
   myLastData    = 0xff;
   myLastAddress = 0xffff;
 
-  myBankChanged = true;
+  myCore->bank_changed = true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Cartridge4A50::install(System& system)
 {
   mySystem = &system;
+  myCore->system = &system;
 
   // Map all of the accesses to call peek and poke (We don't yet indicate RAM areas)
   const System::PageAccess access(this, System::PageAccessType::READ);
@@ -145,7 +146,7 @@ bool Cartridge4A50::poke(uInt16 address, uInt8 value)
       if(!myIsRomLow)
       {
         myRAM[(address & 0x7ff) + mySliceLow] = value;
-        myBankChanged = true;
+        myCore->bank_changed = true;
       }
     }
     else if(((address & 0x1fff) >= 0x1800) &&  // 1.5K region at 0x1800 - 0x1dff
@@ -154,7 +155,7 @@ bool Cartridge4A50::poke(uInt16 address, uInt8 value)
       if(!myIsRomMiddle)
       {
         myRAM[(address & 0x7ff) + mySliceMiddle] = value;
-        myBankChanged = true;
+        myCore->bank_changed = true;
       }
     }
     else if((address & 0x1f00) == 0x1e00)      // 256B region at 0x1e00 - 0x1eff
@@ -162,7 +163,7 @@ bool Cartridge4A50::poke(uInt16 address, uInt8 value)
       if(!myIsRomHigh)
       {
         myRAM[(address & 0xff) + mySliceHigh] = value;
-        myBankChanged = true;
+        myCore->bank_changed = true;
       }
     }
     else if((address & 0x1f00) == 0x1f00)      // 256B region at 0x1f00 - 0x1fff
@@ -172,14 +173,14 @@ bool Cartridge4A50::poke(uInt16 address, uInt8 value)
       {
         mySliceHigh = (mySliceHigh & 0xf0ff) | ((address & 0x8) << 8) |
                       ((address & 0x70) << 4);
-        myBankChanged = true;
+        myCore->bank_changed = true;
       }
     }
   }
   myLastData = value;
   myLastAddress = address & 0x1fff;
 
-  return myBankChanged;
+  return myCore->bank_changed;
 }
 
 #ifdef DEBUGGER_SUPPORT
@@ -189,28 +190,28 @@ Device::AccessFlags Cartridge4A50::getAccessFlags(uInt16 address) const
   if((address & 0x1800) == 0x1000)           // 2K region from 0x1000 - 0x17ff
   {
     if(myIsRomLow)
-      return myRomAccessBase[(address & 0x7ff) + mySliceLow];
+      return myCore->rom_access_base[(address & 0x7ff) + mySliceLow];
     else
-      return myRomAccessBase[131072 + (address & 0x7ff) + mySliceLow];
+      return myCore->rom_access_base[131072 + (address & 0x7ff) + mySliceLow];
   }
   else if(((address & 0x1fff) >= 0x1800) &&  // 1.5K region from 0x1800 - 0x1dff
           ((address & 0x1fff) <= 0x1dff))
   {
     if(myIsRomMiddle)
-      return myRomAccessBase[(address & 0x7ff) + mySliceMiddle + 0x10000];
+      return myCore->rom_access_base[(address & 0x7ff) + mySliceMiddle + 0x10000];
     else
-      return myRomAccessBase[131072 + (address & 0x7ff) + mySliceMiddle];
+      return myCore->rom_access_base[131072 + (address & 0x7ff) + mySliceMiddle];
   }
   else if((address & 0x1f00) == 0x1e00)      // 256B region from 0x1e00 - 0x1eff
   {
     if(myIsRomHigh)
-      return myRomAccessBase[(address & 0xff) + mySliceHigh + 0x10000];
+      return myCore->rom_access_base[(address & 0xff) + mySliceHigh + 0x10000];
     else
-      return myRomAccessBase[131072 + (address & 0xff) + mySliceHigh];
+      return myCore->rom_access_base[131072 + (address & 0xff) + mySliceHigh];
   }
   else if((address & 0x1f00) == 0x1f00)      // 256B region from 0x1f00 - 0x1fff
   {
-    return myRomAccessBase[(address & 0xff) + 0x1ff00];
+    return myCore->rom_access_base[(address & 0xff) + 0x1ff00];
   }
   return 0;
 }
@@ -221,28 +222,28 @@ void Cartridge4A50::setAccessFlags(uInt16 address, Device::AccessFlags flags)
   if((address & 0x1800) == 0x1000)           // 2K region from 0x1000 - 0x17ff
   {
     if(myIsRomLow)
-      myRomAccessBase[(address & 0x7ff) + mySliceLow] |= flags;
+      myCore->rom_access_base[(address & 0x7ff) + mySliceLow] |= flags;
     else
-      myRomAccessBase[131072 + (address & 0x7ff) + mySliceLow] |= flags;
+      myCore->rom_access_base[131072 + (address & 0x7ff) + mySliceLow] |= flags;
   }
   else if(((address & 0x1fff) >= 0x1800) &&  // 1.5K region from 0x1800 - 0x1dff
           ((address & 0x1fff) <= 0x1dff))
   {
     if(myIsRomMiddle)
-      myRomAccessBase[(address & 0x7ff) + mySliceMiddle + 0x10000] |= flags;
+      myCore->rom_access_base[(address & 0x7ff) + mySliceMiddle + 0x10000] |= flags;
     else
-      myRomAccessBase[131072 + (address & 0x7ff) + mySliceMiddle] |= flags;
+      myCore->rom_access_base[131072 + (address & 0x7ff) + mySliceMiddle] |= flags;
   }
   else if((address & 0x1f00) == 0x1e00)      // 256B region from 0x1e00 - 0x1eff
   {
     if(myIsRomHigh)
-      myRomAccessBase[(address & 0xff) + mySliceHigh + 0x10000] |= flags;
+      myCore->rom_access_base[(address & 0xff) + mySliceHigh + 0x10000] |= flags;
     else
-      myRomAccessBase[131072 + (address & 0xff) + mySliceHigh] |= flags;
+      myCore->rom_access_base[131072 + (address & 0xff) + mySliceHigh] |= flags;
   }
   else if((address & 0x1f00) == 0x1f00)      // 256B region from 0x1f00 - 0x1fff
   {
-    myRomAccessBase[(address & 0xff) + 0x1ff00] |= flags;
+    myCore->rom_access_base[(address & 0xff) + 0x1ff00] |= flags;
   }
 }
 #endif
@@ -274,22 +275,22 @@ void Cartridge4A50::checkBankSwitch(uInt16 address, uInt8 value)
     else if((address & 0x0f00) == 0x0400)   // Toggle bit A11 of lower block address
     {
       mySliceLow = mySliceLow ^ 0x800;
-      myBankChanged = true;
+      myCore->bank_changed = true;
     }
     else if((address & 0x0f00) == 0x0500)   // Toggle bit A12 of lower block address
     {
       mySliceLow = mySliceLow ^ 0x1000;
-      myBankChanged = true;
+      myCore->bank_changed = true;
     }
     else if((address & 0x0f00) == 0x0800)   // Toggle bit A11 of middle block address
     {
       mySliceMiddle = mySliceMiddle ^ 0x800;
-      myBankChanged = true;
+      myCore->bank_changed = true;
     }
     else if((address & 0x0f00) == 0x0900)   // Toggle bit A12 of middle block address
     {
       mySliceMiddle = mySliceMiddle ^ 0x1000;
-      myBankChanged = true;
+      myCore->bank_changed = true;
     }
   }
 
@@ -347,14 +348,14 @@ bool Cartridge4A50::patch(uInt16 address, uInt8 value)
   {
     myImage[(address & 0xff) + 0x1ff00] = value;
   }
-  return myBankChanged = true;
+  return myCore->bank_changed = true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-const ByteBuffer& Cartridge4A50::getImage(size_t& size) const
+const uInt8* Cartridge4A50::getImage(size_t& size) const
 {
   size = mySize;
-  return myImage;
+  return myImage.get();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

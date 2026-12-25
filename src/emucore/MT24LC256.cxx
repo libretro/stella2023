@@ -88,7 +88,7 @@ MT24LC256::~MT24LC256()
   // Save EEPROM data to external file only when necessary
   if(myDataChanged)
   {
-    try { myDataFile.write(myBuffer, FLASH_SIZE); }
+    try { myDataFile.write(myBuffer.get(), FLASH_SIZE); }
     catch(...) { cerr << "ERROR writing MT24LC256 data file\n"; }
   }
 #endif

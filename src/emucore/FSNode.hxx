@@ -283,7 +283,7 @@ class FSNode
      *          This method can throw exceptions, and should be used inside
      *          a try-catch block.
      */
-    size_t write(const ByteBuffer& buffer, size_t size) const;
+    size_t write(const uInt8* buffer, size_t size) const;
 
     /**
      * Write data (text format) from the given stream.
@@ -485,7 +485,7 @@ class AbstractFSNode
      *          This method can throw exceptions, and should be used inside
      *          a try-catch block.
      */
-    virtual size_t write(const ByteBuffer& buffer, size_t size) const { return 0; }
+    virtual size_t write(const uInt8* buffer, size_t size) const { return 0; }
 
     /**
      * Write data (text format) from the given stream.

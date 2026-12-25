@@ -73,7 +73,7 @@ CartridgeDPCPlus::CartridgeDPCPlus(const ByteBuffer& image, size_t size,
 
 
   // Determine whether we have a PlusROM cart
-  plus_rom_initialize(&myPlusROM, myImage.get(), mySize);
+  plus_rom_initialize(&myCore->plus_rom, myImage.get(), mySize);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -124,6 +124,7 @@ void CartridgeDPCPlus::setInitialState()
 void CartridgeDPCPlus::install(System& system)
 {
   mySystem = &system;
+  myCore->system = &system;
 
   // Map all of the accesses to call peek and poke
   const System::PageAccess access(this, System::PageAccessType::READ);
@@ -209,10 +210,10 @@ inline void CartridgeDPCPlus::callFunction(uInt8 value)
 uInt8 CartridgeDPCPlus::peek(uInt16 address)
 {
   // Is this a PlusROM?
-  if(plus_rom_is_valid(&myPlusROM))
+  if(plus_rom_is_valid(&myCore->plus_rom))
   {
     uInt8 value = 0;
-    if(plus_rom_peek_hotspot(&myPlusROM, address, &value))
+    if(plus_rom_peek_hotspot(&myCore->plus_rom, address, &value))
       return value;
   }
 
@@ -404,7 +405,7 @@ uInt8 CartridgeDPCPlus::peek(uInt16 address)
 bool CartridgeDPCPlus::poke(uInt16 address, uInt8 value)
 {
   // Is this a PlusROM?
-  if(plus_rom_is_valid(&myPlusROM) && plus_rom_poke_hotspot(&myPlusROM, address, value))
+  if(plus_rom_is_valid(&myCore->plus_rom) && plus_rom_poke_hotspot(&myCore->plus_rom, address, value))
     return true;
 
   address &= 0x0FFF;
@@ -609,12 +610,12 @@ bool CartridgeDPCPlus::bank(uInt16 bank, uInt16)
   // Map Program ROM image into the system
   for(uInt16 addr = 0x1080; addr < 0x2000; addr += System::PAGE_SIZE)
   {
-    access.rom_access_base = &myRomAccessBase[myBankOffset + (addr & 0x0FFF)];
-    access.rom_peek_counter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFF)];
-    access.rom_poke_counter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFF) + 24_KB];
+    access.rom_access_base = &myCore->rom_access_base[myBankOffset + (addr & 0x0FFF)];
+    access.rom_peek_counter = &myCore->rom_access_counter[myBankOffset + (addr & 0x0FFF)];
+    access.rom_poke_counter = &myCore->rom_access_counter[myBankOffset + (addr & 0x0FFF) + 24_KB];
     mySystem->setPageAccess(addr, access);
   }
-  return myBankChanged = true;
+  return myCore->bank_changed = true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -638,17 +639,17 @@ bool CartridgeDPCPlus::patch(uInt16 address, uInt8 value)
   if(address >= 0x0080)
   {
     myProgramImage[myBankOffset + (address & 0x0FFF)] = value;
-    return myBankChanged = true;
+    return myCore->bank_changed = true;
   }
   else
     return false;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-const ByteBuffer& CartridgeDPCPlus::getImage(size_t& size) const
+const uInt8* CartridgeDPCPlus::getImage(size_t& size) const
 {
   size = mySize;
-  return myImage;
+  return myImage.get();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

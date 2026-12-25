@@ -58,14 +58,14 @@ QuadTari::QuadTari(controller_jack jack, const OSystem& osystem, const System& s
   // Autodetect QuadTari controllers:
   // This will detect the same controller for 1st and 2nd controller
   size_t size = 0;
-  const ByteBuffer& image = cart.getImage(size);
+  const uInt8* const image = cart.getImage(size);
 
   if(image != nullptr && size != 0)
   {
     if(firstType == CONTROLLER_UNKNOWN || secondType == CONTROLLER_UNKNOWN)
     {
       controller_type autodetected = CONTROLLER_UNKNOWN;
-      autodetected = rom_detect_controller(image.get(), size, autodetected,
+      autodetected = rom_detect_controller(image, size, autodetected,
           jack, myOSystem.settings().getBool("rominfo"), true);
 
       if(firstType == CONTROLLER_UNKNOWN)

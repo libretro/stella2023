@@ -83,6 +83,7 @@ void CartridgeCTY::consoleChanged(ConsoleTiming timing)
 void CartridgeCTY::install(System& system)
 {
   mySystem = &system;
+  myCore->system = &system;
 
   // Map all RAM accesses to call peek and poke
   const System::PageAccess access(this, System::PageAccessType::READ);
@@ -256,12 +257,12 @@ bool CartridgeCTY::bank(uInt16 bank, uInt16)
   System::PageAccess access(this, System::PageAccessType::READ);
   for(uInt16 addr = 0x1080; addr < 0x2000; addr += System::PAGE_SIZE)
   {
-    access.rom_access_base = &myRomAccessBase[myBankOffset + (addr & 0x0FFF)];
-    access.rom_peek_counter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFF)];
-    access.rom_poke_counter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFF) + myAccessSize];
+    access.rom_access_base = &myCore->rom_access_base[myBankOffset + (addr & 0x0FFF)];
+    access.rom_peek_counter = &myCore->rom_access_counter[myBankOffset + (addr & 0x0FFF)];
+    access.rom_poke_counter = &myCore->rom_access_counter[myBankOffset + (addr & 0x0FFF) + myCore->access_size];
     mySystem->setPageAccess(addr, access);
   }
-  return myBankChanged = true;
+  return myCore->bank_changed = true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -291,14 +292,14 @@ bool CartridgeCTY::patch(uInt16 address, uInt8 value)
   else
     myImage[myBankOffset + address] = value;
 
-  return myBankChanged = true;
+  return myCore->bank_changed = true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-const ByteBuffer& CartridgeCTY::getImage(size_t& size) const
+const uInt8* CartridgeCTY::getImage(size_t& size) const
 {
   size = 32_KB;
-  return myImage;
+  return myImage.get();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

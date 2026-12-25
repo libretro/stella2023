@@ -3,58 +3,23 @@ MODULE := src/emucore
 MODULE_OBJS := \
 	src/emucore/AtariVox.o \
 		src/emucore/bankswitch.o \
+	src/emucore/cart_enhanced.o \
+	src/emucore/cartridge.o \
 	src/emucore/Booster.o \
 	src/emucore/Cart.o \
 	src/emucore/CartARM.o \
 	src/emucore/CartCreator.o \
 	src/emucore/controller_type.o \
 	src/emucore/CartEnhanced.o \
-	src/emucore/Cart03E0.o \
-	src/emucore/Cart0840.o \
-	src/emucore/Cart0FA0.o \
-	src/emucore/Cart2K.o \
-	src/emucore/Cart3E.o \
-	src/emucore/Cart3EPlus.o \
-	src/emucore/Cart3EX.o \
-	src/emucore/Cart3F.o \
 	src/emucore/Cart4A50.o \
-	src/emucore/Cart4K.o \
-	src/emucore/Cart4KSC.o \
 	src/emucore/CartAR.o \
 	src/emucore/CartBUS.o \
 	src/emucore/CartCDF.o \
 	src/emucore/CartCM.o \
 	src/emucore/CartCTY.o \
-	src/emucore/CartCV.o \
-	src/emucore/CartDPC.o \
 	src/emucore/CartDPCPlus.o \
-	src/emucore/CartE0.o \
 	src/emucore/CartE7.o \
-	src/emucore/CartEF.o \
-	src/emucore/CartEFSC.o \
-	src/emucore/CartBF.o \
-	src/emucore/CartBFSC.o \
-	src/emucore/CartDF.o \
-	src/emucore/CartDFSC.o \
-	src/emucore/CartF0.o \
-	src/emucore/CartF4.o \
-	src/emucore/CartF4SC.o \
-	src/emucore/CartF6.o \
-	src/emucore/CartF6SC.o \
-	src/emucore/CartF8.o \
-	src/emucore/CartF8SC.o \
-	src/emucore/CartFA.o \
-	src/emucore/CartFA2.o \
-	src/emucore/CartFC.o \
-	src/emucore/CartFE.o \
-	src/emucore/CartGL.o \
-	src/emucore/CartMDM.o \
 	src/emucore/CartMVC.o \
-	src/emucore/CartSB.o \
-	src/emucore/CartTVBoy.o \
-	src/emucore/CartUA.o \
-	src/emucore/CartWD.o \
-	src/emucore/CartX07.o \
 	src/emucore/CompuMate.o \
 	src/emucore/Console.o \
 	src/emucore/Control.o \

@@ -246,7 +246,7 @@ size_t FSNodeZIP::read(stringstream& buffer) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-size_t FSNodeZIP::write(const ByteBuffer& buffer, size_t) const
+size_t FSNodeZIP::write(const uInt8* buffer, size_t) const
 {
   // TODO: Not yet implemented
   throw runtime_error("ZIP file not writable");

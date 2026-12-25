@@ -15,7 +15,8 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "Cart3EPlus.hxx"
+#include "CartEnhanced.hxx"
+#include "Cart3EPlusWidget.hxx"
 #include "EditTextWidget.hxx"
 #include "PopUpWidget.hxx"
 #include "CartEnhancedWidget.hxx"
@@ -23,7 +24,7 @@
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Cartridge3EPlusWidget::Cartridge3EPlusWidget(
       GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
-      int x, int y, int w, int h, Cartridge3EPlus& cart)
+      int x, int y, int w, int h, CartridgeEnhanced& cart)
   : CartridgeEnhancedWidget(boss, lfont, nfont, x, y, w, h, cart),
     myCart3EP{cart}
 {
@@ -35,7 +36,7 @@ string Cartridge3EPlusWidget::description()
 {
   ostringstream info;
   size_t size{0};
-  const ByteBuffer& image = myCart.getImage(size);
+  const uInt8* const image = myCart.getImage(size);
   const uInt16 numRomBanks = myCart.romBankCount();
   const uInt16 numRamBanks = myCart.ramBankCount();
 
@@ -60,7 +61,7 @@ string Cartridge3EPlusWidget::description()
 void Cartridge3EPlusWidget::bankSelect(int& ypos)
 {
   size_t size{0};
-  const ByteBuffer& image = myCart.getImage(size);
+  const uInt8* const image = myCart.getImage(size);
   const int VGAP = myFontHeight / 4;
   VariantList banktype;
 
@@ -197,7 +198,7 @@ void Cartridge3EPlusWidget::updateUIState()
 {
   // Set description for each 1K segment state (@ each index)
   // Set contents for actual banks number and type (@ each even index)
-  for(int seg = 0; seg < myCart3EP.myBankSegs; ++seg)
+  for(int seg = 0; seg < myCart3EP.bank_segments; ++seg)
   {
     const uInt16 bank = myCart.getSegmentBank(seg);
     const size_t bank_off = static_cast<size_t>(seg) * 2;
@@ -208,12 +209,12 @@ void Cartridge3EPlusWidget::updateUIState()
       const uInt16 ramBank = bank - myCart.romBankCount();
 
       buf << "RAM @ $" << Common::Base::HEX4
-          << (ramBank << myCart3EP.myBankShift) << " (R)";
+          << (ramBank << myCart3EP.bank_shift) << " (R)";
       myBankState[bank_off]->setText(buf.str());
 
       buf.str("");
       buf << "RAM @ $" << Common::Base::HEX4
-        << ((ramBank << myCart3EP.myBankShift) + myCart3EP.myBankSize) << " (W)";
+        << ((ramBank << myCart3EP.bank_shift) + myCart3EP.bank_size) << " (W)";
       myBankState[bank_off + 1]->setText(buf.str());
 
       myBankWidgets[seg]->setSelectedIndex(ramBank);
@@ -222,12 +223,12 @@ void Cartridge3EPlusWidget::updateUIState()
     else
     {
       buf << "ROM @ $" << Common::Base::HEX4
-        << ((bank << myCart3EP.myBankShift));
+        << ((bank << myCart3EP.bank_shift));
       myBankState[bank_off]->setText(buf.str());
 
       buf.str("");
       buf << "ROM @ $" << Common::Base::HEX4
-        << ((bank << myCart3EP.myBankShift) + myCart3EP.myBankSize);
+        << ((bank << myCart3EP.bank_shift) + myCart3EP.bank_size);
       myBankState[bank_off + 1]->setText(buf.str());
 
       myBankWidgets[seg]->setSelectedIndex(bank);

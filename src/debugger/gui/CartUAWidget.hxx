@@ -18,7 +18,7 @@
 #ifndef CARTRIDGEUA_WIDGET_HXX
 #define CARTRIDGEUA_WIDGET_HXX
 
-class CartridgeUA;
+class CartridgeEnhanced;
 
 #include "CartEnhancedWidget.hxx"
 
@@ -28,7 +28,7 @@ class CartridgeUAWidget : public CartridgeEnhancedWidget
     CartridgeUAWidget(GuiObject* boss, const GUI::Font& lfont,
                       const GUI::Font& nfont,
                       int x, int y, int w, int h,
-                      CartridgeUA& cart, bool swapHotspots);
+                      CartridgeEnhanced& cart, bool swapHotspots);
     ~CartridgeUAWidget() override = default;
 
   private:

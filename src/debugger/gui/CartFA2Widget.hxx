@@ -18,7 +18,7 @@
 #ifndef CARTRIDGEFA2_WIDGET_HXX
 #define CARTRIDGEFA2_WIDGET_HXX
 
-class CartridgeFA2;
+class CartridgeEnhanced;
 class ButtonWidget;
 
 #include "CartEnhancedWidget.hxx"
@@ -29,11 +29,11 @@ class CartridgeFA2Widget : public CartridgeEnhancedWidget
     CartridgeFA2Widget(GuiObject* boss, const GUI::Font& lfont,
                        const GUI::Font& nfont,
                        int x, int y, int w, int h,
-                       CartridgeFA2& cart);
+                       CartridgeEnhanced& cart);
     ~CartridgeFA2Widget() override = default;
 
   private:
-    CartridgeFA2& myCartFA2;
+    CartridgeEnhanced& myCartFA2;
 
     ButtonWidget *myFlashErase{nullptr}, *myFlashLoad{nullptr}, *myFlashSave{nullptr};
 

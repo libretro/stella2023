@@ -15,14 +15,14 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "CartMDM.hxx"
+#include "CartEnhanced.hxx"
 #include "PopUpWidget.hxx"
 #include "CartMDMWidget.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartridgeMDMWidget::CartridgeMDMWidget(
       GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
-      int x, int y, int w, int h, CartridgeMDM& cart)
+      int x, int y, int w, int h, CartridgeEnhanced& cart)
   : CartridgeEnhancedWidget(boss, lfont, nfont, x, y, w, h, cart),
     myCartMDM{cart}
 {
@@ -64,8 +64,8 @@ void CartridgeMDMWidget::loadConfig()
 {
   if(myBankWidgets != nullptr)
   {
-    myBankWidgets[0]->setEnabled(!myCartMDM.myBankingDisabled);
-    myBankDisabled->setState(myCartMDM.myBankingDisabled);
+    myBankWidgets[0]->setEnabled(!myCartMDM.latch);
+    myBankDisabled->setState(myCartMDM.latch);
   }
   CartridgeEnhancedWidget::loadConfig();
 }
@@ -76,8 +76,8 @@ void CartridgeMDMWidget::handleCommand(CommandSender* sender,
 {
   if(cmd == kBankDisabled)
   {
-    myCartMDM.myBankingDisabled = myBankDisabled->getState();
-    myBankWidgets[0]->setEnabled(!myCartMDM.myBankingDisabled);
+    myCartMDM.latch = myBankDisabled->getState();
+    myBankWidgets[0]->setEnabled(!myCartMDM.latch);
   }
   else
     CartridgeEnhancedWidget::handleCommand(sender, cmd, data, id);

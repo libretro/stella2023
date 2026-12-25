@@ -15,13 +15,13 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "CartUA.hxx"
+#include "CartEnhanced.hxx"
 #include "CartUAWidget.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartridgeUAWidget::CartridgeUAWidget(
       GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
-      int x, int y, int w, int h, CartridgeUA& cart, bool swapHotspots)
+      int x, int y, int w, int h, CartridgeEnhanced& cart, bool swapHotspots)
   : CartridgeEnhancedWidget(boss, lfont, nfont, x, y, w, h, cart),
     mySwappedHotspots{swapHotspots}
 {

@@ -1615,6 +1615,7 @@ CartridgeMVC::~CartridgeMVC()  // NOLINT (we need an empty d'tor)
 void CartridgeMVC::install(System& system)
 {
   mySystem = &system;
+  myCore->system = &system;
 
   // Map all of the accesses to call peek and poke
   const System::PageAccess access(this, System::PageAccessType::READWRITE);
@@ -1635,11 +1636,11 @@ void CartridgeMVC::consoleChanged(ConsoleTiming timing)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-const ByteBuffer& CartridgeMVC::getImage(size_t& size) const
+const uInt8* CartridgeMVC::getImage(size_t& size) const
 {
   // not used
   size = mySize;
-  return myImage;
+  return myImage.get();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
