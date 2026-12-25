@@ -15,7 +15,8 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "CartAR.hxx"
+#include "Cart.hxx"
+#include "cart_ar.h"
 #include "OSystem.hxx"
 #include "Debugger.hxx"
 #include "CartDebug.hxx"
@@ -25,11 +26,13 @@
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartridgeARWidget::CartridgeARWidget(
       GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
-      int x, int y, int w, int h, CartridgeAR& cart)
+      int x, int y, int w, int h, Cartridge& cart,
+      cart_ar_t& core)
   : CartDebugWidget(boss, lfont, nfont, x, y, w, h),
-    myCart{cart}
+    myCart{cart},
+    myCore{core}
 {
-  const size_t size = myCart.mySize;
+  const size_t size = myCore.size;
 
   const string info =
     "Supercharger cartridge, four 2K slices (3 RAM, 1 ROM)\n"
@@ -109,7 +112,7 @@ string CartridgeARWidget::bankState()
 {
   ostringstream& buf = buffer();
 
-  buf << "Bank = " << std::dec << myCart.myCurrentBank;
+  buf << "Bank = " << std::dec << myCore.current_bank;
 
   return buf.str();
 }

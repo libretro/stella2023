@@ -64,7 +64,8 @@ class Cartridge : public Device
       @param settings  A reference to the various settings (read-only)
       @param md5       The md5sum of the cart image
     */
-    Cartridge(const Settings& settings, string_view md5, cartridge_t* core = nullptr);
+    Cartridge(const Settings& settings, string_view md5, cartridge_t* core = nullptr,
+              bool takeCore = false);
     ~Cartridge() override;
 
     /**
@@ -427,6 +428,7 @@ class Cartridge : public Device
     // Callback to output messages
     // The state that is in C, of the derived class if it has one
     cartridge_t* const myCore;
+    const bool myTookCore;  // it came from cartridge_new(), and goes with this
 
     messageCallback myMsgCallback{nullptr};
 

@@ -29,7 +29,7 @@ class System;
   Handler for SpectraVideo CompuMate bankswitched games.
 
   The specifics of the CompuMate format can be found in both the Cart side
-  (CartCM) and the Controller side (CMControl).  The CompuMate device is
+  (cart_cm.c) and the Controller side (CMControl).  The CompuMate device is
   unique for the 2600 in that it requires close co-operation between the
   cartridge and the left and right controllers.
 
@@ -50,8 +50,10 @@ class CompuMate
       @param console  The console that owns the controller
       @param event    The event object to use for events
       @param system   The system using this controller
+      @param column   The column of the keyboard that the cartridge asks for
     */
-    CompuMate(const Console& console, const Event& event, const System& system);
+    CompuMate(const Console& console, const Event& event, const System& system,
+              const uInt8& column);
 
     /**
       Return the left and right CompuMate controllers
@@ -60,8 +62,6 @@ class CompuMate
     unique_ptr<Controller>& rightController() { return myRightController; }
 
 
-    /** Needed for communication with CartCM class */
-    uInt8& column() { return myColumn; }
 
   private:
     /**
@@ -71,7 +71,7 @@ class CompuMate
     void update();
 
     // The actual CompuMate controller
-    // More information about these scheme can be found in CartCM.hxx
+    // More information about these scheme can be found in cart_cm.h
     class CMControl : public Controller
     {
       public:
@@ -130,7 +130,7 @@ class CompuMate
     unique_ptr<Controller> myLeftController, myRightController;
 
     // Column currently active
-    uInt8 myColumn{0};
+    const uInt8& myColumn;
 
   private:
     // Following constructors and assignment operators not supported

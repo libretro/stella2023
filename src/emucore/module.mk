@@ -3,7 +3,13 @@ MODULE := src/emucore
 MODULE_OBJS := \
 	src/emucore/AtariVox.o \
 		src/emucore/bankswitch.o \
+	src/emucore/cart_4a50.o \
+	src/emucore/cart_ar.o \
+	src/emucore/cart_cm.o \
+	src/emucore/cart_cty.o \
+	src/emucore/cart_e7.o \
 	src/emucore/cart_enhanced.o \
+	src/emucore/cart_mvc.o \
 	src/emucore/cartridge.o \
 	src/emucore/Booster.o \
 	src/emucore/Cart.o \
@@ -11,15 +17,10 @@ MODULE_OBJS := \
 	src/emucore/CartCreator.o \
 	src/emucore/controller_type.o \
 	src/emucore/CartEnhanced.o \
-	src/emucore/Cart4A50.o \
-	src/emucore/CartAR.o \
 	src/emucore/CartBUS.o \
 	src/emucore/CartCDF.o \
-	src/emucore/CartCM.o \
-	src/emucore/CartCTY.o \
 	src/emucore/CartDPCPlus.o \
-	src/emucore/CartE7.o \
-	src/emucore/CartMVC.o \
+	src/emucore/CartView.o \
 	src/emucore/CompuMate.o \
 	src/emucore/Console.o \
 	src/emucore/Control.o \

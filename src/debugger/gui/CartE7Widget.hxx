@@ -18,10 +18,11 @@
 #ifndef CARTRIDGE_E7_WIDGET_HXX
 #define CARTRIDGE_E7_WIDGET_HXX
 
-class CartridgeE7;
+class Cartridge;
 class PopUpWidget;
 
 #include "CartDebugWidget.hxx"
+#include "cart_e7.h"
 
 class CartridgeE7Widget : public CartDebugWidget
 {
@@ -29,11 +30,12 @@ class CartridgeE7Widget : public CartDebugWidget
     CartridgeE7Widget(GuiObject* boss, const GUI::Font& lfont,
                       const GUI::Font& nfont,
                       int x, int y, int w, int h,
-                      CartridgeE7& cart);
+                      Cartridge& cart, cart_e7_t& core);
     ~CartridgeE7Widget() override = default;
 
   protected:
-    CartridgeE7& myCart;
+    Cartridge& myCart;
+    cart_e7_t& myCore;
 
     PopUpWidget *myLower2K{nullptr}, *myUpper256B{nullptr};
 
@@ -52,7 +54,7 @@ class CartridgeE7Widget : public CartDebugWidget
     };
 
   protected:
-    void initialize(GuiObject* boss, const CartridgeE7& cart,
+    void initialize(GuiObject* boss, const Cartridge& cart,
                     const ostringstream& info);
 
   private:

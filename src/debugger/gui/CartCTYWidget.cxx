@@ -18,16 +18,19 @@
 #include "OSystem.hxx"
 #include "Debugger.hxx"
 #include "CartDebug.hxx"
-#include "CartCTY.hxx"
+#include "Cart.hxx"
+#include "cart_cty.h"
 #include "PopUpWidget.hxx"
 #include "CartCTYWidget.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartridgeCTYWidget::CartridgeCTYWidget(
       GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
-      int x, int y, int w, int h, CartridgeCTY& cart)
+      int x, int y, int w, int h, Cartridge& cart,
+      cart_cty_t& core)
   : CartDebugWidget(boss, lfont, nfont, x, y, w, h),
-    myCart{cart}
+    myCart{cart},
+    myCore{core}
 {
   constexpr uInt16 size = 8 * 4096;
 
@@ -62,7 +65,7 @@ void CartridgeCTYWidget::saveOldState()
   myOldState.internalram.clear();
 
   for(uInt32 i = 0; i < internalRamSize(); ++i)
-    myOldState.internalram.push_back(myCart.myRAM[i]);
+    myOldState.internalram.push_back(myCore.ram[i]);
 
   myOldState.bank = myCart.getBank();
 }
@@ -138,20 +141,20 @@ const ByteArray& CartridgeCTYWidget::internalRamCurrent(int start, int count)
 {
   myRamCurrent.clear();
   for(int i = 0; i < count; i++)
-    myRamCurrent.push_back(myCart.myRAM[start + i]);
+    myRamCurrent.push_back(myCore.ram[start + i]);
   return myRamCurrent;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeCTYWidget::internalRamSetValue(int addr, uInt8 value)
 {
-  myCart.myRAM[addr] = value;
+  myCore.ram[addr] = value;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 CartridgeCTYWidget::internalRamGetValue(int addr)
 {
-  return myCart.myRAM[addr];
+  return myCore.ram[addr];
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

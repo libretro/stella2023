@@ -18,7 +18,7 @@
 #ifndef CARTRIDGECM_WIDGET_HXX
 #define CARTRIDGECM_WIDGET_HXX
 
-class CartridgeCM;
+class Cartridge;
 class CheckboxWidget;
 class DataGridWidget;
 class EditTextWidget;
@@ -26,6 +26,7 @@ class PopUpWidget;
 class ToggleBitWidget;
 
 #include "CartDebugWidget.hxx"
+#include "cart_cm.h"
 
 class CartridgeCMWidget : public CartDebugWidget
 {
@@ -33,7 +34,7 @@ class CartridgeCMWidget : public CartDebugWidget
     CartridgeCMWidget(GuiObject* boss, const GUI::Font& lfont,
                       const GUI::Font& nfont,
                       int x, int y, int w, int h,
-                      CartridgeCM& cart);
+                      Cartridge& cart, cart_cm_t& core);
     ~CartridgeCMWidget() override = default;
 
   private:
@@ -44,7 +45,8 @@ class CartridgeCMWidget : public CartDebugWidget
       uInt16 bank{0};
     };
 
-    CartridgeCM& myCart;
+    Cartridge& myCart;
+    cart_cm_t& myCore;
     PopUpWidget* myBank{nullptr};
 
     ToggleBitWidget* mySWCHA{nullptr};

@@ -15,7 +15,8 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "CartE7.hxx"
+#include "Cart.hxx"
+#include "cart_e7.h"
 #include "PopUpWidget.hxx"
 #include "CartE7Widget.hxx"
 
@@ -23,9 +24,10 @@
 CartridgeE7Widget::CartridgeE7Widget(
     GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
     int x, int y, int w, int h,
-    CartridgeE7& cart)
+    Cartridge& cart, cart_e7_t& core)
   : CartDebugWidget(boss, lfont, nfont, x, y, w, h),
-    myCart{cart}
+    myCart{cart},
+    myCore{core}
 {
   ostringstream info;
 
@@ -50,7 +52,7 @@ CartridgeE7Widget::CartridgeE7Widget(
     << "Startup segments = 0 / 0 or undetermined\n";
 #if 0
   // Eventually, we should query this from the debugger/disassembler
-  uInt16 start = (cart.myImage[size - 3] << 8) | cart.myImage[size - 4];
+  uInt16 start = (core.image[size - 3] << 8) | core.image[size - 4];
   start -= start % 0x1000;
   info << "Bank RORG" << " = $" << HEX4 << start << "\n";
 #endif
@@ -61,9 +63,9 @@ CartridgeE7Widget::CartridgeE7Widget(
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeE7Widget::initialize(GuiObject* boss,
-    const CartridgeE7& cart, const ostringstream& info)
+    const Cartridge& cart, const ostringstream& info)
 {
-  const uInt32 size = cart.romBankCount() * CartridgeE7::BANK_SIZE;
+  const uInt32 size = cart.romBankCount() * CART_E7_BANK_SIZE;
 
   constexpr int xpos = 2;
   int ypos = addBaseInformation(size, "M Network", info.str(), 15) + myLineHeight;
@@ -96,17 +98,17 @@ void CartridgeE7Widget::saveOldState()
   myOldState.internalram.clear();
 
   for(uInt32 i = 0; i < internalRamSize(); ++i)
-    myOldState.internalram.push_back(myCart.myRAM[i]);
+    myOldState.internalram.push_back(myCore.ram[i]);
 
-  myOldState.lowerBank = myCart.myCurrentBank[0];
-  myOldState.upperBank = myCart.myCurrentRAM;
+  myOldState.lowerBank = myCore.current_bank[0];
+  myOldState.upperBank = myCore.current_ram;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeE7Widget::loadConfig()
 {
-  myLower2K->setSelectedIndex(myCart.myCurrentBank[0], myCart.myCurrentBank[0] != myOldState.lowerBank);
-  myUpper256B->setSelectedIndex(myCart.myCurrentRAM, myCart.myCurrentRAM != myOldState.upperBank);
+  myLower2K->setSelectedIndex(myCore.current_bank[0], myCore.current_bank[0] != myOldState.lowerBank);
+  myUpper256B->setSelectedIndex(myCore.current_ram, myCore.current_ram != myOldState.upperBank);
 
   CartDebugWidget::loadConfig();
 }
@@ -123,7 +125,7 @@ void CartridgeE7Widget::handleCommand(CommandSender* sender,
       myCart.bank(myLower2K->getSelected());
       break;
     case kUpperChanged:
-      myCart.bankRAM(myUpper256B->getSelected());
+      cart_e7_bank_ram(&myCore, myUpper256B->getSelected());
       break;
     default:
       break;
@@ -139,8 +141,8 @@ string CartridgeE7Widget::bankState()
   ostringstream& buf = buffer();
 
   buf << "Segments: " << std::dec
-    << getSpotLower(myCart.myCurrentBank[0], myCart.romBankCount()) << " / "
-    << getSpotUpper(myCart.myCurrentRAM);
+    << getSpotLower(myCore.current_bank[0], myCart.romBankCount()) << " / "
+    << getSpotUpper(myCore.current_ram);
 
   return buf.str();
 }
@@ -148,7 +150,7 @@ string CartridgeE7Widget::bankState()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt32 CartridgeE7Widget::internalRamSize()
 {
-  return CartridgeE7::RAM_SIZE;
+  return CART_E7_RAM_SIZE;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -185,20 +187,20 @@ const ByteArray& CartridgeE7Widget::internalRamCurrent(int start, int count)
 {
   myRamCurrent.clear();
   for(int i = 0; i < count; i++)
-    myRamCurrent.push_back(myCart.myRAM[start + i]);
+    myRamCurrent.push_back(myCore.ram[start + i]);
   return myRamCurrent;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeE7Widget::internalRamSetValue(int addr, uInt8 value)
 {
-  myCart.myRAM[addr] = value;
+  myCore.ram[addr] = value;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 CartridgeE7Widget::internalRamGetValue(int addr)
 {
-  return myCart.myRAM[addr];
+  return myCore.ram[addr];
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

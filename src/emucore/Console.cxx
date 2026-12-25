@@ -21,7 +21,8 @@
 #include "Booster.hxx"
 #include "Cart.hxx"
 #include "Control.hxx"
-#include "CartCM.hxx"
+#include "CartView.hxx"
+#include "cart_cm.h"
 #include "Driving.hxx"
 #include "EventHandler.hxx"
 #include "rom_detect.h"
@@ -950,14 +951,11 @@ void Console::setControllers(string_view romMd5)
   // controllers for us, and associates them with the bankswitching class
   if(myCart->detectedType() == "CM")
   {
-    myCMHandler = make_shared<CompuMate>(*this, myEvent, *mySystem);
-
-    // A somewhat ugly bit of code that casts to CartridgeCM to
-    // add the CompuMate, and then back again for the actual
-    // Cartridge
-    unique_ptr<CartridgeCM> cartcm(static_cast<CartridgeCM*>(myCart.release()));
-    cartcm->setCompuMate(myCMHandler);
-    myCart = std::move(cartcm);
+    // The cartridge says which column of the keyboard is read
+    auto* const cart = reinterpret_cast<cart_cm_t*>(
+        static_cast<CartridgeView&>(*myCart).core());
+    cart->column = 0;
+    myCMHandler = make_shared<CompuMate>(*this, myEvent, *mySystem, cart->column);
 
     myLeftControl  = std::move(myCMHandler->leftController());
     myRightControl = std::move(myCMHandler->rightController());

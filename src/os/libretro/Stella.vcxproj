@@ -149,7 +149,7 @@
     <ClCompile Include="..\..\emucore\CartARM.cxx" />
     <ClCompile Include="..\..\emucore\CartCreator.cxx" />
     <ClCompile Include="..\..\emucore\CartEnhanced.cxx" />
-    <ClCompile Include="..\..\emucore\CartMVC.cxx" />
+    <ClCompile Include="..\..\emucore\CartView.cxx" />
     <ClCompile Include="..\..\emucore\Lightgun.cxx" />
     <ClCompile Include="..\..\emucore\QuadTari.cxx" />
     <ClCompile Include="libretro.cxx" />
@@ -221,6 +221,24 @@
     <ClCompile Include="..\..\emucore\cart_enhanced.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
+    <ClCompile Include="..\..\emucore\cart_4a50.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\cart_ar.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\cart_cm.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\cart_cty.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\cart_e7.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\cart_mvc.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
     <ClCompile Include="..\..\common\json_text.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
@@ -238,8 +256,6 @@
     <ClCompile Include="..\..\common\tv_filters\NTSCFilter.cxx" />
     <ClCompile Include="..\..\emucore\CartBUS.cxx" />
     <ClCompile Include="..\..\emucore\CartCDF.cxx" />
-    <ClCompile Include="..\..\emucore\CartCM.cxx" />
-    <ClCompile Include="..\..\emucore\CartCTY.cxx" />
     <ClCompile Include="..\..\emucore\CompuMate.cxx" />
     <ClCompile Include="..\..\emucore\EmulationTiming.cxx" />
     <ClCompile Include="..\..\emucore\FBSurface.cxx" />
@@ -251,10 +267,7 @@
     <ClCompile Include="..\..\emucore\AtariVox.cxx" />
     <ClCompile Include="..\..\emucore\Booster.cxx" />
     <ClCompile Include="..\..\emucore\Cart.cxx" />
-    <ClCompile Include="..\..\emucore\Cart4A50.cxx" />
-    <ClCompile Include="..\..\emucore\CartAR.cxx" />
     <ClCompile Include="..\..\emucore\CartDPCPlus.cxx" />
-    <ClCompile Include="..\..\emucore\CartE7.cxx" />
     <ClCompile Include="..\..\emucore\Console.cxx" />
     <ClCompile Include="..\..\emucore\Control.cxx" />
     <ClCompile Include="..\..\emucore\Driving.cxx" />
@@ -319,11 +332,9 @@
     <ClInclude Include="..\..\emucore\CartARM.hxx" />
     <ClInclude Include="..\..\emucore\CartBUS.hxx" />
     <ClInclude Include="..\..\emucore\CartCDF.hxx" />
-    <ClInclude Include="..\..\emucore\CartCM.hxx" />
     <ClInclude Include="..\..\emucore\CartCreator.hxx" />
-    <ClInclude Include="..\..\emucore\CartCTY.hxx" />
     <ClInclude Include="..\..\emucore\CartEnhanced.hxx" />
-    <ClInclude Include="..\..\emucore\CartMVC.hxx" />
+    <ClInclude Include="..\..\emucore\CartView.hxx" />
     <ClInclude Include="..\..\emucore\CompuMate.hxx" />
     <ClInclude Include="..\..\emucore\ControlLowLevel.hxx" />
     <ClInclude Include="..\..\emucore\DispatchResult.hxx" />
@@ -344,10 +355,7 @@
     <ClInclude Include="..\..\emucore\AtariVox.hxx" />
     <ClInclude Include="..\..\emucore\Booster.hxx" />
     <ClInclude Include="..\..\emucore\Cart.hxx" />
-    <ClInclude Include="..\..\emucore\Cart4A50.hxx" />
-    <ClInclude Include="..\..\emucore\CartAR.hxx" />
     <ClInclude Include="..\..\emucore\CartDPCPlus.hxx" />
-    <ClInclude Include="..\..\emucore\CartE7.hxx" />
     <ClInclude Include="..\..\emucore\Console.hxx" />
     <ClInclude Include="..\..\emucore\Control.hxx" />
     <ClInclude Include="..\..\emucore\DefProps.hxx" />
@@ -374,6 +382,12 @@
     <ClInclude Include="..\..\emucore\SaveKey.hxx" />
     <ClInclude Include="..\..\emucore\Serializable.hxx" />
     <ClInclude Include="..\..\emucore\serializer.h" />
+    <ClInclude Include="..\..\emucore\cart_4a50.h" />
+    <ClInclude Include="..\..\emucore\cart_ar.h" />
+    <ClInclude Include="..\..\emucore\cart_cm.h" />
+    <ClInclude Include="..\..\emucore\cart_cty.h" />
+    <ClInclude Include="..\..\emucore\cart_e7.h" />
+    <ClInclude Include="..\..\emucore\cart_mvc.h" />
     <ClInclude Include="..\..\emucore\cartridge.h" />
     <ClInclude Include="..\..\emucore\cart_enhanced.h" />
     <ClInclude Include="..\..\common\logger.h" />

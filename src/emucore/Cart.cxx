@@ -27,9 +27,11 @@
 #include "Cart.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Cartridge::Cartridge(const Settings& settings, string_view md5, cartridge_t* core)
+Cartridge::Cartridge(const Settings& settings, string_view md5, cartridge_t* core,
+                     bool takeCore)
   : mySettings{settings},
-    myCore{core ? core : &myOwnCore}
+    myCore{core ? core : &myOwnCore},
+    myTookCore{takeCore}
 {
   const uInt32 seed =
     BSPF::stoi<16>(md5.substr(0, 8))  ^ BSPF::stoi<16>(md5.substr(8, 8)) ^
@@ -53,6 +55,8 @@ Cartridge::Cartridge(const Settings& settings, string_view md5, cartridge_t* cor
         return cart->myStartBankFromPropsFunc();
       case CARTRIDGE_DPC_PITCH:
         return s.getInt("audio.dpc_pitch");
+      case CARTRIDGE_FAST_SC_BIOS:
+        return s.getBool("fastscbios") ? 1 : 0;
     }
     return 0;
   };
@@ -89,6 +93,8 @@ Cartridge::Cartridge(const Settings& settings, string_view md5, cartridge_t* cor
 Cartridge::~Cartridge()
 {
   cartridge_free(myCore);
+  if(myTookCore)
+    cartridge_delete(myCore);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

@@ -18,10 +18,11 @@
 #ifndef CARTRIDGE4A50_WIDGET_HXX
 #define CARTRIDGE4A50_WIDGET_HXX
 
-class Cartridge4A50;
+class Cartridge;
 class PopUpWidget;
 
 #include "CartDebugWidget.hxx"
+#include "cart_4a50.h"
 
 class Cartridge4A50Widget : public CartDebugWidget
 {
@@ -29,11 +30,12 @@ class Cartridge4A50Widget : public CartDebugWidget
     Cartridge4A50Widget(GuiObject* boss, const GUI::Font& lfont,
                         const GUI::Font& nfont,
                         int x, int y, int w, int h,
-                        Cartridge4A50& cart);
+                        Cartridge& cart, cart_4a50_t& core);
     ~Cartridge4A50Widget() override = default;
 
   private:
-    Cartridge4A50& myCart;
+    Cartridge& myCart;
+    cart_4a50_t& myCore;
     PopUpWidget *myROMLower{nullptr}, *myRAMLower{nullptr};
     PopUpWidget *myROMMiddle{nullptr}, *myRAMMiddle{nullptr};
     PopUpWidget *myROMHigh{nullptr}, *myRAMHigh{nullptr};

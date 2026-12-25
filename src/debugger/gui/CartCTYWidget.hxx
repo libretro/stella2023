@@ -18,10 +18,11 @@
 #ifndef CARTRIDGECTY_WIDGET_HXX
 #define CARTRIDGECTY_WIDGET_HXX
 
-class CartridgeCTY;
+class Cartridge;
 class PopUpWidget;
 
 #include "CartDebugWidget.hxx"
+#include "cart_cty.h"
 
 class CartridgeCTYWidget : public CartDebugWidget
 {
@@ -29,11 +30,12 @@ class CartridgeCTYWidget : public CartDebugWidget
     CartridgeCTYWidget(GuiObject* boss, const GUI::Font& lfont,
                        const GUI::Font& nfont,
                        int x, int y, int w, int h,
-                       CartridgeCTY& cart);
+                       Cartridge& cart, cart_cty_t& core);
     ~CartridgeCTYWidget() override = default;
 
   private:
-    CartridgeCTY& myCart;
+    Cartridge& myCart;
+    cart_cty_t& myCore;
     PopUpWidget* myBank{nullptr};
 
     struct CartState {

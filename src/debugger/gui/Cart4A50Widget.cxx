@@ -15,16 +15,19 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "Cart4A50.hxx"
+#include "Cart.hxx"
+#include "cart_4a50.h"
 #include "PopUpWidget.hxx"
 #include "Cart4A50Widget.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Cartridge4A50Widget::Cartridge4A50Widget(
       GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
-      int x, int y, int w, int h, Cartridge4A50& cart)
+      int x, int y, int w, int h, Cartridge& cart,
+      cart_4a50_t& core)
   : CartDebugWidget(boss, lfont, nfont, x, y, w, h),
-    myCart{cart}
+    myCart{cart},
+    myCore{core}
 {
   const string info =
     "4A50 cartridge - 128K ROM and 32K RAM, split in various bank configurations\n"
@@ -35,7 +38,7 @@ Cartridge4A50Widget::Cartridge4A50Widget(
     "Fixed (last 256B of ROM) : $FF00 - $FFFF\n";
 
   int xpos = 2,
-      ypos = addBaseInformation(cart.mySize, "John Payson / Supercat", info) +
+      ypos = addBaseInformation(core.size, "John Payson / Supercat", info) +
                myLineHeight;
 
   VariantList items16, items32, items128, items256;
@@ -127,39 +130,39 @@ Cartridge4A50Widget::Cartridge4A50Widget(
 void Cartridge4A50Widget::loadConfig()
 {
   // Lower bank
-  if(myCart.myIsRomLow) // ROM active
+  if(myCore.is_rom[CART_4A50_LOW]) // ROM active
   {
-    myROMLower->setSelectedIndex((myCart.mySliceLow >> 11) & 0x1F);
+    myROMLower->setSelectedIndex((myCore.slice[CART_4A50_LOW] >> 11) & 0x1F);
     myRAMLower->setSelectedMax();
   }
   else                  // RAM active
   {
     myROMLower->setSelectedMax();
-    myRAMLower->setSelectedIndex((myCart.mySliceLow >> 11) & 0x0F);
+    myRAMLower->setSelectedIndex((myCore.slice[CART_4A50_LOW] >> 11) & 0x0F);
   }
 
   // Middle bank
-  if(myCart.myIsRomMiddle)  // ROM active
+  if(myCore.is_rom[CART_4A50_MIDDLE])  // ROM active
   {
-    myROMMiddle->setSelectedIndex((myCart.mySliceMiddle >> 11) & 0x1F);
+    myROMMiddle->setSelectedIndex((myCore.slice[CART_4A50_MIDDLE] >> 11) & 0x1F);
     myRAMMiddle->setSelectedMax();
   }
   else                      // RAM active
   {
     myROMMiddle->setSelectedMax();
-    myRAMMiddle->setSelectedIndex((myCart.mySliceMiddle >> 11) & 0x0F);
+    myRAMMiddle->setSelectedIndex((myCore.slice[CART_4A50_MIDDLE] >> 11) & 0x0F);
   }
 
   // High bank
-  if(myCart.myIsRomHigh)   // ROM active
+  if(myCore.is_rom[CART_4A50_HIGH])   // ROM active
   {
-    myROMHigh->setSelectedIndex((myCart.mySliceHigh >> 11) & 0xFF);
+    myROMHigh->setSelectedIndex((myCore.slice[CART_4A50_HIGH] >> 11) & 0xFF);
     myRAMHigh->setSelectedMax();
   }
   else                      // RAM active
   {
     myROMHigh->setSelectedMax();
-    myRAMHigh->setSelectedIndex((myCart.mySliceHigh >> 11) & 0x7F);
+    myRAMHigh->setSelectedIndex((myCore.slice[CART_4A50_HIGH] >> 11) & 0x7F);
   }
 
   CartDebugWidget::loadConfig();
@@ -176,14 +179,14 @@ void Cartridge4A50Widget::handleCommand(CommandSender* sender,
     case kROMLowerChanged:
       if(myROMLower->getSelected() < 32)
       {
-        myCart.bankROMLower(myROMLower->getSelected());
+        cart_4a50_map(&myCore, CART_4A50_LOW, true, myROMLower->getSelected());
         myRAMLower->setSelectedMax();
       }
       else
       {
         // default to first RAM bank
         myRAMLower->setSelectedIndex(0);
-        myCart.bankRAMLower(0);
+        cart_4a50_map(&myCore, CART_4A50_LOW, false, 0);
       }
       break;
 
@@ -191,27 +194,27 @@ void Cartridge4A50Widget::handleCommand(CommandSender* sender,
       if(myRAMLower->getSelected() < 16)
       {
         myROMLower->setSelectedMax();
-        myCart.bankRAMLower(myRAMLower->getSelected());
+        cart_4a50_map(&myCore, CART_4A50_LOW, false, myRAMLower->getSelected());
       }
       else
       {
         // default to first ROM bank
         myROMLower->setSelectedIndex(0);
-        myCart.bankROMLower(0);
+        cart_4a50_map(&myCore, CART_4A50_LOW, true, 0);
       }
       break;
 
     case kROMMiddleChanged:
       if(myROMMiddle->getSelected() < 32)
       {
-        myCart.bankROMMiddle(myROMMiddle->getSelected());
+        cart_4a50_map(&myCore, CART_4A50_MIDDLE, true, myROMMiddle->getSelected());
         myRAMMiddle->setSelectedMax();
       }
       else
       {
         // default to first RAM bank
         myRAMMiddle->setSelectedIndex(0);
-        myCart.bankRAMMiddle(0);
+        cart_4a50_map(&myCore, CART_4A50_MIDDLE, false, 0);
       }
       break;
 
@@ -219,27 +222,27 @@ void Cartridge4A50Widget::handleCommand(CommandSender* sender,
       if(myRAMMiddle->getSelected() < 16)
       {
         myROMMiddle->setSelectedMax();
-        myCart.bankRAMMiddle(myRAMMiddle->getSelected());
+        cart_4a50_map(&myCore, CART_4A50_MIDDLE, false, myRAMMiddle->getSelected());
       }
       else
       {
         // default to first ROM bank
         myROMMiddle->setSelectedIndex(0);
-        myCart.bankROMMiddle(0);
+        cart_4a50_map(&myCore, CART_4A50_MIDDLE, true, 0);
       }
       break;
 
     case kROMHighChanged:
       if(myROMHigh->getSelected() < 256)
       {
-        myCart.bankROMHigh(myROMHigh->getSelected());
+        cart_4a50_map(&myCore, CART_4A50_HIGH, true, myROMHigh->getSelected());
         myRAMHigh->setSelectedMax();
       }
       else
       {
         // default to first RAM bank
         myRAMHigh->setSelectedIndex(0);
-        myCart.bankRAMHigh(0);
+        cart_4a50_map(&myCore, CART_4A50_HIGH, false, 0);
       }
       break;
 
@@ -247,13 +250,13 @@ void Cartridge4A50Widget::handleCommand(CommandSender* sender,
       if(myRAMHigh->getSelected() < 128)
       {
         myROMHigh->setSelectedMax();
-        myCart.bankRAMHigh(myRAMHigh->getSelected());
+        cart_4a50_map(&myCore, CART_4A50_HIGH, false, myRAMHigh->getSelected());
       }
       else
       {
         // default to first ROM bank
         myROMHigh->setSelectedIndex(0);
-        myCart.bankROMHigh(0);
+        cart_4a50_map(&myCore, CART_4A50_HIGH, true, 0);
       }
       break;
 
@@ -271,18 +274,18 @@ string Cartridge4A50Widget::bankState()
   ostringstream& buf = buffer();
 
   buf << "L/M/H = " << std::dec;
-  if(myCart.myIsRomLow)
-    buf << "ROM bank " << ((myCart.mySliceLow >> 11) & 0x1F) << " / ";
+  if(myCore.is_rom[CART_4A50_LOW])
+    buf << "ROM bank " << ((myCore.slice[CART_4A50_LOW] >> 11) & 0x1F) << " / ";
   else
-    buf << "RAM bank " << ((myCart.mySliceLow >> 11) & 0x0F) << " / ";
-  if(myCart.myIsRomMiddle)
-    buf << "ROM bank " << ((myCart.mySliceMiddle >> 11) & 0x1F) << " / ";
+    buf << "RAM bank " << ((myCore.slice[CART_4A50_LOW] >> 11) & 0x0F) << " / ";
+  if(myCore.is_rom[CART_4A50_MIDDLE])
+    buf << "ROM bank " << ((myCore.slice[CART_4A50_MIDDLE] >> 11) & 0x1F) << " / ";
   else
-    buf << "RAM bank " << ((myCart.mySliceMiddle >> 11) & 0x0F) << " / ";
-  if(myCart.myIsRomHigh)
-    buf << "ROM bank " << ((myCart.mySliceHigh >> 11) & 0xFF);
+    buf << "RAM bank " << ((myCore.slice[CART_4A50_MIDDLE] >> 11) & 0x0F) << " / ";
+  if(myCore.is_rom[CART_4A50_HIGH])
+    buf << "ROM bank " << ((myCore.slice[CART_4A50_HIGH] >> 11) & 0xFF);
   else
-    buf << "RAM bank " << ((myCart.mySliceHigh >> 11) & 0x7F);
+    buf << "RAM bank " << ((myCore.slice[CART_4A50_HIGH] >> 11) & 0x7F);
 
   return buf.str();
 }

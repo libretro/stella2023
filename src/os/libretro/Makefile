@@ -683,7 +683,11 @@ ifeq ($(STATIC_LINKING), 1)
       cart_enhanced_save_carried cart_enhanced_type cart_fa2_flash \
       cart_fa2_set_flash_file cart_wd_segments cartridge_create_access_arrays \
       cartridge_free cartridge_init cartridge_initialize_ram \
-      cartridge_initialize_start_bank cartridge_peek_ram cartridge_poke_ram,\
+      cartridge_initialize_start_bank cartridge_peek_ram cartridge_poke_ram \
+      cart_4a50_map cart_4a50_ops cart_ar_ops cart_cm_ops cart_cty_ops \
+      cart_e7_bank_ram cart_e7_ops cart_mvc_ops cart_mvc_set_path \
+      cartridge_claim_pages cartridge_clock_rates cartridge_delete \
+      cartridge_device cartridge_new cartridge_ops_for cartridge_page_init,\
       -D$(f)=$(TARGET_NAME)_$(f))
 endif
 

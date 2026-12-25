@@ -15,7 +15,8 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "CartCM.hxx"
+#include "Cart.hxx"
+#include "cart_cm.h"
 #include "OSystem.hxx"
 #include "Debugger.hxx"
 #include "CartDebug.hxx"
@@ -29,9 +30,11 @@
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartridgeCMWidget::CartridgeCMWidget(
       GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
-      int x, int y, int w, int h, CartridgeCM& cart)
+      int x, int y, int w, int h, Cartridge& cart,
+      cart_cm_t& core)
   : CartDebugWidget(boss, lfont, nfont, x, y, w, h),
-    myCart{cart}
+    myCart{cart},
+    myCore{core}
 {
   constexpr uInt16 size = 4 * 4096;
 
@@ -150,12 +153,12 @@ CartridgeCMWidget::CartridgeCMWidget(
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeCMWidget::saveOldState()
 {
-  myOldState.swcha = myCart.mySWCHA;
-  myOldState.column = myCart.column();
+  myOldState.swcha = myCore.swcha;
+  myOldState.column = myCore.column;
 
   myOldState.internalram.clear();
   for(uInt32 i = 0; i < internalRamSize(); ++i)
-    myOldState.internalram.push_back(myCart.myRAM[i]);
+    myOldState.internalram.push_back(myCore.ram[i]);
 
   myOldState.bank = myCart.getBank();
 }
@@ -168,7 +171,7 @@ void CartridgeCMWidget::loadConfig()
   RiotDebug& riot = Debugger::debugger().riotDebug();
   const auto& state = static_cast<const RiotState&>(riot.getState());
 
-  const uInt8 swcha = myCart.mySWCHA;
+  const uInt8 swcha = myCore.swcha;
 
   // SWCHA
   BoolArray oldbits, newbits, changed;
@@ -180,7 +183,7 @@ void CartridgeCMWidget::loadConfig()
   mySWCHA->setState(newbits, changed);
 
   // Column
-  myColumn->setList(0, myCart.column(), myCart.column() != myOldState.column);
+  myColumn->setList(0, myCore.column, myCore.column != myOldState.column);
 
   // Various bits from SWCHA and INPTx
   myIncrease->setState(swcha & 0x40);
@@ -211,9 +214,9 @@ void CartridgeCMWidget::handleCommand(CommandSender* sender,
   if(cmd == kBankChanged)
   {
     myCart.unlockHotspots();
-    myCart.mySWCHA &= 0xFC;
-    myCart.mySWCHA |= myBank->getSelected();
-    myCart.bank(myCart.mySWCHA & 0x03);
+    myCore.swcha &= 0xFC;
+    myCore.swcha |= myBank->getSelected();
+    myCart.bank(myCore.swcha & 0x03);
     myCart.lockHotspots();
     invalidate();
   }
@@ -225,8 +228,8 @@ string CartridgeCMWidget::bankState()
   ostringstream& buf = buffer();
 
   buf << "Bank = " << std::dec << myCart.getBank()
-      << ", RAM is" << ((myCart.mySWCHA & 0x10) ? " Inactive" :
-         (myCart.mySWCHA & 0x20) ? " Read-only" : " Write-only");
+      << ", RAM is" << ((myCore.swcha & 0x10) ? " Inactive" :
+         (myCore.swcha & 0x20) ? " Read-only" : " Write-only");
 
   return buf.str();
 }
@@ -268,20 +271,20 @@ const ByteArray& CartridgeCMWidget::internalRamCurrent(int start, int count)
 {
   myRamCurrent.clear();
   for(int i = 0; i < count; i++)
-    myRamCurrent.push_back(myCart.myRAM[start + i]);
+    myRamCurrent.push_back(myCore.ram[start + i]);
   return myRamCurrent;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeCMWidget::internalRamSetValue(int addr, uInt8 value)
 {
-  myCart.myRAM[addr] = value;
+  myCore.ram[addr] = value;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 CartridgeCMWidget::internalRamGetValue(int addr)
 {
-  return myCart.myRAM[addr];
+  return myCore.ram[addr];
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

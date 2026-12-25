@@ -18,10 +18,11 @@
 #ifndef CARTRIDGEAR_WIDGET_HXX
 #define CARTRIDGEAR_WIDGET_HXX
 
-class CartridgeAR;
+class Cartridge;
 class PopUpWidget;
 
 #include "CartDebugWidget.hxx"
+#include "cart_ar.h"
 
 class CartridgeARWidget : public CartDebugWidget
 {
@@ -29,11 +30,12 @@ class CartridgeARWidget : public CartDebugWidget
     CartridgeARWidget(GuiObject* boss, const GUI::Font& lfont,
                       const GUI::Font& nfont,
                       int x, int y, int w, int h,
-                      CartridgeAR& cart);
+                      Cartridge& cart, cart_ar_t& core);
     ~CartridgeARWidget() override = default;
 
   private:
-    CartridgeAR& myCart;
+    Cartridge& myCart;
+    cart_ar_t& myCore;
     PopUpWidget* myBank{nullptr};
 
     enum { kBankChanged = 'bkCH' };

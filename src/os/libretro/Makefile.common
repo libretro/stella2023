@@ -37,16 +37,11 @@ SOURCES_CXX := \
 	$(CORE_DIR)/emucore/Cart.cxx \
 	$(CORE_DIR)/emucore/CartCreator.cxx \
 	$(CORE_DIR)/emucore/CartEnhanced.cxx \
-	$(CORE_DIR)/emucore/Cart4A50.cxx \
-	$(CORE_DIR)/emucore/CartAR.cxx \
 	$(CORE_DIR)/emucore/CartARM.cxx \
 	$(CORE_DIR)/emucore/CartBUS.cxx \
 	$(CORE_DIR)/emucore/CartCDF.cxx \
-	$(CORE_DIR)/emucore/CartCM.cxx \
-	$(CORE_DIR)/emucore/CartCTY.cxx \
 	$(CORE_DIR)/emucore/CartDPCPlus.cxx \
-	$(CORE_DIR)/emucore/CartE7.cxx \
-	$(CORE_DIR)/emucore/CartMVC.cxx \
+	$(CORE_DIR)/emucore/CartView.cxx \
 	$(CORE_DIR)/emucore/CompuMate.cxx \
 	$(CORE_DIR)/emucore/Console.cxx \
 	$(CORE_DIR)/emucore/Control.cxx \
@@ -87,7 +82,13 @@ SOURCES_C := \
 	$(CORE_DIR)/emucore/md5_text.c \
 	$(CORE_DIR)/common/logger.c \
 	$(CORE_DIR)/emucore/bankswitch.c \
+	$(CORE_DIR)/emucore/cart_4a50.c \
+	$(CORE_DIR)/emucore/cart_ar.c \
+	$(CORE_DIR)/emucore/cart_cm.c \
+	$(CORE_DIR)/emucore/cart_cty.c \
+	$(CORE_DIR)/emucore/cart_e7.c \
 	$(CORE_DIR)/emucore/cart_enhanced.c \
+	$(CORE_DIR)/emucore/cart_mvc.c \
 	$(CORE_DIR)/emucore/cartridge.c \
 	$(CORE_DIR)/emucore/controller_type.c \
 	$(CORE_DIR)/emucore/rom_detect.c \

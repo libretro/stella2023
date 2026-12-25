@@ -81,36 +81,6 @@ static bool is_ram_bank(const cart_enhanced_t *cart, uint16_t address)
        && cart_enhanced_get_bank(cart, address) >= cart_enhanced_bank_count(cart);
 }
 
-static void page_init(const cart_enhanced_t *cart, system_page_access_t *page, uint8_t type)
-{
-   page->direct_peek_base = NULL;
-   page->direct_poke_base = NULL;
-   page->rom_access_base  = NULL;
-   page->rom_peek_counter = NULL;
-   page->rom_poke_counter = NULL;
-   page->device           = cart->base.device;
-   page->type             = type;
-}
-
-static void page_set_records(const cart_enhanced_t *cart, system_page_access_t *page,
-                             size_t offset)
-{
-   page->rom_access_base  = &cart->base.rom_access_base[offset];
-   page->rom_peek_counter = &cart->base.rom_access_counter[offset];
-   page->rom_poke_counter = &cart->base.rom_access_counter[offset + cart->base.access_size];
-}
-
-/* Accesses from 'first' up to 'end' come to the cartridge */
-static void claim_pages(cart_enhanced_t *cart, uint16_t first, uint16_t end, uint8_t type)
-{
-   unsigned address;
-   system_page_access_t page;
-
-   page_init(cart, &page, type);
-   for (address = first; address < end; address += SYSTEM_PAGE_SIZE)
-      system_set_page_access(cart->base.system, address, &page);
-}
-
 static void keep_upper_pages(cart_enhanced_t *cart)
 {
    int i;
@@ -158,10 +128,10 @@ static void install(cart_enhanced_t *cart)
    if (cart->rom_offset > 0)
    {
       /* Writes go through poke to notice reads from the write port */
-      page_init(cart, &page, SYSTEM_PAGE_WRITE);
+      cartridge_page_init(&cart->base, &page, SYSTEM_PAGE_WRITE);
       for (address = 0; address < cart->ram_size; address += SYSTEM_PAGE_SIZE)
       {
-         page_set_records(cart, &page, cart->write_offset + address);
+         cartridge_page_records(&cart->base, &page, cart->write_offset + address);
          system_set_page_access(system, CARTRIDGE_ROM_OFFSET + cart->write_offset + address,
                                 &page);
       }
@@ -170,7 +140,7 @@ static void install(cart_enhanced_t *cart)
       for (address = 0; address < cart->ram_size; address += SYSTEM_PAGE_SIZE)
       {
          page.direct_peek_base = &cart->ram[address];
-         page_set_records(cart, &page, cart->read_offset + address);
+         cartridge_page_records(&cart->base, &page, cart->read_offset + address);
          system_set_page_access(system, CARTRIDGE_ROM_OFFSET + cart->read_offset + address,
                                 &page);
       }
@@ -286,14 +256,14 @@ static bool bank_rom(cart_enhanced_t *cart, uint16_t bank, uint16_t segment)
 
    cart->segment_offset[segment] = offset;
 
-   page_init(cart, &page, SYSTEM_PAGE_READ);
+   cartridge_page_init(&cart->base, &page, SYSTEM_PAGE_READ);
    for (address = first; address < end; address += SYSTEM_PAGE_SIZE)
    {
       const uint32_t at = offset + (address & cart->bank_mask);
 
       page.direct_peek_base = cart->direct_peek && address != hot_page && address != plus_page
                             ? &cart->image[at] : NULL;
-      page_set_records(cart, &page, at);
+      cartridge_page_records(&cart->base, &page, at);
       system_set_page_access(cart->base.system, address, &page);
    }
 
@@ -312,10 +282,10 @@ static bool bank_ram(cart_enhanced_t *cart, uint16_t bank, uint16_t segment)
       + ((uint32_t)(bank % cart->ram_bank_count) << cart->bank_shift);
 
    /* Writes go through poke to notice reads from the write port */
-   page_init(cart, &page, SYSTEM_PAGE_WRITE);
+   cartridge_page_init(&cart->base, &page, SYSTEM_PAGE_WRITE);
    for (address = 0; address < size; address += SYSTEM_PAGE_SIZE)
    {
-      page_set_records(cart, &page, cart->size + offset + address);
+      cartridge_page_records(&cart->base, &page, cart->size + offset + address);
       system_set_page_access(cart->base.system, window + cart->write_offset + address, &page);
    }
 
@@ -323,7 +293,7 @@ static bool bank_ram(cart_enhanced_t *cart, uint16_t bank, uint16_t segment)
    for (address = 0; address < size; address += SYSTEM_PAGE_SIZE)
    {
       page.direct_peek_base = &cart->ram[offset + address];
-      page_set_records(cart, &page, cart->size + offset + address);
+      cartridge_page_records(&cart->base, &page, cart->size + offset + address);
       system_set_page_access(cart->base.system, window + cart->read_offset + address, &page);
    }
 
@@ -403,7 +373,7 @@ static void install_03e0(cart_enhanced_t *cart)
    /* The hotspots are where the TIA is */
    cart->hotspot_pages[0] = *system_get_page_access(cart->base.system, 0x0380);
    cart->hotspot_pages[1] = *system_get_page_access(cart->base.system, 0x03c0);
-   claim_pages(cart, 0x0380, 0x03ff, SYSTEM_PAGE_READ);
+   cartridge_claim_pages(&cart->base, 0x0380, 0x03ff, SYSTEM_PAGE_READ);
 }
 
 static bool check_switch_03e0(cart_enhanced_t *cart, uint16_t address, uint8_t value)
@@ -449,7 +419,7 @@ static void install_upper(cart_enhanced_t *cart)
 {
    install(cart);
    keep_upper_pages(cart);
-   claim_pages(cart, 0x0800, 0x0fff, SYSTEM_PAGE_READ);
+   cartridge_claim_pages(&cart->base, 0x0800, 0x0fff, SYSTEM_PAGE_READ);
 }
 
 static bool check_switch_0840(cart_enhanced_t *cart, uint16_t address, uint8_t value)
@@ -483,7 +453,7 @@ static void install_mdm(cart_enhanced_t *cart)
 {
    install(cart);
    keep_upper_pages(cart);
-   claim_pages(cart, 0x0800, 0x0bff, SYSTEM_PAGE_READWRITE);
+   cartridge_claim_pages(&cart->base, 0x0800, 0x0bff, SYSTEM_PAGE_READWRITE);
 }
 
 static void reset_unlocked(cart_enhanced_t *cart)
@@ -584,7 +554,7 @@ static void install_0fa0(cart_enhanced_t *cart)
    /* The hotspots are where the TIA is. A11 and A8 aren't connected, A10, A9
       and A7 are fixed, A6 and A5 choose the bank */
    cart->hotspot_pages[0] = *system_get_page_access(cart->base.system, 0x06a0);
-   page_init(cart, &page, SYSTEM_PAGE_READ);
+   cartridge_page_init(&cart->base, &page, SYSTEM_PAGE_READ);
    for (i = 0; i < 4; i++)
    {
       const uint16_t address = ((i & 2) << 10) | ((i & 1) << 8);
@@ -644,7 +614,7 @@ static void install_ua(cart_enhanced_t *cart)
       is fixed, A7 is used by Brazilian ones, A6 and A5 choose the bank */
    cart->hotspot_pages[0] = *system_get_page_access(cart->base.system, 0x0220);
    cart->hotspot_pages[1] = *system_get_page_access(cart->base.system, 0x02a0);
-   page_init(cart, &page, SYSTEM_PAGE_READ);
+   cartridge_page_init(&cart->base, &page, SYSTEM_PAGE_READ);
    for (i = 0; i < 16; i++)
    {
       const uint16_t address = ((i & 0xc) << 8) | ((i & 3) << 7);
@@ -705,7 +675,7 @@ static void setup_3ex(cart_enhanced_t *cart, const uint8_t *image, size_t size)
 static void install_3e(cart_enhanced_t *cart)
 {
    install(cart);
-   claim_pages(cart, 0x0000, 0x0040, SYSTEM_PAGE_WRITE);
+   cartridge_claim_pages(&cart->base, 0x0000, 0x0040, SYSTEM_PAGE_WRITE);
 }
 
 static bool check_switch_3e(cart_enhanced_t *cart, uint16_t address, uint8_t value)
@@ -768,7 +738,7 @@ static bool check_switch_3e_plus(cart_enhanced_t *cart, uint16_t address, uint8_
 static void install_3f(cart_enhanced_t *cart)
 {
    install(cart);
-   claim_pages(cart, 0x0000, 0x0040, SYSTEM_PAGE_READWRITE);
+   cartridge_claim_pages(&cart->base, 0x0000, 0x0040, SYSTEM_PAGE_READWRITE);
 }
 
 static bool check_switch_3f(cart_enhanced_t *cart, uint16_t address, uint8_t value)
@@ -993,7 +963,7 @@ static void setup_fe(cart_enhanced_t *cart, const uint8_t *image, size_t size)
 static void install_fe(cart_enhanced_t *cart)
 {
    install(cart);
-   claim_pages(cart, 0x01c0, 0x0200, SYSTEM_PAGE_READWRITE);
+   cartridge_claim_pages(&cart->base, 0x01c0, 0x0200, SYSTEM_PAGE_READWRITE);
 }
 
 static void reset_fe(cart_enhanced_t *cart)
@@ -1049,7 +1019,7 @@ static void install_gl(cart_enhanced_t *cart)
 
    install(cart);
    for (i = 0; i < sizeof(pages) / sizeof(pages[0]); i++)
-      claim_pages(cart, pages[i], pages[i] + 1, SYSTEM_PAGE_READ);
+      cartridge_claim_pages(&cart->base, pages[i], pages[i] + 1, SYSTEM_PAGE_READ);
 
    cart->read_offset  = 0;
    cart->write_offset = 0;
@@ -1086,7 +1056,7 @@ static bool check_switch_gl(cart_enhanced_t *cart, uint16_t address, uint8_t val
       case 0x0c80:
          cart->latch = (address & 0x30) == 0x30;
          if (cart->latch)
-            claim_pages(cart, 0x1fc0, 0x2000, SYSTEM_PAGE_READ);
+            cartridge_claim_pages(&cart->base, 0x1fc0, 0x2000, SYSTEM_PAGE_READ);
          else
             system_set_page_access(cart->base.system, 0x1fc0, &cart->hotspot_pages[0]);
          return true;
@@ -1161,7 +1131,7 @@ static void setup_wd(cart_enhanced_t *cart, const uint8_t *image, size_t size)
 static void install_wd(cart_enhanced_t *cart)
 {
    install(cart);
-   claim_pages(cart, 0x0000, 0x0040, SYSTEM_PAGE_READ);
+   cartridge_claim_pages(&cart->base, 0x0000, 0x0040, SYSTEM_PAGE_READ);
 }
 
 static void reset_wd(cart_enhanced_t *cart)
@@ -1244,7 +1214,7 @@ static void load_wd(cart_enhanced_t *cart, serializer_t *in)
 static void install_x07(cart_enhanced_t *cart)
 {
    install(cart);
-   claim_pages(cart, 0x0000, 0x1000, SYSTEM_PAGE_READWRITE);
+   cartridge_claim_pages(&cart->base, 0x0000, 0x1000, SYSTEM_PAGE_READWRITE);
 }
 
 static bool check_switch_x07(cart_enhanced_t *cart, uint16_t address, uint8_t value)
@@ -1307,7 +1277,7 @@ static void install_dpc(cart_enhanced_t *cart)
    cartridge_create_access_arrays(&cart->base, KB(8));
    cart_enhanced_bank(cart, cart->base.start_bank, 0);
 
-   claim_pages(cart, 0x1000, 0x1080, SYSTEM_PAGE_READWRITE);
+   cartridge_claim_pages(&cart->base, 0x1000, 0x1080, SYSTEM_PAGE_READWRITE);
 }
 
 static void reset_dpc(cart_enhanced_t *cart)
@@ -1756,11 +1726,8 @@ void cart_enhanced_reset(cart_enhanced_t *cart)
 
 void cart_enhanced_console_changed(cart_enhanced_t *cart, unsigned timing)
 {
-   /* Of the CPU: NTSC, PAL and SECAM */
-   static const double rates[3] = { 1193191.66666667, 1182298.0, 1187500.0 };
-
    if (timing < 3)
-      cart->dpc.clock_rate = rates[timing];
+      cart->dpc.clock_rate = cartridge_clock_rates[timing];
 }
 
 uint8_t cart_enhanced_peek(cart_enhanced_t *cart, uint16_t address)

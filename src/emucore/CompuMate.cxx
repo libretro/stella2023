@@ -22,9 +22,10 @@
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CompuMate::CompuMate(const Console& console, const Event& event,
-                     const System& system)
+                     const System& system, const uInt8& column)
   : myConsole{console},
-    myEvent{event}
+    myEvent{event},
+    myColumn{column}
 {
   // These controller pointers will be retrieved by the Console, which will
   // also take ownership of them
@@ -59,7 +60,7 @@ void CompuMate::update()
   rp.setPin(Controller::DigitalPin::Three, true);
   rp.setPin(Controller::DigitalPin::Four, true);
 
-  switch(myColumn)  // This is updated inside CartCM class
+  switch(myColumn)  // This is updated by the cartridge
   {
     case 0:
       if (myEvent.get(Event::CompuMate7)) lp.setPin(Controller::DigitalPin::Six, false);

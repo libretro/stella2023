@@ -16,14 +16,16 @@
 //==========================================================================*/
 
 /*
-  Checks the cartridges with whole banks by themselves: switching, the two
-  ports of extra RAM, patching and states.
+  Checks the cartridges by themselves: switching, the two ports of extra RAM,
+  patching and states, and the playing of a film.
 
   Build and run, from the top of the tree:
 
     cc -std=c89 -D_GNU_SOURCE -Isrc/emucore -Isrc/emucore/tia -Isrc/common \
        -Ilibretro-common/include test/libretro/cart_test.c \
        src/emucore/cart_enhanced.c src/emucore/cartridge.c \
+       src/emucore/cart_4a50.c src/emucore/cart_ar.c src/emucore/cart_cm.c \
+       src/emucore/cart_cty.c src/emucore/cart_e7.c src/emucore/cart_mvc.c \
        src/emucore/plus_rom.c src/emucore/serializer.c \
        src/emucore/bankswitch.c src/common/logger.c \
        libretro-common/string/stdstring.c libretro-common/compat/compat_strl.c \
@@ -33,17 +35,26 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "cart_ar.h"
+#include "cart_cm.h"
+#include "cart_e7.h"
 #include "cart_enhanced.h"
+#include "cart_mvc.h"
 #include "logger.h"
+#include "m6502.h"
+#include "m6532.h"
+#include "tia/tia.h"
 
-struct tia;
-struct m6532;
+#define FILM_NAME "cart_test.mvc"
 
 static int failures;
 static system_t sys;
 static system_device_t device;
 static system_device_t other;
 static rng_t rng;
+static m6502_t cpu;
+static m6532_t riot;
+static tia_t tia;
 static uint8_t image[512 * 1024];
 
 static void check(int ok, const char *name, const char *what)
@@ -57,31 +68,50 @@ static void check(int ok, const char *name, const char *what)
 
 /* What the cartridges pass accesses on to */
 
-uint8_t tia_peek(struct tia *tia, uint16_t address)
+uint8_t tia_peek(tia_t *chip, uint16_t address)
 {
-   (void)tia;
+   (void)chip;
    return (uint8_t)address;
 }
 
-void tia_poke(struct tia *tia, uint16_t address, uint8_t value)
+void tia_poke(tia_t *chip, uint16_t address, uint8_t value)
 {
-   (void)tia;
+   (void)chip;
    (void)address;
    (void)value;
 }
 
-uint8_t m6532_peek(struct m6532 *riot, uint16_t address)
+uint8_t m6532_peek(m6532_t *chip, uint16_t address)
 {
-   (void)riot;
+   (void)chip;
    return (uint8_t)address;
 }
 
-bool m6532_poke(struct m6532 *riot, uint16_t address, uint8_t value)
+bool m6532_poke(m6532_t *chip, uint16_t address, uint8_t value)
 {
-   (void)riot;
+   (void)chip;
    (void)address;
    (void)value;
    return true;
+}
+
+static void claim(system_t *system, system_device_t *owner, unsigned mask, unsigned value)
+{
+   unsigned address;
+
+   for (address = 0; address < 0x1000; address += SYSTEM_PAGE_SIZE)
+      if ((address & mask) == value)
+         system->page_access_table[system_page_of(address)].device = owner;
+}
+
+void system_install_tia(system_t *system, system_device_t *owner)
+{
+   claim(system, owner, 0x1080, 0x0000);
+}
+
+void system_install_riot(system_t *system, system_device_t *owner)
+{
+   claim(system, owner, 0x1080, 0x0080);
 }
 
 static uint8_t other_peek(void *data, uint16_t address)
@@ -127,6 +157,13 @@ static void cpu_write(uint16_t address, uint8_t value)
    page->device->poke(page->device->data, address, value);
 }
 
+uint8_t system_peek(system_t *system, uint16_t address, system_access_flags_t flags)
+{
+   (void)system;
+   (void)flags;
+   return cpu_read(address);
+}
+
 void system_poke(system_t *system, uint16_t address, uint8_t value,
                  system_access_flags_t flags)
 {
@@ -135,7 +172,14 @@ void system_poke(system_t *system, uint16_t address, uint8_t value,
    cpu_write(address, value);
 }
 
-static void insert(cart_enhanced_t *cart, enum bankswitch_type type, size_t size)
+static void message(void *data, const char *text)
+{
+   (void)data;
+   (void)text;
+}
+
+/* An empty console, and the cartridge ready to be set up */
+static void prepare(cartridge_t *cart)
 {
    int i;
    cartridge_host_t host;
@@ -146,16 +190,25 @@ static void insert(cart_enhanced_t *cart, enum bankswitch_type type, size_t size
    memset(&plus_host, 0, sizeof(plus_host));
    host.config               = config;
    plus_host.hotspots_locked = hotspots_locked;
+   plus_host.message         = message;
 
    memset(&other, 0, sizeof(other));
    other.peek     = other_peek;
    other.poke     = other_poke;
    sys.tia_device = other;
    sys.rng        = &rng;
+   sys.cpu        = &cpu;
+   sys.riot       = &riot;
+   sys.tia        = &tia;
    for (i = 0; i < SYSTEM_NUM_PAGES; i++)
       sys.page_access_table[i].device = &other;
 
-   cartridge_init(&cart->base, 1, &device, &host, &plus_host);
+   cartridge_init(cart, 1, &device, &host, &plus_host);
+}
+
+static void insert(cart_enhanced_t *cart, enum bankswitch_type type, size_t size)
+{
+   prepare(&cart->base);
    if (!cart_enhanced_init(cart, type, image, size))
       exit(1);
    cart_enhanced_device(cart, &device);
@@ -218,6 +271,196 @@ static void test_all(void)
 
       eject(&cart);
    }
+}
+
+static cartridge_t *insert_kind(enum bankswitch_type type, size_t size)
+{
+   cartridge_t *cart = cartridge_new(cartridge_ops_for(type));
+
+   if (!cart)
+      exit(1);
+   prepare(cart);
+   if (!cart->ops->setup(cart, image, size))
+      exit(1);
+   cartridge_device(cart, &device);
+   device.install(cart, &sys);
+   device.reset(cart);
+   return cart;
+}
+
+static void eject_kind(cartridge_t *cart)
+{
+   cartridge_free(cart);
+   cartridge_delete(cart);
+}
+
+/* Accesses all over the place, and a state in the middle */
+static void test_kinds(void)
+{
+   static uint8_t before[100000];
+   static uint8_t after[100000];
+   static const struct
+   {
+      enum bankswitch_type type;
+      size_t size;
+   } kinds[] = {
+      { BS_4A50, 1000 }, { BS_4A50, 65536 }, { BS_4A50, 200000 },
+      { BS_AR, 6144 }, { BS_AR, 8448 * 3 },
+      { BS_CM, 1000 }, { BS_CM, 16384 },
+      { BS_CTY, 1000 }, { BS_CTY, 32768 }, { BS_CTY, 100000 },
+      { BS_E7, 1000 }, { BS_E7, 8192 }, { BS_E7, 12288 }, { BS_E7, 50000 },
+      { BS_MVC, 8192 }
+   };
+   size_t n;
+
+   for (n = 0; n < sizeof(kinds) / sizeof(kinds[0]); n++)
+   {
+      serializer_t s;
+      size_t size;
+      size_t size_after;
+      cartridge_t *cart = insert_kind(kinds[n].type, kinds[n].size);
+      int i;
+
+      for (i = 0; i < 100000; i++)
+      {
+         const uint16_t address = (uint16_t)rng_next(&rng) & 0x1fff;
+
+         cpu.number_of_distinct_accesses++;
+         sys.cycles += 4;
+         if (rng_next(&rng) & 1)
+            cpu_write(address, (uint8_t)rng_next(&rng));
+         else
+            cpu_read(address);
+         if (i % 10 == 0)
+            cart->ops->patch(cart, address | 0xf000, (uint8_t)i);
+      }
+
+      serializer_init_write(&s, before, sizeof(before));
+      check(device.save(cart, &s), cart->ops->name, "a state can be saved");
+      size = serializer_size(&s);
+
+      device.reset(cart);
+      for (i = 0; i < 1000; i++)
+         cpu_read((uint16_t)rng_next(&rng) & 0x1fff);
+      serializer_init_read(&s, before, size);
+      check(device.load(cart, &s), cart->ops->name, "and loaded");
+      serializer_init_write(&s, after, sizeof(after));
+      device.save(cart, &s);
+      size_after = serializer_size(&s);
+      check(size == size_after && !memcmp(before, after, size), cart->ops->name,
+            "after which it is the same");
+
+      eject_kind(cart);
+   }
+}
+
+static void test_e7(void)
+{
+   cartridge_t *cart = insert_kind(BS_E7, 16384);
+
+   cpu_read(0x1fe3);
+   check(cpu_read(0x1200) == 3 * 2 && cpu_read(0x1a00) == 7 * 2, "E7", "a bank of ROM");
+   cpu_read(0x1fe7);
+   cpu_write(0x1010, 0x5a);
+   check(cpu_read(0x1410) == 0x5a, "E7", "RAM in its place");
+   cpu_read(0x1fe9);
+   cpu_write(0x1810, 0x5b);
+   cpu_read(0x1fea);
+   check(cpu_read(0x1910) == 0, "E7", "the small RAM has banks too");
+   cpu_read(0x1fe9);
+   check(cpu_read(0x1910) == 0x5b, "E7", "and keeps them");
+   check(cart->ops->patch(cart, 0x1910, 0x5c) && cpu_read(0x1910) == 0x5c, "E7",
+         "the debugger can change it through its read port");
+   eject_kind(cart);
+}
+
+static void test_cm(void)
+{
+   cart_cm_t *cart;
+   int i;
+
+   cart = (cart_cm_t*)insert_kind(BS_CM, 16384);
+   cpu_write(0x0280, 0x02);
+   check(cpu_read(0x1000) == 8 && cpu_read(0x1800) == 0, "CM", "a bank, with RAM above it");
+   check(cart->base.ops->patch(&cart->base, 0xf900, 0x5a) && cpu_read(0x1900) == 0x5a, "CM",
+         "the debugger can change RAM");
+   check(cart->base.ops->patch(&cart->base, 0xf000, 0x5b) && cpu_read(0x1000) == 0x5b, "CM",
+         "and the ROM");
+   cpu_write(0x0280, 0x12);
+   check(cpu_read(0x1800) == 10, "CM", "no RAM");
+   cpu_write(0x0280, 0x20);
+   for (i = 0; i < 13; i++)
+      cpu_write(0x0280, 0x40);
+   check(cart->column == 3, "CM", "the keyboard has ten columns");
+   eject_kind(&cart->base);
+}
+
+/* Two fields that are shown again and again, with 'held' as the state of the
+   joystick and the switches */
+static void play(cart_mvc_t *cart, unsigned held, int num_fields)
+{
+   while (num_fields--)
+   {
+      int i;
+      const bool index = cart->buffer_index;
+
+      for (i = 0; (unsigned)i < (~held & 0x1f); i++)
+      {
+         cpu_read(0x1000);
+         cpu_read(0x1400);
+      }
+      for (i = 0; i < 2000 && cart->buffer_index == index; i++)
+         cpu_read(0x1800 | ((i & 1) << 7));
+   }
+}
+
+static void test_film(void)
+{
+   int i;
+   FILE *film;
+   cart_mvc_t *cart;
+   cartridge_t *base = insert_kind(BS_MVC, 8192);
+
+   cart = (cart_mvc_t*)base;
+   film = fopen(FILM_NAME, "wb");
+   if (!film)
+      return;
+   for (i = 0; i < 8; i++)
+   {
+      static uint8_t field[CART_MVC_FIELD_SIZE];
+
+      memset(field, i + 1, sizeof(field));
+      memcpy(field, "MVC", 4);
+      field[4]  = 0x80;
+      field[8]  = (uint8_t)i;
+      field[9]  = 3;
+      field[10] = 37;
+      field[11] = 30;
+      field[12] = 192;
+      fwrite(field, 1, sizeof(field), film);
+   }
+   fclose(film);
+
+   cart_mvc_set_path(cart, FILM_NAME);
+   device.reset(base);
+   for (i = 0; i < 1000002; i++)
+      cpu_read(0x1880);
+   play(cart, 0, 4);
+   check(cart->frame_number > 0, "MVC", "the film plays after the title");
+   play(cart, 0, 20);
+   check(cart->frame_number <= 8, "MVC", "and stops at its end");
+
+   play(cart, 0x10, 40);
+   check(cart->volume > 6 && cart->draw_level_bars > 0, "MVC", "right makes it louder");
+   play(cart, 0, 400);
+   check(cart->draw_level_bars == 0 && !cart->graph_override, "MVC",
+         "what is drawn over the picture goes away");
+   play(cart, 0x04, 6);
+   play(cart, 0, 6);
+   check(cart->mode == 1, "MVC", "down goes on to the brightness");
+
+   eject_kind(base);
+   remove(FILM_NAME);
 }
 
 static void test_hotspots(void)
@@ -306,6 +549,10 @@ int main(void)
    test_all();
    test_hotspots();
    test_ram();
+   test_kinds();
+   test_e7();
+   test_cm();
+   test_film();
 
    printf("%d failure(s)\n", failures);
    return failures != 0;

@@ -17,16 +17,11 @@
 
 #include "bspf.hxx"
 #include "Cart.hxx"
-#include "Cart4A50.hxx"
 #include "CartEnhanced.hxx"
-#include "CartAR.hxx"
+#include "CartView.hxx"
 #include "CartBUS.hxx"
 #include "CartCDF.hxx"
-#include "CartCM.hxx"
-#include "CartCTY.hxx"
 #include "CartDPCPlus.hxx"
-#include "CartE7.hxx"
-#include "CartMVC.hxx"
 #include "md5_text.h"
 #include "Settings.hxx"
 
@@ -117,7 +112,8 @@ unique_ptr<Cartridge> CartCreator::create(const FSNode& file,
       break;
 
     case BS_MVC:
-      cartridge = make_unique<CartridgeMVC>(file.getPath(), size, md5, settings);
+      cartridge = make_unique<CartridgeView>(image, size, md5, settings,
+                                             cartridge_ops_for(type), file.getPath());
       break;
 
     default:
@@ -198,23 +194,15 @@ CartCreator::createFromImage(const ByteBuffer& image, size_t size,
   // We should know the cart's type by now so let's create it
   switch(type)
   {
-    case BS_4A50:
-      return make_unique<Cartridge4A50>(image, size, md5, settings);
-    case BS_AR:
-      return make_unique<CartridgeAR>(image, size, md5, settings);
     case BS_BUS:
       return make_unique<CartridgeBUS>(image, size, md5, settings);
     case BS_CDF:
       return make_unique<CartridgeCDF>(image, size, md5, settings);
-    case BS_CM:
-      return make_unique<CartridgeCM>(image, size, md5, settings);
-    case BS_CTY:
-      return make_unique<CartridgeCTY>(image, size, md5, settings);
     case BS_DPCP:
       return make_unique<CartridgeDPCPlus>(image, size, md5, settings);
-    case BS_E7:
-      return make_unique<CartridgeE7>(image, size, md5, settings);
     default:
+      if(const cartridge_ops_t* const ops = cartridge_ops_for(type))
+        return make_unique<CartridgeView>(image, size, md5, settings, ops, "");
       if(cart_enhanced_type(type))
         return make_unique<CartridgeEnhanced>(image, size, md5, settings, type);
       return nullptr;  // The remaining types have already been handled

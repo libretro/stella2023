@@ -18,6 +18,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "cart_4a50.h"
+#include "cart_ar.h"
+#include "cart_cm.h"
+#include "cart_cty.h"
+#include "cart_e7.h"
+#include "cart_mvc.h"
 #include "cartridge.h"
 #include "rng.h"
 
@@ -149,4 +155,142 @@ uint16_t cartridge_initialize_start_bank(cartridge_t *cart, uint16_t default_ban
    }
 
    return cart->start_bank = (uint16_t)bank;
+}
+
+const double cartridge_clock_rates[3] = { 1193191.66666667, 1182298.0, 1187500.0 };
+
+void cartridge_page_init(const cartridge_t *cart, system_page_access_t *page, uint8_t type)
+{
+   page->direct_peek_base = NULL;
+   page->direct_poke_base = NULL;
+   page->rom_access_base  = NULL;
+   page->rom_peek_counter = NULL;
+   page->rom_poke_counter = NULL;
+   page->device           = cart->device;
+   page->type             = type;
+}
+
+void cartridge_claim_pages(cartridge_t *cart, unsigned first, unsigned end, uint8_t type)
+{
+   unsigned address;
+   system_page_access_t page;
+
+   cartridge_page_init(cart, &page, type);
+   for (address = first; address < end; address += SYSTEM_PAGE_SIZE)
+      system_set_page_access(cart->system, address, &page);
+}
+
+const cartridge_ops_t *cartridge_ops_for(enum bankswitch_type type)
+{
+   switch (type)
+   {
+      case BS_4A50: return &cart_4a50_ops;
+      case BS_AR:   return &cart_ar_ops;
+      case BS_CM:   return &cart_cm_ops;
+      case BS_CTY:  return &cart_cty_ops;
+      case BS_E7:   return &cart_e7_ops;
+      case BS_MVC:  return &cart_mvc_ops;
+      default:      return NULL;
+   }
+}
+
+cartridge_t *cartridge_new(const cartridge_ops_t *ops)
+{
+   cartridge_t *cart = (cartridge_t*)calloc(1, ops->struct_size);
+
+   if (cart)
+      cart->ops = ops;
+   return cart;
+}
+
+void cartridge_delete(cartridge_t *cart)
+{
+   if (cart)
+      cart->ops->free(cart);
+   free(cart);
+}
+
+static uint8_t device_peek(void *data, uint16_t address)
+{
+   cartridge_t *cart = (cartridge_t*)data;
+
+   return cart->ops->peek(cart, address);
+}
+
+static bool device_poke(void *data, uint16_t address, uint8_t value)
+{
+   cartridge_t *cart = (cartridge_t*)data;
+
+   return cart->ops->poke(cart, address, value);
+}
+
+static void device_install(void *data, system_t *system)
+{
+   cartridge_t *cart = (cartridge_t*)data;
+
+   cart->system = system;
+   cart->ops->install(cart);
+}
+
+static void device_reset(void *data)
+{
+   cartridge_t *cart = (cartridge_t*)data;
+
+   cart->ops->reset(cart);
+}
+
+static void device_console_changed(void *data, unsigned timing)
+{
+   cartridge_t *cart = (cartridge_t*)data;
+
+   if (cart->ops->console_changed)
+      cart->ops->console_changed(cart, timing);
+}
+
+static bool device_save(void *data, serializer_t *out)
+{
+   const cartridge_t *cart = (const cartridge_t*)data;
+
+   return cart->ops->save(cart, out);
+}
+
+static bool device_load(void *data, serializer_t *in)
+{
+   cartridge_t *cart = (cartridge_t*)data;
+
+   return cart->ops->load(cart, in);
+}
+
+static system_access_flags_t device_get_access_flags(void *data, uint16_t address)
+{
+   cartridge_t *cart = (cartridge_t*)data;
+   const system_access_flags_t *flags = cart->ops->access_flags(cart, address);
+
+   return flags ? *flags : 0;
+}
+
+static void device_set_access_flags(void *data, uint16_t address, system_access_flags_t add)
+{
+   cartridge_t *cart = (cartridge_t*)data;
+   system_access_flags_t *flags = cart->ops->access_flags(cart, address);
+
+   if (flags)
+      *flags |= add;
+}
+
+void cartridge_device(cartridge_t *cart, system_device_t *device)
+{
+   const bool has_flags = cart->ops->access_flags != NULL;
+
+   device->data                    = cart;
+   device->peek                    = device_peek;
+   device->poke                    = device_poke;
+   device->install                 = device_install;
+   device->reset                   = device_reset;
+   device->console_changed         = device_console_changed;
+   device->save                    = device_save;
+   device->load                    = device_load;
+   device->get_access_flags        = has_flags ? device_get_access_flags : NULL;
+   device->set_access_flags        = has_flags ? device_set_access_flags : NULL;
+   device->increase_access_counter = NULL;
 }
