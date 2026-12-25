@@ -91,32 +91,32 @@ void RomInfoWidget::parseProperties(const FSNode& node, bool full)
   // Initialize to empty properties entry
   myRomInfo.clear();
 
-  myUrl = myProperties.get(PropType::Cart_Url);
+  myUrl = myProperties.get(PROP_CART_URL);
 
   // Now add some info for the message box below the image
-  myRomInfo.push_back("Name: " + myProperties.get(PropType::Cart_Name));
+  myRomInfo.push_back("Name: " + string{myProperties.get(PROP_CART_NAME)});
 
   string value;
 
-  if((value = myProperties.get(PropType::Cart_Manufacturer)) != EmptyString)
+  if((value = myProperties.get(PROP_CART_MANUFACTURER)) != EmptyString)
     myRomInfo.push_back("Manufacturer: " + value);
-  if((value = myProperties.get(PropType::Cart_ModelNo)) != EmptyString)
+  if((value = myProperties.get(PROP_CART_MODEL_NO)) != EmptyString)
     myRomInfo.push_back("Model: " + value);
-  if((value = myProperties.get(PropType::Cart_Rarity)) != EmptyString)
+  if((value = myProperties.get(PROP_CART_RARITY)) != EmptyString)
     myRomInfo.push_back("Rarity: " + value);
-  if((value = myProperties.get(PropType::Cart_Note)) != EmptyString)
+  if((value = myProperties.get(PROP_CART_NOTE)) != EmptyString)
     myRomInfo.push_back("Note: " + value);
 
   if(full)
   {
-    const bool swappedPorts = myProperties.get(PropType::Console_SwapPorts) == "YES";
+    const bool swappedPorts = myProperties.get(PROP_CONSOLE_SWAP_PORTS) == "YES";
 
     // Load the image for controller and bankswitch type auto detection
-    string left = myProperties.get(PropType::Controller_Left);
-    string right = myProperties.get(PropType::Controller_Right);
+    string left{myProperties.get(PROP_CONTROLLER_LEFT)};
+    string right{myProperties.get(PROP_CONTROLLER_RIGHT)};
     const controller_type leftType = controller_type_from_prop(left.c_str());
     const controller_type rightType = controller_type_from_prop(right.c_str());
-    string bsDetected = myProperties.get(PropType::Cart_Type);
+    string bsDetected{myProperties.get(PROP_CART_TYPE)};
     bool isPlusCart = false;
     size_t size = 0;
     try
@@ -127,7 +127,7 @@ void RomInfoWidget::parseProperties(const FSNode& node, bool full)
       if(node.exists() && !node.isDirectory() &&
         (image = instance().openROM(node, md5, size)) != nullptr)
       {
-        logger_debug((myProperties.get(PropType::Cart_Name) + ":").c_str());
+        logger_debug((string{myProperties.get(PROP_CART_NAME)} + ":").c_str());
         left = string{controller_list[rom_detect_controller(
           image.get(), size, leftType, !swappedPorts ? CONTROLLER_JACK_LEFT : CONTROLLER_JACK_RIGHT,
           instance().settings().getBool("rominfo"), false)].name};
@@ -168,10 +168,10 @@ void RomInfoWidget::parseProperties(const FSNode& node, bool full)
     }
 #if defined(DEBUG_BUILD) && defined(IMAGE_SUPPORT)
     // Debug bezel properties:
-    if(myProperties.get(PropType::Bezel_Name).empty())
+    if(myProperties.get(PROP_BEZEL_NAME).empty())
       myRomInfo.push_back("*Bezel: " + Bezel::getName(instance().bezelDir().getPath(), myProperties));
     else
-      myRomInfo.push_back(" Bezel: " + myProperties.get(PropType::Bezel_Name));
+      myRomInfo.push_back(" Bezel: " + myProperties.get(PROP_BEZEL_NAME));
 #endif
   }
 

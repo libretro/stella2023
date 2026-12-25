@@ -24,7 +24,7 @@
 #include "Settings.hxx"
 #include "tia.h"
 #include "Sound.hxx"
-#include "AudioSettings.hxx"
+#include "audio_settings.h"
 #include "MediaFactory.hxx"
 #include "PNGLibrary.hxx"
 
@@ -347,8 +347,8 @@ FBInitStatus FrameBuffer::createDisplay(string_view title, BufferType type,
         break;
 
       default: // PhosphorHandler::ByRom
-        enable = myOSystem.console().properties().get(PropType::Display_Phosphor) == "YES";
-        p_blend = BSPF::stoi(myOSystem.console().properties().get(PropType::Display_PPBlend));
+        enable = myOSystem.console().properties().get(PROP_DISPLAY_PHOSPHOR) == "YES";
+        p_blend = BSPF::stoi(myOSystem.console().properties().get(PROP_DISPLAY_PP_BLEND));
         tia_enable_auto_phosphor(myOSystem.console().tia(), false, false);
         break;
     }
@@ -532,7 +532,7 @@ void FrameBuffer::update(UpdateMode mode)
 
         // Pause sound if saved states were removed or states are too far apart
         myOSystem.sound().pause(stateFrames > intervalFrames ||
-            frames > static_cast<Int32>(myOSystem.audioSettings().bufferSize() / 2 + 1));
+            frames > static_cast<Int32>(audio_settings_buffer_size(&myOSystem.audioSettings()) / 2 + 1));
       }
       redraw |= success;
       if(redraw)

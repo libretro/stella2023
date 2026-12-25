@@ -22,7 +22,7 @@
 #include "m6502.h"
 
 #include "AtariNTSC.hxx"
-#include "AudioSettings.hxx"
+#include "audio_settings.h"
 #include "serializer.h"
 #include "StateManager.hxx"
 #include "switches.h"
@@ -44,8 +44,7 @@ bool StellaLIBRETRO::create(bool logging)
 
   myOSystem = make_unique<OSystemLIBRETRO>();
 
-  Settings::Options options;
-  myOSystem->initialize(options);
+  myOSystem->initialize({});
 
   // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
@@ -83,14 +82,14 @@ bool StellaLIBRETRO::create(bool logging)
   fs:2 hz:50 bs:314.4 -- not supported,      0 frame lag ideal
   fs:128 hz:50 bs:4.9 -- lowest supported, 0-1 frame lag measured
   */
-  settings.setValue(AudioSettings::SETTING_PRESET, static_cast<int>(AudioSettings::Preset::custom));
-  settings.setValue(AudioSettings::SETTING_SAMPLE_RATE, getAudioRate());
-  settings.setValue(AudioSettings::SETTING_FRAGMENT_SIZE, 128);
-  settings.setValue(AudioSettings::SETTING_BUFFER_SIZE, 8);
-  settings.setValue(AudioSettings::SETTING_HEADROOM, 0);
-  settings.setValue(AudioSettings::SETTING_RESAMPLING_QUALITY, static_cast<int>(AudioSettings::ResamplingQuality::nearestNeightbour));
-  settings.setValue(AudioSettings::SETTING_VOLUME, 100);
-  settings.setValue(AudioSettings::SETTING_STEREO, audio_mode);
+  settings.setValue(SETTING_AUDIO_PRESET, static_cast<int>(AUDIO_PRESET_CUSTOM));
+  settings.setValue(SETTING_AUDIO_SAMPLE_RATE, getAudioRate());
+  settings.setValue(SETTING_AUDIO_FRAGMENT_SIZE, 128);
+  settings.setValue(SETTING_AUDIO_BUFFER_SIZE, 8);
+  settings.setValue(SETTING_AUDIO_HEADROOM, 0);
+  settings.setValue(SETTING_AUDIO_RESAMPLING_QUALITY, static_cast<int>(RESAMPLING_NEAREST));
+  settings.setValue(SETTING_AUDIO_VOLUME, 100);
+  settings.setValue(SETTING_AUDIO_STEREO, audio_mode);
 
   FSNode rom(rom_path);
 
@@ -410,7 +409,7 @@ void StellaLIBRETRO::setAudioStereo(int mode)
 
   if (system_ready)
   {
-    myOSystem->settings().setValue(AudioSettings::SETTING_STEREO, audio_mode);
+    myOSystem->settings().setValue(SETTING_AUDIO_STEREO, audio_mode);
     myOSystem->console().initializeAudio();
   }
 }

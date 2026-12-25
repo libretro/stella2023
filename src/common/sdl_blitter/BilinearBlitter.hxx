@@ -50,6 +50,7 @@ class BilinearBlitter : public Blitter {
 
     bool myInterpolate{false};
     bool myTexturesAreAllocated{false};
+    uInt32 myRendererNumber{0};  // of the one that owns them
     bool myRecreateTextures{false};
 
     SDL_Surface* myStaticData{nullptr};

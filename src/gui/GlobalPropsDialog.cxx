@@ -200,10 +200,10 @@ void GlobalPropsDialog::loadConfig()
   myRightDiff->setSelected(settings.getString("rd"), "DEFAULT");
   myTVType->setSelected(settings.getString("tv"), "DEFAULT");
 
-  const string& holdjoy0 = settings.getString("holdjoy0");
+  const string_view holdjoy0 = settings.getString("holdjoy0");
   for(int i = kJ0Up; i <= kJ0Fire; ++i)
     myJoy[i]->setState(BSPF::containsIgnoreCase(holdjoy0, ourJoyState[i]));
-  const string& holdjoy1 = settings.getString("holdjoy1");
+  const string_view holdjoy1 = settings.getString("holdjoy1");
   for(int i = kJ1Up; i <= kJ1Fire; ++i)
     myJoy[i]->setState(BSPF::containsIgnoreCase(holdjoy1, ourJoyState[i]));
 

@@ -18,6 +18,7 @@
 #include <string.h>
 
 #include <retro_inline.h>
+#include <string/stdstring.h>
 
 #include "tia.h"
 #include "controller.h"
@@ -377,10 +378,11 @@ TIA_INLINE void playfield_tick(tia_playfield_t *pf, uint32_t x)
       current_pixel = 0;
    else if (x < TIA_H_PIXEL / 2 - 1)
       current_pixel = pf->effective_pattern & (1 << (x >> 2));
+   /* 'x' is beyond the line when the counter hasn't got to its start yet */
    else if (pf->refp)
-      current_pixel = pf->effective_pattern & (1 << (39 - (x >> 2)));
+      current_pixel = pf->effective_pattern & (1U << ((39 - (x >> 2)) & 31));
    else
-      current_pixel = pf->effective_pattern & (1 << ((x >> 2) - 20));
+      current_pixel = pf->effective_pattern & (1U << (((x >> 2) - 20) & 31));
 
    pf->collision = current_pixel ? pf->collision_mask_enabled : pf->collision_mask_disabled;
 }
@@ -1680,27 +1682,50 @@ void tia_set_bl_inverted_phase_clock(tia_t *tia, bool enable)
    tia->ball.use_inverted_phase_clock = enable;
 }
 
-static void apply_developer_settings(tia_t *tia, const tia_config_t *config)
+/* Each kind of TIA differs from the standard one in a single way, and the
+   custom kind has a switch for each of these ways. */
+static bool differs(const settings_t *settings, const char *type,
+                    const char *kind, const char *custom)
 {
-   tia_set_pl_inverted_phase_clock(tia, config->pl_inverted_phase_clock);
-   tia_set_ms_inverted_phase_clock(tia, config->ms_inverted_phase_clock);
-   tia_set_bl_inverted_phase_clock(tia, config->bl_inverted_phase_clock);
-   tia_set_pf_bits_delay(tia, config->pf_bits_delay);
-   tia_set_pf_color_delay(tia, config->pf_color_delay);
-   tia_set_pf_score_glitch(tia, config->pf_score_glitch);
-   tia_set_bk_color_delay(tia, config->bk_color_delay);
-   tia_set_pl_swap_delay(tia, config->pl_swap_delay);
-   tia_set_bl_swap_delay(tia, config->bl_swap_delay);
+   if (string_is_equal_noncase(type, "custom"))
+      return settings_get_bool(settings, custom);
+   return kind && string_is_equal_noncase(type, kind);
+}
 
-   tia->randomize   = config->randomize;
-   tia->pins_driven = config->pins_driven;
+static void apply_settings(tia_t *tia)
+{
+   const settings_t *settings = tia->system->host.settings;
+   const bool developer       = settings_developer(settings);
+   const char *type           = developer ? settings_get(settings, "dev.tia.type") : "standard";
 
-   tia->enable_jitter      = config->jitter;
-   tia->jitter_sensitivity = config->jitter_sensitivity;
-   tia->jitter_recovery    = config->jitter_recovery;
+   tia_set_pl_inverted_phase_clock(tia,
+         differs(settings, type, "koolaidman", "dev.tia.plinvphase"));
+   tia_set_ms_inverted_phase_clock(tia,
+         differs(settings, type, "cosmicark", "dev.tia.msinvphase"));
+   tia_set_bl_inverted_phase_clock(tia,
+         differs(settings, type, NULL, "dev.tia.blinvphase"));
+   tia_set_pf_bits_delay(tia,
+         differs(settings, type, "pesco", "dev.tia.delaypfbits"));
+   tia_set_pf_color_delay(tia,
+         differs(settings, type, "quickstep", "dev.tia.delaypfcolor"));
+   tia_set_pf_score_glitch(tia,
+         differs(settings, type, "matchie", "dev.tia.pfscoreglitch"));
+   tia_set_bk_color_delay(tia,
+         differs(settings, type, "indy500", "dev.tia.delaybkcolor"));
+   tia_set_pl_swap_delay(tia,
+         differs(settings, type, "heman", "dev.tia.delayplswap"));
+   tia_set_bl_swap_delay(tia,
+         differs(settings, type, NULL, "dev.tia.delayblswap"));
+
+   tia->randomize   = settings_mode_get_bool(settings, "tiarandom");
+   tia->pins_driven = developer && settings_get_bool(settings, "dev.tiadriven");
+
+   tia->enable_jitter      = settings_mode_get_bool(settings, "tv.jitter");
+   tia->jitter_sensitivity = (uint8_t)settings_mode_get_int(settings, "tv.jitter_sense");
+   tia->jitter_recovery    = (uint8_t)settings_mode_get_int(settings, "tv.jitter_recovery");
 
    if (tia->frame_manager)
-      tia_enable_color_loss(tia, config->color_loss);
+      tia_enable_color_loss(tia, settings_mode_get_bool(settings, "colorloss"));
 }
 
 bool tia_enable_fixed_colors(tia_t *tia, bool enable)
@@ -1787,7 +1812,8 @@ void tia_set_fixed_color_palette(tia_t *tia, const char *letters)
 static void initialize(tia_t *tia)
 {
    unsigned i;
-   tia_config_t config;
+   const char *phosphor;
+   const settings_t *settings = tia->system->host.settings;
 
    tia->hctr                 = 0;
    tia->movement_in_progress = false;
@@ -1851,16 +1877,13 @@ static void initialize(tia_t *tia)
    memset(tia->pat_pf, 0, sizeof(tia->pat_pf));
    tia->frame_end = 0;
 
-   memset(&config, 0, sizeof(config));
-   tia->system->host.tia_config(tia->system->host.data, &config);
-   config.fixed_color_letters[sizeof(config.fixed_color_letters) - 1] = '\0';
+   apply_settings(tia);
 
-   apply_developer_settings(tia, &config);
-
-   tia_set_fixed_color_palette(tia, config.fixed_color_letters);
-   tia_enable_fixed_colors(tia, config.fixed_colors);
-   tia->auto_phosphor_auto_on = config.auto_phosphor_auto_on;
-   tia->auto_phosphor_enabled = config.auto_phosphor;
+   tia_set_fixed_color_palette(tia, settings_get(settings, "tia.dbgcolors"));
+   tia_enable_fixed_colors(tia, settings_mode_get_bool(settings, "debugcolors"));
+   phosphor                   = settings_get(settings, "tv.phosphor");
+   tia->auto_phosphor_auto_on = !strcmp(phosphor, "autoon");
+   tia->auto_phosphor_enabled = tia->auto_phosphor_auto_on || !strcmp(phosphor, "auto");
    tia->auto_phosphor_active  = false;
    tia->flicker_count         = 0;
 
@@ -3289,7 +3312,6 @@ bool tia_save(const tia_t *tia, serializer_t *out)
 bool tia_load(tia_t *tia, serializer_t *in)
 {
    unsigned i;
-   tia_config_t config;
 
    if (!delay_queue_load(&tia->delay_queue, in))
       return false;
@@ -3362,9 +3384,7 @@ bool tia_load(tia_t *tia, serializer_t *in)
    tia->pl_swap_delay  = serializer_get_byte(in);
 
    /* The settings of this machine win over those of the state. */
-   memset(&config, 0, sizeof(config));
-   tia->system->host.tia_config(tia->system->host.data, &config);
-   apply_developer_settings(tia, &config);
+   apply_settings(tia);
 
    return serializer_ok(in);
 }

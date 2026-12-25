@@ -236,7 +236,7 @@ string RewindManager::saveAllStates()
   {
     ostringstream buf;
     buf << myOSystem.stateDir()
-      << myOSystem.console().properties().get(PropType::Cart_Name)
+      << myOSystem.console().properties().get(PROP_CART_NAME)
       << ".sta";
 
     serializer_t file;
@@ -296,7 +296,7 @@ string RewindManager::loadAllStates()
   {
     ostringstream buf;
     buf << myOSystem.stateDir()
-      << myOSystem.console().properties().get(PropType::Cart_Name)
+      << myOSystem.console().properties().get(PROP_CART_NAME)
       << ".sta";
 
     // Make sure the file can be opened for reading

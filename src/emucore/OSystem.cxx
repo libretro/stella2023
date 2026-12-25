@@ -60,7 +60,6 @@
 #include "Version.hxx"
 #include "tia.h"
 #include "dispatch_result.h"
-#include "AudioSettings.hxx"
 #include "m6532.h"
 
 #ifndef __LIB_RETRO__
@@ -133,7 +132,7 @@ OSystem::~OSystem()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool OSystem::initialize(const Settings::Options& options)
+bool OSystem::initialize(const std::vector<settings_option_t>& options)
 {
   loadConfig(options);
 
@@ -148,7 +147,7 @@ bool OSystem::initialize(const Settings::Options& options)
       << "NVRam directory:    '"
       << myNVRamDir.getShortPath() << "'\n"
       << "Persistence:        '"
-      << describePresistence() << "'\n"
+      << describeStore() << "'\n"
       << "Cheat file:         '"
       << myCheatFile.getShortPath() << "'\n"
       << "Palette file:       '"
@@ -176,7 +175,7 @@ bool OSystem::initialize(const Settings::Options& options)
 
   myStateManager = make_unique<StateManager>(*this);
 
-  myAudioSettings = make_unique<AudioSettings>(*mySettings);
+  audio_settings_init(&myAudioSettings, mySettings->core());
 
   // Create the sound object; the sound subsystem isn't actually
   // opened until needed, so this is non-blocking (on those systems
@@ -201,7 +200,6 @@ bool OSystem::initialize(const Settings::Options& options)
   myTimeMachine = make_unique<TimeMachine>(*this);
   myLauncher = make_unique<Launcher>(*this);
 
-  myHighScoresManager->setRepository(getHighscoreRepository());
 #endif
 
 #ifdef IMAGE_SUPPORT
@@ -224,7 +222,7 @@ bool OSystem::initialize(const Settings::Options& options)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void OSystem::loadConfig(const Settings::Options& options)
+void OSystem::loadConfig(const std::vector<settings_option_t>& options)
 {
   // Get base directory and config file from derived class
   // It will decide whether it can override its default location
@@ -241,15 +239,12 @@ void OSystem::loadConfig(const Settings::Options& options)
   if(!myHomeDir.isDirectory())
     myHomeDir.makeDir();
 
-  initPersistence(myBaseDir);
-
-  mySettings->setRepository(getSettingsRepository());
-  myPropSet->setRepository(getPropertyRepository());
-
-  mySettings->load(options);
+  myStore.reset(openStore(myBaseDir));
+  myPropSet->setStore(store());
+  settings_load(mySettings->core(), store(), options.data(), options.size());
 
   // userDir is NOT affected by '-baseDir'and '-basedirinapp' params
-  string userDir = mySettings->getString("userdir");
+  string userDir{mySettings->getString("userdir")};
   if(userDir.empty())
     userDir = homeDir;
   myUserDir = FSNode(userDir);
@@ -274,7 +269,7 @@ void OSystem::saveConfig()
   if(mySettings)
   {
     logger_debug("Saving config options ...");
-    mySettings->save();
+    settings_save(mySettings->core());
   }
 }
 
@@ -443,9 +438,9 @@ FBInitStatus OSystem::createFrameBuffer()
 void OSystem::createSound()
 {
   if(!mySound)
-    mySound = MediaFactory::createAudio(*this, *myAudioSettings);
+    mySound = MediaFactory::createAudio(*this, myAudioSettings);
 #ifndef SOUND_SUPPORT
-  myAudioSettings->setEnabled(false);
+  audio_settings_set(&myAudioSettings, SETTING_AUDIO_ENABLED, false);
 #endif
 }
 
@@ -506,7 +501,7 @@ string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom
     }
     myConsole->initializeAudio();
 
-    const string saveOnExit = settings().getString("saveonexit");
+    const string saveOnExit{settings().getString("saveonexit")};
     const bool devSettings = settings().getBool("dev.settings");
     const bool activeTM = settings().getBool(
       devSettings ? "dev.timemachine" : "plr.timemachine");
@@ -585,12 +580,12 @@ string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom
         myEventHandler->changeStateByEvent(Event::PlusRomsSetupMode);
       }
 
-      string id = settings().getString("plusroms.id");
+      string id{settings().getString("plusroms.id")};
 
       if(id == EmptyString)
         id = settings().getString("plusroms.fixedid");
 
-      logger_info(("PlusROM Nick: " + settings().getString("plusroms.nick") + ", ID: " + id).c_str());
+      logger_info(("PlusROM Nick: " + string{settings().getString("plusroms.nick")} + ", ID: " + id).c_str());
     }
   }
 
@@ -701,19 +696,19 @@ unique_ptr<Console> OSystem::openConsole(const FSNode& romfile, string& md5)
     myPropSet->getMD5(md5, props);
 
     // Local helper method
-    const auto CMDLINE_PROPS_UPDATE = [&](string_view name, PropType prop)
+    const auto CMDLINE_PROPS_UPDATE = [&](const char* name, property prop)
     {
       const string_view s = mySettings->getString(name);
       if(!s.empty()) props.set(prop, s);
     };
 
-    CMDLINE_PROPS_UPDATE("bs", PropType::Cart_Type);
-    CMDLINE_PROPS_UPDATE("type", PropType::Cart_Type);
-    CMDLINE_PROPS_UPDATE("startbank", PropType::Cart_StartBank);
+    CMDLINE_PROPS_UPDATE("bs", PROP_CART_TYPE);
+    CMDLINE_PROPS_UPDATE("type", PROP_CART_TYPE);
+    CMDLINE_PROPS_UPDATE("startbank", PROP_CART_START_BANK);
 
     // Now create the cartridge
     string cartmd5 = md5;
-    const string& type = props.get(PropType::Cart_Type);
+    const string_view type = props.get(PROP_CART_TYPE);
     const Cartridge::messageCallback callback = [&os = *this](string_view msg)
     {
       const bool devSettings = os.settings().getBool("dev.settings");
@@ -727,59 +722,59 @@ unique_ptr<Console> OSystem::openConsole(const FSNode& romfile, string& md5)
     cart->setMessageCallback(callback);
 
     // Some properties may not have a name set; we can't leave it blank
-    if(props.get(PropType::Cart_Name) == EmptyString)
-      props.set(PropType::Cart_Name, romfile.getNameWithExt(""));
+    if(props.get(PROP_CART_NAME) == EmptyString)
+      props.set(PROP_CART_NAME, romfile.getNameWithExt(""));
 
     // It's possible that the cart created was from a piece of the image,
     // and that the md5 (and hence the cart) has changed
-    if(props.get(PropType::Cart_MD5) != cartmd5)
+    if(props.get(PROP_CART_MD5) != cartmd5)
     {
       if(!myPropSet->getMD5(cartmd5, props))
       {
         // Cart md5 wasn't found, so we create a new props for it
-        props.set(PropType::Cart_MD5, cartmd5);
-        props.set(PropType::Cart_Name, props.get(PropType::Cart_Name)+cart->multiCartID());
+        props.set(PROP_CART_MD5, cartmd5);
+        props.set(PROP_CART_NAME, string{props.get(PROP_CART_NAME)} + cart->multiCartID());
         myPropSet->insert(props, false);
       }
     }
 
-    CMDLINE_PROPS_UPDATE("sp", PropType::Console_SwapPorts);
-    CMDLINE_PROPS_UPDATE("lc", PropType::Controller_Left);
-    CMDLINE_PROPS_UPDATE("lq1", PropType::Controller_Left1);
-    CMDLINE_PROPS_UPDATE("lq2", PropType::Controller_Left2);
-    CMDLINE_PROPS_UPDATE("rc", PropType::Controller_Right);
-    CMDLINE_PROPS_UPDATE("rq1", PropType::Controller_Right1);
-    CMDLINE_PROPS_UPDATE("rq2", PropType::Controller_Right2);
-    const string& bc = mySettings->getString("bc");
+    CMDLINE_PROPS_UPDATE("sp", PROP_CONSOLE_SWAP_PORTS);
+    CMDLINE_PROPS_UPDATE("lc", PROP_CONTROLLER_LEFT);
+    CMDLINE_PROPS_UPDATE("lq1", PROP_CONTROLLER_LEFT1);
+    CMDLINE_PROPS_UPDATE("lq2", PROP_CONTROLLER_LEFT2);
+    CMDLINE_PROPS_UPDATE("rc", PROP_CONTROLLER_RIGHT);
+    CMDLINE_PROPS_UPDATE("rq1", PROP_CONTROLLER_RIGHT1);
+    CMDLINE_PROPS_UPDATE("rq2", PROP_CONTROLLER_RIGHT2);
+    const string_view bc = mySettings->getString("bc");
     if(!bc.empty()) {
-      props.set(PropType::Controller_Left, bc);
-      props.set(PropType::Controller_Right, bc);
+      props.set(PROP_CONTROLLER_LEFT, bc);
+      props.set(PROP_CONTROLLER_RIGHT, bc);
     }
-    const string& aq = mySettings->getString("aq");
+    const string_view aq = mySettings->getString("aq");
     if(!aq.empty())
     {
-      props.set(PropType::Controller_Left1, aq);
-      props.set(PropType::Controller_Left2, aq);
-      props.set(PropType::Controller_Right1, aq);
-      props.set(PropType::Controller_Right2, aq);
+      props.set(PROP_CONTROLLER_LEFT1, aq);
+      props.set(PROP_CONTROLLER_LEFT2, aq);
+      props.set(PROP_CONTROLLER_RIGHT1, aq);
+      props.set(PROP_CONTROLLER_RIGHT2, aq);
     }
-    CMDLINE_PROPS_UPDATE("cp", PropType::Controller_SwapPaddles);
-    CMDLINE_PROPS_UPDATE("ma", PropType::Controller_MouseAxis);
-    CMDLINE_PROPS_UPDATE("channels", PropType::Cart_Sound);
-    CMDLINE_PROPS_UPDATE("ld", PropType::Console_LeftDiff);
-    CMDLINE_PROPS_UPDATE("rd", PropType::Console_RightDiff);
-    CMDLINE_PROPS_UPDATE("tv", PropType::Console_TVType);
-    CMDLINE_PROPS_UPDATE("format", PropType::Display_Format);
-    CMDLINE_PROPS_UPDATE("vcenter", PropType::Display_VCenter);
-    CMDLINE_PROPS_UPDATE("pp", PropType::Display_Phosphor);
-    CMDLINE_PROPS_UPDATE("ppblend", PropType::Display_PPBlend);
-    CMDLINE_PROPS_UPDATE("pxcenter", PropType::Controller_PaddlesXCenter);
-    CMDLINE_PROPS_UPDATE("pycenter", PropType::Controller_PaddlesYCenter);
-    CMDLINE_PROPS_UPDATE("bezelname", PropType::Bezel_Name);
+    CMDLINE_PROPS_UPDATE("cp", PROP_CONTROLLER_SWAP_PADDLES);
+    CMDLINE_PROPS_UPDATE("ma", PROP_CONTROLLER_MOUSE_AXIS);
+    CMDLINE_PROPS_UPDATE("channels", PROP_CART_SOUND);
+    CMDLINE_PROPS_UPDATE("ld", PROP_CONSOLE_LEFT_DIFF);
+    CMDLINE_PROPS_UPDATE("rd", PROP_CONSOLE_RIGHT_DIFF);
+    CMDLINE_PROPS_UPDATE("tv", PROP_CONSOLE_TV_TYPE);
+    CMDLINE_PROPS_UPDATE("format", PROP_DISPLAY_FORMAT);
+    CMDLINE_PROPS_UPDATE("vcenter", PROP_DISPLAY_VCENTER);
+    CMDLINE_PROPS_UPDATE("pp", PROP_DISPLAY_PHOSPHOR);
+    CMDLINE_PROPS_UPDATE("ppblend", PROP_DISPLAY_PP_BLEND);
+    CMDLINE_PROPS_UPDATE("pxcenter", PROP_CONTROLLER_PADDLES_X_CENTER);
+    CMDLINE_PROPS_UPDATE("pycenter", PROP_CONTROLLER_PADDLES_Y_CENTER);
+    CMDLINE_PROPS_UPDATE("bezelname", PROP_BEZEL_NAME);
 
     // Finally, create the cart with the correct properties
     if(cart)
-      console = make_unique<Console>(*this, cart, props, *myAudioSettings);
+      console = make_unique<Console>(*this, cart, props, myAudioSettings);
   }
 
   return console;
@@ -792,7 +787,7 @@ void OSystem::closeConsole()
   {
   #ifdef CHEATCODE_SUPPORT
     // If a previous console existed, save cheats before creating a new one
-    myCheatManager->saveCheats(myConsole->properties().get(PropType::Cart_MD5));
+    myCheatManager->saveCheats(myConsole->properties().get(PROP_CART_MD5));
   #endif
     myConsole.reset();
   }
@@ -1052,7 +1047,7 @@ void OSystem::mainLoop()
   retro_eventcount_free(&frameDue);
 #ifdef CHEATCODE_SUPPORT
   if(myConsole)
-    myCheatManager->saveCheats(myConsole->properties().get(PropType::Cart_MD5));
+    myCheatManager->saveCheats(myConsole->properties().get(PROP_CART_MD5));
 
   myCheatManager->saveCheatDatabase();
 #endif

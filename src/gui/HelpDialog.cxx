@@ -239,7 +239,7 @@ void HelpDialog::handleCommand(CommandSender* sender, int cmd,
 
     case kUpdateCmd:
       MediaFactory::openURL("https://stella-emu.github.io/downloads.html?version="
-                            + instance().settings().getString("stella.version"));
+                            + string{instance().settings().getString("stella.version")});
       break;
 
     case StaticTextWidget::kOpenUrlCmd:

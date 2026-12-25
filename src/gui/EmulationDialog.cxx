@@ -199,7 +199,7 @@ void EmulationDialog::loadConfig()
   myConfirmExitWidget->setState(settings.getBool("confirmexit"));
 
   // Save on exit
-  const string saveOnExit = settings.getString("saveonexit");
+  const string saveOnExit{settings.getString("saveonexit")};
   mySaveOnExitGroup->setSelected(saveOnExit == "all" ? 2 : saveOnExit == "current" ? 1 : 0);
   // Automatically change save state slots
   myAutoSlotWidget->setState(settings.getBool("autoslot"));

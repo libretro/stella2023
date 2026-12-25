@@ -28,8 +28,10 @@
        src/emucore/tia/tia.c src/emucore/tia/tia_audio.c \
        src/emucore/tia/tia_input.c src/emucore/tia/delay_queue.c \
        src/emucore/tia/draw_counter_decodes.c \
-       src/emucore/tia/frame-manager/frame_manager.c src/common/logger.c \
-       libretro-common/string/stdstring.c libretro-common/compat/compat_strl.c \
+       src/emucore/tia/frame-manager/frame_manager.c \
+       src/emucore/settings.c src/common/audio_settings.c src/common/logger.c \
+       libretro-common/string/stdstring.c libretro-common/string/rstrtod.c \
+       libretro-common/compat/compat_strl.c \
        libretro-common/encodings/encoding_utf.c -lm -o machine_test \
        && ./machine_test
 */
@@ -44,8 +46,7 @@ static rng_t rng;
 static events_t events;
 static uint8_t rom[4096];
 static system_device_t cart;
-static unsigned cpu_configs;
-static bool like_a_7800;
+static settings_t settings;
 
 static void check(bool ok, const char *what)
 {
@@ -81,26 +82,6 @@ static bool cart_state(void *data, serializer_t *stream)
    return true;
 }
 
-static void cpu_config(void *data, m6502_config_t *config)
-{
-   (void)data;
-   (void)config;
-   cpu_configs++;
-}
-
-static void tia_config(void *data, tia_config_t *config)
-{
-   (void)data;
-   (void)config;
-}
-
-static void ram_config(void *data, bool *console_7800, bool *ram_random)
-{
-   (void)data;
-   (void)ram_random;
-   *console_7800 = like_a_7800;
-}
-
 /* The program starts at $F000 */
 static machine_t *start(const uint8_t *program, size_t size,
                         controller_t *controllers[2], enum controller_type type)
@@ -115,13 +96,11 @@ static machine_t *start(const uint8_t *program, size_t size,
    rom[0xffd] = 0xf0;
 
    memset(&host, 0, sizeof(host));
-   host.cpu_config = cpu_config;
-   host.tia_config = tia_config;
-   host.ram_config = ram_config;
-   cart.peek       = cart_peek;
-   cart.install    = cart_install;
-   cart.save       = cart_state;
-   cart.load       = cart_state;
+   host.settings = &settings;
+   cart.peek     = cart_peek;
+   cart.install  = cart_install;
+   cart.save     = cart_state;
+   cart.load     = cart_state;
 
    for (i = 0; i < EVENT_LAST_TYPE; i++)
       events_set(&events, i, 0);
@@ -182,9 +161,7 @@ static void test_ports(void)
    controller_t *controllers[2];
    machine_t *machine;
 
-   cpu_configs = 0;
-   machine     = start(read_ports, sizeof(read_ports), controllers, CONTROLLER_JOYSTICK);
-   check(cpu_configs == 1, "the CPU asks for its settings when it is reset");
+   machine = start(read_ports, sizeof(read_ports), controllers, CONTROLLER_JOYSTICK);
 
    ram = run(machine);
    check(ram[0] == 0xff, "no joystick is moved");
@@ -292,28 +269,57 @@ static void test_state(void)
 
 static void test_reset(void)
 {
+   int delay;
    controller_t *controllers[2];
    machine_t *machine;
 
-   like_a_7800 = true;
-   machine     = start(read_ports, sizeof(read_ports), controllers, CONTROLLER_JOYSTICK);
+   settings_set(&settings, "plr.console", "7800");
+   machine = start(read_ports, sizeof(read_ports), controllers, CONTROLLER_JOYSTICK);
    check(machine->riot.ram[0] == 0xa9, "a 7800 leaves a program in the RAM");
    machine->switches.is_7800 = true;
    events_set(&events, EVENT_Console7800Pause, 1);
    switches_update(&machine->switches);
    check(!switches_is_set(&machine->switches, SWITCH_COLOR), "and has a Pause button");
-   like_a_7800 = false;
+   settings_set(&settings, "plr.console", "2600");
    system_reset(&machine->system, false);
    check(!machine->riot.ram[0], "a 2600 doesn't");
+   check(!machine->cpu.a && machine->cpu.sp == 0xfd, "the registers have fixed values");
+
+   settings_set(&settings, "plr.cpurandom", "sa");
+   settings_set(&settings, "plr.ramrandom", "1");
+   system_reset(&machine->system, false);
+   check(machine->cpu.a && machine->cpu.sp != 0xfd && !machine->cpu.x,
+         "or random ones if they are asked for");
+   check(machine->riot.ram[0] || machine->riot.ram[1], "and so has the RAM");
+   settings_set(&settings, "plr.cpurandom", "");
+   settings_set(&settings, "plr.ramrandom", "0");
+
+   settings_set(&settings, "dev.settings", "1");
+   settings_set(&settings, "dev.tia.type", "pesco");
+   settings_set(&settings, "dev.cpurandom", "");
+   delay = machine->tia.pf_bits_delay;
+   system_reset(&machine->system, false);
+   check(machine->tia.pf_bits_delay == delay + 1 && !machine->tia.pf_color_delay, "a kind of TIA");
+   settings_set(&settings, "dev.tia.type", "Custom");
+   settings_set(&settings, "dev.tia.delaypfbits", "0");
+   system_reset(&machine->system, false);
+   check(machine->tia.pf_bits_delay == delay && machine->tia.pf_color_delay, "and one of one's own");
+   settings_set(&settings, "dev.settings", "0");
    stop(machine, controllers);
 }
 
 int main(void)
 {
+   if (!settings_init(&settings))
+      return 1;
+   settings_set(&settings, "plr.cpurandom", "");
+   settings_set(&settings, "plr.ramrandom", "0");
+
    test_ports();
    test_analog();
    test_state();
    test_reset();
+   settings_free(&settings);
 
    if (!failures)
       printf("all passed\n");

@@ -24,8 +24,6 @@ class OSystem;
 
 #include "Props.hxx"
 #include "FSNode.hxx"
-#include "repository/CompositeKeyValueRepository.hxx"
-#include "repository/CompositeKeyValueRepositoryNoop.hxx"
 
 struct rjson_span;
 
@@ -95,8 +93,6 @@ class HighScoresManager
   public:
     explicit HighScoresManager(OSystem& osystem);
     virtual ~HighScoresManager() = default;
-
-    void setRepository(shared_ptr<CompositeKeyValueRepositoryAtomic> repo);
 
     // check if high score data has been defined
     bool enabled() const;
@@ -206,8 +202,6 @@ class HighScoresManager
     // Reference to the osystem object
     OSystem& myOSystem;
 
-    shared_ptr<CompositeKeyValueRepositoryAtomic> myHighscoreRepository
-      = make_shared<CompositeKeyValueRepositoryNoop>();
 
   private:
     // Following constructors and assignment operators not supported

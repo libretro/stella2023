@@ -708,7 +708,22 @@ ifeq ($(STATIC_LINKING), 1)
       savekey_erase_current savekey_is_page_used savekey_ops trak_ball_ops \
       machine_delete machine_load machine_new machine_plug machine_run \
       machine_run_scanline machine_save switches_init switches_update \
-      tia_bind_controllers,\
+      tia_bind_controllers \
+      audio_settings_buffer_size audio_settings_dpc_pitch \
+      audio_settings_fragment_size audio_settings_headroom audio_settings_init \
+      audio_settings_normalize audio_settings_preset \
+      audio_settings_resampling_quality audio_settings_sample_rate \
+      audio_settings_set audio_settings_set_preset audio_settings_volume \
+      def_props def_props_count properties_clear properties_copy \
+      properties_equal properties_free properties_init properties_read \
+      properties_reset properties_set properties_set_default_blend \
+      properties_set_find properties_set_free properties_set_init \
+      properties_set_insert properties_write property_default \
+      property_from_name property_name settings_free settings_get \
+      settings_get_bool settings_get_double settings_get_int settings_init \
+      settings_load settings_mode_get settings_mode_get_bool \
+      settings_mode_get_int settings_put settings_save settings_set \
+      settings_set_int,\
       -D$(f)=$(TARGET_NAME)_$(f))
 endif
 

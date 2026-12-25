@@ -1,5 +1,5 @@
 LIBRETRO_COMM_DIR = $(CORE_DIR)/../libretro-common
-INCFLAGS := -I. -I$(CORE_DIR) -I$(CORE_DIR)/os/libretro -I$(CORE_DIR)/emucore -I$(CORE_DIR)/emucore/tia -I$(CORE_DIR)/common -I$(CORE_DIR)/common/audio -I$(CORE_DIR)/common/tv_filters -I$(CORE_DIR)/common/repository/sqlite -I$(CORE_DIR)/lib/sqlite -I$(LIBRETRO_COMM_DIR)/include
+INCFLAGS := -I. -I$(CORE_DIR) -I$(CORE_DIR)/os/libretro -I$(CORE_DIR)/emucore -I$(CORE_DIR)/emucore/tia -I$(CORE_DIR)/common -I$(CORE_DIR)/common/audio -I$(CORE_DIR)/common/tv_filters -I$(LIBRETRO_COMM_DIR)/include
 
 ifneq (,$(findstring msvc2003,$(platform)))
 INCFLAGS += -I$(LIBRETRO_COMM_DIR)/include/compat/msvc
@@ -9,7 +9,6 @@ SOURCES_CXX := \
 	$(CORE_DIR)/os/libretro/libretro.cxx \
 	$(CORE_DIR)/os/libretro/FSNodeLIBRETRO.cxx \
 	$(CORE_DIR)/os/libretro/StellaLIBRETRO.cxx \
-	$(CORE_DIR)/common/AudioSettings.cxx \
 	$(CORE_DIR)/common/Base.cxx \
 	$(CORE_DIR)/common/Bezel.cxx \
 	$(CORE_DIR)/common/DevSettingsHandler.cxx \
@@ -27,11 +26,6 @@ SOURCES_CXX := \
 	$(CORE_DIR)/common/VideoModeHandler.cxx \
 	$(CORE_DIR)/common/tv_filters/AtariNTSC.cxx \
 	$(CORE_DIR)/common/tv_filters/NTSCFilter.cxx \
-	$(CORE_DIR)/common/repository/CompositeKeyValueRepository.cxx \
-	$(CORE_DIR)/common/repository/CompositeKVRJsonAdapter.cxx \
-	$(CORE_DIR)/common/repository/KeyValueRepositoryConfigfile.cxx \
-	$(CORE_DIR)/common/repository/KeyValueRepositoryJsonFile.cxx \
-	$(CORE_DIR)/common/repository/KeyValueRepositoryPropertyFile.cxx \
 	$(CORE_DIR)/emucore/Cart.cxx \
 	$(CORE_DIR)/emucore/CartCreator.cxx \
 	$(CORE_DIR)/emucore/Console.cxx \
@@ -43,12 +37,11 @@ SOURCES_CXX := \
 	$(CORE_DIR)/emucore/FSNode.cxx \
 	$(CORE_DIR)/emucore/GlobalKeyHandler.cxx \
 	$(CORE_DIR)/emucore/OSystem.cxx \
-	$(CORE_DIR)/emucore/Props.cxx \
 	$(CORE_DIR)/emucore/PropsSet.cxx \
-	$(CORE_DIR)/emucore/Settings.cxx \
 	$(CORE_DIR)/emucore/TIASurface.cxx
 
 SOURCES_C := \
+	$(CORE_DIR)/common/audio_settings.c \
 	$(CORE_DIR)/common/json_text.c \
 	$(CORE_DIR)/emucore/machine.c \
 	$(CORE_DIR)/emucore/m6502.c \
@@ -79,10 +72,13 @@ SOURCES_C := \
 	$(CORE_DIR)/emucore/ctrl_pointing.c \
 	$(CORE_DIR)/emucore/ctrl_quadtari.c \
 	$(CORE_DIR)/emucore/ctrl_savekey.c \
+	$(CORE_DIR)/emucore/def_props.c \
 	$(CORE_DIR)/emucore/eeprom.c \
+	$(CORE_DIR)/emucore/properties.c \
 	$(CORE_DIR)/emucore/rom_detect.c \
 	$(CORE_DIR)/emucore/plus_rom.c \
 	$(CORE_DIR)/emucore/serializer.c \
+	$(CORE_DIR)/emucore/settings.c \
 	$(CORE_DIR)/emucore/switches.c \
 	$(CORE_DIR)/emucore/system.c \
 	$(CORE_DIR)/emucore/thumbulator.c \

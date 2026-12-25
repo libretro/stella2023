@@ -490,7 +490,7 @@ void LauncherDialog::loadConfig()
   // default one specified by the settings?
   Settings& settings = instance().settings();
   const string& romdir = getRomDir();
-  const string& version = settings.getString("stella.version");
+  const string_view version = settings.getString("stella.version");
 
   // Show "What's New" message when a new version of Stella is run for the first time
   if(version < STELLA_VERSION)
@@ -560,9 +560,9 @@ void LauncherDialog::updateUI()
 string LauncherDialog::getRomDir()
 {
   const Settings& settings = instance().settings();
-  const string& tmpromdir = settings.getString("tmpromdir");
+  const string_view tmpromdir = settings.getString("tmpromdir");
 
-  return tmpromdir != EmptyString ? tmpromdir : settings.getString("romdir");
+  return string{!tmpromdir.empty() ? tmpromdir : settings.getString("romdir")};
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1059,7 +1059,7 @@ void LauncherDialog::handleCommand(CommandSender* sender, int cmd,
 
     case kRomDirChosenCmd:
     {
-      const string romDir = instance().settings().getString("romdir");
+      const string romDir{instance().settings().getString("romdir")};
 
       if(myList->currentDir().getPath() != romDir)
       {

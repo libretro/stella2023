@@ -41,14 +41,28 @@
 #endif
 
 /**
-  Parse the commandline arguments and store into the appropriate hashmap.
+  The options that only matter here.
+*/
+struct LocalOptions
+{
+  const char* romFile{""};
+  const char* baseDir{nullptr};
+  const char* breakpoint{nullptr};
+  bool baseInAppDir{false};
+  bool help{false};
+  bool listRomInfo{false};
+  bool romInfo{false};
+};
+
+/**
+  Parse the commandline arguments.
 
   Keys without a corresponding value are assumed to be boolean, and set to true.
   Some keys are used only by the main function; these are placed in localOpts.
   The rest are needed globally, and are placed in globalOpts.
 */
 void parseCommandLine(int ac, const char* const av[],
-    Settings::Options& globalOpts, Settings::Options& localOpts);
+    std::vector<settings_option_t>& globalOpts, LocalOptions& localOpts);
 
 /**
   Checks the commandline for special settings that are used by various ports
@@ -62,7 +76,7 @@ void parseCommandLine(int ac, const char* const av[],
   applicable arguments are found, and then remove them from the argument
   list.
 */
-void checkForCustomBaseDir(Settings::Options& options);
+void checkForCustomBaseDir(const LocalOptions& options);
 
 /**
   Checks whether the commandline contains an argument corresponding to
@@ -81,10 +95,8 @@ void freeConsole();
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void parseCommandLine(int ac, const char* const av[],
-    Settings::Options& globalOpts, Settings::Options& localOpts)
+    std::vector<settings_option_t>& globalOpts, LocalOptions& localOpts)
 {
-  localOpts["ROMFILE"] = "";  // make sure we have an entry for this
-
   for(int i = 1; i < ac; ++i)
   {
     string key = av[i];
@@ -95,20 +107,22 @@ void parseCommandLine(int ac, const char* const av[],
       // Certain options are used only in the main function
       if(key == "help" || key == "listrominfo" || key == "rominfo" || key == "takesnapshot")
       {
-        localOpts[key] = true;
+        if(key == "help")              localOpts.help = true;
+        else if(key == "listrominfo")  localOpts.listRomInfo = true;
+        else if(key == "rominfo")      localOpts.romInfo = true;
         continue;
       }
       // Take care of arguments without an option that are needed globally
       if(key == "debug" || key == "holdselect" || key == "holdreset")
       {
-        globalOpts[key] = true;
+        globalOpts.push_back({ av[i] + 1, "1" });
         continue;
       }
       // Some ports have the ability to override the base directory where all
       // configuration files are stored; we check for those next
       if(key == "baseinappdir")
       {
-        localOpts[key] = true;
+        localOpts.baseInAppDir = true;
         continue;
       }
 
@@ -117,38 +131,26 @@ void parseCommandLine(int ac, const char* const av[],
         cerr << "Missing argument for '" << key << "'\n";
         continue;
       }
-      if(key == "basedir" || key == "break")
-        localOpts[key] = av[i];
+      if(key == "basedir")
+        localOpts.baseDir = av[i];
+      else if(key == "break")
+        localOpts.breakpoint = av[i];
       else
-        globalOpts[key] = av[i];
+        globalOpts.push_back({ av[i - 1] + 1, av[i] });
     }
     else
-      localOpts["ROMFILE"] = key;
+      localOpts.romFile = av[i];
   }
-
-#if 0
-  cout << "Global opts:\n";
-  for(const auto& [key, value]: globalOpts)
-    cout << " -> " << key << ": " << value << '\n';
-  cout << "Local opts:\n";
-  for(const auto& [key, value]: localOpts)
-    cout << " -> " << key << ": " << value << '\n';
-#endif
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void checkForCustomBaseDir(Settings::Options& options)
+void checkForCustomBaseDir(const LocalOptions& options)
 {
   // If both of these are activated, the 'base in app dir' takes precedence
-  auto it = options.find("baseinappdir");
-  if(it != options.end())
+  if(options.baseInAppDir)
     OSystem::overrideBaseDirWithApp();
-  else
-  {
-    it = options.find("basedir");
-    if(it != options.end())
-      OSystem::overrideBaseDir(it->second.toString());
-  }
+  else if(options.baseDir)
+    OSystem::overrideBaseDir(options.baseDir);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -235,7 +237,8 @@ int main(int ac, char* av[])
   // Parse the commandline arguments
   // They are placed in different maps depending on whether they're used
   // locally or globally
-  Settings::Options globalOpts, localOpts;
+  std::vector<settings_option_t> globalOpts;
+  LocalOptions localOpts;
   parseCommandLine(ac, av, globalOpts, localOpts);
 
   // Check for custom base directory; some ports make use of this
@@ -256,16 +259,16 @@ int main(int ac, char* av[])
   // Check to see if the user requested info about a specific ROM,
   // or the list of internal ROMs
   // If so, show the information and immediately exit
-  const string romfile = localOpts["ROMFILE"].toString();
-  if(localOpts["listrominfo"].toBool())
+  const string romfile = localOpts.romFile;
+  if(localOpts.listRomInfo)
   {
     attachConsole();
     logger_debug("Showing output from 'listrominfo' ...");
-    theOSystem->propSet().print();
+    properties_set_print();
     freeConsole();
     return Cleanup();
   }
-  else if(localOpts["rominfo"].toBool())
+  else if(localOpts.romInfo)
   {
     attachConsole();
     logger_debug("Showing output from 'rominfo' ...");
@@ -274,11 +277,11 @@ int main(int ac, char* av[])
     freeConsole();
     return Cleanup();
   }
-  else if(localOpts["help"].toBool())
+  else if(localOpts.help)
   {
     attachConsole();
     logger_debug("Displaying usage");
-    Settings::usage();
+    settings_usage();
     freeConsole();
     return Cleanup();
   }
@@ -299,7 +302,7 @@ int main(int ac, char* av[])
     if(!launcherOpened)
     {
       logger_debug("Launcher could not be started, showing usage");
-      Settings::usage();
+      settings_usage();
       return Cleanup();
     }
   }
@@ -310,17 +313,6 @@ int main(int ac, char* av[])
       const string& result = theOSystem->createConsole(romnode);
       if(result != EmptyString)
         return Cleanup();
-
-#if 0
-      TODO: Fix this to use functionality from OSystem::mainLoop
-      if(localOpts["takesnapshot"].toBool())
-      {
-        for(int i = 0; i < 30; ++i)  theOSystem->frameBuffer().update();
-//        theOSystem->frameBuffer().tiaSurface().saveSnapShot();
-        theOSystem->png().takeSnapshot();
-        return Cleanup();
-      }
-#endif
     }
     catch(const runtime_error& e)
     {
@@ -330,11 +322,11 @@ int main(int ac, char* av[])
 
 #ifdef DEBUGGER_SUPPORT
     // Set up any breakpoint that was on the command line
-    if(!localOpts["break"].toString().empty())
+    if(localOpts.breakpoint)
     {
       Debugger& dbg = theOSystem->debugger();
       const uInt16 bp =
-        static_cast<uInt16>(dbg.stringToValue(localOpts["break"].toString()));
+        static_cast<uInt16>(dbg.stringToValue(localOpts.breakpoint));
       dbg.setBreakPoint(bp);
     }
 #endif

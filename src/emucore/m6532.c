@@ -43,17 +43,14 @@ void m6532_init(m6532_t *riot)
 
 void m6532_reset(m6532_t *riot)
 {
-   bool console_7800 = false;
-   bool ram_random   = false;
-   system_t *system  = riot->system;
-   rng_t *rng        = system->rng;
-
-   system->host.ram_config(system->host.data, &console_7800, &ram_random);
+   system_t *system           = riot->system;
+   const settings_t *settings = system->host.settings;
+   rng_t *rng                 = system->rng;
 
    /* Initialize the 128 bytes of memory */
-   if (console_7800)
+   if (settings_is_7800(settings))
       memcpy(riot->ram, ram_7800, sizeof(riot->ram));
-   else if (ram_random)
+   else if (settings_mode_get_bool(settings, "ramrandom"))
    {
       unsigned i;
 

@@ -22,12 +22,12 @@ class Event;
 class Cartridge;
 class Debugger;
 class AudioQueue;
-class AudioSettings;
 class DevSettingsHandler;
 
 #include "bspf.hxx"
 #include "Control.hxx"
 #include "Props.hxx"
+#include "audio_settings.h"
 #include "machine.h"
 #include "FrameBuffer.hxx"
 #include "FrameBufferConstants.hxx"
@@ -64,14 +64,14 @@ class Console
       @param props    The properties for the cartridge
     */
     Console(OSystem& osystem, unique_ptr<Cartridge>& cart,
-            const Properties& props, AudioSettings& audioSettings);
+            const Properties& props, audio_settings_t& audioSettings);
     ~Console();
 
   public:
     /**
       Sets the left and right controllers for the console.
     */
-    void setControllers(const string& romMd5);
+    void setControllers();
 
     /**
       Get the controller plugged into the specified jack
@@ -96,12 +96,6 @@ class Console
     m6532_t* riot() const        { return &myMachine->riot; }
     tia_t* tia() const           { return &myMachine->tia; }
     switches_t* switches() const { return &myMachine->switches; }
-
-    /**
-      What the chips ask for when they are reset, from these settings. The
-      settings have to live longer than the machine.
-    */
-    static system_host_t systemHost(const Settings& settings);
 
     /**
       Get the properties being used by the game
@@ -363,6 +357,11 @@ class Console
     void updateVcenter(Int32 vcenter);
 
     /**
+      Tell the cartridge which bank to start with, if the properties say so.
+    */
+    void setStartBank();
+
+    /**
       Set up various properties of the TIA (vcenter, Height, etc) based on
       the current display format.
     */
@@ -420,8 +419,7 @@ class Console
     /**
       Selects the left or right controller depending on ROM properties
     */
-    unique_ptr<Controller> getControllerPort(controller_type type, controller_jack port,
-                                             const string& romMd5);
+    unique_ptr<Controller> getControllerPort(controller_type type, controller_jack port);
 
     /**
       Get the controllers that are plugged into a QuadTari
@@ -485,7 +483,7 @@ class Console
     EmulationTiming myEmulationTiming;
 
     // The audio settings
-    AudioSettings& myAudioSettings;
+    audio_settings_t& myAudioSettings;
 
   private:
     // Following constructors and assignment operators not supported

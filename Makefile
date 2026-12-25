@@ -176,7 +176,6 @@ MODULES += \
 	src/emucore \
 	src/emucore/tia \
 	src/emucore/tia/frame-manager \
-	src/common/repository/sqlite \
 	libretro-common
 
 ######################################################################

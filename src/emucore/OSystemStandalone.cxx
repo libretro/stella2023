@@ -15,38 +15,19 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "StellaDb.hxx"
 #include "OSystemStandalone.hxx"
+#include "stella_db.h"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void OSystemStandalone::initPersistence(FSNode& basedir)
+store_t* OSystemStandalone::openStore(const FSNode& basedir)
 {
-  myStellaDb = make_shared<StellaDb>(basedir.getPath(), "stella");
-  myStellaDb->initialize();
+  return stella_db_open(basedir.getPath().c_str());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-string OSystemStandalone::describePresistence()
+string OSystemStandalone::describeStore() const
 {
-  return (myStellaDb && myStellaDb->isValid()) ? myStellaDb->databaseFileName() : "none";
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-shared_ptr<KeyValueRepository> OSystemStandalone::getSettingsRepository()
-{
-  return {myStellaDb, &myStellaDb->settingsRepository()};
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-shared_ptr<CompositeKeyValueRepository> OSystemStandalone::getPropertyRepository()
-{
-  return {myStellaDb, &myStellaDb->propertyRepository()};
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-shared_ptr<CompositeKeyValueRepositoryAtomic> OSystemStandalone::getHighscoreRepository()
-{
-  return {myStellaDb, &myStellaDb->highscoreRepository()};
+  return store() ? FSNode(stella_db_path(store())).getShortPath() : "none";
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

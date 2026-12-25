@@ -273,7 +273,7 @@ void HighScoresDialog::loadConfig()
     myNotesWidget->setLabel("");
 
   if (instance().hasConsole())
-    myScores.md5 = instance().console().properties().get(PropType::Cart_MD5);
+    myScores.md5 = instance().console().properties().get(PROP_CART_MD5);
   else
     myScores.md5 = instance().launcher().selectedRomMD5();
 
@@ -526,16 +526,16 @@ bool HighScoresDialog::handleDirty()
 string HighScoresDialog::cartName() const
 {
   if(instance().hasConsole())
-    return instance().console().properties().get(PropType::Cart_Name);
+    return string{instance().console().properties().get(PROP_CART_NAME)};
   else
   {
     Properties props;
 
     instance().propSet().getMD5(myScores.md5, props);
-    if(props.get(PropType::Cart_Name).empty())
+    if(props.get(PROP_CART_NAME).empty())
       return instance().launcher().currentDir().getNameWithExt("");
     else
-      return props.get(PropType::Cart_Name);
+      return string{props.get(PROP_CART_NAME)};
   }
 }
 

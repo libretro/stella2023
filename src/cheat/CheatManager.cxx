@@ -270,7 +270,7 @@ void CheatManager::loadCheats(string_view md5sum)
 
   // Set up any cheatcodes that was on the command line
   // (and remove the key from the settings, so they won't get set again)
-  const string& cheats = myOSystem.settings().getString("cheat");
+  const string cheats{myOSystem.settings().getString("cheat")};
   if(!cheats.empty())
     myOSystem.settings().setValue("cheat", "");
 
@@ -279,10 +279,12 @@ void CheatManager::loadCheats(string_view md5sum)
     return;
 
   // Remember the cheats for this ROM
-  myCurrentCheat = iter->second;
+  if(iter != myCheatMap.end())
+    myCurrentCheat = iter->second;
 
   // Parse the cheat list, constructing cheats and adding them to the manager
-  parse(iter->second + cheats);
+  parse(myCurrentCheat.empty() || cheats.empty() ? myCurrentCheat + cheats :
+        myCurrentCheat + "," + cheats);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

@@ -124,13 +124,6 @@ HighScoresManager::HighScoresManager(OSystem& osystem)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void HighScoresManager::setRepository(
-    shared_ptr<CompositeKeyValueRepositoryAtomic> repo)
-{
-  myHighscoreRepository = std::move(repo);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Int16 HighScoresManager::peek(uInt16 addr) const
 {
   if (myOSystem.hasConsole())
@@ -162,7 +155,7 @@ bool HighScoresManager::parse(const Properties& props, uInt32& numVariations,
   info.scoreAddr.fill(0);
   info.varsAddr = info.specialAddr = DEFAULT_ADDRESS;
 
-  const string& property = props.get(PropType::Cart_Highscore);
+  const string_view property = props.get(PROP_CART_HIGHSCORE);
   rjson_span_t root, key, value;
   if(!json_read(property.data(), property.size(), &root) || root.type != RJSON_OBJECT)
     return false;
@@ -300,7 +293,7 @@ void HighScoresManager::set(Properties& props, uInt32 numVariations,
 
   json_write_close(&out, '}');
 
-  props.set(PropType::Cart_Highscore, text.take());
+  props.set(PROP_CART_HIGHSCORE, text.take());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -597,7 +590,8 @@ void HighScoresManager::saveHighScores(ScoresData& data) const
     jsonName(out, VERSION);    jsonWrite(out, string_view{HIGHSCORE_HEADER});
     json_write_close(&out, '}');
 
-    myHighscoreRepository->save(data.md5, to_string(data.variation), text.take());
+    if(const store_t* store = myOSystem.store())
+      store->save_scores(store->data, data.md5.c_str(), data.variation, text.take().c_str());
   }
   catch(...)
   {
@@ -614,11 +608,13 @@ void HighScoresManager::loadHighScores(ScoresData& data)
   clearHighScores(data);
 
   try {
-    Variant serializedHighscore;
+    const store_t* store = myOSystem.store();
+    const unique_ptr<char, void (*)(void*)> scores(store ?
+      store->load_scores(store->data, data.md5.c_str(), data.variation) : nullptr, free);
 
-    if(myHighscoreRepository->get(data.md5, to_string(data.variation), serializedHighscore))
+    if(scores)
     {
-      const string& text = serializedHighscore.toString();
+      const string_view text = scores.get();
       rjson_span_t hsObject, hsData;
 
       // First test if we have a valid header

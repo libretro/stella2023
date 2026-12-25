@@ -192,7 +192,7 @@ class PhysicalJoystickHandler
                           bool updateDefaults = false);
 
     /** return event mode for given property */
-    static EventMode getMode(const Properties& properties, const PropType propType);
+    static EventMode getMode(const Properties& properties, const property propType);
     /** return event mode for given controller type */
     static EventMode getMode(const controller_type type);
 

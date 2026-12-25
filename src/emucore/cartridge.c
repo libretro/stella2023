@@ -101,7 +101,7 @@ void cartridge_initialize_ram(cartridge_t *cart, uint8_t *ram, size_t size, uint
 {
    size_t i;
 
-   if (!cartridge_config_bool(cart, CARTRIDGE_RANDOM_RAM))
+   if (!settings_mode_get_bool(cart->settings, "ramrandom"))
       memset(ram, value, size);
    else
       for (i = 0; i < size; i++)
@@ -111,9 +111,9 @@ void cartridge_initialize_ram(cartridge_t *cart, uint8_t *ram, size_t size, uint
 uint16_t cartridge_initialize_start_bank(cartridge_t *cart, uint16_t default_bank,
                                          uint16_t bank_count, bool may_be_random)
 {
-   int bank = cart->host.config(cart->host.data, CARTRIDGE_START_BANK);
+   int bank = cart->wanted_bank;
 
-   if (may_be_random && cartridge_config_bool(cart, CARTRIDGE_RANDOM_BANK))
+   if (may_be_random && settings_mode_get_bool(cart->settings, "bankrandom"))
       bank = (int)(rng_next(cart->system->rng) % bank_count);
    else
    {
@@ -260,8 +260,8 @@ static void device_set_access_flags(void *data, uint16_t address, system_access_
       *flags |= add;
 }
 
-void cartridge_init(cartridge_t *cart, uint32_t seed, const cartridge_host_t *host,
-                    const plus_rom_host_t *plus_host)
+void cartridge_init(cartridge_t *cart, uint32_t seed, const settings_t *settings,
+                    void (*message)(void *data, const char *text), void *data)
 {
    rng_t rand;
    int i;
@@ -270,20 +270,22 @@ void cartridge_init(cartridge_t *cart, uint32_t seed, const cartridge_host_t *ho
    cart->system             = NULL;
    cart->rom_access_base    = NULL;
    cart->rom_access_counter = NULL;
-   cart->host               = *host;
+   cart->settings           = settings;
    cart->access_size        = 0;
    cart->start_bank         = 0;
+   cart->wanted_bank        = -1;
    cart->ram_write_access   = 0;
    cart->ram_read_count     = 0;
    cart->bank_changed       = true;
    cart->hotspots_locked    = false;
-   cart->random_hotspots    = false;
+   cart->random_hotspots    = settings_developer(settings) &&
+      settings_get_bool(settings, "dev.hsrandom");
 
    rng_seed(&rand, seed);
    for (i = 0; i < 256; i++)
       cart->write_port_values[i] = (uint8_t)rng_next(&rand);
 
-   plus_rom_init(&cart->plus_rom, plus_host);
+   plus_rom_init(&cart->plus_rom, settings, &cart->hotspots_locked, message, data);
 
    cart->device.data                    = cart;
    cart->device.peek                    = device_peek;

@@ -20,33 +20,18 @@
 
 #include "OSystem.hxx"
 
-class StellaDb;
-
 class OSystemStandalone : public OSystem
 {
   public:
-
     OSystemStandalone() = default;
 
-    shared_ptr<KeyValueRepository> getSettingsRepository() override;
-
-    shared_ptr<CompositeKeyValueRepository> getPropertyRepository() override;
-
-    shared_ptr<CompositeKeyValueRepositoryAtomic> getHighscoreRepository() override;
-
   protected:
+    store_t* openStore(const FSNode& basedir) override;
 
-    void initPersistence(FSNode& basedir) override;
-
-    string describePresistence() override;
+    string describeStore() const override;
 
     void getBaseDirectories(string& basedir, string& homedir,
                             bool useappdir, string_view usedir) override;
-
-  private:
-
-    shared_ptr<StellaDb> myStellaDb;
-
 };
 
 #endif // OSYSTEM_STANDALONE_HXX

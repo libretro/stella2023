@@ -18,56 +18,42 @@
 #ifndef PROPERTIES_SET_HXX
 #define PROPERTIES_SET_HXX
 
-#include <map>
-
 class FSNode;
-class OSystem;
 
-#include "bspf.hxx"
 #include "Props.hxx"
-#include "repository/CompositeKeyValueRepository.hxx"
+#include "bspf.hxx"
 
 /**
-  This class maintains an ordered collection of properties, maintained
-  in a C++ map and accessible by ROM md5.  The md5 is used since this is
-  the attribute which must be present in each entry in stella.pro
-  and least likely to change.  A change in MD5 would mean a change in
-  the game rom image (essentially a different game) and this would
-  necessitate a new entry in the stella.pro file anyway.
+  The properties of all ROMs (see properties.h), for what is still in C++.
 
   @author  Stephen Anthony
 */
 class PropertiesSet
 {
   public:
+    PropertiesSet() { properties_set_init(&mySet); }
+    ~PropertiesSet() { properties_set_free(&mySet); }
 
-    PropertiesSet();
-
-    void setRepository(shared_ptr<CompositeKeyValueRepository> repository);
-
-    /**
-      Get the property from the set with the given MD5.
-
-      @param md5         The md5 of the property to get
-      @param properties  The properties with the given MD5, or the default
-                         properties if not found
-      @param useDefaults  Use the built-in defaults, ignoring any properties
-                          from an external file
-
-      @return  True if the set with the specified md5 was found, else false
-    */
-    bool getMD5(string_view md5, Properties& properties,
-                bool useDefaults = false) const;
+    void setStore(const store_t* store) { mySet.store = store; }
 
     /**
-      Insert the properties into the set.  If a duplicate is inserted
-      the old properties are overwritten with the new ones.
+      Get the properties of the ROM with the given MD5, or the defaults (and
+      false) if there are none.
 
-      @param properties  The collection of properties
-      @param save        Indicates whether the properties should be saved
-                         when the program exits
+      @param useDefaults  Only look at the built-in properties
     */
-    void insert(const Properties& properties, bool save = true);
+    bool getMD5(const string& md5, Properties& properties, bool useDefaults = false) const {
+      return properties_set_find(&mySet, md5.c_str(), properties.core(), useDefaults);
+    }
+
+    /**
+      Insert the properties into the set, and replace those that are there.
+
+      @param save  Whether they go to the store, or are only for now
+    */
+    void insert(const Properties& properties, bool save = true) {
+      properties_set_insert(&mySet, properties.core(), save);
+    }
 
     /**
       Load properties for a specific ROM from a per-ROM properties file,
@@ -82,24 +68,10 @@ class PropertiesSet
       @param rom  The node representing the rom file
       @param md5  The md5 of the property to get
     */
-    void loadPerROM(const FSNode& rom, string_view md5);
-
-    /**
-      Prints the contents of the PropertiesSet as a flat file.
-    */
-    void print() const;
+    void loadPerROM(const FSNode& rom, const string& md5);
 
   private:
-    using PropsList = std::map<string, Properties, std::less<>>;
-
-    // The properties read from an external 'stella.pro' file
-    PropsList myExternalProps;
-
-    // The properties temporarily inserted by the program, which should
-    // be discarded when the program ends
-    PropsList myTempProps;
-
-    shared_ptr<CompositeKeyValueRepository> myRepository;
+    properties_set_t mySet;
 
   private:
     // Following constructors and assignment operators not supported

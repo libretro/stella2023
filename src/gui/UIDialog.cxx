@@ -375,7 +375,7 @@ void UIDialog::loadConfig()
   myFollowLauncherWidget->setState(settings.getBool("followlauncher"));
 
   // Launcher font
-  const string& launcherFont = settings.getString("launcherfont");
+  const string_view launcherFont = settings.getString("launcherfont");
   myLauncherFontPopup->setSelected(launcherFont, "medium");
 
   myFavoritesWidget->setState(settings.getBool("favorites"));
@@ -395,13 +395,13 @@ void UIDialog::loadConfig()
   myLauncherExitWidget->setState(exitlauncher);
 
   // UI palette
-  const string& pal1 = settings.getString("uipalette");
+  const string_view pal1 = settings.getString("uipalette");
   myPalette1Popup->setSelected(pal1, "standard");
-  const string& pal2 = settings.getString("uipalette2");
+  const string_view pal2 = settings.getString("uipalette2");
   myPalette2Popup->setSelected(pal2, "dark");
 
   // Dialog font
-  const string& dialogFont = settings.getString("dialogfont");
+  const string_view dialogFont = settings.getString("dialogfont");
   myDialogFontPopup->setSelected(dialogFont, "medium");
 
   // Enable HiDPI mode

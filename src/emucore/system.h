@@ -25,6 +25,7 @@
 
 #include "rng.h"
 #include "serializer.h"
+#include "settings.h"
 
 RETRO_BEGIN_DECLS
 
@@ -35,10 +36,8 @@ RETRO_BEGIN_DECLS
 */
 
 struct m6502;
-struct m6502_config;
 struct m6532;
 struct tia;
-struct tia_config;
 struct controller;
 struct switches;
 struct system;
@@ -52,22 +51,17 @@ enum console_timing
 };
 
 /**
-  The settings that the chips ask for, all but the first when they are reset,
-  and the TIA also when a state is loaded.
+  What the machine needs from outside.
 */
 typedef struct system_host
 {
-   void *data;
-   void *phosphor_data;
+   /* Read whenever a chip is reset, and by the TIA also when a state is
+      loaded. */
+   const settings_t *settings;
 
-   /* The picture started or stopped to flicker. May be NULL, and gets
-      'phosphor_data'. */
+   /* The picture started or stopped to flicker. May be NULL. */
    void (*phosphor)(void *data, bool enable);
-   void (*cpu_config)(void *data, struct m6502_config *config);
-   void (*tia_config)(void *data, struct tia_config *config);
-   /* Whether the RAM starts as a 7800 leaves it, or else with random
-      contents. */
-   void (*ram_config)(void *data, bool *console_7800, bool *ram_random);
+   void *phosphor_data;
 } system_host_t;
 
 #define SYSTEM_ADDRESS_MASK ((1 << 13) - 1)

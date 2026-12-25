@@ -348,7 +348,7 @@ static void setup_2k(cart_enhanced_t *cart, const uint8_t *image, size_t size)
 static void reset_e0(cart_enhanced_t *cart)
 {
    uint16_t segment;
-   const bool random = cartridge_config_bool(&cart->base, CARTRIDGE_RANDOM_BANK);
+   const bool random = settings_mode_get_bool(cart->base.settings, "bankrandom");
 
    for (segment = 0; segment < 3; segment++)
       select_bank(cart, random ? (uint16_t)(rng_next(cart->base.system->rng) % 8)
@@ -1272,7 +1272,7 @@ static void reset_dpc(cart_enhanced_t *cart)
 
    cart->dpc.audio_cycles      = 0;
    cart->dpc.fractional_clocks = 0.0;
-   cart->dpc.pitch             = cart->base.host.config(cart->base.host.data, CARTRIDGE_DPC_PITCH);
+   cart->dpc.pitch             = settings_get_int(cart->base.settings, "audio.dpc_pitch");
 }
 
 static void dpc_clock_random(cart_dpc_t *dpc)

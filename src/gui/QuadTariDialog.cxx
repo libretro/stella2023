@@ -137,36 +137,36 @@ void QuadTariDialog::loadControllerProperties(const Properties& props)
 
   if(myLeftPortLabel->isEnabled())
   {
-    defineController(props, PropType::Controller_Left1, CONTROLLER_JACK_LEFT,
+    defineController(props, PROP_CONTROLLER_LEFT1, CONTROLLER_JACK_LEFT,
       myLeft1Port, myLeft1PortDetected);
-    defineController(props, PropType::Controller_Left2, CONTROLLER_JACK_LEFT,
+    defineController(props, PROP_CONTROLLER_LEFT2, CONTROLLER_JACK_LEFT,
       myLeft2Port, myLeft2PortDetected, false);
   }
 
   if(myRightPortLabel->isEnabled())
   {
-    defineController(props, PropType::Controller_Right1, CONTROLLER_JACK_RIGHT,
+    defineController(props, PROP_CONTROLLER_RIGHT1, CONTROLLER_JACK_RIGHT,
       myRight1Port, myRight1PortDetected);
-    defineController(props, PropType::Controller_Right2, CONTROLLER_JACK_RIGHT,
+    defineController(props, PROP_CONTROLLER_RIGHT2, CONTROLLER_JACK_RIGHT,
       myRight2Port, myRight2PortDetected, false);
   }
 }
 
-void QuadTariDialog::defineController(const Properties& props, PropType key,
+void QuadTariDialog::defineController(const Properties& props, property key,
   controller_jack jack, PopUpWidget* popupWidget, StaticTextWidget* labelWidget, bool first)
 {
   bool autoDetect = false;
   ByteBuffer image;
   size_t size = 0;
 
-  string controllerName = props.get(key);
+  string controllerName{props.get(key)};
   popupWidget->setSelected(controllerName, "AUTO");
 
   // try to load the image for auto detection
   if(!instance().hasConsole())
   {
     const FSNode& node = FSNode(instance().launcher().selectedRom());
-    string md5 = myGameProperties.get(PropType::Cart_MD5);
+    string md5{myGameProperties.get(PROP_CART_MD5)};
 
     autoDetect = node.exists() && !node.isDirectory()
       && (image = instance().openROM(node, md5, size)) != nullptr;
@@ -212,27 +212,27 @@ void QuadTariDialog::saveConfig()
   if(myLeftPortLabel->isEnabled())
   {
     string controller = myLeft1Port->getSelectedTag().toString();
-    myGameProperties.set(PropType::Controller_Left1, controller);
+    myGameProperties.set(PROP_CONTROLLER_LEFT1, controller);
     controller = myLeft2Port->getSelectedTag().toString();
-    myGameProperties.set(PropType::Controller_Left2, controller);
+    myGameProperties.set(PROP_CONTROLLER_LEFT2, controller);
   }
   else
   {
-    myGameProperties.set(PropType::Controller_Left1, "");
-    myGameProperties.set(PropType::Controller_Left2, "");
+    myGameProperties.set(PROP_CONTROLLER_LEFT1, "");
+    myGameProperties.set(PROP_CONTROLLER_LEFT2, "");
   }
 
   if(myRightPortLabel->isEnabled())
   {
     string controller = myRight1Port->getSelectedTag().toString();
-    myGameProperties.set(PropType::Controller_Right1, controller);
+    myGameProperties.set(PROP_CONTROLLER_RIGHT1, controller);
     controller = myRight2Port->getSelectedTag().toString();
-    myGameProperties.set(PropType::Controller_Right2, controller);
+    myGameProperties.set(PROP_CONTROLLER_RIGHT2, controller);
   }
   else
   {
-    myGameProperties.set(PropType::Controller_Right1, "");
-    myGameProperties.set(PropType::Controller_Right2, "");
+    myGameProperties.set(PROP_CONTROLLER_RIGHT1, "");
+    myGameProperties.set(PROP_CONTROLLER_RIGHT2, "");
   }
 }
 
@@ -240,7 +240,7 @@ void QuadTariDialog::saveConfig()
 void QuadTariDialog::setDefaults()
 {
   // Load the default properties
-  const string& md5 = myGameProperties.get(PropType::Cart_MD5);
+  const string md5{myGameProperties.get(PROP_CART_MD5)};
   Properties defaultProperties;
 
   instance().propSet().getMD5(md5, defaultProperties, true);

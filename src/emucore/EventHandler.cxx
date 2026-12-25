@@ -129,8 +129,8 @@ void EventHandler::initialize()
   Common::Base::setHexUppercase(myOSystem.settings().getBool("dbg.uhex"));
 
   // Default phosphor blend
-  Properties::setDefault(PropType::Display_PPBlend,
-                         myOSystem.settings().getString(PhosphorHandler::SETTING_BLEND));
+  properties_set_default_blend(
+      settings_get(myOSystem.settings().core(), PhosphorHandler::SETTING_BLEND));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -207,7 +207,7 @@ void EventHandler::toggleAllow4JoyDirections(bool toggle)
 void EventHandler::toggleSAPortOrder(bool toggle)
 {
 #ifdef JOYSTICK_SUPPORT
-  string saport = myOSystem.settings().getString("saport");
+  string saport{myOSystem.settings().getString("saport")};
 
   if(toggle)
   {
@@ -1577,7 +1577,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
             if (myOSystem.settings().getBool("confirmexit"))
             {
               StringList msg;
-              const string saveOnExit = myOSystem.settings().getString("saveonexit");
+              const string saveOnExit{myOSystem.settings().getString("saveonexit")};
               const bool activeTM = myOSystem.settings().getBool(
                 myOSystem.settings().getBool("dev.settings") ? "dev.timemachine" : "plr.timemachine");
 
@@ -2564,8 +2564,8 @@ void EventHandler::setMouseControllerMode(string_view enable)
                  myOSystem.console().rightController().isAnalog();
     }
 
-    const string& control = usemouse ?
-      myOSystem.console().properties().get(PropType::Controller_MouseAxis) : "none";
+    const string_view control = usemouse ?
+      myOSystem.console().properties().get(PROP_CONTROLLER_MOUSE_AXIS) : "none";
 
     myMouseControl = make_unique<MouseControl>(myOSystem.console(), control);
     myMouseControl->change(0);  // set first available mode
@@ -2578,7 +2578,7 @@ void EventHandler::changeMouseControllerMode(int direction)
   constexpr int NUM_MODES = 3;
   const string MODES[NUM_MODES] = {"always", "analog", "never"};
   const string MSG[NUM_MODES] = {"all", "analog", "no"};
-  string usemouse = myOSystem.settings().getString("usemouse");
+  string usemouse{myOSystem.settings().getString("usemouse")};
 
   int i = 0;
   for(const auto& mode : MODES)
@@ -2813,7 +2813,7 @@ void EventHandler::exitLauncher()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void EventHandler::exitEmulation(bool checkLauncher)
 {
-  const string saveOnExit = myOSystem.settings().getString("saveonexit");
+  const string saveOnExit{myOSystem.settings().getString("saveonexit")};
   const bool activeTM = myOSystem.settings().getBool(
     myOSystem.settings().getBool("dev.settings") ? "dev.timemachine" : "plr.timemachine");
 

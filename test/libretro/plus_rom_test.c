@@ -20,9 +20,11 @@
 
   Build and run, from the top of the tree:
 
-    cc -std=c89 -DHTTP_LIB_SUPPORT -D_GNU_SOURCE -Isrc/emucore -Isrc/common \
+    cc -std=c89 -DHTTP_LIB_SUPPORT -D_GNU_SOURCE -Isrc/emucore -Isrc/emucore/tia \
+       -Isrc/common \
        -Ilibretro-common/include test/libretro/plus_rom_test.c \
-       src/emucore/plus_rom.c src/emucore/serializer.c \
+       src/emucore/plus_rom.c src/emucore/serializer.c src/emucore/settings.c \
+       src/common/audio_settings.c src/common/logger.c libretro-common/string/rstrtod.c \
        libretro-common/net/net_http.c libretro-common/net/net_compat.c \
        libretro-common/net/net_socket.c libretro-common/encodings/encoding_base64.c \
        libretro-common/encodings/encoding_utf.c libretro-common/compat/compat_strl.c \
@@ -47,9 +49,7 @@
 
 static int failures;
 static bool locked;
-static const char *device_id = "0123456789ABCDEF0123456789ABCDEF";
 static int messages;
-static int errors;
 static char last_message[128];
 
 static void check(int ok, const char *what)
@@ -59,32 +59,11 @@ static void check(int ok, const char *what)
       failures++;
 }
 
-static bool hotspots_locked(void *data)
-{
-   (void)data;
-   return locked;
-}
-
-static void identity(void *data, char *id, char *nick, size_t size)
-{
-   (void)data;
-   (void)size;
-   strcpy(id, device_id);
-   strcpy(nick, "t");
-}
-
 static void message(void *data, const char *text)
 {
    (void)data;
    messages++;
    strncpy(last_message, text, sizeof(last_message) - 1);
-}
-
-static void error(void *data, const char *text)
-{
-   (void)data;
-   (void)text;
-   errors++;
 }
 
 /* A 4K image whose NMI vector points at 'path', 0, 'host', 0 */
@@ -123,20 +102,18 @@ int main(int argc, char **argv)
 {
    static uint8_t state[2048];
    static uint8_t image[IMAGE_SIZE];
-   plus_rom_host_t host;
+   settings_t settings;
    plus_rom_t plus;
    plus_rom_t other;
    serializer_t s;
    uint8_t value = 0;
 
    (void)argv;
-   host.data            = NULL;
-   host.hotspots_locked = hotspots_locked;
-   host.identity        = identity;
-   host.message         = message;
-   host.error           = error;
-   plus_rom_init(&plus, &host);
-   plus_rom_init(&other, &host);
+   if (!settings_init(&settings))
+      return 1;
+   settings_set(&settings, "plusroms.nick", "t");
+   plus_rom_init(&plus, &settings, &locked, message, NULL);
+   plus_rom_init(&other, &settings, &locked, message, NULL);
 
    check(!plus_rom_is_valid(&plus), "nothing is a PlusROM before an image is seen");
 
@@ -164,7 +141,6 @@ int main(int argc, char **argv)
    check(!plus_rom_initialize(&plus, image, 4), "and so is an image too short to hold a vector");
 
    /* The transmit buffer */
-   device_id = "";
    check(accepts(&plus, "api", "localhost", 1), "a PlusROM again");
    check(plus_rom_poke_hotspot(&plus, 0x1ff0, 'A') && plus_rom_poke_hotspot(&plus, 0x1ff0, 'B')
          && plus.tx_pos == 2 && plus.tx_buffer[0] == 'A' && plus.tx_buffer[1] == 'B',
@@ -185,7 +161,7 @@ int main(int argc, char **argv)
    locked = false;
 
    check(plus_rom_poke_hotspot(&plus, 0x1ff1, 'D') && plus.tx_pos == 4
-         && plus.pending_count == 0 && errors == 0,
+         && plus.pending_count == 0,
          "without a device id nothing is sent, and nothing is dropped");
 
    /* States */
@@ -212,8 +188,8 @@ int main(int argc, char **argv)
       int i;
       int waits = 0;
 
-      device_id = "0123456789ABCDEF0123456789ABCDEF";
-      messages  = 0;
+      settings_set(&settings, "plusroms.fixedid", "0123456789ABCDEF0123456789ABCDEF");
+      messages = 0;
 
       /* More than can be on their way at once: the rest is refused */
       for (i = 0; i < PLUS_ROM_MAX_CONCURRENT_REQUESTS + 2; i++)
@@ -244,6 +220,7 @@ int main(int argc, char **argv)
    if (argc > 1)
       retro_sleep(300);
 
+   settings_free(&settings);
    printf("%d failure(s)\n", failures);
    return failures != 0;
 }

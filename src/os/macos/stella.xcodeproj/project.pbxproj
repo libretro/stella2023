@@ -85,12 +85,10 @@
 		2D91748909BA90380026E9FF /* Console.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 2DE2DF380627AE07006BEC99 /* Console.cxx */; };
 		2D91748A09BA90380026E9FF /* Control.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 2DE2DF3A0627AE07006BEC99 /* Control.cxx */; };
 		2D91749109BA90380026E9FF /* md5_text.c in Sources */ = {isa = PBXBuildFile; fileRef = 2DE2DF7E0627AE33006BEC99 /* md5_text.c */; };
-		2D91749409BA90380026E9FF /* Props.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 2DE2DF840627AE34006BEC99 /* Props.cxx */; };
 		2D91749509BA90380026E9FF /* PropsSet.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 2DE2DF860627AE34006BEC99 /* PropsSet.cxx */; };
 		2D91749709BA90380026E9FF /* serializer.c in Sources */ = {isa = PBXBuildFile; fileRef = 2DE2DF8A0627AE34006BEC99 /* serializer.c */; };
 		2D9174A109BA90380026E9FF /* EventHandler.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 2D733D6E062895B2006265D9 /* EventHandler.cxx */; };
 		2D9174A209BA90380026E9FF /* FrameBuffer.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 2D733D70062895B2006265D9 /* FrameBuffer.cxx */; };
-		2D9174A309BA90380026E9FF /* Settings.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 2D944848062904E800DD9879 /* Settings.cxx */; };
 		2D9174A809BA90380026E9FF /* FSNodePOSIX.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 2DDBEA0C0845708800812C11 /* FSNodePOSIX.cxx */; };
 		2D9174AA09BA90380026E9FF /* AboutDialog.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 2DDBEAA3084578BF00812C11 /* AboutDialog.cxx */; };
 		2D9174AC09BA90380026E9FF /* BrowserDialog.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 2DDBEAA8084578BF00812C11 /* BrowserDialog.cxx */; };
@@ -182,21 +180,6 @@
 		DC2AADB1194F389C0026C7A4 /* TIASurface.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC2AADAD194F389C0026C7A4 /* TIASurface.hxx */; };
 		DC2AADB4194F390F0026C7A4 /* CartRamWidget.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC2AADB2194F390F0026C7A4 /* CartRamWidget.cxx */; };
 		DC2AADB5194F390F0026C7A4 /* CartRamWidget.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC2AADB3194F390F0026C7A4 /* CartRamWidget.hxx */; };
-		DC2ABA5C259BD544007E57D3 /* CompositeKeyValueRepository.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC2ABA5B259BD544007E57D3 /* CompositeKeyValueRepository.hxx */; };
-		DC2ABA61259BD56F007E57D3 /* CompositeKeyValueRepositorySqlite.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC2ABA5D259BD56F007E57D3 /* CompositeKeyValueRepositorySqlite.cxx */; };
-		DC2ABA62259BD56F007E57D3 /* AbstractKeyValueRepositorySqlite.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC2ABA5E259BD56F007E57D3 /* AbstractKeyValueRepositorySqlite.cxx */; };
-		DC2ABA63259BD56F007E57D3 /* CompositeKeyValueRepositorySqlite.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC2ABA5F259BD56F007E57D3 /* CompositeKeyValueRepositorySqlite.hxx */; };
-		DC2ABA64259BD56F007E57D3 /* AbstractKeyValueRepositorySqlite.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC2ABA60259BD56F007E57D3 /* AbstractKeyValueRepositorySqlite.hxx */; };
-		DC2ABA68259D466C007E57D3 /* KeyValueRepositoryPropertyFile.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC2ABA65259D466C007E57D3 /* KeyValueRepositoryPropertyFile.cxx */; };
-		DC2ABA69259D466C007E57D3 /* CompositeKeyValueRepositoryNoop.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC2ABA66259D466C007E57D3 /* CompositeKeyValueRepositoryNoop.hxx */; };
-		DC2ABA6A259D466C007E57D3 /* KeyValueRepositoryPropertyFile.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC2ABA67259D466C007E57D3 /* KeyValueRepositoryPropertyFile.hxx */; };
-		DC2ABA7025A0C9B2007E57D3 /* CompositeKVRJsonAdapter.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC2ABA6B25A0C9B1007E57D3 /* CompositeKVRJsonAdapter.cxx */; };
-		DC2ABA7125A0C9B2007E57D3 /* KeyValueRepositoryFile.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC2ABA6C25A0C9B1007E57D3 /* KeyValueRepositoryFile.hxx */; };
-		DC2ABA7225A0C9B2007E57D3 /* CompositeKVRJsonAdapter.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC2ABA6D25A0C9B1007E57D3 /* CompositeKVRJsonAdapter.hxx */; };
-		DC2ABA7325A0C9B2007E57D3 /* KeyValueRepositoryJsonFile.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC2ABA6E25A0C9B1007E57D3 /* KeyValueRepositoryJsonFile.cxx */; };
-		DC2ABA7425A0C9B2007E57D3 /* KeyValueRepositoryJsonFile.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC2ABA6F25A0C9B1007E57D3 /* KeyValueRepositoryJsonFile.hxx */; };
-		DC2ABA7725A0E178007E57D3 /* StellaDb.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC2ABA7525A0E178007E57D3 /* StellaDb.hxx */; };
-		DC2ABA7825A0E178007E57D3 /* StellaDb.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC2ABA7625A0E178007E57D3 /* StellaDb.cxx */; };
 		DC2B85E71EF5EF2300379EB9 /* AtariNTSC.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC2B85E51EF5EF2300379EB9 /* AtariNTSC.cxx */; };
 		DC2B85E81EF5EF2300379EB9 /* AtariNTSC.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC2B85E61EF5EF2300379EB9 /* AtariNTSC.hxx */; };
 		DC30924D212F74930020DAD0 /* TimerManager.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC30924B212F74930020DAD0 /* TimerManager.hxx */; };
@@ -339,7 +322,6 @@
 		DC8685C128AAAF7E00DF21AA /* RomImageWidget.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC8685BF28AAAF7D00DF21AA /* RomImageWidget.cxx */; };
 		DC8685C228AAAF7E00DF21AA /* RomImageWidget.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC8685C028AAAF7E00DF21AA /* RomImageWidget.hxx */; };
 		DC8CF9BD17C15A27004B533D /* ConsoleMediumFont.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC8CF9BC17C15A27004B533D /* ConsoleMediumFont.hxx */; };
-		DC932D440F278A5200FEFEFC /* DefProps.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC932D3F0F278A5200FEFEFC /* DefProps.hxx */; };
 		DC932D460F278A5200FEFEFC /* SerialPort.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC932D410F278A5200FEFEFC /* SerialPort.hxx */; };
 		DC96162C1F817830008A2206 /* AmigaMouseWidget.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC9616221F817830008A2206 /* AmigaMouseWidget.cxx */; };
 		DC96162D1F817830008A2206 /* AmigaMouseWidget.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC9616231F817830008A2206 /* AmigaMouseWidget.hxx */; };
@@ -509,10 +491,6 @@
 		E034A5EF209FB25D00C89E9E /* EmulationTiming.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E034A5ED209FB25C00C89E9E /* EmulationTiming.hxx */; };
 		E050876E25A1337400E4B62A /* OSystemStandalone.cxx in Sources */ = {isa = PBXBuildFile; fileRef = E050876C25A1337400E4B62A /* OSystemStandalone.cxx */; };
 		E050876F25A1337400E4B62A /* OSystemStandalone.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E050876D25A1337400E4B62A /* OSystemStandalone.hxx */; };
-		E06508BE2272447200B341AC /* KeyValueRepositoryNoop.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E06508B82272447200B341AC /* KeyValueRepositoryNoop.hxx */; };
-		E06508BF2272447200B341AC /* KeyValueRepository.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E06508B92272447200B341AC /* KeyValueRepository.hxx */; };
-		E06508C02272447200B341AC /* KeyValueRepositoryConfigfile.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E06508BA2272447200B341AC /* KeyValueRepositoryConfigfile.hxx */; };
-		E06508C12272447200B341AC /* KeyValueRepositoryConfigfile.cxx in Sources */ = {isa = PBXBuildFile; fileRef = E06508BB2272447200B341AC /* KeyValueRepositoryConfigfile.cxx */; };
 		E0893AF2211B9842008B170D /* HighPass.cxx in Sources */ = {isa = PBXBuildFile; fileRef = E0893AF0211B9841008B170D /* HighPass.cxx */; };
 		E0893AF3211B9842008B170D /* HighPass.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E0893AF1211B9841008B170D /* HighPass.hxx */; };
 		E08B1C18231FF97B00EEF922 /* BreakpointMap.cxx in Sources */ = {isa = PBXBuildFile; fileRef = E08B1C16231FF97B00EEF922 /* BreakpointMap.cxx */; };
@@ -528,26 +506,14 @@
 		E08FCD5923A037EB0051F59B /* BlitterFactory.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E08FCD5223A037EB0051F59B /* BlitterFactory.hxx */; };
 		E09F413B201E901D004A3391 /* AudioQueue.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E09F4139201E901C004A3391 /* AudioQueue.hxx */; };
 		E09F413C201E901D004A3391 /* AudioQueue.cxx in Sources */ = {isa = PBXBuildFile; fileRef = E09F413A201E901D004A3391 /* AudioQueue.cxx */; };
-		E0A384142589741A0062AA93 /* KeyValueRepositorySqlite.cxx in Sources */ = {isa = PBXBuildFile; fileRef = E0A384022589741A0062AA93 /* KeyValueRepositorySqlite.cxx */; };
-		E0A384152589741A0062AA93 /* SqliteTransaction.cxx in Sources */ = {isa = PBXBuildFile; fileRef = E0A384032589741A0062AA93 /* SqliteTransaction.cxx */; };
-		E0A384172589741A0062AA93 /* SqliteDatabase.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E0A384052589741A0062AA93 /* SqliteDatabase.hxx */; };
-		E0A384182589741A0062AA93 /* SqliteStatement.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E0A384062589741A0062AA93 /* SqliteStatement.hxx */; };
-		E0A384192589741A0062AA93 /* SqliteError.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E0A384072589741A0062AA93 /* SqliteError.hxx */; };
-		E0A3841B2589741A0062AA93 /* SqliteDatabase.cxx in Sources */ = {isa = PBXBuildFile; fileRef = E0A384092589741A0062AA93 /* SqliteDatabase.cxx */; };
-		E0A3841C2589741A0062AA93 /* SqliteStatement.cxx in Sources */ = {isa = PBXBuildFile; fileRef = E0A3840A2589741A0062AA93 /* SqliteStatement.cxx */; };
-		E0A3841D2589741A0062AA93 /* KeyValueRepositorySqlite.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E0A3840B2589741A0062AA93 /* KeyValueRepositorySqlite.hxx */; };
-		E0A3841E2589741A0062AA93 /* SqliteTransaction.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E0A3840C2589741A0062AA93 /* SqliteTransaction.hxx */; };
 		E0A755782244294600101889 /* CartCDFInfoWidget.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E0A755762244294600101889 /* CartCDFInfoWidget.hxx */; };
 		E0A755792244294600101889 /* CartCDFInfoWidget.cxx in Sources */ = {isa = PBXBuildFile; fileRef = E0A755772244294600101889 /* CartCDFInfoWidget.cxx */; };
-		E0D4153C25A120340031A8D6 /* SettingsRepositoryMACOS.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E0D4153A25A120340031A8D6 /* SettingsRepositoryMACOS.hxx */; };
-		E0D4153D25A120340031A8D6 /* SettingsRepositoryMACOS.mm in Sources */ = {isa = PBXBuildFile; fileRef = E0D4153B25A120340031A8D6 /* SettingsRepositoryMACOS.mm */; };
-		E0D7E6F425A271A0006991C7 /* CompositeKeyValueRepository.cxx in Sources */ = {isa = PBXBuildFile; fileRef = E0D7E6F325A271A0006991C7 /* CompositeKeyValueRepository.cxx */; };
+		E0D4153C25A120340031A8D6 /* settings_macos.h in Headers */ = {isa = PBXBuildFile; fileRef = E0D4153A25A120340031A8D6 /* settings_macos.h */; };
+		E0D4153D25A120340031A8D6 /* settings_macos.m in Sources */ = {isa = PBXBuildFile; fileRef = E0D4153B25A120340031A8D6 /* settings_macos.m */; };
 		E0DCD3A720A64E96000B614E /* LanczosResampler.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E0DCD3A320A64E95000B614E /* LanczosResampler.hxx */; };
 		E0DCD3A820A64E96000B614E /* LanczosResampler.cxx in Sources */ = {isa = PBXBuildFile; fileRef = E0DCD3A420A64E95000B614E /* LanczosResampler.cxx */; };
 		E0DCD3A920A64E96000B614E /* ConvolutionBuffer.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E0DCD3A520A64E96000B614E /* ConvolutionBuffer.hxx */; };
 		E0DCD3AA20A64E96000B614E /* ConvolutionBuffer.cxx in Sources */ = {isa = PBXBuildFile; fileRef = E0DCD3A620A64E96000B614E /* ConvolutionBuffer.cxx */; };
-		E0FABEEB20E9948200EB8E28 /* AudioSettings.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E0FABEE920E9948000EB8E28 /* AudioSettings.hxx */; };
-		E0FABEEC20E9948200EB8E28 /* AudioSettings.cxx in Sources */ = {isa = PBXBuildFile; fileRef = E0FABEEA20E9948100EB8E28 /* AudioSettings.cxx */; };
 		DCA70000F1C0D0E000000001 /* retro_spsc.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA70010F1C0D0E000000001 /* retro_spsc.c */; };
 		DCA70001F1C0D0E000000001 /* retro_eventcount.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA70011F1C0D0E000000001 /* retro_eventcount.c */; };
 		DCA70002F1C0D0E000000001 /* rthreads.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA70012F1C0D0E000000001 /* rthreads.c */; };
@@ -576,6 +542,12 @@
 		DCA71180F1C0D0E000000001 /* md5.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71181F1C0D0E000000001 /* md5.c */; };
 		DCA71150F1C0D0E000000001 /* file_lend.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71151F1C0D0E000000001 /* file_lend.c */; };
 		DCA71160F1C0D0E000000001 /* json_text.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71161F1C0D0E000000001 /* json_text.c */; };
+		DCA71660F1C0D0E000000001 /* audio_settings.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71661F1C0D0E000000001 /* audio_settings.c */; };
+		DCA71680F1C0D0E000000001 /* stella_db.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71681F1C0D0E000000001 /* stella_db.c */; };
+		DCA716A0F1C0D0E000000001 /* def_props.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA716A1F1C0D0E000000001 /* def_props.c */; };
+		DCA716B0F1C0D0E000000001 /* properties.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA716B1F1C0D0E000000001 /* properties.c */; };
+		DCA716D0F1C0D0E000000001 /* settings.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA716D1F1C0D0E000000001 /* settings.c */; };
+		DCA716F0F1C0D0E000000001 /* settings_usage.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA716F1F1C0D0E000000001 /* settings_usage.c */; };
 		DCA71620F1C0D0E000000001 /* switches.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71621F1C0D0E000000001 /* switches.c */; };
 		DCA71640F1C0D0E000000001 /* machine.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71641F1C0D0E000000001 /* machine.c */; };
 		DCA71510F1C0D0E000000001 /* controller.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71511F1C0D0E000000001 /* controller.c */; };
@@ -759,7 +731,6 @@
 		2D9217FA0857CC88001D664B /* ConsoleFont.hxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.h; path = ConsoleFont.hxx; sourceTree = "<group>"; };
 		2D9217FB0857CC88001D664B /* Font.cxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = Font.cxx; sourceTree = "<group>"; };
 		2D9217FC0857CC88001D664B /* Font.hxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.h; path = Font.hxx; sourceTree = "<group>"; };
-		2D944848062904E800DD9879 /* Settings.cxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = Settings.cxx; sourceTree = "<group>"; };
 		2D9555DD0880E79600466554 /* CpuDebug.cxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = CpuDebug.cxx; sourceTree = "<group>"; };
 		2D9555DE0880E79600466554 /* CpuDebug.hxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.h; path = CpuDebug.hxx; sourceTree = "<group>"; };
 		2DDBEA0C0845708800812C11 /* FSNodePOSIX.cxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = FSNodePOSIX.cxx; sourceTree = "<group>"; };
@@ -808,7 +779,6 @@
 		2DE2DF410627AE07006BEC99 /* Event.hxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.h; path = Event.hxx; sourceTree = "<group>"; };
 		2DE2DF7E0627AE33006BEC99 /* md5_text.c */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.c; path = md5_text.c; sourceTree = "<group>"; };
 		2DE2DF7F0627AE34006BEC99 /* md5_text.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = md5_text.h; sourceTree = "<group>"; };
-		2DE2DF840627AE34006BEC99 /* Props.cxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = Props.cxx; sourceTree = "<group>"; };
 		2DE2DF850627AE34006BEC99 /* Props.hxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.h; path = Props.hxx; sourceTree = "<group>"; };
 		2DE2DF860627AE34006BEC99 /* PropsSet.cxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = PropsSet.cxx; sourceTree = "<group>"; };
 		2DE2DF870627AE34006BEC99 /* PropsSet.hxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.h; path = PropsSet.hxx; sourceTree = "<group>"; };
@@ -860,21 +830,6 @@
 		DC2AADAD194F389C0026C7A4 /* TIASurface.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = TIASurface.hxx; sourceTree = "<group>"; };
 		DC2AADB2194F390F0026C7A4 /* CartRamWidget.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CartRamWidget.cxx; sourceTree = "<group>"; };
 		DC2AADB3194F390F0026C7A4 /* CartRamWidget.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = CartRamWidget.hxx; sourceTree = "<group>"; };
-		DC2ABA5B259BD544007E57D3 /* CompositeKeyValueRepository.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = CompositeKeyValueRepository.hxx; sourceTree = "<group>"; };
-		DC2ABA5D259BD56F007E57D3 /* CompositeKeyValueRepositorySqlite.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CompositeKeyValueRepositorySqlite.cxx; sourceTree = "<group>"; };
-		DC2ABA5E259BD56F007E57D3 /* AbstractKeyValueRepositorySqlite.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = AbstractKeyValueRepositorySqlite.cxx; sourceTree = "<group>"; };
-		DC2ABA5F259BD56F007E57D3 /* CompositeKeyValueRepositorySqlite.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = CompositeKeyValueRepositorySqlite.hxx; sourceTree = "<group>"; };
-		DC2ABA60259BD56F007E57D3 /* AbstractKeyValueRepositorySqlite.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = AbstractKeyValueRepositorySqlite.hxx; sourceTree = "<group>"; };
-		DC2ABA65259D466C007E57D3 /* KeyValueRepositoryPropertyFile.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = KeyValueRepositoryPropertyFile.cxx; sourceTree = "<group>"; };
-		DC2ABA66259D466C007E57D3 /* CompositeKeyValueRepositoryNoop.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = CompositeKeyValueRepositoryNoop.hxx; sourceTree = "<group>"; };
-		DC2ABA67259D466C007E57D3 /* KeyValueRepositoryPropertyFile.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = KeyValueRepositoryPropertyFile.hxx; sourceTree = "<group>"; };
-		DC2ABA6B25A0C9B1007E57D3 /* CompositeKVRJsonAdapter.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CompositeKVRJsonAdapter.cxx; sourceTree = "<group>"; };
-		DC2ABA6C25A0C9B1007E57D3 /* KeyValueRepositoryFile.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = KeyValueRepositoryFile.hxx; sourceTree = "<group>"; };
-		DC2ABA6D25A0C9B1007E57D3 /* CompositeKVRJsonAdapter.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = CompositeKVRJsonAdapter.hxx; sourceTree = "<group>"; };
-		DC2ABA6E25A0C9B1007E57D3 /* KeyValueRepositoryJsonFile.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = KeyValueRepositoryJsonFile.cxx; sourceTree = "<group>"; };
-		DC2ABA6F25A0C9B1007E57D3 /* KeyValueRepositoryJsonFile.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = KeyValueRepositoryJsonFile.hxx; sourceTree = "<group>"; };
-		DC2ABA7525A0E178007E57D3 /* StellaDb.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = StellaDb.hxx; sourceTree = "<group>"; };
-		DC2ABA7625A0E178007E57D3 /* StellaDb.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = StellaDb.cxx; sourceTree = "<group>"; };
 		DC2B85E51EF5EF2300379EB9 /* AtariNTSC.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = AtariNTSC.cxx; sourceTree = "<group>"; };
 		DC2B85E61EF5EF2300379EB9 /* AtariNTSC.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = AtariNTSC.hxx; sourceTree = "<group>"; };
 		DC30924B212F74930020DAD0 /* TimerManager.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = TimerManager.hxx; sourceTree = "<group>"; };
@@ -1017,7 +972,6 @@
 		DC8685BF28AAAF7D00DF21AA /* RomImageWidget.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = RomImageWidget.cxx; sourceTree = "<group>"; };
 		DC8685C028AAAF7E00DF21AA /* RomImageWidget.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = RomImageWidget.hxx; sourceTree = "<group>"; };
 		DC8CF9BC17C15A27004B533D /* ConsoleMediumFont.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = ConsoleMediumFont.hxx; sourceTree = "<group>"; };
-		DC932D3F0F278A5200FEFEFC /* DefProps.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = DefProps.hxx; sourceTree = "<group>"; };
 		DC932D410F278A5200FEFEFC /* SerialPort.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = SerialPort.hxx; sourceTree = "<group>"; };
 		DC9616221F817830008A2206 /* AmigaMouseWidget.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = AmigaMouseWidget.cxx; sourceTree = "<group>"; };
 		DC9616231F817830008A2206 /* AmigaMouseWidget.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = AmigaMouseWidget.hxx; sourceTree = "<group>"; };
@@ -1189,10 +1143,6 @@
 		E034A5ED209FB25C00C89E9E /* EmulationTiming.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = EmulationTiming.hxx; sourceTree = "<group>"; };
 		E050876C25A1337400E4B62A /* OSystemStandalone.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = OSystemStandalone.cxx; sourceTree = "<group>"; };
 		E050876D25A1337400E4B62A /* OSystemStandalone.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = OSystemStandalone.hxx; sourceTree = "<group>"; };
-		E06508B82272447200B341AC /* KeyValueRepositoryNoop.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = KeyValueRepositoryNoop.hxx; sourceTree = "<group>"; };
-		E06508B92272447200B341AC /* KeyValueRepository.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = KeyValueRepository.hxx; sourceTree = "<group>"; };
-		E06508BA2272447200B341AC /* KeyValueRepositoryConfigfile.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = KeyValueRepositoryConfigfile.hxx; sourceTree = "<group>"; };
-		E06508BB2272447200B341AC /* KeyValueRepositoryConfigfile.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = KeyValueRepositoryConfigfile.cxx; sourceTree = "<group>"; };
 		E07C2326226393BD00B78631 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		E0893AF0211B9841008B170D /* HighPass.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = HighPass.cxx; path = audio/HighPass.cxx; sourceTree = "<group>"; };
 		E0893AF1211B9841008B170D /* HighPass.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; name = HighPass.hxx; path = audio/HighPass.hxx; sourceTree = "<group>"; };
@@ -1209,26 +1159,14 @@
 		E08FCD5223A037EB0051F59B /* BlitterFactory.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; name = BlitterFactory.hxx; path = sdl_blitter/BlitterFactory.hxx; sourceTree = "<group>"; };
 		E09F4139201E901C004A3391 /* AudioQueue.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = AudioQueue.hxx; sourceTree = "<group>"; };
 		E09F413A201E901D004A3391 /* AudioQueue.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = AudioQueue.cxx; sourceTree = "<group>"; };
-		E0A384022589741A0062AA93 /* KeyValueRepositorySqlite.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = KeyValueRepositorySqlite.cxx; sourceTree = "<group>"; };
-		E0A384032589741A0062AA93 /* SqliteTransaction.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SqliteTransaction.cxx; sourceTree = "<group>"; };
-		E0A384052589741A0062AA93 /* SqliteDatabase.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = SqliteDatabase.hxx; sourceTree = "<group>"; };
-		E0A384062589741A0062AA93 /* SqliteStatement.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = SqliteStatement.hxx; sourceTree = "<group>"; };
-		E0A384072589741A0062AA93 /* SqliteError.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = SqliteError.hxx; sourceTree = "<group>"; };
-		E0A384092589741A0062AA93 /* SqliteDatabase.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SqliteDatabase.cxx; sourceTree = "<group>"; };
-		E0A3840A2589741A0062AA93 /* SqliteStatement.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SqliteStatement.cxx; sourceTree = "<group>"; };
-		E0A3840B2589741A0062AA93 /* KeyValueRepositorySqlite.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = KeyValueRepositorySqlite.hxx; sourceTree = "<group>"; };
-		E0A3840C2589741A0062AA93 /* SqliteTransaction.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = SqliteTransaction.hxx; sourceTree = "<group>"; };
 		E0A755762244294600101889 /* CartCDFInfoWidget.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = CartCDFInfoWidget.hxx; sourceTree = "<group>"; };
 		E0A755772244294600101889 /* CartCDFInfoWidget.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CartCDFInfoWidget.cxx; sourceTree = "<group>"; };
-		E0D4153A25A120340031A8D6 /* SettingsRepositoryMACOS.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = SettingsRepositoryMACOS.hxx; sourceTree = "<group>"; };
-		E0D4153B25A120340031A8D6 /* SettingsRepositoryMACOS.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = SettingsRepositoryMACOS.mm; sourceTree = "<group>"; };
-		E0D7E6F325A271A0006991C7 /* CompositeKeyValueRepository.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CompositeKeyValueRepository.cxx; sourceTree = "<group>"; };
+		E0D4153A25A120340031A8D6 /* settings_macos.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = settings_macos.h; sourceTree = "<group>"; };
+		E0D4153B25A120340031A8D6 /* settings_macos.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = settings_macos.m; sourceTree = "<group>"; };
 		E0DCD3A320A64E95000B614E /* LanczosResampler.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; name = LanczosResampler.hxx; path = audio/LanczosResampler.hxx; sourceTree = "<group>"; };
 		E0DCD3A420A64E95000B614E /* LanczosResampler.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = LanczosResampler.cxx; path = audio/LanczosResampler.cxx; sourceTree = "<group>"; };
 		E0DCD3A520A64E96000B614E /* ConvolutionBuffer.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; name = ConvolutionBuffer.hxx; path = audio/ConvolutionBuffer.hxx; sourceTree = "<group>"; };
 		E0DCD3A620A64E96000B614E /* ConvolutionBuffer.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = ConvolutionBuffer.cxx; path = audio/ConvolutionBuffer.cxx; sourceTree = "<group>"; };
-		E0FABEE920E9948000EB8E28 /* AudioSettings.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = AudioSettings.hxx; sourceTree = "<group>"; };
-		E0FABEEA20E9948100EB8E28 /* AudioSettings.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = AudioSettings.cxx; sourceTree = "<group>"; };
 		F5A47A9D01A0482F01D3D55B /* SDLMain.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = SDLMain.h; sourceTree = SOURCE_ROOT; };
 		F5A47A9E01A0483001D3D55B /* SDLMain.m */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.objc; path = SDLMain.m; sourceTree = SOURCE_ROOT; };
 		DCA70010F1C0D0E000000001 /* retro_spsc.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = retro_spsc.c; path = "../../../libretro-common/queues/retro_spsc.c"; sourceTree = SOURCE_ROOT; };
@@ -1259,6 +1197,17 @@
 		DCA71181F1C0D0E000000001 /* md5.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = md5.c; path = "../../../libretro-common/utils/md5.c"; sourceTree = SOURCE_ROOT; };
 		DCA71151F1C0D0E000000001 /* file_lend.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = file_lend.c; path = "../../common/file_lend.c"; sourceTree = SOURCE_ROOT; };
 		DCA71161F1C0D0E000000001 /* json_text.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = json_text.c; path = "../../common/json_text.c"; sourceTree = SOURCE_ROOT; };
+		DCA71661F1C0D0E000000001 /* audio_settings.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = audio_settings.c; path = "../../common/audio_settings.c"; sourceTree = SOURCE_ROOT; };
+		DCA71671F1C0D0E000000001 /* audio_settings.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = audio_settings.h; path = "../../common/audio_settings.h"; sourceTree = SOURCE_ROOT; };
+		DCA71681F1C0D0E000000001 /* stella_db.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = stella_db.c; path = "../../common/stella_db.c"; sourceTree = SOURCE_ROOT; };
+		DCA71691F1C0D0E000000001 /* stella_db.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = stella_db.h; path = "../../common/stella_db.h"; sourceTree = SOURCE_ROOT; };
+		DCA716A1F1C0D0E000000001 /* def_props.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = def_props.c; path = "../../emucore/def_props.c"; sourceTree = SOURCE_ROOT; };
+		DCA716B1F1C0D0E000000001 /* properties.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = properties.c; path = "../../emucore/properties.c"; sourceTree = SOURCE_ROOT; };
+		DCA716C1F1C0D0E000000001 /* properties.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = properties.h; path = "../../emucore/properties.h"; sourceTree = SOURCE_ROOT; };
+		DCA716D1F1C0D0E000000001 /* settings.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = settings.c; path = "../../emucore/settings.c"; sourceTree = SOURCE_ROOT; };
+		DCA716E1F1C0D0E000000001 /* settings.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = settings.h; path = "../../emucore/settings.h"; sourceTree = SOURCE_ROOT; };
+		DCA716F1F1C0D0E000000001 /* settings_usage.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = settings_usage.c; path = "../../emucore/settings_usage.c"; sourceTree = SOURCE_ROOT; };
+		DCA71701F1C0D0E000000001 /* store.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = store.h; path = "../../emucore/store.h"; sourceTree = SOURCE_ROOT; };
 		DCA71621F1C0D0E000000001 /* switches.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = switches.c; path = "../../emucore/switches.c"; sourceTree = SOURCE_ROOT; };
 		DCA71631F1C0D0E000000001 /* switches.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = switches.h; path = "../../emucore/switches.h"; sourceTree = SOURCE_ROOT; };
 		DCA71641F1C0D0E000000001 /* machine.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = machine.c; path = "../../emucore/machine.c"; sourceTree = SOURCE_ROOT; };
@@ -1634,8 +1583,6 @@
 				DCC6A4AD20A2620D00863C59 /* audio */,
 				E09F413A201E901D004A3391 /* AudioQueue.cxx */,
 				E09F4139201E901C004A3391 /* AudioQueue.hxx */,
-				E0FABEEA20E9948100EB8E28 /* AudioSettings.cxx */,
-				E0FABEE920E9948000EB8E28 /* AudioSettings.hxx */,
 				DC79F81017A88D9E00288B91 /* Base.cxx */,
 				DC79F81117A88D9E00288B91 /* Base.hxx */,
 				DCE716182AA78BD700B870EA /* Bezel.cxx */,
@@ -1681,7 +1628,6 @@
 				DCD6FC9111C28C6F005DA767 /* PNGLibrary.cxx */,
 				DCD6FC9211C28C6F005DA767 /* PNGLibrary.hxx */,
 				DCBD31E62299ADB400567357 /* Rect.hxx */,
-				E06508B72272447200B341AC /* repository */,
 				DCDDEAC01F5DBF0400C67366 /* RewindManager.cxx */,
 				DCDDEAC11F5DBF0400C67366 /* RewindManager.hxx */,
 				E08FCD4B23A037D80051F59B /* sdl_blitter */,
@@ -1734,6 +1680,17 @@
 				DCA71181F1C0D0E000000001 /* md5.c */,
 				DCA71151F1C0D0E000000001 /* file_lend.c */,
 				DCA71161F1C0D0E000000001 /* json_text.c */,
+				DCA71661F1C0D0E000000001 /* audio_settings.c */,
+				DCA71671F1C0D0E000000001 /* audio_settings.h */,
+				DCA71681F1C0D0E000000001 /* stella_db.c */,
+				DCA71691F1C0D0E000000001 /* stella_db.h */,
+				DCA716A1F1C0D0E000000001 /* def_props.c */,
+				DCA716B1F1C0D0E000000001 /* properties.c */,
+				DCA716C1F1C0D0E000000001 /* properties.h */,
+				DCA716D1F1C0D0E000000001 /* settings.c */,
+				DCA716E1F1C0D0E000000001 /* settings.h */,
+				DCA716F1F1C0D0E000000001 /* settings_usage.c */,
+				DCA71701F1C0D0E000000001 /* store.h */,
 				DCA71621F1C0D0E000000001 /* switches.c */,
 				DCA71631F1C0D0E000000001 /* switches.h */,
 				DCA71641F1C0D0E000000001 /* machine.c */,
@@ -1832,8 +1789,8 @@
 				DC21E5BA21CA903E007D0E1A /* OSystemMACOS.hxx */,
 				DC21E5BB21CA903E007D0E1A /* SerialPortMACOS.cxx */,
 				DC21E5BC21CA903E007D0E1A /* SerialPortMACOS.hxx */,
-				E0D4153A25A120340031A8D6 /* SettingsRepositoryMACOS.hxx */,
-				E0D4153B25A120340031A8D6 /* SettingsRepositoryMACOS.mm */,
+				E0D4153A25A120340031A8D6 /* settings_macos.h */,
+				E0D4153B25A120340031A8D6 /* settings_macos.m */,
 			);
 			path = macos;
 			sourceTree = "<group>";
@@ -1859,7 +1816,6 @@
 				2DE2DF3A0627AE07006BEC99 /* Control.cxx */,
 				2DE2DF3B0627AE07006BEC99 /* Control.hxx */,
 				DCCE03572251050C008C246F /* ControlLowLevel.hxx */,
-				DC932D3F0F278A5200FEFEFC /* DefProps.hxx */,
 				E034A5EC209FB25C00C89E9E /* EmulationTiming.cxx */,
 				E034A5ED209FB25C00C89E9E /* EmulationTiming.hxx */,
 				DCFCDE7020C9E66500915CBE /* EmulationWorker.cxx */,
@@ -1889,7 +1845,6 @@
 				E050876D25A1337400E4B62A /* OSystemStandalone.hxx */,
 				DCF7F124223D795F00701A47 /* ProfilingRunner.cxx */,
 				DCF7F126223D795F00701A47 /* ProfilingRunner.hxx */,
-				2DE2DF840627AE34006BEC99 /* Props.cxx */,
 				2DE2DF850627AE34006BEC99 /* Props.hxx */,
 				2DE2DF860627AE34006BEC99 /* PropsSet.cxx */,
 				2DE2DF870627AE34006BEC99 /* PropsSet.hxx */,
@@ -1897,7 +1852,6 @@
 				2DE2DF8A0627AE34006BEC99 /* serializer.c */,
 				2DE2DF8B0627AE34006BEC99 /* serializer.h */,
 				DC932D410F278A5200FEFEFC /* SerialPort.hxx */,
-				2D944848062904E800DD9879 /* Settings.cxx */,
 				2D733D77062895F1006265D9 /* Settings.hxx */,
 				2DE2DF8D0627AE34006BEC99 /* Sound.hxx */,
 				DCE903E31DF5DCD10080A7F3 /* tia */,
@@ -2174,28 +2128,6 @@
 			path = ../lib;
 			sourceTree = "<group>";
 		};
-		E06508B72272447200B341AC /* repository */ = {
-			isa = PBXGroup;
-			children = (
-				E0D7E6F325A271A0006991C7 /* CompositeKeyValueRepository.cxx */,
-				DC2ABA5B259BD544007E57D3 /* CompositeKeyValueRepository.hxx */,
-				DC2ABA66259D466C007E57D3 /* CompositeKeyValueRepositoryNoop.hxx */,
-				DC2ABA6B25A0C9B1007E57D3 /* CompositeKVRJsonAdapter.cxx */,
-				DC2ABA6D25A0C9B1007E57D3 /* CompositeKVRJsonAdapter.hxx */,
-				E06508B92272447200B341AC /* KeyValueRepository.hxx */,
-				E06508BB2272447200B341AC /* KeyValueRepositoryConfigfile.cxx */,
-				E06508BA2272447200B341AC /* KeyValueRepositoryConfigfile.hxx */,
-				DC2ABA6C25A0C9B1007E57D3 /* KeyValueRepositoryFile.hxx */,
-				DC2ABA6E25A0C9B1007E57D3 /* KeyValueRepositoryJsonFile.cxx */,
-				DC2ABA6F25A0C9B1007E57D3 /* KeyValueRepositoryJsonFile.hxx */,
-				E06508B82272447200B341AC /* KeyValueRepositoryNoop.hxx */,
-				DC2ABA65259D466C007E57D3 /* KeyValueRepositoryPropertyFile.cxx */,
-				DC2ABA67259D466C007E57D3 /* KeyValueRepositoryPropertyFile.hxx */,
-				E0A384012589741A0062AA93 /* sqlite */,
-			);
-			path = repository;
-			sourceTree = "<group>";
-		};
 		E08FCD4B23A037D80051F59B /* sdl_blitter */ = {
 			isa = PBXGroup;
 			children = (
@@ -2208,28 +2140,6 @@
 				E08FCD5123A037EB0051F59B /* QisBlitter.hxx */,
 			);
 			name = sdl_blitter;
-			sourceTree = "<group>";
-		};
-		E0A384012589741A0062AA93 /* sqlite */ = {
-			isa = PBXGroup;
-			children = (
-				DC2ABA5E259BD56F007E57D3 /* AbstractKeyValueRepositorySqlite.cxx */,
-				DC2ABA60259BD56F007E57D3 /* AbstractKeyValueRepositorySqlite.hxx */,
-				DC2ABA5D259BD56F007E57D3 /* CompositeKeyValueRepositorySqlite.cxx */,
-				DC2ABA5F259BD56F007E57D3 /* CompositeKeyValueRepositorySqlite.hxx */,
-				E0A384022589741A0062AA93 /* KeyValueRepositorySqlite.cxx */,
-				E0A3840B2589741A0062AA93 /* KeyValueRepositorySqlite.hxx */,
-				E0A384092589741A0062AA93 /* SqliteDatabase.cxx */,
-				E0A384052589741A0062AA93 /* SqliteDatabase.hxx */,
-				E0A384072589741A0062AA93 /* SqliteError.hxx */,
-				E0A3840A2589741A0062AA93 /* SqliteStatement.cxx */,
-				E0A384062589741A0062AA93 /* SqliteStatement.hxx */,
-				E0A384032589741A0062AA93 /* SqliteTransaction.cxx */,
-				E0A3840C2589741A0062AA93 /* SqliteTransaction.hxx */,
-				DC2ABA7625A0E178007E57D3 /* StellaDb.cxx */,
-				DC2ABA7525A0E178007E57D3 /* StellaDb.hxx */,
-			);
-			path = sqlite;
 			sourceTree = "<group>";
 		};
 		E0DFDD731F81A358000F3505 /* frame-manager */ = {
@@ -2253,7 +2163,6 @@
 				DC84397F247B297A00C6A4FC /* CartTVBoyWidget.hxx in Headers */,
 				E034A5EF209FB25D00C89E9E /* EmulationTiming.hxx in Headers */,
 				DC5AAC281FCB24AB00C420A6 /* EventHandlerConstants.hxx in Headers */,
-				E0A3841E2589741A0062AA93 /* SqliteTransaction.hxx in Headers */,
 				DC73BD8A1915E5E3003FAFAD /* FBSurface.hxx in Headers */,
 				DC9616311F817830008A2206 /* FlashWidget.hxx in Headers */,
 				E08FCD5723A037EB0051F59B /* BilinearBlitter.hxx in Headers */,
@@ -2270,7 +2179,6 @@
 				DC5ACB5C1FBFCE8E00A213FD /* DeveloperDialog.hxx in Headers */,
 				2D9173EC09BA90380026E9FF /* PropsSet.hxx in Headers */,
 				2D9173ED09BA90380026E9FF /* rng.h in Headers */,
-				E0A384172589741A0062AA93 /* SqliteDatabase.hxx in Headers */,
 				2D9173EE09BA90380026E9FF /* serializer.h in Headers */,
 				2D9173EF09BA90380026E9FF /* Sound.hxx in Headers */,
 				E09F413B201E901D004A3391 /* AudioQueue.hxx in Headers */,
@@ -2280,7 +2188,6 @@
 				E08FCD5923A037EB0051F59B /* BlitterFactory.hxx in Headers */,
 				2D9173FB09BA90380026E9FF /* Settings.hxx in Headers */,
 				2D91740009BA90380026E9FF /* AboutDialog.hxx in Headers */,
-				DC2ABA64259BD56F007E57D3 /* AbstractKeyValueRepositorySqlite.hxx in Headers */,
 				DC96162F1F817830008A2206 /* AtariMouseWidget.hxx in Headers */,
 				DCF4907A1A0ECE5B00A67AA9 /* Vec.hxx in Headers */,
 				DC3C9BCE2469C93D00CF2D47 /* EmulationDialog.hxx in Headers */,
@@ -2312,12 +2219,10 @@
 				DCE1FF43286DFB76003568AD /* Joy2BPlusWidget.hxx in Headers */,
 				2D91741809BA90380026E9FF /* Widget.hxx in Headers */,
 				DC564F7528C11C2B00177588 /* JPGLibrary.hxx in Headers */,
-				DC2ABA7725A0E178007E57D3 /* StellaDb.hxx in Headers */,
 				DCAA68462A3CD04C006A1E5F /* CartGLWidget.hxx in Headers */,
 				DCBD31E92299ADB400567357 /* Rect.hxx in Headers */,
 				DCBA539925557E2800087DD7 /* UndoHandler.hxx in Headers */,
 				2D91741A09BA90380026E9FF /* FSNode.hxx in Headers */,
-				DC2ABA5C259BD544007E57D3 /* CompositeKeyValueRepository.hxx in Headers */,
 				2D91741B09BA90380026E9FF /* OSystem.hxx in Headers */,
 				DC6A18F919B3E65500DEB242 /* CartMDMWidget.hxx in Headers */,
 				DC7C83D728EF2E080097B5AE /* TimerMap.hxx in Headers */,
@@ -2332,7 +2237,6 @@
 				2D91742409BA90380026E9FF /* EditableWidget.hxx in Headers */,
 				2D91742509BA90380026E9FF /* EditTextWidget.hxx in Headers */,
 				DCB87E581A104C1E00BF2A3B /* MediaFactory.hxx in Headers */,
-				E0FABEEB20E9948200EB8E28 /* AudioSettings.hxx in Headers */,
 				E0DCD3A720A64E96000B614E /* LanczosResampler.hxx in Headers */,
 				2D91742909BA90380026E9FF /* TIADebug.hxx in Headers */,
 				2D91742A09BA90380026E9FF /* YaccParser.hxx in Headers */,
@@ -2354,15 +2258,12 @@
 				2D91745609BA90380026E9FF /* DataGridOpsWidget.hxx in Headers */,
 				2D91745709BA90380026E9FF /* DataGridWidget.hxx in Headers */,
 				DCC6A4B120A2622500863C59 /* Resampler.hxx in Headers */,
-				DC2ABA7125A0C9B2007E57D3 /* KeyValueRepositoryFile.hxx in Headers */,
 				DCA078341F8C1B04008EFEE5 /* LinkedObjectPool.hxx in Headers */,
 				2D91745809BA90380026E9FF /* DebuggerDialog.hxx in Headers */,
-				DC2ABA69259D466C007E57D3 /* CompositeKeyValueRepositoryNoop.hxx in Headers */,
 				DCE5CDE41BA10024005CD08A /* RiotRamWidget.hxx in Headers */,
 				DC0E98E12801CC8900097C68 /* Cart0FA0Widget.hxx in Headers */,
 				DCBD31E82299ADB400567357 /* KeyMap.hxx in Headers */,
 				DC21E5C021CA903E007D0E1A /* OSystemMACOS.hxx in Headers */,
-				E0A3841D2589741A0062AA93 /* KeyValueRepositorySqlite.hxx in Headers */,
 				E08FCD5823A037EB0051F59B /* QisBlitter.hxx in Headers */,
 				DCA078351F8C1B04008EFEE5 /* SDL_lib.hxx in Headers */,
 				DCC2FDFA2566AD8800FA5E81 /* DataGridRamWidget.hxx in Headers */,
@@ -2379,7 +2280,6 @@
 				2D91746209BA90380026E9FF /* ToggleWidget.hxx in Headers */,
 				2D91746409BA90380026E9FF /* TiaZoomWidget.hxx in Headers */,
 				DC1BC6672066B4390076F74A /* PKeyboardHandler.hxx in Headers */,
-				DC2ABA6A259D466C007E57D3 /* KeyValueRepositoryPropertyFile.hxx in Headers */,
 				2D91746609BA90380026E9FF /* AudioWidget.hxx in Headers */,
 				DC70065E241EC97900A459AB /* Stella14x28tFont.hxx in Headers */,
 				2D91746909BA90380026E9FF /* EventMappingWidget.hxx in Headers */,
@@ -2403,8 +2303,6 @@
 				DC70065C241EC97900A459AB /* Stella12x24tFont.hxx in Headers */,
 				DCA00FF80DBABCAD00C3823D /* RiotDebug.hxx in Headers */,
 				DC4AC6F00DC8DACB00CD3AD2 /* RiotWidget.hxx in Headers */,
-				DC2ABA7225A0C9B2007E57D3 /* CompositeKVRJsonAdapter.hxx in Headers */,
-				E0A384192589741A0062AA93 /* SqliteError.hxx in Headers */,
 				DCA233B123B583FE0032ABF3 /* PhosphorHandler.hxx in Headers */,
 				DC173F770E2CAC1E00320F94 /* ContextMenu.hxx in Headers */,
 				DC0DF86A0F0DAAF500B0F1F3 /* GlobalPropsDialog.hxx in Headers */,
@@ -2414,22 +2312,19 @@
 				DC5D2C540F117CFD004D1660 /* StellaLargeFont.hxx in Headers */,
 				DCB60AD12543100900A5C1D2 /* FBBackendSDL2.hxx in Headers */,
 				DC5D2C550F117CFD004D1660 /* StellaMediumFont.hxx in Headers */,
-				DC932D440F278A5200FEFEFC /* DefProps.hxx in Headers */,
 				DC932D460F278A5200FEFEFC /* SerialPort.hxx in Headers */,
 				DCB150262A814E510036F9EC /* Cart03E0Widget.hxx in Headers */,
 				DCF467B80F93993B00B25D7A /* SoundNull.hxx in Headers */,
 				DC857D362482F66200C7C14F /* CartCreator.hxx in Headers */,
 				DCF467BD0F9399F500B25D7A /* Version.hxx in Headers */,
 				DC2B85E81EF5EF2300379EB9 /* AtariNTSC.hxx in Headers */,
-				E06508BE2272447200B341AC /* KeyValueRepositoryNoop.hxx in Headers */,
-				E06508C02272447200B341AC /* KeyValueRepositoryConfigfile.hxx in Headers */,
 				DCA82C721FEB4E780059340F /* TimeMachine.hxx in Headers */,
 				DC5D1AA7102C6FC900E59AC1 /* Stack.hxx in Headers */,
 				DCC2FDF5255EB82500FA5E81 /* ToolTip.hxx in Headers */,
 				DC6F394E21B897F300897AD8 /* ThreadDebugging.hxx in Headers */,
 				DCC527D310B9DA19005E1287 /* CpuHooks.hxx in Headers */,
 				DC21E5C221CA903E007D0E1A /* SerialPortMACOS.hxx in Headers */,
-				E0D4153C25A120340031A8D6 /* SettingsRepositoryMACOS.hxx in Headers */,
+				E0D4153C25A120340031A8D6 /* settings_macos.h in Headers */,
 				DC6DC5DF273C2A5E00F64413 /* PlusRomsMenu.hxx in Headers */,
 				DCC527DB10B9DA6A005E1287 /* bspf.hxx in Headers */,
 				DC6B2BA511037FF200F199A7 /* CartDebug.hxx in Headers */,
@@ -2470,7 +2365,6 @@
 				DCF7F129223D796000701A47 /* ProfilingRunner.hxx in Headers */,
 				DCAAE5D61715887B0080BB82 /* Cart3FWidget.hxx in Headers */,
 				DCB60ACA2535E30600A5C1D2 /* VideoModeHandler.hxx in Headers */,
-				E0A384182589741A0062AA93 /* SqliteStatement.hxx in Headers */,
 				DCAAE5D81715887B0080BB82 /* Cart4KWidget.hxx in Headers */,
 				DCAAE5DA1715887B0080BB82 /* Cart0840Widget.hxx in Headers */,
 				DCAAE5DC1715887B0080BB82 /* CartCVWidget.hxx in Headers */,
@@ -2493,7 +2387,6 @@
 				DCAAE5F11715887B0080BB82 /* CartFAWidget.hxx in Headers */,
 				DCAAE5F31715887B0080BB82 /* CartUAWidget.hxx in Headers */,
 				DC676A421729A0B000E4E73D /* Cart3EWidget.hxx in Headers */,
-				E06508BF2272447200B341AC /* KeyValueRepository.hxx in Headers */,
 				DC676A441729A0B000E4E73D /* Cart4A50Widget.hxx in Headers */,
 				DC676A461729A0B000E4E73D /* CartARWidget.hxx in Headers */,
 				DC676A481729A0B000E4E73D /* CartCMWidget.hxx in Headers */,
@@ -2514,7 +2407,6 @@
 				DC7A24E0173B1DBC00B20FE9 /* FileListWidget.hxx in Headers */,
 				DC13B540176FF2F500B8B4BB /* RomListSettings.hxx in Headers */,
 				DCDE17FD17724E5D00EB1AC6 /* SnapshotDialog.hxx in Headers */,
-				DC2ABA63259BD56F007E57D3 /* CompositeKeyValueRepositorySqlite.hxx in Headers */,
 				DC79F81317A88D9E00288B91 /* Base.hxx in Headers */,
 				DC816D0525757DC300FBCCDA /* HighScoresMenu.hxx in Headers */,
 				DC2AADB1194F389C0026C7A4 /* TIASurface.hxx in Headers */,
@@ -2526,7 +2418,6 @@
 				DCA82C741FEB4E780059340F /* TimeMachineDialog.hxx in Headers */,
 				DCDDEAC51F5DBF0400C67366 /* RewindManager.hxx in Headers */,
 				DCAACB13188D636F00A4D282 /* CartBFWidget.hxx in Headers */,
-				DC2ABA7425A0C9B2007E57D3 /* KeyValueRepositoryJsonFile.hxx in Headers */,
 				DCAACB15188D636F00A4D282 /* CartDFSCWidget.hxx in Headers */,
 				DC44019F1F1A5D01008C08F6 /* ColorWidget.hxx in Headers */,
 				DC96162D1F817830008A2206 /* AmigaMouseWidget.hxx in Headers */,
@@ -2637,9 +2528,7 @@
 				E0A755792244294600101889 /* CartCDFInfoWidget.cxx in Sources */,
 				2D91747409BA90380026E9FF /* SDLMain.m in Sources */,
 				DC3C9BC52469C8F700CF2D47 /* PaletteHandler.cxx in Sources */,
-				DC2ABA68259D466C007E57D3 /* KeyValueRepositoryPropertyFile.cxx in Sources */,
 				2D91747609BA90380026E9FF /* Cart.cxx in Sources */,
-				E0D7E6F425A271A0006991C7 /* CompositeKeyValueRepository.cxx in Sources */,
 				E034A5EE209FB25D00C89E9E /* EmulationTiming.cxx in Sources */,
 				DC5ACB5E1FBFCEB800A213FD /* CartDebugWidget.cxx in Sources */,
 				E0DCD3AA20A64E96000B614E /* ConvolutionBuffer.cxx in Sources */,
@@ -2657,20 +2546,17 @@
 				DCB60AC92535E30600A5C1D2 /* VideoModeHandler.cxx in Sources */,
 				2D91749109BA90380026E9FF /* md5_text.c in Sources */,
 				DC44019E1F1A5D01008C08F6 /* ColorWidget.cxx in Sources */,
-				2D91749409BA90380026E9FF /* Props.cxx in Sources */,
 				DC7C83D628EF2E080097B5AE /* TimerMap.cxx in Sources */,
 				2D91749509BA90380026E9FF /* PropsSet.cxx in Sources */,
 				2D91749709BA90380026E9FF /* serializer.c in Sources */,
 				2D9174A109BA90380026E9FF /* EventHandler.cxx in Sources */,
 				2D9174A209BA90380026E9FF /* FrameBuffer.cxx in Sources */,
 				DCDE648123E6638E00EE3EFF /* MessageMenu.cxx in Sources */,
-				2D9174A309BA90380026E9FF /* Settings.cxx in Sources */,
 				2D9174A809BA90380026E9FF /* FSNodePOSIX.cxx in Sources */,
 				2D9174AA09BA90380026E9FF /* AboutDialog.cxx in Sources */,
 				2D9174AC09BA90380026E9FF /* BrowserDialog.cxx in Sources */,
 				2D9174AD09BA90380026E9FF /* Dialog.cxx in Sources */,
 				2D9174AE09BA90380026E9FF /* DialogContainer.cxx in Sources */,
-				DC2ABA7025A0C9B2007E57D3 /* CompositeKVRJsonAdapter.cxx in Sources */,
 				2D9174AF09BA90380026E9FF /* GameInfoDialog.cxx in Sources */,
 				2D9174B109BA90380026E9FF /* HelpDialog.cxx in Sources */,
 				2D9174B209BA90380026E9FF /* Launcher.cxx in Sources */,
@@ -2689,7 +2575,6 @@
 				2D9174B909BA90380026E9FF /* ProgressDialog.cxx in Sources */,
 				2D9174BA09BA90380026E9FF /* ScrollBarWidget.cxx in Sources */,
 				2D9174BB09BA90380026E9FF /* TabWidget.cxx in Sources */,
-				DC2ABA7825A0E178007E57D3 /* StellaDb.cxx in Sources */,
 				DCB150272A814E510036F9EC /* Cart03E0Widget.cxx in Sources */,
 				2D9174BD09BA90380026E9FF /* Widget.cxx in Sources */,
 				DC857D352482F66200C7C14F /* CartCreator.cxx in Sources */,
@@ -2704,7 +2589,6 @@
 				2D9174C609BA90380026E9FF /* Debugger.cxx in Sources */,
 				2D9174C709BA90380026E9FF /* DebuggerParser.cxx in Sources */,
 				2D9174C809BA90380026E9FF /* EditableWidget.cxx in Sources */,
-				E0A384142589741A0062AA93 /* KeyValueRepositorySqlite.cxx in Sources */,
 				2D9174C909BA90380026E9FF /* EditTextWidget.cxx in Sources */,
 				2D9174CC09BA90380026E9FF /* TIADebug.cxx in Sources */,
 				2D9174CD09BA90380026E9FF /* YaccParser.cxx in Sources */,
@@ -2717,14 +2601,12 @@
 				2D9174F209BA90380026E9FF /* CheckListWidget.cxx in Sources */,
 				2D9174F309BA90380026E9FF /* StringListWidget.cxx in Sources */,
 				2D9174F409BA90380026E9FF /* CommandDialog.cxx in Sources */,
-				E06508C12272447200B341AC /* KeyValueRepositoryConfigfile.cxx in Sources */,
 				DC2B85E71EF5EF2300379EB9 /* AtariNTSC.cxx in Sources */,
 				2D9174F509BA90380026E9FF /* CommandMenu.cxx in Sources */,
 				2D9174F709BA90380026E9FF /* CpuWidget.cxx in Sources */,
 				2D9174F809BA90380026E9FF /* DataGridOpsWidget.cxx in Sources */,
 				E08FCD5423A037EB0051F59B /* BlitterFactory.cxx in Sources */,
 				2D9174F909BA90380026E9FF /* DataGridWidget.cxx in Sources */,
-				DC2ABA7325A0C9B2007E57D3 /* KeyValueRepositoryJsonFile.cxx in Sources */,
 				2D9174FA09BA90380026E9FF /* DebuggerDialog.cxx in Sources */,
 				2D9174FB09BA90380026E9FF /* PromptWidget.cxx in Sources */,
 				2D9174FC09BA90380026E9FF /* RamWidget.cxx in Sources */,
@@ -2740,7 +2622,6 @@
 				2D91750109BA90380026E9FF /* TiaWidget.cxx in Sources */,
 				DC73BD891915E5E3003FAFAD /* FBSurface.cxx in Sources */,
 				2D91750209BA90380026E9FF /* ToggleBitWidget.cxx in Sources */,
-				E0A3841B2589741A0062AA93 /* SqliteDatabase.cxx in Sources */,
 				E050876E25A1337400E4B62A /* OSystemStandalone.cxx in Sources */,
 				2D91750309BA90380026E9FF /* TogglePixelWidget.cxx in Sources */,
 				2D91750409BA90380026E9FF /* ToggleWidget.cxx in Sources */,
@@ -2759,18 +2640,15 @@
 				DC47455C09C34BFA00EDDA3A /* CheetahCheat.cxx in Sources */,
 				DC62E6471960E87B007AEF05 /* AtariVoxWidget.cxx in Sources */,
 				DC47455E09C34BFA00EDDA3A /* RamCheat.cxx in Sources */,
-				E0FABEEC20E9948200EB8E28 /* AudioSettings.cxx in Sources */,
 				DC96162E1F817830008A2206 /* AtariMouseWidget.cxx in Sources */,
 				DC8078EA0B4BD697005E9305 /* UIDialog.cxx in Sources */,
 				DCE3BBF90C95CEDC00A671DF /* RomInfoWidget.cxx in Sources */,
-				DC2ABA62259BD56F007E57D3 /* AbstractKeyValueRepositorySqlite.cxx in Sources */,
 				DC0E98E02801CC8900097C68 /* Cart0FA0Widget.cxx in Sources */,
 				DC6D39871A3CE65000171E71 /* CartWDWidget.cxx in Sources */,
 				DCAA68472A3CD04C006A1E5F /* CartGLWidget.cxx in Sources */,
 				E08FCD5623A037EB0051F59B /* BilinearBlitter.cxx in Sources */,
 				DC4613670D92C03600D8DAB9 /* RomAuditDialog.cxx in Sources */,
 				DCA00FF70DBABCAD00C3823D /* RiotDebug.cxx in Sources */,
-				DC2ABA61259BD56F007E57D3 /* CompositeKeyValueRepositorySqlite.cxx in Sources */,
 				DC047FEE1A4A6F3600348F0F /* JoystickDialog.cxx in Sources */,
 				DC4AC6EF0DC8DACB00CD3AD2 /* RiotWidget.cxx in Sources */,
 				DC173F760E2CAC1E00320F94 /* ContextMenu.cxx in Sources */,
@@ -2792,7 +2670,6 @@
 				E08B1C18231FF97B00EEF922 /* BreakpointMap.cxx in Sources */,
 				DCBD31EA2299ADB400567357 /* KeyMap.cxx in Sources */,
 				DCE801E6236DC27500D43EDD /* CartFCWidget.cxx in Sources */,
-				E0A384152589741A0062AA93 /* SqliteTransaction.cxx in Sources */,
 				DC84FC562677C64200E60ADE /* CartARMWidget.cxx in Sources */,
 				DC6F394D21B897F300897AD8 /* ThreadDebugging.cxx in Sources */,
 				DC22F1322507D22500AB43E9 /* QuadTariWidget.cxx in Sources */,
@@ -2853,6 +2730,12 @@
 				DCA71180F1C0D0E000000001 /* md5.c in Sources */,
 				DCA71150F1C0D0E000000001 /* file_lend.c in Sources */,
 				DCA71160F1C0D0E000000001 /* json_text.c in Sources */,
+				DCA71660F1C0D0E000000001 /* audio_settings.c in Sources */,
+				DCA71680F1C0D0E000000001 /* stella_db.c in Sources */,
+				DCA716A0F1C0D0E000000001 /* def_props.c in Sources */,
+				DCA716B0F1C0D0E000000001 /* properties.c in Sources */,
+				DCA716D0F1C0D0E000000001 /* settings.c in Sources */,
+				DCA716F0F1C0D0E000000001 /* settings_usage.c in Sources */,
 				DCA71620F1C0D0E000000001 /* switches.c in Sources */,
 				DCA71640F1C0D0E000000001 /* machine.c in Sources */,
 				DCA71510F1C0D0E000000001 /* controller.c in Sources */,
@@ -2898,7 +2781,6 @@
 				DCAAE5D31715887B0080BB82 /* Cart2KWidget.cxx in Sources */,
 				DCAAE5D51715887B0080BB82 /* Cart3FWidget.cxx in Sources */,
 				DCAAE5D71715887B0080BB82 /* Cart4KWidget.cxx in Sources */,
-				E0A3841C2589741A0062AA93 /* SqliteStatement.cxx in Sources */,
 				DCC6A4B220A2622500863C59 /* SimpleResampler.cxx in Sources */,
 				DC21E5BF21CA903E007D0E1A /* OSystemMACOS.cxx in Sources */,
 				DCAAE5D91715887B0080BB82 /* Cart0840Widget.cxx in Sources */,
@@ -2948,7 +2830,7 @@
 				DCAACB12188D636F00A4D282 /* CartBFWidget.cxx in Sources */,
 				DCAACB14188D636F00A4D282 /* CartDFSCWidget.cxx in Sources */,
 				DCAACB16188D636F00A4D282 /* CartDFWidget.cxx in Sources */,
-				E0D4153D25A120340031A8D6 /* SettingsRepositoryMACOS.mm in Sources */,
+				E0D4153D25A120340031A8D6 /* settings_macos.m in Sources */,
 				DC368F5818A2FB710084199C /* SoundSDL2.cxx in Sources */,
 				DCFF14CD18B0260300A20364 /* EventHandlerSDL2.cxx in Sources */,
 			);

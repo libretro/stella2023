@@ -144,7 +144,7 @@ void StateManager::loadState(int slot)
 
     ostringstream buf;
     buf << myOSystem.stateDir()
-        << myOSystem.console().properties().get(PropType::Cart_Name)
+        << myOSystem.console().properties().get(PROP_CART_NAME)
         << ".st" << slot;
 
     // Make sure the file can be opened in read-only mode
@@ -182,7 +182,7 @@ void StateManager::saveState(int slot)
 
     ostringstream buf;
     buf << myOSystem.stateDir()
-        << myOSystem.console().properties().get(PropType::Cart_Name)
+        << myOSystem.console().properties().get(PROP_CART_NAME)
         << ".st" << slot;
 
     // Make sure the file can be opened for writing

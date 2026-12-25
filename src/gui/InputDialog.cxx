@@ -404,7 +404,7 @@ void InputDialog::loadConfig()
   myAutoFireRate->setValue(settings.getInt("autofirerate"));
 
   // AtariVox serial port
-  const string& avoxport = settings.getString("avoxport");
+  const string avoxport{settings.getString("avoxport")};
   const StringList ports = MediaFactory::createSerialPort()->portNames();
   VariantList items;
 

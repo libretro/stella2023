@@ -72,7 +72,7 @@ void TiaOutputWidget::saveSnapshot(int execDepth, string_view execPrefix,
 
   ostringstream sspath;
   sspath << instance().snapshotSaveDir()
-         << instance().console().properties().get(PropType::Cart_Name);
+         << instance().console().properties().get(PROP_CART_NAME);
 
   if(mark)
   {

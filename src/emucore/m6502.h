@@ -48,24 +48,6 @@ enum m6502_hook_result
 
 struct m6502;
 
-/* The settings the CPU reads when it is reset. */
-typedef struct m6502_config
-{
-   /* Start with random contents of the registers. */
-   bool random_sp;
-   bool random_a;
-   bool random_x;
-   bool random_y;
-   bool random_ps;
-   /* Debugger: also trap reads the CPU does without using the value, and
-      stop on accesses to the wrong half of cartridge RAM. */
-   bool ghost_reads_trap;
-   bool read_from_write_port_break;
-   bool write_to_read_port_break;
-   bool log_breaks;
-   bool log_trace;
-} m6502_config_t;
-
 typedef struct m6502
 {
    system_t *system;

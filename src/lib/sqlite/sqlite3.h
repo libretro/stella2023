@@ -1,4 +1,4 @@
-//============================================================================
+/*============================================================================
 //
 //   SSSS    tt          lll  lll
 //  SS  SS   tt           ll   ll
@@ -13,7 +13,7 @@
 //
 // See the file "License.txt" for information on usage and redistribution of
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
-//============================================================================
+//==========================================================================*/
 
 #ifndef SQLITE_LIB_HXX
 #define SQLITE_LIB_HXX
@@ -43,4 +43,4 @@
   #include "source/sqlite3.h"
 #endif
 
-#endif  // SQLITE_LIB_HXX
+#endif  /* SQLITE_LIB_HXX */

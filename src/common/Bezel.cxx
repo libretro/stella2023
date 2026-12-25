@@ -59,10 +59,10 @@ string Bezel::getName(const string& path, const Properties& props)
 string Bezel::getName(const Properties& props, int& index)
 {
   if(++index == 1)
-    return props.get(PropType::Bezel_Name);
+    return string{props.get(PROP_BEZEL_NAME)};
 
   // Try to generate bezel name from cart name
-  const string& cartName = props.get(PropType::Cart_Name);
+  const string_view cartName = props.get(PROP_CART_NAME);
   size_t pos = cartName.find_first_of('(');
   if(pos == std::string::npos)
     pos = cartName.length() + 1;
@@ -75,7 +75,7 @@ string Bezel::getName(const Properties& props, int& index)
       " (USA)", " (USA) (Proto)", " (USA) (Unl)", " (USA) (Hack)",
       " (Europe)", " (Germany)", " (France) (Unl)", " (Australia)"
     };
-    return cartName.substr(0, pos - 1) + suffixes[index - 2];
+    return string{cartName.substr(0, pos - 1)} + suffixes[index - 2];
   }
 
   if(index == 10)

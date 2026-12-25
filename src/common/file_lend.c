@@ -15,8 +15,6 @@
  * this file, and for a DISCLAIMER OF ALL WARRANTIES.
  *==========================================================================*/
 
-#if defined(IMAGE_SUPPORT) || defined(ZIP_SUPPORT)
-
 #include <stdlib.h>
 #include <string.h>
 
@@ -99,5 +97,3 @@ intfstream_t *file_create(const char *path)
 #endif
    return stream;
 }
-
-#endif

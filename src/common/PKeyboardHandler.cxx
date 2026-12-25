@@ -258,12 +258,12 @@ void PhysicalKeyboardHandler::defineControllerMappings(
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 EventMode PhysicalKeyboardHandler::getMode(const Properties& properties,
-                                           const PropType propType)
+                                           const property propType)
 {
-  const string& propName = properties.get(propType);
+  const char* const propName = properties_get(properties.core(), propType);
 
-  if(!propName.empty())
-    return getMode(controller_type_from_prop(string{propName}.c_str()));
+  if(propName[0])
+    return getMode(controller_type_from_prop(propName));
 
   return EventMode::kJoystickMode;
 }

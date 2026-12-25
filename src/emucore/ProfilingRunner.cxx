@@ -116,7 +116,9 @@ bool ProfilingRunner::runOne(const ProfilingRun& run)
 
   rng_t rng = { 0 };
   const Event event;
-  const system_host_t host = Console::systemHost(mySettings);
+  system_host_t host{};
+
+  host.settings = mySettings.core();
 
   machine_t* const machine = machine_new(&rng, &cartridge->core()->device, &host);
   if (!machine) {
@@ -137,7 +139,6 @@ bool ProfilingRunner::runOne(const ProfilingRun& run)
   switches_init(&machine->switches, &event, SWITCH_COLOR | SWITCH_LEFT_A | SWITCH_RIGHT_A, false);
 
   machine_plug(machine, left.core(), right.core());
-  cartridge->setStartBankFromPropsFunc([]() { return -1; });
   system_initialize(&machine->system);
 
   frame_manager_t frameLayoutDetector;

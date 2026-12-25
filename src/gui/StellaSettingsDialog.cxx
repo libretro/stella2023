@@ -222,7 +222,7 @@ void StellaSettingsDialog::loadConfig()
   const Settings& settings = instance().settings();
 
   // UI palette
-  const string& theme = settings.getString("uipalette");
+  const string_view theme = settings.getString("uipalette");
   myThemePopup->setSelected(theme, "standard");
   // Dialog position
   myPositionPopup->setSelected(settings.getString("dialogpos"), "0");
@@ -288,8 +288,8 @@ void StellaSettingsDialog::saveConfig()
   instance().settings().setValue("tia.fs_overscan", myTVOverscan->getValueLabel());
 
   // Controller properties
-  myGameProperties.set(PropType::Controller_Left, myLeftPort->getSelectedTag().toString());
-  myGameProperties.set(PropType::Controller_Right, myRightPort->getSelectedTag().toString());
+  myGameProperties.set(PROP_CONTROLLER_LEFT, myLeftPort->getSelectedTag().toString());
+  myGameProperties.set(PROP_CONTROLLER_RIGHT, myRightPort->getSelectedTag().toString());
 
   // Always insert; if the properties are already present, nothing will happen
   instance().propSet().insert(myGameProperties);
@@ -327,7 +327,7 @@ void StellaSettingsDialog::setDefaults()
 
   // Load the default game properties
   Properties defaultProperties;
-  const string& md5 = myGameProperties.get(PropType::Cart_MD5);
+  const string md5{myGameProperties.get(PROP_CART_MD5)};
 
   instance().propSet().getMD5(md5, defaultProperties, true);
 
@@ -459,9 +459,9 @@ void StellaSettingsDialog::loadControllerProperties(const Properties& props)
 
   if (enable)
   {
-    string controller = props.get(PropType::Controller_Left);
+    string controller{props.get(PROP_CONTROLLER_LEFT)};
     myLeftPort->setSelected(controller, "AUTO");
-    controller = props.get(PropType::Controller_Right);
+    controller = props.get(PROP_CONTROLLER_RIGHT);
     myRightPort->setSelected(controller, "AUTO");
 
     updateControllerStates();
@@ -520,7 +520,7 @@ void StellaSettingsDialog::updateControllerStates()
 {
   bool autoDetect = false;
   ByteBuffer image;
-  string md5 = myGameProperties.get(PropType::Cart_MD5);
+  string md5{myGameProperties.get(PROP_CART_MD5)};
   size_t size = 0;
 
   // try to load the image for auto detection
@@ -559,7 +559,7 @@ void StellaSettingsDialog::updateControllerStates()
   myRightPortDetected->setLabel(label);
 
   // Compumate bankswitching scheme doesn't allow to select controllers
-  const bool enableSelectControl = myGameProperties.get(PropType::Cart_Type) != "CM";
+  const bool enableSelectControl = myGameProperties.get(PROP_CART_TYPE) != "CM";
 
   myLeftPortLabel->setEnabled(enableSelectControl);
   myRightPortLabel->setEnabled(enableSelectControl);

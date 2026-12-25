@@ -379,7 +379,7 @@ void DebuggerDialog::doExitRom()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void DebuggerDialog::createFont()
 {
-  const string fontSize = instance().settings().getString("dbg.fontsize");
+  const string fontSize{instance().settings().getString("dbg.fontsize")};
   const int fontStyle = instance().settings().getInt("dbg.fontstyle");
 
   if(fontSize == "large")

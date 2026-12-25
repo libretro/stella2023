@@ -71,7 +71,7 @@ class VideoAudioDialog : public Dialog
 
     void updatePreset();
     void updateAudioEnabledState();
-    void updateSettingsWithPreset(AudioSettings&);
+    void updateSettingsWithPreset(audio_settings_t&);
 
   private:
     TabWidget* myTab{nullptr};

@@ -24,6 +24,7 @@
 #include <retro_common_api.h>
 
 #include "serializer.h"
+#include "settings.h"
 
 RETRO_BEGIN_DECLS
 
@@ -41,24 +42,14 @@ RETRO_BEGIN_DECLS
 
 struct plus_rom_request;
 
-/* Where the PlusROM gets what isn't its own. */
-typedef struct plus_rom_host
-{
-   void *data;
-
-   /* The debugger looks around: hotspots have no effect. */
-   bool (*hotspots_locked)(void *data);
-   /* The device id and nickname sent with each request, as strings of at
-      most 'size' bytes with their terminator; no id, no request. */
-   void (*identity)(void *data, char *id, char *nick, size_t size);
-   /* Something for the user to see, and something for the log. */
-   void (*message)(void *data, const char *text);
-   void (*error)(void *data, const char *text);
-} plus_rom_host_t;
-
 typedef struct plus_rom
 {
-   plus_rom_host_t host_interface;
+   const settings_t *settings;
+   /* The debugger looks around: hotspots have no effect. */
+   const bool *hotspots_locked;
+   /* Something for the user to see */
+   void (*message)(void *data, const char *text);
+   void *message_data;
 
    /* Requests on their way, oldest first. */
    struct plus_rom_request *pending[PLUS_ROM_MAX_CONCURRENT_REQUESTS];
@@ -76,7 +67,11 @@ typedef struct plus_rom
    char path[256];
 } plus_rom_t;
 
-void plus_rom_init(plus_rom_t *plus, const plus_rom_host_t *host);
+/* Each request has the device id and the nickname of the settings, and there is
+   none without an id. */
+void plus_rom_init(plus_rom_t *plus, const settings_t *settings,
+                   const bool *hotspots_locked,
+                   void (*message)(void *data, const char *text), void *data);
 void plus_rom_free(plus_rom_t *plus);
 
 /* Whether a ROM image has the code that sends to a server at all. */

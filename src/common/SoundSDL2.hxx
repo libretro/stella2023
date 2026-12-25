@@ -23,7 +23,6 @@
 class OSystem;
 class AudioQueue;
 class EmulationTiming;
-class AudioSettings;
 class Resampler;
 
 #include "SDL_lib.hxx"
@@ -43,7 +42,7 @@ class SoundSDL2 : public Sound
       Create a new sound object.  The init method must be invoked before
       using the object.
     */
-    SoundSDL2(OSystem& osystem, AudioSettings& audioSettings);
+    SoundSDL2(OSystem& osystem, audio_settings_t& audioSettings);
 
     /**
       Destructor
@@ -154,7 +153,7 @@ class SoundSDL2 : public Sound
     void initResampler();
 
   private:
-    AudioSettings& myAudioSettings;
+    audio_settings_t& myAudioSettings;
 
     // Indicates if the sound device was successfully initialized
     bool myIsInitializedFlag{false};

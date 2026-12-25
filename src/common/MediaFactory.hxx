@@ -29,7 +29,7 @@
 #if defined(BSPF_UNIX)
   #include "SerialPortUNIX.hxx"
   #if defined(RETRON77)
-    #include "SettingsR77.hxx"
+    #include "settings_r77.h"
     #include "OSystemR77.hxx"
   #else
     #include "OSystemUNIX.hxx"
@@ -71,7 +71,6 @@
   #include "SoundNull.hxx"
 #endif
 
-class AudioSettings;
 
 /**
   This class deals with the different framebuffer/sound/event
@@ -108,11 +107,12 @@ class MediaFactory
 
     static unique_ptr<Settings> createSettings()
     {
+      auto settings = make_unique<Settings>();
+
     #ifdef RETRON77
-      return make_unique<SettingsR77>();
-    #else
-      return make_unique<Settings>();
+      settings_r77_init(settings->core());
     #endif
+      return settings;
     }
 
     static unique_ptr<SerialPort> createSerialPort()
@@ -139,7 +139,7 @@ class MediaFactory
     #endif
     }
 
-    static unique_ptr<Sound> createAudio(OSystem& osystem, AudioSettings& audioSettings)
+    static unique_ptr<Sound> createAudio(OSystem& osystem, audio_settings_t& audioSettings)
     {
     #if defined(SOUND_SUPPORT)
       #if defined(__LIB_RETRO__)

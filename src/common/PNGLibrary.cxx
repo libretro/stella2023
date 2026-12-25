@@ -265,7 +265,7 @@ void PNGLibrary::takeSnapshot(uInt32 number)
   const string sspath = myOSystem.snapshotSaveDir().getPath() +
       (myOSystem.settings().getString("snapname") != "int"
         ? myOSystem.romFile().getNameWithExt("")
-        : myOSystem.console().properties().get(PropType::Cart_Name));
+        : string{myOSystem.console().properties().get(PROP_CART_NAME)});
 
   // Check whether we want multiple snapshots created
   if(number > 0)
@@ -305,11 +305,11 @@ void PNGLibrary::takeSnapshot(uInt32 number)
   version << "Stella " << STELLA_VERSION << " (Build " << STELLA_BUILD << ") ["
           << BSPF::ARCH << "]";
   VarList::push_back(metaData, "Software", version.str());
-  const string& name = (myOSystem.settings().getString("snapname") == "int")
-      ? myOSystem.console().properties().get(PropType::Cart_Name)
-      : myOSystem.romFile().getName();
+  const string name{(myOSystem.settings().getString("snapname") == "int")
+      ? myOSystem.console().properties().get(PROP_CART_NAME)
+      : string_view{myOSystem.romFile().getName()}};
   VarList::push_back(metaData, "ROM Name", name);
-  VarList::push_back(metaData, "ROM MD5", myOSystem.console().properties().get(PropType::Cart_MD5));
+  VarList::push_back(metaData, "ROM MD5", myOSystem.console().properties().get(PROP_CART_MD5));
   VarList::push_back(metaData, "TV Effects", myOSystem.frameBuffer().tiaSurface().effectsInfo());
 
   // Now create a PNG snapshot

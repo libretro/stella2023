@@ -39,7 +39,7 @@
 #ifndef __LIB_RETRO__
   #include "AudioQueue.hxx"
 #endif
-#include "AudioSettings.hxx"
+#include "audio_settings.h"
 #include "DevSettingsHandler.hxx"
 
 #ifdef CHEATCODE_SUPPORT
@@ -89,79 +89,20 @@ namespace {
     return ss.str();
   }
 
-  void readTIAConfig(void* data, tia_config_t* config)
-  {
-    const Settings& settings = *static_cast<const Settings*>(data);
-    const bool devSettings = settings.getBool("dev.settings");
-
-    if(devSettings)
-    {
-      const string& type = settings.getString("dev.tia.type");
-      const bool custom = BSPF::equalsIgnoreCase("custom", type);
-
-      config->pl_inverted_phase_clock = custom
-        ? settings.getBool("dev.tia.plinvphase")
-        : BSPF::equalsIgnoreCase("koolaidman", type);
-      config->ms_inverted_phase_clock = custom
-        ? settings.getBool("dev.tia.msinvphase")
-        : BSPF::equalsIgnoreCase("cosmicark", type);
-      config->bl_inverted_phase_clock = custom
-        ? settings.getBool("dev.tia.blinvphase") : false;
-      config->pf_bits_delay = custom
-        ? settings.getBool("dev.tia.delaypfbits")
-        : BSPF::equalsIgnoreCase("pesco", type);
-      config->pf_color_delay = custom
-        ? settings.getBool("dev.tia.delaypfcolor")
-        : BSPF::equalsIgnoreCase("quickstep", type);
-      config->pf_score_glitch = custom
-        ? settings.getBool("dev.tia.pfscoreglitch")
-        : BSPF::equalsIgnoreCase("matchie", type);
-      config->bk_color_delay = custom
-        ? settings.getBool("dev.tia.delaybkcolor")
-        : BSPF::equalsIgnoreCase("indy500", type);
-      config->pl_swap_delay = custom
-        ? settings.getBool("dev.tia.delayplswap")
-        : BSPF::equalsIgnoreCase("heman", type);
-      config->bl_swap_delay = custom
-        ? settings.getBool("dev.tia.delayblswap") : false;
-    }
-
-    config->randomize = settings.getBool(devSettings ? "dev.tiarandom" : "plr.tiarandom");
-    config->pins_driven = devSettings ? settings.getBool("dev.tiadriven") : false;
-
-    config->jitter = settings.getBool(devSettings ? "dev.tv.jitter" : "plr.tv.jitter");
-    config->jitter_sensitivity =
-      settings.getInt(devSettings ? "dev.tv.jitter_sense" : "plr.tv.jitter_sense");
-    config->jitter_recovery =
-      settings.getInt(devSettings ? "dev.tv.jitter_recovery" : "plr.tv.jitter_recovery");
-    config->color_loss = settings.getBool(devSettings ? "dev.colorloss" : "plr.colorloss");
-
-    const string& colors = settings.getString("tia.dbgcolors");
-    const size_t length = std::min(colors.size(), sizeof(config->fixed_color_letters) - 1);
-    memcpy(config->fixed_color_letters, colors.data(), length);
-    config->fixed_color_letters[length] = '\0';
-    config->fixed_colors =
-      settings.getBool(devSettings ? "dev.debugcolors" : "plr.debugcolors");
-
-    const string& mode = settings.getString(PhosphorHandler::SETTING_MODE);
-    config->auto_phosphor_auto_on = mode == PhosphorHandler::VALUE_AUTO_ON;
-    config->auto_phosphor =
-      config->auto_phosphor_auto_on || mode == PhosphorHandler::VALUE_AUTO;
-  }
 } // namespace
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Console::Console(OSystem& osystem, unique_ptr<Cartridge>& cart,
-                 const Properties& props, AudioSettings& audioSettings)
+                 const Properties& props, audio_settings_t& audioSettings)
   : myOSystem{osystem},
     myEvent{osystem.eventHandler().event()},
     myProperties{props},
     myCart{std::move(cart)},
     myAudioSettings{audioSettings}
 {
-  const Settings& settings = myOSystem.settings();
-  system_host_t host = systemHost(settings);
+  system_host_t host{};
 
+  host.settings = myOSystem.settings().core();
   host.phosphor_data = &myOSystem.frameBuffer();
   host.phosphor = [] (void* data, bool enable) {
     FrameBuffer& frameBuffer = *static_cast<FrameBuffer*>(data);
@@ -178,9 +119,9 @@ Console::Console(OSystem& osystem, unique_ptr<Cartridge>& cart,
     throw std::bad_alloc();
 
   switches_init(switches(), &myEvent, static_cast<uInt8>(
-    (myProperties.get(PropType::Console_RightDiff) == "B" ? 0 : SWITCH_RIGHT_A) |
-    (myProperties.get(PropType::Console_LeftDiff) == "B" ? 0 : SWITCH_LEFT_A) |
-    (myProperties.get(PropType::Console_TVType) == "COLOR" ? SWITCH_COLOR : 0)), false);
+    (myProperties.get(PROP_CONSOLE_RIGHT_DIFF) == "B" ? 0 : SWITCH_RIGHT_A) |
+    (myProperties.get(PROP_CONSOLE_LEFT_DIFF) == "B" ? 0 : SWITCH_LEFT_A) |
+    (myProperties.get(PROP_CONSOLE_TV_TYPE) == "COLOR" ? SWITCH_COLOR : 0)), false);
   check7800Mode();
 
   myOSystem.sound().stopWav();
@@ -203,12 +144,7 @@ Console::Console(OSystem& osystem, unique_ptr<Cartridge>& cart,
       controllerConfig(CONTROLLER_JOYSTICK, CONTROLLER_JACK_RIGHT));
   machine_plug(machine(), myLeftControl->core(), myRightControl->core());
 
-  // Let the cart know how to query for the 'Cartridge.StartBank' property
-  myCart->setStartBankFromPropsFunc([this]() {
-    const string_view startbank = myProperties.get(PropType::Cart_StartBank);
-    return (startbank == EmptyString || BSPF::equalsIgnoreCase(startbank, "AUTO"))
-        ? -1 : BSPF::stoi(startbank);
-  });
+  setStartBank();
 
   // We can only initialize after all the devices/components have been created
   system_initialize(system());
@@ -218,14 +154,14 @@ Console::Console(OSystem& osystem, unique_ptr<Cartridge>& cart,
 
   // Auto-detect NTSC/PAL mode if it's requested
   string autodetected;
-  myDisplayFormat = myProperties.get(PropType::Display_Format);
+  myDisplayFormat = myProperties.get(PROP_DISPLAY_FORMAT);
 
   if (myDisplayFormat == "AUTO")
     myDisplayFormat = formatFromFilename();
 
   // Add the real controllers for this system
   // This must be done before the debugger is initialized
-  setControllers(myProperties.get(PropType::Cart_MD5));
+  setControllers();
 
   // Pause audio and clear framebuffer while autodetection runs
   myOSystem.sound().pause(true);
@@ -235,7 +171,7 @@ Console::Console(OSystem& osystem, unique_ptr<Cartridge>& cart,
   {
     autodetectFrameLayout();
 
-    if(myProperties.get(PropType::Display_Format) == "AUTO")
+    if(myProperties.get(PROP_DISPLAY_FORMAT) == "AUTO")
     {
       autodetected = "*";
       myCurrentFormat = 0;
@@ -285,9 +221,9 @@ Console::Console(OSystem& osystem, unique_ptr<Cartridge>& cart,
   m6532_update(riot());
 
   // Finally, add remaining info about the console
-  myConsoleInfo.CartName   = myProperties.get(PropType::Cart_Name);
-  myConsoleInfo.CartMD5    = myProperties.get(PropType::Cart_MD5);
-  const bool swappedPorts  = properties().get(PropType::Console_SwapPorts) == "YES";
+  myConsoleInfo.CartName   = myProperties.get(PROP_CART_NAME);
+  myConsoleInfo.CartMD5    = myProperties.get(PROP_CART_MD5);
+  const bool swappedPorts  = properties().get(PROP_CONSOLE_SWAP_PORTS) == "YES";
   myConsoleInfo.Control0   = myLeftControl->about(swappedPorts);
   myConsoleInfo.Control1   = myRightControl->about(swappedPorts);
   myConsoleInfo.BankSwitch = myCart->about();
@@ -557,7 +493,7 @@ void Console::setFormat(uInt32 format, bool force)
     default:  // satisfy compiler
       break;
   }
-  myProperties.set(PropType::Display_Format, saveformat);
+  myProperties.set(PROP_DISPLAY_FORMAT, saveformat);
 
   myConsoleInfo.DisplayFormat = myDisplayFormat + autodetected;
 
@@ -682,9 +618,9 @@ void Console::togglePhosphor(bool toggle)
   {
     enable = !enable;
     if(!enable)
-      myProperties.set(PropType::Display_Phosphor, "NO");
+      myProperties.set(PROP_DISPLAY_PHOSPHOR, "NO");
     else
-      myProperties.set(PropType::Display_Phosphor, "YES");
+      myProperties.set(PROP_DISPLAY_PHOSPHOR, "YES");
     myOSystem.frameBuffer().tiaSurface().enablePhosphor(enable);
 
     // disable auto-phosphor
@@ -726,8 +662,8 @@ void Console::cyclePhosphorMode(int direction)
 
       default: // PhosphorHandler::ByRom
         myOSystem.frameBuffer().tiaSurface().enablePhosphor(
-          myProperties.get(PropType::Display_Phosphor) == "YES",
-          BSPF::stoi(myProperties.get(PropType::Display_PPBlend)));
+          myProperties.get(PROP_DISPLAY_PHOSPHOR) == "YES",
+          BSPF::stoi(myProperties.get(PROP_DISPLAY_PP_BLEND)));
         tia_enable_auto_phosphor(tia(), false, false);
         break;
     }
@@ -742,7 +678,7 @@ void Console::cyclePhosphorMode(int direction)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::changePhosphor(int direction)
 {
-  int blend = BSPF::stoi(myProperties.get(PropType::Display_PPBlend));
+  int blend = BSPF::stoi(myProperties.get(PROP_DISPLAY_PP_BLEND));
 
   if(direction)
   {
@@ -752,7 +688,7 @@ void Console::changePhosphor(int direction)
 
   ostringstream val;
   val << blend;
-  myProperties.set(PropType::Display_PPBlend, val.str());
+  myProperties.set(PROP_DISPLAY_PP_BLEND, val.str());
   if(blend)
     val << "%";
   else
@@ -764,9 +700,19 @@ void Console::changePhosphor(int direction)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Console::setStartBank()
+{
+  const string_view bank = myProperties.get(PROP_CART_START_BANK);
+
+  myCart->core()->wanted_bank =
+    bank.empty() || BSPF::equalsIgnoreCase(bank, "AUTO") ? -1 : BSPF::stoi(bank);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::setProperties(const Properties& props)
 {
   myProperties = props;
+  setStartBank();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -782,7 +728,7 @@ FBInitStatus Console::initializeVideo(bool full)
 
     const bool devSettings = myOSystem.settings().getBool("dev.settings");
     const string title = string{"Stella "} + STELLA_VERSION +
-                   ": \"" + myProperties.get(PropType::Cart_Name) + "\"";
+                   ": \"" + string{myProperties.get(PROP_CART_NAME)} + "\"";
     fbstatus = myOSystem.frameBuffer().createDisplay(title,
         BufferType::Emulator, size, false);
     if(fbstatus != FBInitStatus::Success)
@@ -798,10 +744,10 @@ FBInitStatus Console::initializeVideo(bool full)
 void Console::initializeAudio()
 {
   myEmulationTiming
-    .updatePlaybackRate(myAudioSettings.sampleRate())
-    .updatePlaybackPeriod(myAudioSettings.fragmentSize())
-    .updateAudioQueueExtraFragments(myAudioSettings.bufferSize())
-    .updateAudioQueueHeadroom(myAudioSettings.headroom())
+    .updatePlaybackRate(audio_settings_sample_rate(&myAudioSettings))
+    .updatePlaybackPeriod(audio_settings_fragment_size(&myAudioSettings))
+    .updateAudioQueueExtraFragments(audio_settings_buffer_size(&myAudioSettings))
+    .updateAudioQueueHeadroom(audio_settings_headroom(&myAudioSettings))
     .updateSpeedFactor(myOSystem.settings().getBool("turbo")
       ? 50.0F
       : myOSystem.settings().getFloat("speed"));
@@ -859,7 +805,7 @@ void Console::changeVerticalCenter(int direction)
   ostringstream ss, val;
   ss << vcenter;
 
-  myProperties.set(PropType::Display_VCenter, ss.str());
+  myProperties.set(PROP_DISPLAY_VCENTER, ss.str());
   if (vcenter != tia_vcenter(tia())) tia_set_vcenter(tia(), vcenter);
 
   val << (vcenter ? vcenter > 0 ? "+" : "" : " ") << vcenter << "px";
@@ -917,7 +863,7 @@ void Console::toggleCorrectAspectRatio(bool toggle)
 void Console::setTIAProperties()
 {
   const Int32 vcenter = BSPF::clamp(
-    static_cast<Int32>(BSPF::stoi(myProperties.get(PropType::Display_VCenter))), FRAME_MANAGER_MIN_VCENTER, FRAME_MANAGER_MAX_VCENTER
+    static_cast<Int32>(BSPF::stoi(myProperties.get(PROP_DISPLAY_VCENTER))), FRAME_MANAGER_MIN_VCENTER, FRAME_MANAGER_MAX_VCENTER
   );
 
   if(gameRefreshRate() == 60)
@@ -941,8 +887,8 @@ void Console::setTIAProperties()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool Console::useStereoAudio() const
 {
-  return myOSystem.settings().getBool(AudioSettings::SETTING_STEREO)
-    || myProperties.get(PropType::Cart_Sound) == "STEREO";
+  return myOSystem.settings().getBool(SETTING_AUDIO_STEREO)
+    || myProperties.get(PROP_CART_SOUND) == "STEREO";
 }
 
 #ifndef __LIB_RETRO__
@@ -958,7 +904,7 @@ void Console::createAudioQueue()
 #endif
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Console::setControllers(const string& romMd5)
+void Console::setControllers()
 {
   // The new ones may need the EEPROM file or the serial port of the old ones
   myLeftControl->close();
@@ -987,18 +933,18 @@ void Console::setControllers(const string& romMd5)
   {
     // Setup the controllers based on properties
     controller_type leftType =
-        controller_type_from_prop(myProperties.get(PropType::Controller_Left).c_str());
+        controller_type_from_prop(myProperties.get(PROP_CONTROLLER_LEFT).data());
     controller_type rightType =
-        controller_type_from_prop(myProperties.get(PropType::Controller_Right).c_str());
+        controller_type_from_prop(myProperties.get(PROP_CONTROLLER_RIGHT).data());
     size_t size = 0;
     const uInt8* const image = myCart->getImage(size);
     const bool swappedPorts =
-        myProperties.get(PropType::Console_SwapPorts) == "YES";
+        myProperties.get(PROP_CONSOLE_SWAP_PORTS) == "YES";
 
     // Try to detect controllers
     if(image != nullptr && size != 0)
     {
-      logger_debug((myProperties.get(PropType::Cart_Name) + ":").c_str());
+      logger_debug((string{myProperties.get(PROP_CART_NAME)} + ":").c_str());
       leftType = rom_detect_controller(image, size, leftType,
           !swappedPorts ? CONTROLLER_JACK_LEFT : CONTROLLER_JACK_RIGHT, myOSystem.settings().getBool("rominfo"), false);
       rightType = rom_detect_controller(image, size, rightType,
@@ -1006,8 +952,8 @@ void Console::setControllers(const string& romMd5)
     }
 
     unique_ptr<Controller>
-      leftC = getControllerPort(leftType, CONTROLLER_JACK_LEFT, romMd5),
-      rightC = getControllerPort(rightType, CONTROLLER_JACK_RIGHT, romMd5);
+      leftC = getControllerPort(leftType, CONTROLLER_JACK_LEFT),
+      rightC = getControllerPort(rightType, CONTROLLER_JACK_RIGHT);
 
     // Swap the ports if necessary
     if(!swappedPorts)
@@ -1034,14 +980,14 @@ void Console::setControllers(const string& romMd5)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::changeLeftController(int direction)
 {
-  int type = static_cast<int>(controller_type_from_prop(myProperties.get(PropType::Controller_Left).c_str()));
+  int type = static_cast<int>(controller_type_from_prop(myProperties.get(PROP_CONTROLLER_LEFT).data()));
   if(!type)
     type = static_cast<int>(controller_type_from_prop(leftController().name().c_str()));
   type = BSPF::clampw(type + direction,
                       1, static_cast<int>(CONTROLLER_LAST) - 1);
 
-  myProperties.set(PropType::Controller_Left, controller_list[type].prop_name);
-  setControllers(myProperties.get(PropType::Cart_MD5));
+  myProperties.set(PROP_CONTROLLER_LEFT, controller_list[type].prop_name);
+  setControllers();
 
   ostringstream msg;
   msg << "Left controller " << controller_list[type].name;
@@ -1051,14 +997,14 @@ void Console::changeLeftController(int direction)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::changeRightController(int direction)
 {
-  int type = static_cast<int>(controller_type_from_prop(myProperties.get(PropType::Controller_Right).c_str()));
+  int type = static_cast<int>(controller_type_from_prop(myProperties.get(PROP_CONTROLLER_RIGHT).data()));
   if(!type)
     type = static_cast<int>(controller_type_from_prop(rightController().name().c_str()));
   type = BSPF::clampw(type + direction,
                       1, static_cast<int>(CONTROLLER_LAST) - 1);
 
-  myProperties.set(PropType::Controller_Right, controller_list[type].prop_name);
-  setControllers(myProperties.get(PropType::Cart_MD5));
+  myProperties.set(PROP_CONTROLLER_RIGHT, controller_list[type].prop_name);
+  setControllers();
 
   ostringstream msg;
   msg << "Right controller " << controller_list[type].name;
@@ -1085,9 +1031,9 @@ void Console::getQuadTariTypes(controller_jack port, controller_type types[2]) c
   const bool left = port == CONTROLLER_JACK_LEFT;
 
   types[0] = controller_type_from_prop(myProperties.get(
-      left ? PropType::Controller_Left1 : PropType::Controller_Right1).c_str());
+      left ? PROP_CONTROLLER_LEFT1 : PROP_CONTROLLER_RIGHT1).data());
   types[1] = controller_type_from_prop(myProperties.get(
-      left ? PropType::Controller_Left2 : PropType::Controller_Right2).c_str());
+      left ? PROP_CONTROLLER_LEFT2 : PROP_CONTROLLER_RIGHT2).data());
 
   // This will detect the same controller for 1st and 2nd controller
   size_t size = 0;
@@ -1108,7 +1054,7 @@ void Console::getQuadTariTypes(controller_jack port, controller_type types[2]) c
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 unique_ptr<Controller> Console::getControllerPort(
-    controller_type type, controller_jack port, const string& romMd5)
+    controller_type type, controller_jack port)
 {
   EventHandler& eventHandler = myOSystem.eventHandler();
 
@@ -1123,8 +1069,8 @@ unique_ptr<Controller> Console::getControllerPort(
     case CONTROLLER_PADDLES:
     case CONTROLLER_PADDLES_IAXIS:
     case CONTROLLER_PADDLES_IAXDR:
-      paddles_set_center(0, BSPF::stoi(myProperties.get(PropType::Controller_PaddlesXCenter)));
-      paddles_set_center(1, BSPF::stoi(myProperties.get(PropType::Controller_PaddlesYCenter)));
+      paddles_set_center(0, BSPF::stoi(myProperties.get(PROP_CONTROLLER_PADDLES_X_CENTER)));
+      paddles_set_center(1, BSPF::stoi(myProperties.get(PROP_CONTROLLER_PADDLES_Y_CENTER)));
       paddles_set_sensitivity(myOSystem.settings().getInt("psense"));
       break;
 
@@ -1138,12 +1084,12 @@ unique_ptr<Controller> Console::getControllerPort(
       break;
   }
 
-  const string& serialPort = myOSystem.settings().getString("avoxport");
+  const string_view serialPort = myOSystem.settings().getString("avoxport");
   controller_config_t config = controllerConfig(type, port);
 
-  config.rom_md5      = romMd5.c_str();
-  config.serial_port  = serialPort.c_str();
-  config.swap_paddles = myProperties.get(PropType::Controller_SwapPaddles) == "YES";
+  config.rom_md5      = properties_get(myProperties.core(), PROP_CART_MD5);
+  config.serial_port  = serialPort.data();
+  config.swap_paddles = myProperties.get(PROP_CONTROLLER_SWAP_PADDLES) == "YES";
   if(type == CONTROLLER_QUAD_TARI)
     getQuadTariTypes(port, config.attached);
 
@@ -1164,14 +1110,14 @@ unique_ptr<Controller> Console::getControllerPort(
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::toggleSwapPorts(bool toggle)
 {
-  bool swapped = myProperties.get(PropType::Console_SwapPorts) == "YES";
+  bool swapped = myProperties.get(PROP_CONSOLE_SWAP_PORTS) == "YES";
 
   if(toggle)
   {
     swapped = !swapped;
-    myProperties.set(PropType::Console_SwapPorts, (swapped ? "YES" : "NO"));
+    myProperties.set(PROP_CONSOLE_SWAP_PORTS, (swapped ? "YES" : "NO"));
     //myOSystem.propSet().insert(myProperties);
-    setControllers(myProperties.get(PropType::Cart_MD5));
+    setControllers();
   }
 
   ostringstream msg;
@@ -1182,14 +1128,14 @@ void Console::toggleSwapPorts(bool toggle)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::toggleSwapPaddles(bool toggle)
 {
-  bool swapped = myProperties.get(PropType::Controller_SwapPaddles) == "YES";
+  bool swapped = myProperties.get(PROP_CONTROLLER_SWAP_PADDLES) == "YES";
 
   if(toggle)
   {
     swapped = !swapped;
-    myProperties.set(PropType::Controller_SwapPaddles, (swapped ? "YES" : "NO"));
+    myProperties.set(PROP_CONTROLLER_SWAP_PADDLES, (swapped ? "YES" : "NO"));
     //myOSystem.propSet().insert(myProperties);
-    setControllers(myProperties.get(PropType::Cart_MD5));
+    setControllers();
   }
 
   ostringstream msg;
@@ -1201,9 +1147,9 @@ void Console::toggleSwapPaddles(bool toggle)
 void Console::changePaddleCenterX(int direction)
 {
   const int center =
-    BSPF::clamp(BSPF::stoi(myProperties.get(PropType::Controller_PaddlesXCenter)) + direction,
+    BSPF::clamp(BSPF::stoi(myProperties.get(PROP_CONTROLLER_PADDLES_X_CENTER)) + direction,
                 PADDLES_MIN_ANALOG_CENTER, PADDLES_MAX_ANALOG_CENTER);
-  myProperties.set(PropType::Controller_PaddlesXCenter, std::to_string(center));
+  myProperties.set(PROP_CONTROLLER_PADDLES_X_CENTER, std::to_string(center));
   paddles_set_center(0, center);
 
   ostringstream val;
@@ -1216,9 +1162,9 @@ void Console::changePaddleCenterX(int direction)
 void Console::changePaddleCenterY(int direction)
 {
   const int center =
-    BSPF::clamp(BSPF::stoi(myProperties.get(PropType::Controller_PaddlesYCenter)) + direction,
+    BSPF::clamp(BSPF::stoi(myProperties.get(PROP_CONTROLLER_PADDLES_Y_CENTER)) + direction,
                 PADDLES_MIN_ANALOG_CENTER, PADDLES_MAX_ANALOG_CENTER);
-  myProperties.set(PropType::Controller_PaddlesYCenter, std::to_string(center));
+  myProperties.set(PROP_CONTROLLER_PADDLES_Y_CENTER, std::to_string(center));
   paddles_set_center(1, center);
 
   ostringstream val;
@@ -1230,7 +1176,7 @@ void Console::changePaddleCenterY(int direction)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::changePaddleAxesRange(int direction)
 {
-  istringstream m_axis(myProperties.get(PropType::Controller_MouseAxis));
+  istringstream m_axis(string{myProperties.get(PROP_CONTROLLER_MOUSE_AXIS)});
   string mode = "AUTO";
   int range{0};
 
@@ -1245,7 +1191,7 @@ void Console::changePaddleAxesRange(int direction)
   control << mode;
   if(range != 100)
     control << " " << std::to_string(range);
-  myProperties.set(PropType::Controller_MouseAxis, control.str());
+  myProperties.set(PROP_CONTROLLER_MOUSE_AXIS, control.str());
 
   paddles_set_range(range);
 
@@ -1462,49 +1408,8 @@ void Console::changeJitterRecovery(int direction) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool Console::check7800Mode()
 {
-  const Settings& settings = myOSystem.settings();
-
-  switches()->is_7800 =
-    settings.getString(settings.getBool("dev.settings") ? "dev.console" : "plr.console") == "7800";
+  switches()->is_7800 = settings_is_7800(myOSystem.settings().core());
   return switches()->is_7800;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-system_host_t Console::systemHost(const Settings& theSettings)
-{
-  system_host_t host{};
-
-  host.data = const_cast<Settings*>(&theSettings);
-
-  host.cpu_config = [] (void* data, m6502_config_t* config) {
-    const Settings& settings = *static_cast<const Settings*>(data);
-    const bool devSettings = settings.getBool("dev.settings");
-    const string& random = settings.getString(devSettings ? "dev.cpurandom" : "plr.cpurandom");
-
-    config->random_sp = BSPF::containsIgnoreCase(random, "S");
-    config->random_a  = BSPF::containsIgnoreCase(random, "A");
-    config->random_x  = BSPF::containsIgnoreCase(random, "X");
-    config->random_y  = BSPF::containsIgnoreCase(random, "Y");
-    config->random_ps = BSPF::containsIgnoreCase(random, "P");
-
-    config->ghost_reads_trap = settings.getBool("dbg.ghostreadstrap");
-    config->read_from_write_port_break = devSettings && settings.getBool("dev.rwportbreak");
-    config->write_to_read_port_break = devSettings && settings.getBool("dev.wrportbreak");
-    config->log_breaks = settings.getBool("dbg.logbreaks");
-    config->log_trace = settings.getBool("dbg.logtrace");
-  };
-
-  host.ram_config = [] (void* data, bool* console7800, bool* ramRandom) {
-    const Settings& settings = *static_cast<const Settings*>(data);
-    const bool devSettings = settings.getBool("dev.settings");
-
-    *console7800 = settings.getString(devSettings ? "dev.console" : "plr.console") == "7800";
-    *ramRandom = settings.getBool(devSettings ? "dev.ramrandom" : "plr.ramrandom");
-  };
-
-  host.tia_config = readTIAConfig;
-
-  return host;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

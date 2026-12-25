@@ -67,7 +67,7 @@ class DebuggerParser
     string saveScriptFile(string file);
     static void saveDump(const FSNode& node, const stringstream& out,
                          ostringstream& result);
-    const string& cartName() const;
+    string cartName() const;
 
   private:
     // Constants for argument processing

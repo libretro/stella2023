@@ -46,8 +46,6 @@ class Settings;
 class Cartridge
 {
   public:
-    using StartBankFromPropsFunc = std::function<int()>;
-
     /**
       Callback type for general cart messages
     */
@@ -118,14 +116,6 @@ class Cartridge
       @return  The startup bank
     */
     uInt16 startBank() const { return myCore->start_bank; }
-
-    /**
-      Set the function to use when we want to query the 'Cartridge.StartBank'
-      ROM property.
-    */
-    void setStartBankFromPropsFunc(const StartBankFromPropsFunc& func) {
-      myStartBankFromPropsFunc = func;
-    }
 
     /**
       Answer whether the bank has changed since the last time this
@@ -336,9 +326,6 @@ class Cartridge
     const cartridge_ops_t& ops() const { return *myCore->ops; }
 
   private:
-    // Settings class for the application
-    const Settings& mySettings;
-
     // The cartridge itself
     cartridge_t* const myCore;
 
@@ -350,9 +337,6 @@ class Cartridge
     // sometimes the information in both do not match
     // (ie, detected type could be '2in1' while name of cart is '4K')
     string myAbout, myDetectedType, myMultiCartID;
-
-    // Used when we want the 'Cartridge.StartBank' ROM property
-    StartBankFromPropsFunc myStartBankFromPropsFunc;
 
     // Following constructors and assignment operators not supported
     Cartridge() = delete;

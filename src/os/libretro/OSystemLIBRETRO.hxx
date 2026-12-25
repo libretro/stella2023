@@ -21,8 +21,6 @@
 #include "FSNode.hxx"
 #include "OSystem.hxx"
 #include "OSystemLIBRETRO.hxx"
-#include "repository/KeyValueRepositoryNoop.hxx"
-#include "repository/CompositeKeyValueRepositoryNoop.hxx"
 
 #ifdef _WIN32
   const string SLASH = "\\";
@@ -61,25 +59,6 @@ class OSystemLIBRETRO : public OSystem
     {
       basedir = homedir = "." + SLASH;
     }
-
-    shared_ptr<KeyValueRepository>
-    getSettingsRepository() override {
-      return make_shared<KeyValueRepositoryNoop>();
-    }
-
-    shared_ptr<CompositeKeyValueRepository>
-    getPropertyRepository() override {
-      return make_shared<CompositeKeyValueRepositoryNoop>();
-    }
-
-    shared_ptr<CompositeKeyValueRepositoryAtomic>
-    getHighscoreRepository() override {
-      return make_shared<CompositeKeyValueRepositoryNoop>();
-    }
-
-  protected:
-    void initPersistence(FSNode& basedir) override { }
-    string describePresistence() override { return "none"; }
 };
 
 #endif

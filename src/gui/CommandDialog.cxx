@@ -25,7 +25,7 @@
 #include "StateManager.hxx"
 #include "OSystem.hxx"
 #include "Widget.hxx"
-#include "AudioSettings.hxx"
+#include "audio_settings.h"
 #include "Sound.hxx"
 #include "TIASurface.hxx"
 #include "CommandDialog.hxx"
@@ -129,7 +129,7 @@ void CommandDialog::loadConfig()
   updateTVFormat();
   updatePalette();
   myPhosphorButton->setLabel(instance().frameBuffer().tiaSurface().phosphorEnabled() ? "Phosphor On" : "Phosphor Off");
-  mySoundButton->setLabel(instance().audioSettings().enabled() ? "Sound On" : "Sound Off");
+  mySoundButton->setLabel(audio_settings_enabled(&instance().audioSettings()) ? "Sound On" : "Sound Off");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

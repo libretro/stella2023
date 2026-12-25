@@ -48,6 +48,12 @@ class FBBackendSDL2 : public FBBackend
     SDL_Renderer* renderer() { return myRenderer; }
 
     /**
+      Every renderer has another number; its textures only exist as long as
+      it does.
+     */
+    uInt32 rendererNumber() const { return myRendererNumber; }
+
+    /**
       Is the renderer initialized?
      */
     bool isInitialized() const { return myRenderer != nullptr; }
@@ -284,6 +290,7 @@ class FBBackendSDL2 : public FBBackend
     // The SDL video buffer
     SDL_Window* myWindow{nullptr};
     SDL_Renderer* myRenderer{nullptr};
+    uInt32 myRendererNumber{0};
 
     // Used by mapRGB (when palettes are created)
     SDL_PixelFormat* myPixelFormat{nullptr};

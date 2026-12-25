@@ -27,6 +27,7 @@ MODULE_OBJS := \
 	src/emucore/ctrl_pointing.o \
 	src/emucore/ctrl_quadtari.o \
 	src/emucore/ctrl_savekey.o \
+	src/emucore/def_props.o \
 	src/emucore/eeprom.o \
 	src/emucore/Console.o \
 	src/emucore/Control.o \
@@ -48,10 +49,11 @@ MODULE_OBJS := \
 	src/emucore/OSystemStandalone.o \
 	src/emucore/plus_rom.o \
 	src/emucore/ProfilingRunner.o \
-	src/emucore/Props.o \
+	src/emucore/properties.o \
 	src/emucore/PropsSet.o \
 	src/emucore/serializer.o \
-	src/emucore/Settings.o \
+	src/emucore/settings.o \
+	src/emucore/settings_usage.o \
 	src/emucore/TIASurface.o \
 	src/emucore/thumbulator.o
 

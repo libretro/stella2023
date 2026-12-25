@@ -30,8 +30,10 @@
        src/emucore/cart_dpcp.c src/emucore/thumbulator.c src/emucore/md5_text.c \
        libretro-common/utils/md5.c \
        src/emucore/plus_rom.c src/emucore/serializer.c \
-       src/emucore/bankswitch.c src/common/logger.c \
-       libretro-common/string/stdstring.c libretro-common/compat/compat_strl.c \
+       src/emucore/bankswitch.c src/emucore/settings.c \
+       src/common/audio_settings.c src/common/logger.c \
+       libretro-common/string/rstrtod.c libretro-common/string/stdstring.c \
+       libretro-common/compat/compat_strl.c \
        libretro-common/encodings/encoding_utf.c -o cart_test && ./cart_test
 */
 #include <stdio.h>
@@ -55,6 +57,7 @@
 
 static int failures;
 static system_t sys;
+static settings_t settings;
 static cartridge_t *inserted;
 #define bus (inserted->device)
 static system_device_t other;
@@ -142,18 +145,6 @@ static bool other_poke(void *data, uint16_t address, uint8_t value)
    return true;
 }
 
-static int config(void *data, enum cartridge_config which)
-{
-   (void)data;
-   return which == CARTRIDGE_START_BANK ? -1 : 0;
-}
-
-static bool hotspots_locked(void *data)
-{
-   (void)data;
-   return false;
-}
-
 /* As the CPU does it */
 static uint8_t cpu_read(uint16_t address)
 {
@@ -196,15 +187,8 @@ static void message(void *data, const char *text)
 static void prepare(cartridge_t *cart)
 {
    int i;
-   cartridge_host_t host;
-   plus_rom_host_t plus_host;
 
    memset(&sys, 0, sizeof(sys));
-   memset(&host, 0, sizeof(host));
-   memset(&plus_host, 0, sizeof(plus_host));
-   host.config               = config;
-   plus_host.hotspots_locked = hotspots_locked;
-   plus_host.message         = message;
 
    memset(&other, 0, sizeof(other));
    other.peek     = other_peek;
@@ -218,7 +202,7 @@ static void prepare(cartridge_t *cart)
       sys.page_access_table[i].device = &other;
 
    inserted = cart;
-   cartridge_init(cart, 1, &host, &plus_host);
+   cartridge_init(cart, 1, &settings, message, NULL);
 }
 
 static cartridge_t *insert(enum bankswitch_type type, size_t size)
@@ -723,6 +707,10 @@ int main(void)
    size_t i;
 
    logger_set_parameters(LOGGER_ERROR, false);
+   if (!settings_init(&settings))
+      return 1;
+   settings_set(&settings, "plr.ramrandom", "0");
+   settings_set(&settings, "fastscbios", "0");
    for (i = 0; i < sizeof(image); i++)
       image[i] = (uint8_t)(i >> 10);
 
@@ -738,6 +726,7 @@ int main(void)
    test_arm_bounds();
    test_film();
 
+   settings_free(&settings);
    printf("%d failure(s)\n", failures);
    return failures != 0;
 }

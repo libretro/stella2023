@@ -166,26 +166,20 @@ sub save_prop_set {
   close(OUTFILE);
 }
 
-# Get the number of property tags in one PropSet element
-sub num_prop_types {
-  return keys( %prop_type );
-}
-
-# Convert a properties set into a C++ compatible string
+# Convert a properties set into a C string: the MD5, and then the letter and
+# the value of each property that isn't at its default
 sub build_prop_string {
   my @array = @_;
-  my $result = "  { ";
-  my @items = ();
-  for (my $i = 0; $i < @array; $i++) {
-    if($prop_defaults[$i] ne $array[$i]) {
-      push(@items, "\"$array[$i]\"");
-    } else {
-      push(@items, "\"\"");
+  my $result = "   \"$array[0]";
+  for (my $i = 1; $i < @array; $i++) {
+    if($array[$i] ne "" && $prop_defaults[$i] ne $array[$i]) {
+      my $value = $array[$i];
+      $value =~ s/\?\?/?\\?/g;   # no trigraphs
+      $result .= "\\0" . chr(ord('a') + $i) . $value;
     }
   }
 
-  $result .= join(", ", @items);
-  $result .= " }";
-
-  return $result;
+  return $result . "\\0\"";
 }
+
+1;

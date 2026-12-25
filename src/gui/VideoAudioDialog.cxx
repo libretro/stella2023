@@ -32,7 +32,7 @@
 #include "tia.h"
 #include "Settings.hxx"
 #include "Sound.hxx"
-#include "AudioSettings.hxx"
+#include "audio_settings.h"
 #include "Widget.hxx"
 #include "Font.hxx"
 #include "TabWidget.hxx"
@@ -575,11 +575,11 @@ void VideoAudioDialog::addAudioTab()
 
   // Mode
   items.clear();
-  VarList::push_back(items, "Low quality, medium lag", static_cast<int>(AudioSettings::Preset::lowQualityMediumLag));
-  VarList::push_back(items, "High quality, medium lag", static_cast<int>(AudioSettings::Preset::highQualityMediumLag));
-  VarList::push_back(items, "High quality, low lag", static_cast<int>(AudioSettings::Preset::highQualityLowLag));
-  VarList::push_back(items, "Ultra quality, minimal lag", static_cast<int>(AudioSettings::Preset::ultraQualityMinimalLag));
-  VarList::push_back(items, "Custom", static_cast<int>(AudioSettings::Preset::custom));
+  VarList::push_back(items, "Low quality, medium lag", static_cast<int>(AUDIO_PRESET_LOW_QUALITY_MEDIUM_LAG));
+  VarList::push_back(items, "High quality, medium lag", static_cast<int>(AUDIO_PRESET_HIGH_QUALITY_MEDIUM_LAG));
+  VarList::push_back(items, "High quality, low lag", static_cast<int>(AUDIO_PRESET_HIGH_QUALITY_LOW_LAG));
+  VarList::push_back(items, "Ultra quality, minimal lag", static_cast<int>(AUDIO_PRESET_ULTRA_QUALITY_MINIMAL_LAG));
+  VarList::push_back(items, "Custom", static_cast<int>(AUDIO_PRESET_CUSTOM));
   myModePopup = new PopUpWidget(myTab, _font, xpos, ypos,
                                 _font.getStringWidth("Ultra quality, minimal lag"), lineHeight,
                                 items, "Mode", lwidth, kModeChanged);
@@ -616,9 +616,9 @@ void VideoAudioDialog::addAudioTab()
 
   // Resampling quality
   items.clear();
-  VarList::push_back(items, "Low", static_cast<int>(AudioSettings::ResamplingQuality::nearestNeightbour));
-  VarList::push_back(items, "High", static_cast<int>(AudioSettings::ResamplingQuality::lanczos_2));
-  VarList::push_back(items, "Ultra", static_cast<int>(AudioSettings::ResamplingQuality::lanczos_3));
+  VarList::push_back(items, "Low", static_cast<int>(RESAMPLING_NEAREST));
+  VarList::push_back(items, "High", static_cast<int>(RESAMPLING_LANCZOS_2));
+  VarList::push_back(items, "Ultra", static_cast<int>(RESAMPLING_LANCZOS_3));
   myResamplingPopup = new PopUpWidget(myTab, _font, xpos, ypos,
                                       pwidth, lineHeight,
                                       items, "Resampling quality ", lwidth);
@@ -629,7 +629,7 @@ void VideoAudioDialog::addAudioTab()
   int swidth = pwidth + PopUpWidget::dropDownWidth(_font);
   myHeadroomSlider = new SliderWidget(myTab, _font, xpos, ypos, swidth, lineHeight,
                                       "Headroom           ", 0, kHeadroomChanged, 10 * fontWidth);
-  myHeadroomSlider->setMinValue(0); myHeadroomSlider->setMaxValue(AudioSettings::MAX_HEADROOM);
+  myHeadroomSlider->setMinValue(0); myHeadroomSlider->setMaxValue(AUDIO_MAX_HEADROOM);
   myHeadroomSlider->setTickmarkIntervals(5);
   wid.push_back(myHeadroomSlider);
   ypos += lineHeight + VGAP;
@@ -637,7 +637,7 @@ void VideoAudioDialog::addAudioTab()
   // Param 2
   myBufferSizeSlider = new SliderWidget(myTab, _font, xpos, ypos, swidth, lineHeight,
                                         "Buffer size        ", 0, kBufferSizeChanged, 10 * fontWidth);
-  myBufferSizeSlider->setMinValue(0); myBufferSizeSlider->setMaxValue(AudioSettings::MAX_BUFFER_SIZE);
+  myBufferSizeSlider->setMinValue(0); myBufferSizeSlider->setMaxValue(AUDIO_MAX_BUFFER_SIZE);
   myBufferSizeSlider->setTickmarkIntervals(5);
   wid.push_back(myBufferSizeSlider);
   ypos += lineHeight + VGAP;
@@ -788,31 +788,31 @@ void VideoAudioDialog::loadConfig()
 
   /////////////////////////////////////////////////////////////////////////////
   // Audio tab
-  AudioSettings& audioSettings = instance().audioSettings();
+  audio_settings_t& audioSettings = instance().audioSettings();
 
   // Enable sound
 #ifdef SOUND_SUPPORT
-  mySoundEnableCheckbox->setState(audioSettings.enabled());
+  mySoundEnableCheckbox->setState(audio_settings_enabled(&audioSettings));
 #else
   mySoundEnableCheckbox->setState(false);
 #endif
 
   // Volume
-  myVolumeSlider->setValue(audioSettings.volume());
+  myVolumeSlider->setValue(audio_settings_volume(&audioSettings));
 
   // Device
-  const uInt32 deviceId = BSPF::clamp(audioSettings.device(), 0U,
+  const uInt32 deviceId = BSPF::clamp(audio_settings_device(&audioSettings), 0U,
       static_cast<uInt32>(instance().sound().supportedDevices().size() - 1));
   myDevicePopup->setSelected(deviceId);
 
   // Stereo
-  myStereoSoundCheckbox->setState(audioSettings.stereo());
+  myStereoSoundCheckbox->setState(audio_settings_stereo(&audioSettings));
 
   // DPC Pitch
-  myDpcPitch->setValue(audioSettings.dpcPitch());
+  myDpcPitch->setValue(audio_settings_dpc_pitch(&audioSettings));
 
   // Preset / mode
-  myModePopup->setSelected(static_cast<int>(audioSettings.preset()));
+  myModePopup->setSelected(static_cast<int>(audio_settings_preset(&audioSettings)));
 
   updateSettingsWithPreset(instance().audioSettings());
 
@@ -822,22 +822,22 @@ void VideoAudioDialog::loadConfig()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void VideoAudioDialog::updateSettingsWithPreset(AudioSettings& audioSettings)
+void VideoAudioDialog::updateSettingsWithPreset(audio_settings_t& audioSettings)
 {
   // Fragsize
-  myFragsizePopup->setSelected(audioSettings.fragmentSize());
+  myFragsizePopup->setSelected(audio_settings_fragment_size(&audioSettings));
 
   // Output frequency
-  myFreqPopup->setSelected(audioSettings.sampleRate());
+  myFreqPopup->setSelected(audio_settings_sample_rate(&audioSettings));
 
   // Headroom
-  myHeadroomSlider->setValue(audioSettings.headroom());
+  myHeadroomSlider->setValue(audio_settings_headroom(&audioSettings));
 
   // Buffer size
-  myBufferSizeSlider->setValue(audioSettings.bufferSize());
+  myBufferSizeSlider->setValue(audio_settings_buffer_size(&audioSettings));
 
   // Resampling quality
-  myResamplingPopup->setSelected(static_cast<int>(audioSettings.resamplingQuality()));
+  myResamplingPopup->setSelected(static_cast<int>(audio_settings_resampling_quality(&audioSettings)));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -942,24 +942,24 @@ void VideoAudioDialog::saveConfig()
 
   /////////////////////////////////////////////////////////////////////////////
   // Audio tab
-  AudioSettings& audioSettings = instance().audioSettings();
+  audio_settings_t& audioSettings = instance().audioSettings();
 
   // Enabled
-  audioSettings.setEnabled(mySoundEnableCheckbox->getState());
+  audio_settings_set(&audioSettings, SETTING_AUDIO_ENABLED, mySoundEnableCheckbox->getState());
   instance().sound().setEnabled(mySoundEnableCheckbox->getState());
 
   // Volume
-  audioSettings.setVolume(myVolumeSlider->getValue());
+  audio_settings_set(&audioSettings, SETTING_AUDIO_VOLUME, myVolumeSlider->getValue());
   instance().sound().setVolume(myVolumeSlider->getValue());
 
   // Device
-  audioSettings.setDevice(myDevicePopup->getSelected());
+  audio_settings_set(&audioSettings, SETTING_AUDIO_DEVICE, myDevicePopup->getSelected());
 
   // Stereo
-  audioSettings.setStereo(myStereoSoundCheckbox->getState());
+  audio_settings_set(&audioSettings, SETTING_AUDIO_STEREO, myStereoSoundCheckbox->getState());
 
   // DPC Pitch
-  audioSettings.setDpcPitch(myDpcPitch->getValue());
+  audio_settings_set(&audioSettings, SETTING_AUDIO_DPC_PITCH, myDpcPitch->getValue());
   // update if current cart is Pitfall II
   if (instance().hasConsole() &&
       instance().console().cartridge().name() == "CartridgeDPC")
@@ -968,17 +968,17 @@ void VideoAudioDialog::saveConfig()
     cart->dpc.pitch = myDpcPitch->getValue();
   }
 
-  const auto preset = static_cast<AudioSettings::Preset>
+  const auto preset = static_cast<audio_preset>
       (myModePopup->getSelectedTag().toInt());
-  audioSettings.setPreset(preset);
+  audio_settings_set_preset(&audioSettings, preset);
 
-  if (preset == AudioSettings::Preset::custom) {
+  if (preset == AUDIO_PRESET_CUSTOM) {
     // Fragsize
-    audioSettings.setFragmentSize(myFragsizePopup->getSelectedTag().toInt());
-    audioSettings.setSampleRate(myFreqPopup->getSelectedTag().toInt());
-    audioSettings.setHeadroom(myHeadroomSlider->getValue());
-    audioSettings.setBufferSize(myBufferSizeSlider->getValue());
-    audioSettings.setResamplingQuality(static_cast<AudioSettings::ResamplingQuality>(myResamplingPopup->getSelectedTag().toInt()));
+    audio_settings_set(&audioSettings, SETTING_AUDIO_FRAGMENT_SIZE, myFragsizePopup->getSelectedTag().toInt());
+    audio_settings_set(&audioSettings, SETTING_AUDIO_SAMPLE_RATE, myFreqPopup->getSelectedTag().toInt());
+    audio_settings_set(&audioSettings, SETTING_AUDIO_HEADROOM, myHeadroomSlider->getValue());
+    audio_settings_set(&audioSettings, SETTING_AUDIO_BUFFER_SIZE, myBufferSizeSlider->getValue());
+    audio_settings_set(&audioSettings, SETTING_AUDIO_RESAMPLING_QUALITY, myResamplingPopup->getSelectedTag().toInt());
   }
 
   // Only force a re-initialization when necessary, since it can
@@ -1067,19 +1067,19 @@ void VideoAudioDialog::setDefaults()
 
     case 4:  // Audio
 #endif
-      mySoundEnableCheckbox->setState(AudioSettings::DEFAULT_ENABLED);
-      myVolumeSlider->setValue(AudioSettings::DEFAULT_VOLUME);
-      myDevicePopup->setSelected(AudioSettings::DEFAULT_DEVICE);
-      myStereoSoundCheckbox->setState(AudioSettings::DEFAULT_STEREO);
-      myDpcPitch->setValue(AudioSettings::DEFAULT_DPC_PITCH);
-      myModePopup->setSelected(static_cast<int>(AudioSettings::DEFAULT_PRESET));
+      mySoundEnableCheckbox->setState(AUDIO_DEFAULT_ENABLED);
+      myVolumeSlider->setValue(AUDIO_DEFAULT_VOLUME);
+      myDevicePopup->setSelected(AUDIO_DEFAULT_DEVICE);
+      myStereoSoundCheckbox->setState(AUDIO_DEFAULT_STEREO);
+      myDpcPitch->setValue(AUDIO_DEFAULT_DPC_PITCH);
+      myModePopup->setSelected(static_cast<int>(AUDIO_DEFAULT_PRESET));
 
-      if constexpr(AudioSettings::DEFAULT_PRESET == AudioSettings::Preset::custom) {
-        myResamplingPopup->setSelected(static_cast<int>(AudioSettings::DEFAULT_RESAMPLING_QUALITY));
-        myFragsizePopup->setSelected(AudioSettings::DEFAULT_FRAGMENT_SIZE);
-        myFreqPopup->setSelected(AudioSettings::DEFAULT_SAMPLE_RATE);
-        myHeadroomSlider->setValue(AudioSettings::DEFAULT_HEADROOM);
-        myBufferSizeSlider->setValue(AudioSettings::DEFAULT_BUFFER_SIZE);
+      if constexpr(AUDIO_DEFAULT_PRESET == AUDIO_PRESET_CUSTOM) {
+        myResamplingPopup->setSelected(static_cast<int>(AUDIO_DEFAULT_RESAMPLING_QUALITY));
+        myFragsizePopup->setSelected(AUDIO_DEFAULT_FRAGMENT_SIZE);
+        myFreqPopup->setSelected(AUDIO_DEFAULT_SAMPLE_RATE);
+        myHeadroomSlider->setValue(AUDIO_DEFAULT_HEADROOM);
+        myBufferSizeSlider->setValue(AUDIO_DEFAULT_BUFFER_SIZE);
       }
       else updatePreset();
 
@@ -1462,9 +1462,9 @@ void VideoAudioDialog::colorPalette()
 void VideoAudioDialog::updateAudioEnabledState()
 {
   const bool active = mySoundEnableCheckbox->getState();
-  const auto preset = static_cast<AudioSettings::Preset>
+  const auto preset = static_cast<audio_preset>
       (myModePopup->getSelectedTag().toInt());
-  const bool userMode = preset == AudioSettings::Preset::custom;
+  const bool userMode = preset == AUDIO_PRESET_CUSTOM;
 
   myVolumeSlider->setEnabled(active);
   myDevicePopup->setEnabled(active);
@@ -1484,14 +1484,14 @@ void VideoAudioDialog::updateAudioEnabledState()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void VideoAudioDialog::updatePreset()
 {
-  const auto preset = static_cast<AudioSettings::Preset>
+  const auto preset = static_cast<audio_preset>
       (myModePopup->getSelectedTag().toInt());
 
   // Make a copy that does not affect the actual settings...
-  AudioSettings audioSettings = instance().audioSettings();
-  audioSettings.setPersistent(false);
+  audio_settings_t audioSettings = instance().audioSettings();
+  audioSettings.persistent = false;
   // ... and set the requested preset
-  audioSettings.setPreset(preset);
+  audio_settings_set_preset(&audioSettings, preset);
 
   updateSettingsWithPreset(audioSettings);
 }

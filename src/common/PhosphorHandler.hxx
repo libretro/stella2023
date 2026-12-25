@@ -25,8 +25,8 @@ class PhosphorHandler
 {
   public:
     // Phosphor settings names
-    static constexpr string_view SETTING_MODE = "tv.phosphor";
-    static constexpr string_view SETTING_BLEND = "tv.phosblend";
+    static constexpr const char* SETTING_MODE = "tv.phosphor";
+    static constexpr const char* SETTING_BLEND = "tv.phosblend";
     // Setting values of phosphor modes
     static constexpr string_view VALUE_BYROM = "byrom";
     static constexpr string_view VALUE_ALWAYS = "always";

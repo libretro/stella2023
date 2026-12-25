@@ -20,6 +20,7 @@
 
 #include <retro_atomic.h>
 
+#include "logger.h"
 #include "plus_rom.h"
 #include "Version.hxx"
 
@@ -167,9 +168,8 @@ static void receive_responses(plus_rom_t *plus)
       switch (retro_atomic_load_acquire_int(&request->state))
       {
          case REQUEST_FAILED:
-            plus->host_interface.error(plus->host_interface.data, request->error);
-            plus->host_interface.message(plus->host_interface.data,
-                                         "PlusROM data receiving failed!");
+            logger_error(request->error);
+            plus->message(plus->message_data, "PlusROM data receiving failed!");
             drop_pending(plus, i);
             break;
 
@@ -177,8 +177,7 @@ static void receive_responses(plus_rom_t *plus)
          {
             size_t k;
 
-            plus->host_interface.message(plus->host_interface.data,
-                                         "PlusROM data received successfully");
+            plus->message(plus->message_data, "PlusROM data received successfully");
             for (k = 1; k < request->response_size; ++k)
                plus->rx_buffer[plus->rx_write_pos++] = request->response[k];
 
@@ -196,8 +195,7 @@ static void receive_responses(plus_rom_t *plus)
 /* Send what is in the transmit buffer. */
 static void send_request(plus_rom_t *plus)
 {
-   char id[64];
-   char nick[64];
+   const char *id;
    plus_rom_request_t *request;
    sthread_t *thread;
 
@@ -207,17 +205,15 @@ static void send_request(plus_rom_t *plus)
 
    if (plus->pending_count >= PLUS_ROM_MAX_CONCURRENT_REQUESTS)
    {
-      plus->host_interface.error(plus->host_interface.data,
-                                 "PlusCart: max number of concurrent requests exceeded");
+      logger_error("PlusCart: max number of concurrent requests exceeded");
 
       plus->tx_pos = 0;
       return;
    }
 
-   id[0]   = '\0';
-   nick[0] = '\0';
-   plus->host_interface.identity(plus->host_interface.data, id, nick, sizeof(id));
-
+   id = settings_get(plus->settings, "plusroms.id");
+   if (!id[0])
+      id = settings_get(plus->settings, "plusroms.fixedid");
    if (!id[0])
       return;
 
@@ -231,8 +227,8 @@ static void send_request(plus_rom_t *plus)
       request->request_size = plus->tx_pos;
       memcpy(request->request, plus->tx_buffer, plus->tx_pos);
       sprintf(request->url, "http://%s/%s", plus->host, plus->path);
-      sprintf(request->headers, "PlusROM-Info: agent=Stella; ver=%s; id=%s; nick=%s\r\n",
-              STELLA_VERSION, id, nick);
+      sprintf(request->headers, "PlusROM-Info: agent=Stella; ver=%s; id=%.63s; nick=%.63s\r\n",
+              STELLA_VERSION, id, settings_get(plus->settings, "plusroms.nick"));
    }
 
    plus->tx_pos = 0;
@@ -249,8 +245,7 @@ static void send_request(plus_rom_t *plus)
    else
    {
       free(request);
-      plus->host_interface.error(plus->host_interface.data,
-                                 "PlusCart: unable to start request");
+      logger_error("PlusCart: unable to start request");
    }
 }
 
@@ -319,10 +314,15 @@ bool plus_rom_is_probable(const uint8_t *image, size_t size)
    return false;
 }
 
-void plus_rom_init(plus_rom_t *plus, const plus_rom_host_t *host)
+void plus_rom_init(plus_rom_t *plus, const settings_t *settings,
+                   const bool *hotspots_locked,
+                   void (*message)(void *data, const char *text), void *data)
 {
    memset(plus, 0, sizeof(*plus));
-   plus->host_interface = *host;
+   plus->settings        = settings;
+   plus->hotspots_locked = hotspots_locked;
+   plus->message         = message;
+   plus->message_data    = data;
 }
 
 void plus_rom_free(plus_rom_t *plus)
@@ -385,7 +385,7 @@ bool plus_rom_initialize(plus_rom_t *plus, const uint8_t *image, size_t size)
 bool plus_rom_peek_hotspot(plus_rom_t *plus, uint16_t address, uint8_t *value)
 {
 #if defined(HTTP_LIB_SUPPORT)
-   if (plus->host_interface.hotspots_locked(plus->host_interface.data))
+   if (*plus->hotspots_locked)
       return false;
 
    switch (address & 0x1FFF)
@@ -428,7 +428,7 @@ bool plus_rom_peek_hotspot(plus_rom_t *plus, uint16_t address, uint8_t *value)
 bool plus_rom_poke_hotspot(plus_rom_t *plus, uint16_t address, uint8_t value)
 {
 #if defined(HTTP_LIB_SUPPORT)
-   if (plus->host_interface.hotspots_locked(plus->host_interface.data))
+   if (*plus->hotspots_locked)
       return false;
 
    switch (address & 0x1FFF)

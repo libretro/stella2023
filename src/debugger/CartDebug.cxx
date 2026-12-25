@@ -1031,8 +1031,8 @@ string CartDebug::saveConfigFile()
   // The default naming/location for config files is the CFG dir and based
   // on the actual ROM filename
 
-  const string& name = myConsole.properties().get(PropType::Cart_Name);
-  const string& md5 = myConsole.properties().get(PropType::Cart_MD5);
+  const string_view name = myConsole.properties().get(PROP_CART_NAME);
+  const string_view md5 = myConsole.properties().get(PROP_CART_MD5);
 
   // Store all bank information
   stringstream out;
@@ -1209,8 +1209,8 @@ string CartDebug::saveDisassembly(string path)
   out << "; Disassembly of " << myOSystem.romFile().getShortPath() << "\n"
       << "; Disassembled " << std::put_time(&timeinfo, "%c\n")
       << "; Using Stella " << STELLA_VERSION << "\n;\n"
-      << "; ROM properties name : " << myConsole.properties().get(PropType::Cart_Name) << "\n"
-      << "; ROM properties MD5  : " << myConsole.properties().get(PropType::Cart_MD5) << "\n"
+      << "; ROM properties name : " << myConsole.properties().get(PROP_CART_NAME) << "\n"
+      << "; ROM properties MD5  : " << myConsole.properties().get(PROP_CART_MD5) << "\n"
       << "; Bankswitch type     : " << myConsole.cartridge().about() << "\n;\n"
       << "; Legend: *  = CODE not yet run (tentative code)\n"
       << ";         D  = DATA directive (referenced in some way)\n"
@@ -1378,7 +1378,7 @@ string CartDebug::saveDisassembly(string path)
 
   if(path.empty())
     path = myOSystem.userDir().getPath()
-      + myConsole.properties().get(PropType::Cart_Name) + ".asm";
+      + string{myConsole.properties().get(PROP_CART_NAME)} + ".asm";
   else
     // Append default extension when missing
     if(path.find_last_of('.') == string::npos)
@@ -1406,7 +1406,7 @@ string CartDebug::saveRom(string path)
 {
   if(path.empty())
     path = myOSystem.userDir().getPath()
-      + myConsole.properties().get(PropType::Cart_Name) + ".a26";
+      + string{myConsole.properties().get(PROP_CART_NAME)} + ".a26";
   else
     // Append default extension when missing
     if(path.find_last_of('.') == string::npos)
@@ -1453,7 +1453,7 @@ string CartDebug::saveAccessFile(string path)
   {
     if(path.empty())
       path = myOSystem.userDir().getPath()
-        + myConsole.properties().get(PropType::Cart_Name) + ".csv";
+        + string{myConsole.properties().get(PROP_CART_NAME)} + ".csv";
     else
       // Append default extension when missing
       if(path.find_last_of('.') == string::npos)

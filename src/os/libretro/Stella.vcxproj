@@ -141,10 +141,6 @@
     <ClCompile Include="..\..\common\KeyMap.cxx" />
     <ClCompile Include="..\..\common\PaletteHandler.cxx" />
     <ClCompile Include="..\..\common\PhosphorHandler.cxx" />
-    <ClCompile Include="..\..\common\repository\CompositeKeyValueRepository.cxx" />
-    <ClCompile Include="..\..\common\repository\CompositeKVRJsonAdapter.cxx" />
-    <ClCompile Include="..\..\common\repository\KeyValueRepositoryJsonFile.cxx" />
-    <ClCompile Include="..\..\common\repository\KeyValueRepositoryPropertyFile.cxx" />
     <ClCompile Include="..\..\common\VideoModeHandler.cxx" />
     <ClCompile Include="..\..\emucore\CartCreator.cxx" />
     <ClCompile Include="libretro.cxx" />
@@ -285,10 +281,21 @@
     <ClCompile Include="..\..\emucore\machine.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
+    <ClCompile Include="..\..\common\audio_settings.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\def_props.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\properties.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\settings.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
     <ClCompile Include="..\..\common\json_text.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
-    <ClCompile Include="..\..\common\AudioSettings.cxx" />
     <ClCompile Include="..\..\common\Base.cxx" />
     <ClCompile Include="..\..\common\DevSettingsHandler.cxx" />
     <ClCompile Include="..\..\common\MouseControl.cxx" />
@@ -297,7 +304,6 @@
     <ClCompile Include="..\..\common\PKeyboardHandler.cxx" />
     <ClCompile Include="..\..\common\RewindManager.cxx" />
     <ClCompile Include="..\..\common\StateManager.cxx" />
-    <ClCompile Include="..\..\common\repository\KeyValueRepositoryConfigfile.cxx" />
     <ClCompile Include="..\..\common\tv_filters\AtariNTSC.cxx" />
     <ClCompile Include="..\..\common\tv_filters\NTSCFilter.cxx" />
     <ClCompile Include="..\..\emucore\EmulationTiming.cxx" />
@@ -312,12 +318,9 @@
     <ClCompile Include="..\..\emucore\FSNode.cxx" />
     <ClCompile Include="..\..\emucore\GlobalKeyHandler.cxx" />
     <ClCompile Include="..\..\emucore\OSystem.cxx" />
-    <ClCompile Include="..\..\emucore\Props.cxx" />
     <ClCompile Include="..\..\emucore\PropsSet.cxx" />
-    <ClCompile Include="..\..\emucore\Settings.cxx" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\..\common\AudioSettings.hxx" />
     <ClInclude Include="..\..\common\Base.hxx" />
     <ClInclude Include="..\..\common\bspf.hxx" />
     <ClInclude Include="..\..\common\FSNodeFactory.hxx" />
@@ -331,15 +334,6 @@
     <ClInclude Include="..\..\common\PJoystickHandler.hxx" />
     <ClInclude Include="..\..\common\PKeyboardHandler.hxx" />
     <ClInclude Include="..\..\common\Rect.hxx" />
-    <ClInclude Include="..\..\common\repository\CompositeKeyValueRepository.hxx" />
-    <ClInclude Include="..\..\common\repository\CompositeKeyValueRepositoryNoop.hxx" />
-    <ClInclude Include="..\..\common\repository\CompositeKVRJsonAdapter.hxx" />
-    <ClInclude Include="..\..\common\repository\KeyValueRepository.hxx" />
-    <ClInclude Include="..\..\common\repository\KeyValueRepositoryConfigfile.hxx" />
-    <ClInclude Include="..\..\common\repository\KeyValueRepositoryFile.hxx" />
-    <ClInclude Include="..\..\common\repository\KeyValueRepositoryJsonFile.hxx" />
-    <ClInclude Include="..\..\common\repository\KeyValueRepositoryNoop.hxx" />
-    <ClInclude Include="..\..\common\repository\KeyValueRepositoryPropertyFile.hxx" />
     <ClInclude Include="..\..\common\RewindManager.hxx" />
     <ClInclude Include="..\..\common\StateManager.hxx" />
     <ClInclude Include="..\..\common\StellaKeys.hxx" />
@@ -364,7 +358,6 @@
     <ClInclude Include="..\..\emucore\Cart.hxx" />
     <ClInclude Include="..\..\emucore\Console.hxx" />
     <ClInclude Include="..\..\emucore\Control.hxx" />
-    <ClInclude Include="..\..\emucore\DefProps.hxx" />
     <ClInclude Include="..\..\emucore\Event.hxx" />
     <ClInclude Include="..\..\emucore\EventHandler.hxx" />
     <ClInclude Include="..\..\emucore\FrameBuffer.hxx" />
@@ -376,6 +369,10 @@
     <ClInclude Include="..\..\emucore\Props.hxx" />
     <ClInclude Include="..\..\emucore\PropsSet.hxx" />
     <ClInclude Include="..\..\emucore\serializer.h" />
+    <ClInclude Include="..\..\common\audio_settings.h" />
+    <ClInclude Include="..\..\emucore\properties.h" />
+    <ClInclude Include="..\..\emucore\settings.h" />
+    <ClInclude Include="..\..\emucore\store.h" />
     <ClInclude Include="..\..\emucore\switches.h" />
     <ClInclude Include="..\..\emucore\machine.h" />
     <ClInclude Include="..\..\emucore\controller.h" />

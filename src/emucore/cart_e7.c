@@ -126,7 +126,7 @@ static void reset(cartridge_t *base)
 
    cartridge_initialize_ram(base, cart->ram, CART_E7_RAM_SIZE, 0);
    cartridge_initialize_start_bank(base, 0, bank_count(base), true);
-   if (cartridge_config_bool(base, CARTRIDGE_RANDOM_BANK))
+   if (settings_mode_get_bool(base->settings, "bankrandom"))
       ram_bank = (uint16_t)(rng_next(base->system->rng) % 4);
 
    cart_e7_bank_ram(cart, ram_bank);

@@ -847,7 +847,7 @@ void DeveloperDialog::loadConfig()
   myDebuggerHeightSlider->setValue(h);
 
   // Debugger font size
-  const string size = instance().settings().getString("dbg.fontsize");
+  const string size{instance().settings().getString("dbg.fontsize")};
   myDebuggerFontSize->setSelected(size, "medium");
 
   // Debugger font style

@@ -26,7 +26,7 @@
 #include "Console.hxx"
 #include "AudioQueue.hxx"
 #include "EmulationTiming.hxx"
-#include "AudioSettings.hxx"
+#include "audio_settings.h"
 #include "audio/SimpleResampler.hxx"
 #include "audio/LanczosResampler.hxx"
 #include "ThreadDebugging.hxx"
@@ -34,7 +34,7 @@
 #include "SoundSDL2.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-SoundSDL2::SoundSDL2(OSystem& osystem, AudioSettings& audioSettings)
+SoundSDL2::SoundSDL2(OSystem& osystem, audio_settings_t& audioSettings)
   : Sound{osystem},
     myAudioSettings{audioSettings}
 {
@@ -103,17 +103,17 @@ bool SoundSDL2::openDevice()
   ASSERT_MAIN_THREAD;
 
   SDL_AudioSpec desired;
-  desired.freq   = myAudioSettings.sampleRate();
+  desired.freq   = audio_settings_sample_rate(&myAudioSettings);
   desired.format = AUDIO_F32SYS;
   desired.channels = 2;
-  desired.samples  = static_cast<Uint16>(myAudioSettings.fragmentSize());
+  desired.samples  = static_cast<Uint16>(audio_settings_fragment_size(&myAudioSettings));
   desired.callback = callback;
   desired.userdata = this;
 
   if(myIsInitializedFlag)
     SDL_CloseAudioDevice(myDevice);
 
-  myDeviceId = BSPF::clamp(myAudioSettings.device(), 0U,
+  myDeviceId = BSPF::clamp(audio_settings_device(&myAudioSettings), 0U,
                            static_cast<uInt32>(myDevices.size() - 1));
   const char* const device = myDeviceId
     ? myDevices.at(myDeviceId).first.c_str()
@@ -150,9 +150,9 @@ void SoundSDL2::open(shared_ptr<AudioQueue> audioQueue,
 
   // Do we need to re-open the sound device?
   // Only do this when absolutely necessary
-  if(myAudioSettings.sampleRate() != static_cast<uInt32>(myHardwareSpec.freq) ||
-     myAudioSettings.fragmentSize() != static_cast<uInt32>(myHardwareSpec.samples) ||
-     myAudioSettings.device() != myDeviceId)
+  if(audio_settings_sample_rate(&myAudioSettings) != static_cast<uInt32>(myHardwareSpec.freq) ||
+     audio_settings_fragment_size(&myAudioSettings) != static_cast<uInt32>(myHardwareSpec.samples) ||
+     audio_settings_device(&myAudioSettings) != myDeviceId)
     openDevice();
 
   // No callback while the queue and the resampler are replaced
@@ -163,8 +163,8 @@ void SoundSDL2::open(shared_ptr<AudioQueue> audioQueue,
 
   logger_debug("SoundSDL2::open started ...");
 
-  audioQueue->ignoreOverflows(!myAudioSettings.enabled());
-  if(!myAudioSettings.enabled())
+  audioQueue->ignoreOverflows(!audio_settings_enabled(&myAudioSettings));
+  if(!audio_settings_enabled(&myAudioSettings))
   {
     logger_info("Sound disabled\n");
     return;
@@ -175,7 +175,7 @@ void SoundSDL2::open(shared_ptr<AudioQueue> audioQueue,
   myCurrentFragment = nullptr;
 
   // Adjust volume to that defined in settings
-  setVolume(myAudioSettings.volume());
+  setVolume(audio_settings_volume(&myAudioSettings));
 
   initResampler();
 
@@ -196,7 +196,7 @@ void SoundSDL2::mute(bool enable)
   if(enable)
     myVolumeFactor = 0;
   else
-    setVolume(myAudioSettings.volume());
+    setVolume(audio_settings_volume(&myAudioSettings));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -206,7 +206,7 @@ void SoundSDL2::toggleMute()
   mute(!wasMuted);
 
   string message = "Sound ";
-  message += !myAudioSettings.enabled()
+  message += !audio_settings_enabled(&myAudioSettings)
     ? "disabled"
     : (wasMuted ? "unmuted" : "muted");
 
@@ -232,19 +232,19 @@ void SoundSDL2::setVolume(uInt32 volume)
 {
   if(myIsInitializedFlag && (volume <= 100))
   {
-    myAudioSettings.setVolume(volume);
-    myVolumeFactor = myAudioSettings.enabled() ? static_cast<float>(volume) / 100.F : 0;
+    audio_settings_set(&myAudioSettings, SETTING_AUDIO_VOLUME, volume);
+    myVolumeFactor = audio_settings_enabled(&myAudioSettings) ? static_cast<float>(volume) / 100.F : 0;
   }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void SoundSDL2::adjustVolume(int direction)
 {
-  Int32 percent = myAudioSettings.volume();
+  Int32 percent = audio_settings_volume(&myAudioSettings);
   percent = BSPF::clamp(percent + direction * 2, 0, 100);
 
   // Enable audio if it is currently disabled
-  const bool enabled = myAudioSettings.enabled();
+  const bool enabled = audio_settings_enabled(&myAudioSettings);
 
   if(percent > 0 && direction && !enabled)
   {
@@ -264,26 +264,26 @@ string SoundSDL2::about() const
 {
   ostringstream buf;
   buf << "Sound enabled:\n"
-      << "  Volume:   " << myAudioSettings.volume() << "%\n"
+      << "  Volume:   " << audio_settings_volume(&myAudioSettings) << "%\n"
       << "  Device:   " << myDevices.at(myDeviceId).first << '\n'
       << "  Channels: " << static_cast<uInt32>(myHardwareSpec.channels)
       << (myAudioQueue->isStereo() ? " (Stereo)" : " (Mono)") << '\n'
       << "  Preset:   ";
-  switch(myAudioSettings.preset())
+  switch(audio_settings_preset(&myAudioSettings))
   {
-    case AudioSettings::Preset::custom:
+    case AUDIO_PRESET_CUSTOM:
       buf << "Custom\n";
       break;
-    case AudioSettings::Preset::lowQualityMediumLag:
+    case AUDIO_PRESET_LOW_QUALITY_MEDIUM_LAG:
       buf << "Low quality, medium lag\n";
       break;
-    case AudioSettings::Preset::highQualityMediumLag:
+    case AUDIO_PRESET_HIGH_QUALITY_MEDIUM_LAG:
       buf << "High quality, medium lag\n";
       break;
-    case AudioSettings::Preset::highQualityLowLag:
+    case AUDIO_PRESET_HIGH_QUALITY_LOW_LAG:
       buf << "High quality, low lag\n";
       break;
-    case AudioSettings::Preset::ultraQualityMinimalLag:
+    case AUDIO_PRESET_ULTRA_QUALITY_MINIMAL_LAG:
       buf << "Ultra quality, minimal lag\n";
       break;
   }
@@ -292,22 +292,22 @@ string SoundSDL2::about() const
       << "    Sample rate:   " << static_cast<uInt32>(myHardwareSpec.freq)
       << " Hz\n";
   buf << "    Resampling:    ";
-  switch(myAudioSettings.resamplingQuality())
+  switch(audio_settings_resampling_quality(&myAudioSettings))
   {
-    case AudioSettings::ResamplingQuality::nearestNeightbour:
+    case RESAMPLING_NEAREST:
       buf << "Quality 1, nearest neighbor\n";
       break;
-    case AudioSettings::ResamplingQuality::lanczos_2:
+    case RESAMPLING_LANCZOS_2:
       buf << "Quality 2, Lanczos (a = 2)\n";
       break;
-    case AudioSettings::ResamplingQuality::lanczos_3:
+    case RESAMPLING_LANCZOS_3:
       buf << "Quality 3, Lanczos (a = 3)\n";
       break;
   }
   buf << "    Headroom:      " << std::fixed << std::setprecision(1)
-      << (0.5 * myAudioSettings.headroom()) << " frames\n"
+      << (0.5 * audio_settings_headroom(&myAudioSettings)) << " frames\n"
       << "    Buffer size:   " << std::fixed << std::setprecision(1)
-      << (0.5 * myAudioSettings.bufferSize()) << " frames\n";
+      << (0.5 * audio_settings_buffer_size(&myAudioSettings)) << " frames\n";
   return buf.str();
 }
 
@@ -338,19 +338,19 @@ void SoundSDL2::initResampler()
     Resampler::Format(myHardwareSpec.freq, myHardwareSpec.samples,
     myHardwareSpec.channels > 1);
 
-  switch(myAudioSettings.resamplingQuality())
+  switch(audio_settings_resampling_quality(&myAudioSettings))
   {
-    case AudioSettings::ResamplingQuality::nearestNeightbour:
+    case RESAMPLING_NEAREST:
       myResampler = make_unique<SimpleResampler>(formatFrom, formatTo,
                                                  nextFragmentCallback);
       break;
 
-    case AudioSettings::ResamplingQuality::lanczos_2:
+    case RESAMPLING_LANCZOS_2:
       myResampler = make_unique<LanczosResampler>(formatFrom, formatTo,
                                                   nextFragmentCallback, 2);
       break;
 
-    case AudioSettings::ResamplingQuality::lanczos_3:
+    case RESAMPLING_LANCZOS_3:
       myResampler = make_unique<LanczosResampler>(formatFrom, formatTo,
                                                   nextFragmentCallback, 3);
       break;

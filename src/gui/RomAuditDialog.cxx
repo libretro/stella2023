@@ -95,8 +95,8 @@ void RomAuditDialog::loadConfig()
 {
   const string& currentdir =
     instance().launcher().currentDir().getShortPath();
-  const string& path = currentdir.empty() ?
-    instance().settings().getString("romdir") : currentdir;
+  const string path{currentdir.empty() ?
+    instance().settings().getString("romdir") : string_view{currentdir}};
 
   myRomPath->setText(path);
   myResults1->setText("");
@@ -140,7 +140,7 @@ void RomAuditDialog::auditRoms()
       const string& md5 = OSystem::getROMMD5(files[idx]);
       if(instance().propSet().getMD5(md5, props))
       {
-        const string& name = props.get(PropType::Cart_Name);
+        const string_view name = props.get(PROP_CART_NAME);
 
         // Only rename the file if we found a valid properties entry
         if(!name.empty() && name != files[idx].getName())

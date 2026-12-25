@@ -24,7 +24,7 @@
 namespace {
   // Calls 'add' with each entry of a JSON array, until it returns false
   template<typename Func>
-  bool forEachEntry(const string& text, Func add)
+  bool forEachEntry(string_view text, Func add)
   {
     rjson_span_t root, entry;
     json_walk list;
@@ -66,7 +66,7 @@ void FavoritesManager::load()
 
   // User Favorites
   myUserSet.clear();
-  const string& serializedUser = mySettings.getString("_favoriteroms");
+  const string_view serializedUser = mySettings.getString("_favoriteroms");
   if(!serializedUser.empty() &&
      !forEachEntry(serializedUser, [this](const rjson_span_t& entry) {
        string path;
@@ -82,7 +82,7 @@ void FavoritesManager::load()
   myRecentList.clear();
   if(myMaxRecent > 0)
   {
-    const string& serializedRecent = mySettings.getString("_recentroms");
+    const string_view serializedRecent = mySettings.getString("_recentroms");
     if(!serializedRecent.empty() &&
        !forEachEntry(serializedRecent, [this](const rjson_span_t& entry) {
          string path;
@@ -97,7 +97,7 @@ void FavoritesManager::load()
 
   // Most Popular
   myPopularMap.clear();
-  const string& serializedPopular = mySettings.getString("_popularroms");
+  const string_view serializedPopular = mySettings.getString("_popularroms");
   if(!serializedPopular.empty() &&
      !forEachEntry(serializedPopular, [this](const rjson_span_t& entry) {
        // Each entry is [path, count]

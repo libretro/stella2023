@@ -314,7 +314,7 @@ void PaletteHandler::setPalette()
 {
   if(myOSystem.hasConsole())
   {
-    const string& name = myOSystem.settings().getString("palette");
+    const string_view name = myOSystem.settings().getString("palette");
 
     // Load user-defined palette for this ROM
     if(name == SETTING_USER)

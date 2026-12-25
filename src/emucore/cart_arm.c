@@ -64,13 +64,13 @@ bool cart_arm_start(cart_arm_t *cart, size_t room, uint32_t c_base, uint32_t c_s
                     uint32_t c_stack, enum thumb_configure configure_for)
 {
    cartridge_t *base = &cart->base;
-   const bool dev    = cartridge_config_bool(base, CARTRIDGE_DEV_SETTINGS);
+   const bool dev    = settings_developer(base->settings);
 
    cart->clock_rate = cartridge_clock_rates[0];
    cart->thumb      = thumbulator_new((const uint16_t*)cart->image, cart->ram.half_words,
          (uint32_t)room, c_base, c_start, c_stack,
-         dev && cartridge_config_bool(base, CARTRIDGE_ARM_TRAP_FATAL),
-         dev ? base->host.config(base->host.data, CARTRIDGE_ARM_CYCLE_FACTOR) / 1000000.0 : 1.0,
+         dev && settings_get_bool(base->settings, "dev.thumb.trapfatal"),
+         dev ? settings_get_double(base->settings, "dev.thumb.cyclefactor") : 1.0,
          configure_for, callback, cart);
    if (!cart->thumb)
       return false;
@@ -91,7 +91,7 @@ void cart_arm_initial_state(cart_arm_t *cart)
 {
    int chip          = THUMB_CHIP_AUTO;
    cartridge_t *base = &cart->base;
-   const bool dev    = cartridge_config_bool(base, CARTRIDGE_DEV_SETTINGS);
+   const bool dev    = settings_developer(base->settings);
 
    cart->bank_offset       = 0;
    cart->audio_cycles      = 0;
@@ -100,13 +100,13 @@ void cart_arm_initial_state(cart_arm_t *cart)
    memset(cart->waveform_sizes, 27, sizeof(cart->waveform_sizes));
 
    if (dev)
-      chip = base->host.config(base->host.data, CARTRIDGE_ARM_CHIP);
+      chip = settings_get_int(base->settings, "dev.thumb.chiptype");
    thumbulator_set_chip_type(cart->thumb, chip);
    if (dev)
       thumbulator_set_mam_mode(cart->thumb,
-            base->host.config(base->host.data, CARTRIDGE_ARM_MAM_MODE));
+            settings_get_int(base->settings, "dev.thumb.mammode"));
 
-   cart->inc_cycles = dev && cartridge_config_bool(base, CARTRIDGE_ARM_INC_CYCLES);
+   cart->inc_cycles = dev && settings_get_bool(base->settings, "dev.thumb.inccycles");
    thumbulator_enable_cycle_count(cart->thumb, dev);
 }
 

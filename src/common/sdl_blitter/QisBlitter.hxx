@@ -55,6 +55,7 @@ class QisBlitter : public Blitter {
     FBSurface::Attributes myAttributes;
 
     bool myTexturesAreAllocated{false};
+    uInt32 myRendererNumber{0};  // of the one that owns them
     bool myRecreateTextures{false};
 
     SDL_Surface* myStaticData{nullptr};

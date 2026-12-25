@@ -35,11 +35,10 @@
 #include "Widget.hxx"
 #include "Font.hxx"
 
-#include "repository/KeyValueRepositoryPropertyFile.hxx"
 #include "FrameBuffer.hxx"
 #include "TIASurface.hxx"
 #include "switches.h"
-#include "AudioSettings.hxx"
+#include "audio_settings.h"
 #include "bspf.hxx"
 #include "MediaFactory.hxx"
 
@@ -723,7 +722,7 @@ void GameInfoDialog::loadConfig()
     myGameFile = FSNode(instance().launcher().selectedRom());
   }
 
-  string title = "Game properties - " + myGameProperties.get(PropType::Cart_Name);
+  string title = "Game properties - " + string{myGameProperties.get(PROP_CART_NAME)};
   if(_font.getStringWidth(title) > getWidth() - fontWidth() * 6)
     title = title.substr(0, getWidth() / fontWidth() - 7) + ELLIPSIS;
   setTitle(title);
@@ -746,7 +745,7 @@ void GameInfoDialog::loadEmulationProperties(const Properties& props)
   VariantList items;
   string bsDetected;
 
-  myBSType->setSelected(props.get(PropType::Cart_Type), "AUTO");
+  myBSType->setSelected(props.get(PROP_CART_TYPE), "AUTO");
   if(myBSType->getSelectedTag().toString() == "AUTO")
   {
     if(instance().hasConsole())
@@ -761,7 +760,7 @@ void GameInfoDialog::loadEmulationProperties(const Properties& props)
     else
     {
       ByteBuffer image;
-      string md5 = props.get(PropType::Cart_MD5);
+      string md5{props.get(PROP_CART_MD5)};
       size_t size = 0;
 
       // try to load the image for auto detection
@@ -784,14 +783,14 @@ void GameInfoDialog::loadEmulationProperties(const Properties& props)
   }
   else
   {
-    const string& startBank = props.get(PropType::Cart_StartBank);
+    const string_view startBank = props.get(PROP_CART_START_BANK);
 
     VarList::push_back(items, startBank, startBank);
   }
   myStartBank->addItems(items);
-  myStartBank->setSelected(props.get(PropType::Cart_StartBank), "Auto");
+  myStartBank->setSelected(props.get(PROP_CART_START_BANK), "Auto");
 
-  myFormat->setSelected(props.get(PropType::Display_Format), "AUTO");
+  myFormat->setSelected(props.get(PROP_DISPLAY_FORMAT), "AUTO");
   if(instance().hasConsole() && myFormat->getSelectedTag().toString() == "AUTO")
   {
     const string& format = instance().console().about().DisplayFormat;
@@ -806,8 +805,8 @@ void GameInfoDialog::loadEmulationProperties(const Properties& props)
     myFormatDetected->setLabel("");
 
   // if phosphor is always enabled, disable game specific phosphor settings
-  const string mode = instance().settings().getString(PhosphorHandler::SETTING_MODE);
-  const bool usePhosphor = props.get(PropType::Display_Phosphor) == "YES";
+  const string mode{instance().settings().getString(PhosphorHandler::SETTING_MODE)};
+  const bool usePhosphor = props.get(PROP_DISPLAY_PHOSPHOR) == "YES";
   myPhosphor->setState(usePhosphor);
   if (mode == PhosphorHandler::VALUE_ALWAYS)
     myPhosphor->setLabel("Phosphor (enabled for all ROMs");
@@ -818,16 +817,16 @@ void GameInfoDialog::loadEmulationProperties(const Properties& props)
   else
     myPhosphor->setLabel("Phosphor");
 
-  const string& blend = props.get(PropType::Display_PPBlend);
+  const string_view blend = props.get(PROP_DISPLAY_PP_BLEND);
   myPPBlend->setValue(BSPF::stoi(blend));
 
   // set vertical center
-  const Int32 vcenter = BSPF::stoi(props.get(PropType::Display_VCenter));
+  const Int32 vcenter = BSPF::stoi(props.get(PROP_DISPLAY_VCENTER));
   myVCenter->setValueLabel(vcenter);
   myVCenter->setValue(vcenter);
   myVCenter->setValueUnit(vcenter ? "px" : "");
 
-  mySound->setState(props.get(PropType::Cart_Sound) == "STEREO");
+  mySound->setState(props.get(PROP_CART_SOUND) == "STEREO");
 
   updateMultiCart();
 }
@@ -835,28 +834,28 @@ void GameInfoDialog::loadEmulationProperties(const Properties& props)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void GameInfoDialog::loadConsoleProperties(const Properties& props)
 {
-  myLeftDiffGroup->setSelected(props.get(PropType::Console_LeftDiff) == "A" ? 0 : 1);
-  myRightDiffGroup->setSelected(props.get(PropType::Console_RightDiff) == "A" ? 0 : 1);
-  myTVTypeGroup->setSelected(props.get(PropType::Console_TVType) == "BW" ? 1 : 0);
+  myLeftDiffGroup->setSelected(props.get(PROP_CONSOLE_LEFT_DIFF) == "A" ? 0 : 1);
+  myRightDiffGroup->setSelected(props.get(PROP_CONSOLE_RIGHT_DIFF) == "A" ? 0 : 1);
+  myTVTypeGroup->setSelected(props.get(PROP_CONSOLE_TV_TYPE) == "BW" ? 1 : 0);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void GameInfoDialog::loadControllerProperties(const Properties& props)
 {
-  string controller = props.get(PropType::Controller_Left);
+  string controller{props.get(PROP_CONTROLLER_LEFT)};
   myLeftPort->setSelected(controller, "AUTO");
-  controller = props.get(PropType::Controller_Right);
+  controller = props.get(PROP_CONTROLLER_RIGHT);
   myRightPort->setSelected(controller, "AUTO");
 
-  mySwapPorts->setState(props.get(PropType::Console_SwapPorts) == "YES");
-  mySwapPaddles->setState(props.get(PropType::Controller_SwapPaddles) == "YES");
+  mySwapPorts->setState(props.get(PROP_CONSOLE_SWAP_PORTS) == "YES");
+  mySwapPaddles->setState(props.get(PROP_CONTROLLER_SWAP_PADDLES) == "YES");
 
   // Paddle centers
-  myPaddleXCenter->setValue(BSPF::stoi(props.get(PropType::Controller_PaddlesXCenter)));
-  myPaddleYCenter->setValue(BSPF::stoi(props.get(PropType::Controller_PaddlesYCenter)));
+  myPaddleXCenter->setValue(BSPF::stoi(props.get(PROP_CONTROLLER_PADDLES_X_CENTER)));
+  myPaddleYCenter->setValue(BSPF::stoi(props.get(PROP_CONTROLLER_PADDLES_Y_CENTER)));
 
   // MouseAxis property (potentially contains 'range' information)
-  istringstream m_axis(props.get(PropType::Controller_MouseAxis));
+  istringstream m_axis(string{props.get(PROP_CONTROLLER_MOUSE_AXIS)});
   string m_control, m_range;
   m_axis >> m_control;
   const bool autoAxis = equalsIgnoreCase(m_control, "AUTO");
@@ -888,17 +887,17 @@ void GameInfoDialog::loadControllerProperties(const Properties& props)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void GameInfoDialog::loadCartridgeProperties(const Properties& props)
 {
-  myName->setText(props.get(PropType::Cart_Name));
-  myMD5->setText(props.get(PropType::Cart_MD5));
-  myManufacturer->setText(props.get(PropType::Cart_Manufacturer));
-  myModelNo->setText(props.get(PropType::Cart_ModelNo));
-  myRarity->setText(props.get(PropType::Cart_Rarity));
-  myNote->setText(props.get(PropType::Cart_Note));
-  myUrl->setText(props.get(PropType::Cart_Url));
+  myName->setText(props.get(PROP_CART_NAME));
+  myMD5->setText(props.get(PROP_CART_MD5));
+  myManufacturer->setText(props.get(PROP_CART_MANUFACTURER));
+  myModelNo->setText(props.get(PROP_CART_MODEL_NO));
+  myRarity->setText(props.get(PROP_CART_RARITY));
+  myNote->setText(props.get(PROP_CART_NOTE));
+  myUrl->setText(props.get(PROP_CART_URL));
 
 #ifdef IMAGE_SUPPORT
   bool autoSelected = false;
-  string bezelName = props.get(PropType::Bezel_Name);
+  string bezelName{props.get(PROP_BEZEL_NAME)};
   if(bezelName.empty())
   {
     bezelName = Bezel::getName(instance().bezelDir().getPath(), props);
@@ -973,45 +972,45 @@ void GameInfoDialog::saveProperties()
   instance().settings().setValue("filterbstypes", myBSFilter->getState());
 
   // Emulation properties
-  myGameProperties.set(PropType::Cart_Type, myBSType->getSelectedTag().toString());
-  myGameProperties.set(PropType::Cart_StartBank, myStartBank->getSelectedTag().toString());
-  myGameProperties.set(PropType::Display_Format, myFormat->getSelectedTag().toString());
-  myGameProperties.set(PropType::Display_Phosphor, myPhosphor->getState() ? "YES" : "NO");
-  myGameProperties.set(PropType::Display_PPBlend, myPPBlend->getValueLabel() == "Off" ? "0" :
+  myGameProperties.set(PROP_CART_TYPE, myBSType->getSelectedTag().toString());
+  myGameProperties.set(PROP_CART_START_BANK, myStartBank->getSelectedTag().toString());
+  myGameProperties.set(PROP_DISPLAY_FORMAT, myFormat->getSelectedTag().toString());
+  myGameProperties.set(PROP_DISPLAY_PHOSPHOR, myPhosphor->getState() ? "YES" : "NO");
+  myGameProperties.set(PROP_DISPLAY_PP_BLEND, myPPBlend->getValueLabel() == "Off" ? "0" :
                        myPPBlend->getValueLabel());
   const Int32 vcenter = myVCenter->getValue();
 
-  myGameProperties.set(PropType::Display_VCenter, to_string(vcenter));
-  myGameProperties.set(PropType::Cart_Sound, mySound->getState() ? "STEREO" : "MONO");
+  myGameProperties.set(PROP_DISPLAY_VCENTER, to_string(vcenter));
+  myGameProperties.set(PROP_CART_SOUND, mySound->getState() ? "STEREO" : "MONO");
 
   // Console properties
-  myGameProperties.set(PropType::Console_TVType, myTVTypeGroup->getSelected() ? "BW" : "COLOR");
-  myGameProperties.set(PropType::Console_LeftDiff, myLeftDiffGroup->getSelected() ? "B" : "A");
-  myGameProperties.set(PropType::Console_RightDiff, myRightDiffGroup->getSelected() ? "B" : "A");
+  myGameProperties.set(PROP_CONSOLE_TV_TYPE, myTVTypeGroup->getSelected() ? "BW" : "COLOR");
+  myGameProperties.set(PROP_CONSOLE_LEFT_DIFF, myLeftDiffGroup->getSelected() ? "B" : "A");
+  myGameProperties.set(PROP_CONSOLE_RIGHT_DIFF, myRightDiffGroup->getSelected() ? "B" : "A");
 
   // Controller properties
   string controller = myLeftPort->getSelectedTag().toString();
-  myGameProperties.set(PropType::Controller_Left, controller);
+  myGameProperties.set(PROP_CONTROLLER_LEFT, controller);
   if(controller != "AUTO" && controller != "QUADTARI")
   {
-    myGameProperties.set(PropType::Controller_Left1, "");
-    myGameProperties.set(PropType::Controller_Left2, "");
+    myGameProperties.set(PROP_CONTROLLER_LEFT1, "");
+    myGameProperties.set(PROP_CONTROLLER_LEFT2, "");
   }
 
   controller = myRightPort->getSelectedTag().toString();
-  myGameProperties.set(PropType::Controller_Right, controller);
+  myGameProperties.set(PROP_CONTROLLER_RIGHT, controller);
   if(controller != "AUTO" && controller != "QUADTARI")
   {
-    myGameProperties.set(PropType::Controller_Right1, "");
-    myGameProperties.set(PropType::Controller_Right2, "");
+    myGameProperties.set(PROP_CONTROLLER_RIGHT1, "");
+    myGameProperties.set(PROP_CONTROLLER_RIGHT2, "");
   }
 
-  myGameProperties.set(PropType::Console_SwapPorts, (mySwapPorts->isEnabled() && mySwapPorts->getState()) ? "YES" : "NO");
-  myGameProperties.set(PropType::Controller_SwapPaddles, mySwapPaddles->getState() ? "YES" : "NO");
+  myGameProperties.set(PROP_CONSOLE_SWAP_PORTS, (mySwapPorts->isEnabled() && mySwapPorts->getState()) ? "YES" : "NO");
+  myGameProperties.set(PROP_CONTROLLER_SWAP_PADDLES, mySwapPaddles->getState() ? "YES" : "NO");
 
   // Paddle center
-  myGameProperties.set(PropType::Controller_PaddlesXCenter, std::to_string(myPaddleXCenter->getValue()));
-  myGameProperties.set(PropType::Controller_PaddlesYCenter, std::to_string(myPaddleYCenter->getValue()));
+  myGameProperties.set(PROP_CONTROLLER_PADDLES_X_CENTER, std::to_string(myPaddleXCenter->getValue()));
+  myGameProperties.set(PROP_CONTROLLER_PADDLES_Y_CENTER, std::to_string(myPaddleYCenter->getValue()));
 
   // MouseAxis property (potentially contains 'range' information)
   string mcontrol = "AUTO";
@@ -1021,21 +1020,21 @@ void GameInfoDialog::saveProperties()
   const string range = myMouseRange->getValueLabel();
   if(range != "100")
     mcontrol += " " + range;
-  myGameProperties.set(PropType::Controller_MouseAxis, mcontrol);
+  myGameProperties.set(PROP_CONTROLLER_MOUSE_AXIS, mcontrol);
 
   // Cartridge properties
-  myGameProperties.set(PropType::Cart_Name, myName->getText());
-  myGameProperties.set(PropType::Cart_Manufacturer, myManufacturer->getText());
-  myGameProperties.set(PropType::Cart_ModelNo, myModelNo->getText());
-  myGameProperties.set(PropType::Cart_Rarity, myRarity->getText());
-  myGameProperties.set(PropType::Cart_Note, myNote->getText());
-  myGameProperties.set(PropType::Cart_Url, myUrl->getText());
+  myGameProperties.set(PROP_CART_NAME, myName->getText());
+  myGameProperties.set(PROP_CART_MANUFACTURER, myManufacturer->getText());
+  myGameProperties.set(PROP_CART_MODEL_NO, myModelNo->getText());
+  myGameProperties.set(PROP_CART_RARITY, myRarity->getText());
+  myGameProperties.set(PROP_CART_NOTE, myNote->getText());
+  myGameProperties.set(PROP_CART_URL, myUrl->getText());
 #ifdef IMAGE_SUPPORT
   // avoid saving auto-selected bezel names:
   if(myBezelName->getText() == Bezel::getName(instance().bezelDir().getPath(), myGameProperties))
-    myGameProperties.reset(PropType::Bezel_Name);
+    myGameProperties.reset(PROP_BEZEL_NAME);
   else
-    myGameProperties.set(PropType::Bezel_Name, myBezelName->getText());
+    myGameProperties.set(PROP_BEZEL_NAME, myBezelName->getText());
 #endif
 }
 
@@ -1067,7 +1066,7 @@ void GameInfoDialog::saveConfig()
     switches_set(instance().console().switches(), SWITCH_RIGHT_A, myRightDiffGroup->getSelected() == 0);
 
     // update 'Controllers' tab settings immediately
-    instance().console().setControllers(myGameProperties.get(PropType::Cart_MD5));
+    instance().console().setControllers();
 
     paddles_set_center(0, myPaddleXCenter->getValue());
     paddles_set_center(1, myPaddleYCenter->getValue());
@@ -1129,7 +1128,7 @@ void GameInfoDialog::saveHighScoresProperties()
   }
   else
   {
-    myGameProperties.reset(PropType::Cart_Highscore);
+    myGameProperties.reset(PROP_CART_HIGHSCORE);
   }
 }
 
@@ -1138,7 +1137,7 @@ void GameInfoDialog::setDefaults()
 {
   // Load the default properties
   Properties defaultProperties;
-  const string& md5 = myGameProperties.get(PropType::Cart_MD5);
+  const string md5{myGameProperties.get(PROP_CART_MD5)};
 
   instance().propSet().getMD5(md5, defaultProperties, true);
 
@@ -1209,7 +1208,7 @@ void GameInfoDialog::updateMultiCart()
 
   myVCenter->setEnabled(!isMulti);
   // if stereo is always enabled, disable game specific stereo setting
-  mySound->setEnabled(!instance().audioSettings().stereo() && !isMulti);
+  mySound->setEnabled(!audio_settings_stereo(&instance().audioSettings()) && !isMulti);
 
   myTab->enableTab(1, !isMulti); // en/disable Console tab
   myTab->enableTab(2, !isMulti); // en/disable Controller tab
@@ -1238,7 +1237,7 @@ void GameInfoDialog::updateControllerStates()
   const bool swapPorts = mySwapPorts->getState();
   bool autoDetect = false;
   ByteBuffer image;
-  string md5 = myGameProperties.get(PropType::Cart_MD5);
+  string md5{myGameProperties.get(PROP_CART_MD5)};
   size_t size = 0;
 
   // try to load the image for auto detection
@@ -1491,9 +1490,21 @@ void GameInfoDialog::exportCurrentPropertiesToDisk(const FSNode& node)
 {
   saveProperties();
 
-  KeyValueRepositoryPropertyFile repo(node);
+  const unique_ptr<char, void (*)(void*)> text(properties_write(myGameProperties.core()), free);
+  bool ok = true;
 
-  if (myGameProperties.save(repo))
+  try
+  {
+    if(text)
+      node.write(reinterpret_cast<const uInt8*>(text.get()), strlen(text.get()));
+  }
+  catch(const runtime_error& err)
+  {
+    logger_error(err.what());
+    ok = false;
+  }
+
+  if(ok)
     instance().frameBuffer().showTextMessage("ROM properties exported");
   else
     instance().frameBuffer().showTextMessage("Error exporting ROM properties");

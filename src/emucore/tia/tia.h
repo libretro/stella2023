@@ -246,38 +246,6 @@ typedef struct tia_ball
    bool use_inverted_phase_clock;
 } tia_ball_t;
 
-/**
-  The settings of the machine the chip reads when it is reset and when a
-  state has been loaded.
-*/
-typedef struct tia_config
-{
-   /* Letters for the fixed colours of P0, M0, P1, M1, PF and BL. */
-   char fixed_color_letters[8];
-
-   uint8_t jitter_sensitivity;
-   uint8_t jitter_recovery;
-
-   bool pl_inverted_phase_clock;
-   bool ms_inverted_phase_clock;
-   bool bl_inverted_phase_clock;
-   bool pf_bits_delay;
-   bool pf_color_delay;
-   bool pf_score_glitch;
-   bool bk_color_delay;
-   bool pl_swap_delay;
-   bool bl_swap_delay;
-   /* Start with random register contents. */
-   bool randomize;
-   /* The unused bits of a read are random instead of the data bus. */
-   bool pins_driven;
-   bool jitter;
-   bool color_loss;
-   bool fixed_colors;
-   bool auto_phosphor;
-   bool auto_phosphor_auto_on;
-} tia_config_t;
-
 #define TIA_SIZE      0x40
 #define TIA_MASK      (TIA_SIZE - 1)
 #define TIA_READ_SIZE 0x10

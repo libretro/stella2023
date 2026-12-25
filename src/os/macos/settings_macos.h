@@ -1,4 +1,4 @@
-//============================================================================
+/*============================================================================
 //
 //   SSSS    tt          lll  lll
 //  SS  SS   tt           ll   ll
@@ -13,19 +13,19 @@
 //
 // See the file "License.txt" for information on usage and redistribution of
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
-//============================================================================
+//==========================================================================*/
 
-#ifndef SETTINGS_REPOSITORY_MACOS_HXX
-#define SETTINGS_REPOSITORY_MACOS_HXX
+#ifndef SETTINGS_MACOS_H
+#define SETTINGS_MACOS_H
 
-#include "repository/KeyValueRepository.hxx"
+#include <retro_common_api.h>
 
-class SettingsRepositoryMACOS : public KeyValueRepository
-{
-  public:
-    KVRMap load() override;
+RETRO_BEGIN_DECLS
 
-    bool save(const KVRMap& values) override;
-};
+/* Report each setting that older versions have left in the user defaults. */
+void settings_macos_read(void (*found)(void *data, const char *key, const char *value),
+                         void *data);
 
-#endif // SETTINGS_REPOSITORY_MACOS_HXX
+RETRO_END_DECLS
+
+#endif /* SETTINGS_MACOS_H */

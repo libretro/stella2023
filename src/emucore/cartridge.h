@@ -27,6 +27,7 @@
 #include "bankswitch.h"
 #include "plus_rom.h"
 #include "serializer.h"
+#include "settings.h"
 #include "system.h"
 
 /*
@@ -41,27 +42,6 @@ RETRO_BEGIN_DECLS
 #define CARTRIDGE_ADDRESS_MASK 0x1fff
 #define CARTRIDGE_ROM_OFFSET   0x1000
 #define CARTRIDGE_ROM_MASK     0x0fff
-
-enum cartridge_config
-{
-   CARTRIDGE_RANDOM_RAM = 0,
-   CARTRIDGE_RANDOM_BANK,
-   CARTRIDGE_START_BANK,     /* of the ROM properties, negative if they have none */
-   CARTRIDGE_DPC_PITCH,
-   CARTRIDGE_FAST_SC_BIOS,
-   CARTRIDGE_DEV_SETTINGS,     /* whether those of the ARM count */
-   CARTRIDGE_ARM_TRAP_FATAL,
-   CARTRIDGE_ARM_CYCLE_FACTOR, /* in millionths */
-   CARTRIDGE_ARM_INC_CYCLES,
-   CARTRIDGE_ARM_CHIP,         /* enum thumb_chip */
-   CARTRIDGE_ARM_MAM_MODE      /* enum thumb_mam */
-};
-
-typedef struct cartridge_host
-{
-   void *data;
-   int (*config)(void *data, enum cartridge_config which);
-} cartridge_host_t;
 
 /* More reads than one instruction can make */
 #define CARTRIDGE_MAX_RAM_READS 8
@@ -131,12 +111,13 @@ typedef struct cartridge
    system_access_flags_t *rom_access_base;
    system_access_counter_t *rom_access_counter;
 
-   cartridge_host_t host;
+   const settings_t *settings;
    plus_rom_t plus_rom;
 
    uint32_t access_size;
    enum bankswitch_type scheme;
    uint16_t start_bank;
+   int wanted_bank;           /* to start with, by its ROM properties, or -1 */
 
    /* Of the current instruction, 0 for none */
    uint16_t ram_write_access;
@@ -151,8 +132,9 @@ typedef struct cartridge
    bool random_hotspots;
 } cartridge_t;
 
-void cartridge_init(cartridge_t *cart, uint32_t seed, const cartridge_host_t *host,
-                    const plus_rom_host_t *plus_host);
+/* 'message' gets what is to be shown to the player, along with 'data'. */
+void cartridge_init(cartridge_t *cart, uint32_t seed, const settings_t *settings,
+                    void (*message)(void *data, const char *text), void *data);
 
 /* The kind for a bankswitch scheme, or NULL if it isn't one of these */
 const cartridge_ops_t *cartridge_ops_for(enum bankswitch_type type);
@@ -193,10 +175,7 @@ extern const double cartridge_clock_rates[3];
 
 /* A message for the player */
 #define cartridge_message(cart, text) \
-   ((cart)->plus_rom.host_interface.message((cart)->plus_rom.host_interface.data, text))
-
-#define cartridge_config_bool(cart, which) \
-   ((cart)->host.config((cart)->host.data, which) != 0)
+   ((cart)->plus_rom.message((cart)->plus_rom.message_data, text))
 
 RETRO_END_DECLS
 

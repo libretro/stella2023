@@ -573,9 +573,9 @@ string DebuggerParser::eval()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-const string& DebuggerParser::cartName() const
+string DebuggerParser::cartName() const
 {
-  return debugger.myOSystem.console().properties().get(PropType::Cart_Name);
+  return string{debugger.myOSystem.console().properties().get(PROP_CART_NAME)};
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

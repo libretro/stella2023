@@ -79,23 +79,31 @@ void m6502_set_ps(m6502_t *cpu, uint8_t ps)
    cpu->c     = (ps & 0x01) != 0;
 }
 
+/* What a register starts with: something random if its letter is among those
+   of the setting, as a capital or not */
+static uint8_t initial_value(system_t *system, const char *letters, char letter,
+                             uint8_t otherwise)
+{
+   return strchr(letters, letter) || strchr(letters, letter + ('a' - 'A')) ?
+      (uint8_t)rng_next(system->rng) : otherwise;
+}
+
 void m6502_reset(m6502_t *cpu)
 {
-   system_t *system = cpu->system;
-   m6502_config_t config;
-
-   memset(&config, 0, sizeof(config));
-   system->host.cpu_config(system->host.data, &config);
+   system_t *system           = cpu->system;
+   const settings_t *settings = system->host.settings;
+   const char *random         = settings_mode_get(settings, "cpurandom");
+   const bool developer       = settings_developer(settings);
 
    /* Clear the execution status flags */
    cpu->execution_status = 0;
 
    /* Set registers to random or default values */
-   cpu->sp = config.random_sp ? (uint8_t)rng_next(system->rng) : 0xfd;
-   cpu->a  = config.random_a  ? (uint8_t)rng_next(system->rng) : 0x00;
-   cpu->x  = config.random_x  ? (uint8_t)rng_next(system->rng) : 0x00;
-   cpu->y  = config.random_y  ? (uint8_t)rng_next(system->rng) : 0x00;
-   m6502_set_ps(cpu, config.random_ps ? (uint8_t)rng_next(system->rng) : 0x20);
+   cpu->sp = initial_value(system, random, 'S', 0xfd);
+   cpu->a  = initial_value(system, random, 'A', 0x00);
+   cpu->x  = initial_value(system, random, 'X', 0x00);
+   cpu->y  = initial_value(system, random, 'Y', 0x00);
+   m6502_set_ps(cpu, initial_value(system, random, 'P', 0x20));
 
    cpu->icycles = 0;
 
@@ -116,11 +124,13 @@ void m6502_reset(m6502_t *cpu)
    cpu->flags                  = DISASM_NONE;
 
    cpu->halt_requested             = false;
-   cpu->ghost_reads_trap           = config.ghost_reads_trap;
-   cpu->read_from_write_port_break = config.read_from_write_port_break;
-   cpu->write_to_read_port_break   = config.write_to_read_port_break;
-   cpu->log_breaks                 = config.log_breaks;
-   cpu->log_trace                  = config.log_trace;
+   cpu->ghost_reads_trap           = settings_get_bool(settings, "dbg.ghostreadstrap");
+   cpu->read_from_write_port_break =
+      developer && settings_get_bool(settings, "dev.rwportbreak");
+   cpu->write_to_read_port_break   =
+      developer && settings_get_bool(settings, "dev.wrportbreak");
+   cpu->log_breaks                 = settings_get_bool(settings, "dbg.logbreaks");
+   cpu->log_trace                  = settings_get_bool(settings, "dbg.logtrace");
 
    cpu->last_break_cycle = ~(uint64_t)0;
 }

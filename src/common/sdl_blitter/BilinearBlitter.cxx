@@ -66,6 +66,12 @@ void BilinearBlitter::free()
     return;
   }
 
+  // The textures of a renderer go away along with it
+  if (myRendererNumber != myFB.rendererNumber()) {
+    myTexturesAreAllocated = false;
+    return;
+  }
+
   ASSERT_MAIN_THREAD;
 
   const std::array<SDL_Texture*, 2> textures = { myTexture, mySecondaryTexture };
@@ -138,4 +144,5 @@ void BilinearBlitter::recreateTexturesIfNecessary()
 
   myRecreateTextures = false;
   myTexturesAreAllocated = true;
+  myRendererNumber = myFB.rendererNumber();
 }

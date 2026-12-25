@@ -179,7 +179,7 @@ static void initialize_rom(cart_ar_t *cart)
    /* An illegal opcode that stops the CPU, wherever the program isn't */
    memset(rom, 0x02, CART_AR_BANK_SIZE);
    memcpy(rom, bios, sizeof(bios));
-   rom[BIOS_FAST]   = cartridge_config_bool(&cart->base, CARTRIDGE_FAST_SC_BIOS) ? 0xff : 0x00;
+   rom[BIOS_FAST]   = settings_get_bool(cart->base.settings, "fastscbios") ? 0xff : 0x00;
    rom[BIOS_RANDOM] = (uint8_t)rng_next(cart->base.system->rng);
 
    rom[CART_AR_BANK_SIZE - 4] = 0x0a;

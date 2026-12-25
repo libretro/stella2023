@@ -53,75 +53,18 @@ namespace {
 Cartridge::Cartridge(const ByteBuffer& image, size_t size, string_view md5,
                      const Settings& settings, bankswitch_type type,
                      string_view path)
-  : mySettings{settings},
-    myCore{newCore(type)}
+  : myCore{newCore(type)}
 {
   const uInt32 seed =
     BSPF::stoi<16>(md5.substr(0, 8))  ^ BSPF::stoi<16>(md5.substr(8, 8)) ^
     BSPF::stoi<16>(md5.substr(16, 8)) ^ BSPF::stoi<16>(md5.substr(24, 8));
 
-  cartridge_host_t config;
-
-  config.data = this;
-  config.config = [] (void* self, cartridge_config which) {
-    const Cartridge* cart = static_cast<Cartridge*>(self);
-    const Settings& s = cart->mySettings;
-    const bool dev = s.getBool("dev.settings");
-
-    switch(which)
-    {
-      case CARTRIDGE_RANDOM_RAM:
-        return s.getBool(dev ? "dev.ramrandom" : "plr.ramrandom") ? 1 : 0;
-      case CARTRIDGE_RANDOM_BANK:
-        return s.getBool(dev ? "dev.bankrandom" : "plr.bankrandom") ? 1 : 0;
-      case CARTRIDGE_START_BANK:
-        return cart->myStartBankFromPropsFunc();
-      case CARTRIDGE_DPC_PITCH:
-        return s.getInt("audio.dpc_pitch");
-      case CARTRIDGE_FAST_SC_BIOS:
-        return s.getBool("fastscbios") ? 1 : 0;
-      case CARTRIDGE_DEV_SETTINGS:
-        return dev ? 1 : 0;
-      case CARTRIDGE_ARM_TRAP_FATAL:
-        return s.getBool("dev.thumb.trapfatal") ? 1 : 0;
-      case CARTRIDGE_ARM_CYCLE_FACTOR:
-        return static_cast<int>(std::lround(s.getFloat("dev.thumb.cyclefactor") * 1000000.));
-      case CARTRIDGE_ARM_INC_CYCLES:
-        return s.getBool("dev.thumb.inccycles") ? 1 : 0;
-      case CARTRIDGE_ARM_CHIP:
-        return s.getInt("dev.thumb.chiptype");
-      case CARTRIDGE_ARM_MAM_MODE:
-        return s.getInt("dev.thumb.mammode");
-    }
-    return 0;
-  };
-
-  plus_rom_host_t host;
-
-  host.data = this;
-  host.hotspots_locked = [] (void* self) {
-    return static_cast<Cartridge*>(self)->hotspotsLocked();
-  };
-  host.identity = [] (void* self, char* id, char* nick, size_t size) {
-    const Settings& s = static_cast<Cartridge*>(self)->mySettings;
-    string value = s.getString("plusroms.id");
-
-    if(value == EmptyString)
-      value = s.getString("plusroms.fixedid");
-    snprintf(id, size, "%s", value.c_str());
-    snprintf(nick, size, "%s", s.getString("plusroms.nick").c_str());
-  };
-  host.message = [] (void* self, const char* text) {
+  cartridge_init(myCore, seed, settings.core(), [] (void* self, const char* text) {
     const Cartridge* cart = static_cast<Cartridge*>(self);
 
     if(cart->myMsgCallback)
       cart->myMsgCallback(text);
-  };
-  host.error = [] (void*, const char* text) {
-    logger_error(text);
-  };
-  cartridge_init(myCore, seed, &config, &host);
-  myCore->random_hotspots = mySettings.getBool("dev.settings") && mySettings.getBool("dev.randomhs");
+  }, this);
 
   if(!ops().setup(myCore, image.get(), size) ||
      (type == BS_MVC &&

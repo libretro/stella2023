@@ -1,4 +1,4 @@
-// https://www.sqlite.org/compile.html
+/* https://www.sqlite.org/compile.html */
 
 #define SQLITE_DQS 0
 #define SQLITE_DEFAULT_MEMSTATUS 0

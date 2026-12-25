@@ -28,7 +28,6 @@ class Sound;
 class StateManager;
 class HighScoresManager;
 class EmulationWorker;
-class AudioSettings;
 #ifdef CHEATCODE_SUPPORT
   class CheatManager;
 #endif
@@ -60,8 +59,8 @@ class AudioSettings;
 #include "Settings.hxx"
 #include "logger.h"
 #include "bspf.hxx"
-#include "repository/KeyValueRepository.hxx"
-#include "repository/CompositeKeyValueRepository.hxx"
+#include "audio_settings.h"
+#include "store.h"
 
 /**
   This class provides an interface for accessing operating system specific
@@ -81,7 +80,7 @@ class OSystem
     /**
       Create all child objects which belong to this OSystem
     */
-    virtual bool initialize(const Settings::Options& options);
+    virtual bool initialize(const std::vector<settings_option_t>& options);
 
     /**
       Creates the various framebuffers/renderers available in this system.
@@ -149,7 +148,7 @@ class OSystem
 
       @return The audio settings object
     */
-    AudioSettings& audioSettings() { return *myAudioSettings; }
+    audio_settings_t& audioSettings() { return myAudioSettings; }
 
   #ifdef GUI_SUPPORT
     /**
@@ -475,11 +474,11 @@ class OSystem
     */
     virtual void stateChanged(EventHandlerState state) { }
 
-    virtual shared_ptr<KeyValueRepository> getSettingsRepository() = 0;
-
-    virtual shared_ptr<CompositeKeyValueRepository> getPropertyRepository() = 0;
-
-    virtual shared_ptr<CompositeKeyValueRepositoryAtomic> getHighscoreRepository() = 0;
+    /**
+      Where settings, properties and high scores are kept; nullptr if they
+      aren't.
+    */
+    const store_t* store() const { return myStore.get(); }
 
   protected:
 
@@ -503,11 +502,20 @@ class OSystem
     virtual void getBaseDirectories(string& basedir, string& homedir,
                                     bool useappdir, string_view usedir) = 0;
 
-    virtual void initPersistence(FSNode& basedir) = 0;
+    /**
+      Open the store in this directory, if there is one on this system.
+    */
+    virtual store_t* openStore(const FSNode& basedir) { return nullptr; }
 
-    virtual string describePresistence() = 0;
+    virtual string describeStore() const { return "none"; }
 
   protected:
+    // Everything else may use it until its own end
+    struct StoreClose {
+      void operator()(store_t* store) const { store->close(store->data); }
+    };
+    unique_ptr<store_t, StoreClose> myStore;
+
     // Pointer to the EventHandler object
     unique_ptr<EventHandler> myEventHandler;
 
@@ -530,7 +538,7 @@ class OSystem
     unique_ptr<Console> myConsole;
 
     // Pointer to audio settings object
-    unique_ptr<AudioSettings> myAudioSettings;
+    audio_settings_t myAudioSettings{};
 
   #ifdef CHEATCODE_SUPPORT
     // Pointer to the CheatManager object
@@ -616,7 +624,7 @@ class OSystem
       from the config file.  It takes care of loading settings, applying
       commandline overrides, and finally validating all settings.
     */
-    void loadConfig(const Settings::Options& options);
+    void loadConfig(const std::vector<settings_option_t>& options);
 
     /**
       Creates the various sound devices available in this system

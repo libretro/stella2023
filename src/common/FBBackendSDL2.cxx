@@ -293,6 +293,7 @@ bool FBBackendSDL2::setVideoMode(const VideoModeHandler::Mode& mode,
       // Renderer has to be destroyed *before* the window gets destroyed to avoid memory leaks
       SDL_DestroyRenderer(myRenderer);
       myRenderer = nullptr;
+      myRendererNumber++;
       SDL_DestroyWindow(myWindow);
       myWindow = nullptr;
     }
@@ -415,7 +416,7 @@ bool FBBackendSDL2::createRenderer()
   // - different renderer name
   bool recreate = myRenderer == nullptr;
   uInt32 renderFlags = SDL_RENDERER_ACCELERATED;
-  const string& video = myOSystem.settings().getString("video");  // Render hint
+  const string_view video = myOSystem.settings().getString("video");  // Render hint
   SDL_RendererInfo renderInfo;
 
   if(myOSystem.settings().getBool("vsync")
@@ -431,10 +432,13 @@ bool FBBackendSDL2::createRenderer()
   {
     //cerr << "Create new renderer for buffer type #" << int(myBufferType) << '\n';
     if(myRenderer)
+    {
       SDL_DestroyRenderer(myRenderer);
+      myRendererNumber++;
+    }
 
     if(!video.empty())
-      SDL_SetHint(SDL_HINT_RENDER_DRIVER, video.c_str());
+      SDL_SetHint(SDL_HINT_RENDER_DRIVER, video.data());
 
     myRenderer = SDL_CreateRenderer(myWindow, -1, renderFlags);
 

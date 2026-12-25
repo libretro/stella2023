@@ -744,12 +744,11 @@ DBG="$SRC/debugger"
 DBGGUI="$SRC/debugger/gui"
 YACC="$SRC/debugger/yacc"
 CHEAT="$SRC/cheat"
-SQLITE_REPO="$SRC/common/repository/sqlite"
 SQLITE_LIB="$SRC_LIB/sqlite"
 HTTP_LIB="libretro-common/net"
 FORMATS_LIB="libretro-common/formats"
 
-INCLUDES="-I$CORE -I$COMMON -I$TV -I$TIA -I$TIA_FRAME_MANAGER -I$SQLITE_REPO -Ilibretro-common/include"
+INCLUDES="-I$CORE -I$COMMON -I$TV -I$TIA -I$TIA_FRAME_MANAGER -Ilibretro-common/include"
 
 INCLUDES="$INCLUDES `$_sdlconfig --cflags`"
 if test "$_build_static" = yes ; then
@@ -847,12 +846,10 @@ if test "$_build_zip" = yes ; then
 	DEFINES="$DEFINES -DZIP_SUPPORT"
 fi
 
-if test "$_build_png" = yes -o "$_build_zip" = yes ; then
-	MODULES="$MODULES $FORMATS_LIB"
-	# Windows has its own way to map files
-	if test "$_host_os" != win32 ; then
-		DEFINES="$DEFINES -DHAVE_MMAP"
-	fi
+MODULES="$MODULES $FORMATS_LIB"
+# Windows has its own way to map files
+if test "$_host_os" != win32 ; then
+	DEFINES="$DEFINES -DHAVE_MMAP"
 fi
 
 if test "$_build_profile" = no ; then

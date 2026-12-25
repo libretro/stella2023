@@ -48,7 +48,7 @@ class ControllerWidget : public Widget, public CommandSender, public ControllerL
     bool isLeftPort()
     {
       const bool swappedPorts =
-        instance().console().properties().get(PropType::Console_SwapPorts) == "YES";
+        instance().console().properties().get(PROP_CONSOLE_SWAP_PORTS) == "YES";
       return (controller().jack() == CONTROLLER_JACK_LEFT) ^ swappedPorts;
     }
 

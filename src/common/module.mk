@@ -2,7 +2,7 @@ MODULE := src/common
 
 MODULE_OBJS := \
 	src/common/AudioQueue.o \
-	src/common/AudioSettings.o \
+	src/common/audio_settings.o \
 	src/common/Base.o \
         src/common/Bezel.o \
 	src/common/DevSettingsHandler.o \
@@ -30,17 +30,13 @@ MODULE_OBJS := \
 	src/common/RewindManager.o \
 	src/common/SoundSDL2.o \
 	src/common/StateManager.o \
+	src/common/stella_db.o \
 	src/common/ThreadDebugging.o \
 	src/common/VideoModeHandler.o \
 	src/common/ZipHandler.o \
 	src/common/sdl_blitter/BilinearBlitter.o \
 	src/common/sdl_blitter/QisBlitter.o \
-	src/common/sdl_blitter/BlitterFactory.o \
-	src/common/repository/KeyValueRepositoryPropertyFile.o \
-	src/common/repository/KeyValueRepositoryJsonFile.o \
-	src/common/repository/KeyValueRepositoryConfigfile.o \
-	src/common/repository/CompositeKVRJsonAdapter.o \
-	src/common/repository/CompositeKeyValueRepository.o
+	src/common/sdl_blitter/BlitterFactory.o
 
 MODULE_DIRS += \
 	src/common

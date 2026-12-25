@@ -262,7 +262,7 @@ TIASurface::ScanlineMask TIASurface::scanlineMaskType(int direction)
     SETTING_MAME
   };
   int i = 0;
-  const string& name = myOSystem.settings().getString("tv.scanmask");
+  const string_view name = myOSystem.settings().getString("tv.scanmask");
 
   for(const auto& mask: Masks)
   {
