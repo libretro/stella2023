@@ -1,0 +1,3301 @@
+/*============================================================================
+//
+//   SSSS    tt          lll  lll
+//  SS  SS   tt           ll   ll
+//  SS     tttttt  eeee   ll   ll   aaaa
+//   SSSS    tt   ee  ee  ll   ll      aa
+//      SS   tt   eeeeee  ll   ll   aaaaa  --  "An Atari 2600 VCS Emulator"
+//  SS  SS   tt   ee      ll   ll  aa  aa
+//   SSSS     ttt  eeeee llll llll  aaaaa
+//
+// Copyright (c) 1995-2024 by Bradford W. Mott, Stephen Anthony
+// and the Stella Team
+//
+// See the file "License.txt" for information on usage and redistribution of
+// this file, and for a DISCLAIMER OF ALL WARRANTIES.
+//==========================================================================*/
+#include <stdlib.h>
+#include <string.h>
+
+#include <retro_inline.h>
+
+#include "tia.h"
+#include "draw_counter_decodes.h"
+
+#if defined(__GNUC__)
+#define TIA_INLINE static __inline__ __attribute__((always_inline))
+#elif defined(_MSC_VER)
+#define TIA_INLINE static __forceinline
+#else
+#define TIA_INLINE static INLINE
+#endif
+
+/* Colour clocks a write takes to have its effect. */
+#define DELAY_HMOVE          6
+#define DELAY_PF             2
+#define DELAY_GRP            1
+#define DELAY_SHUFFLE_PLAYER 1
+#define DELAY_SHUFFLE_BALL   1
+#define DELAY_HMP            2
+#define DELAY_HMM            2
+#define DELAY_HMBL           2
+#define DELAY_HMCLR          2
+#define DELAY_REFP           1
+#define DELAY_ENABL          1
+#define DELAY_ENAM           1
+#define DELAY_VBLANK         1
+
+/* What a position counter is set to by a RESxx strobe. */
+#define RESX_COUNTER_HBLANK      159
+#define RESX_COUNTER_LATE_HBLANK 158
+#define RESX_COUNTER_FRAME       157
+
+#define RESX_LATE_HBLANK_THRESHOLD (TIA_H_CYCLES - 3)
+
+/* Colour clocks from the start of a copy to its first pixel. */
+#define MISSILE_RENDER_COUNTER_OFFSET (-4)
+#define BALL_RENDER_COUNTER_OFFSET    (-4)
+#define PLAYER_RENDER_COUNTER_OFFSET  (-5)
+
+#define is_on(object) (((object)->collision & 0x8000) != 0)
+
+/* An object drawn in a different colour still collides. */
+#define collision_mask_for(object, enabled) \
+   ((enabled) ? 0xFFFF : (0x8000 | (object)->collision_mask_disabled))
+
+#define schedule_collision_update(tia) ((void)((tia)->collision_update_scheduled = true))
+
+static const uint8_t object_widths[4] = { 1, 2, 4, 8 };
+
+/* Odd colours are what a PAL television shows without colour. */
+#define apply_color_loss_to(tia, value) \
+   ((tia)->color_loss_active ? ((value) |= 0x01) : ((value) &= 0xfe))
+
+/* ---------------------------------------------------------------------- */
+/* Background                                                             */
+/* ---------------------------------------------------------------------- */
+
+static void background_reset(tia_background_t *bk)
+{
+   bk->color         = 0;
+   bk->object_color  = 0;
+   bk->debug_color   = 0;
+   bk->debug_enabled = false;
+}
+
+static void background_apply_colors(const tia_t *tia, tia_background_t *bk)
+{
+   if (!bk->debug_enabled)
+   {
+      apply_color_loss_to(tia, bk->object_color);
+      bk->color = bk->object_color;
+   }
+   else
+      bk->color = bk->debug_color;
+}
+
+static void background_set_color(tia_t *tia, tia_background_t *bk, uint8_t color)
+{
+   if (color != bk->object_color)
+      tia_flush_line_cache(tia);
+
+   bk->object_color = color;
+   background_apply_colors(tia, bk);
+}
+
+static void background_set_debug_color(tia_t *tia, tia_background_t *bk, uint8_t color)
+{
+   tia_flush_line_cache(tia);
+   bk->debug_color = color;
+   background_apply_colors(tia, bk);
+}
+
+static void background_enable_debug_colors(tia_t *tia, tia_background_t *bk, bool enabled)
+{
+   tia_flush_line_cache(tia);
+   bk->debug_enabled = enabled;
+   background_apply_colors(tia, bk);
+}
+
+static void background_apply_color_loss(tia_t *tia, tia_background_t *bk)
+{
+   tia_flush_line_cache(tia);
+   background_apply_colors(tia, bk);
+}
+
+static void background_save(const tia_background_t *bk, serializer_t *out)
+{
+   serializer_put_byte(out, bk->color);
+   serializer_put_byte(out, bk->object_color);
+   serializer_put_byte(out, bk->debug_color);
+   serializer_put_bool(out, bk->debug_enabled);
+}
+
+static void background_load(const tia_t *tia, tia_background_t *bk, serializer_t *in)
+{
+   bk->color         = serializer_get_byte(in);
+   bk->object_color  = serializer_get_byte(in);
+   bk->debug_color   = serializer_get_byte(in);
+   bk->debug_enabled = serializer_get_bool(in);
+
+   background_apply_colors(tia, bk);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Playfield                                                              */
+/* ---------------------------------------------------------------------- */
+
+#define playfield_update_pattern(pf) \
+   ((void)((pf)->effective_pattern = (pf)->is_suppressed ? 0 : (pf)->pattern))
+
+#define playfield_update_score_haste(pf) \
+   ((void)((pf)->score_haste = ((pf)->score_mode && (pf)->score_glitch) ? 1 : 0))
+
+static void playfield_reset(tia_playfield_t *pf)
+{
+   pf->pattern   = 0;
+   pf->reflected = false;
+   pf->refp      = false;
+
+   pf->pf0 = 0;
+   pf->pf1 = 0;
+   pf->pf2 = 0;
+
+   pf->x = 0;
+
+   pf->object_color  = 0;
+   pf->debug_color   = 0;
+   pf->color_left    = 0;
+   pf->color_right   = 0;
+   pf->color_p0      = 0;
+   pf->color_p1      = 0;
+   pf->score_mode    = false;
+   pf->score_glitch  = false;
+   pf->score_haste   = 0;
+   pf->debug_enabled = false;
+
+   pf->collision = 0;
+
+   playfield_update_pattern(pf);
+}
+
+static void playfield_apply_colors(const tia_t *tia, tia_playfield_t *pf)
+{
+   if (pf->debug_enabled)
+      pf->color_left = pf->color_right = pf->debug_color;
+   else if (!pf->score_mode)
+   {
+      apply_color_loss_to(tia, pf->object_color);
+      pf->color_left = pf->color_right = pf->object_color;
+   }
+   else
+   {
+      apply_color_loss_to(tia, pf->color_p0);
+      apply_color_loss_to(tia, pf->color_p1);
+      pf->color_left  = pf->color_p0;
+      pf->color_right = pf->color_p1;
+   }
+}
+
+static void playfield_pf0(tia_t *tia, tia_playfield_t *pf, uint8_t value)
+{
+   if (pf->pf0 == value >> 4)
+      return;
+
+   tia_flush_line_cache(tia);
+
+   pf->pattern = (pf->pattern & 0x000FFFF0) | (value >> 4);
+   pf->pf0     = value >> 4;
+
+   playfield_update_pattern(pf);
+}
+
+static void playfield_pf1(tia_t *tia, tia_playfield_t *pf, uint8_t value)
+{
+   if (pf->pf1 == value)
+      return;
+
+   tia_flush_line_cache(tia);
+
+   pf->pattern = (pf->pattern & 0x000FF00F)
+      | ((value & 0x80) >> 3)
+      | ((value & 0x40) >> 1)
+      | ((value & 0x20) << 1)
+      | ((value & 0x10) << 3)
+      | ((value & 0x08) << 5)
+      | ((value & 0x04) << 7)
+      | ((value & 0x02) << 9)
+      | ((value & 0x01) << 11);
+
+   pf->pf1 = value;
+   playfield_update_pattern(pf);
+}
+
+static void playfield_pf2(tia_t *tia, tia_playfield_t *pf, uint8_t value)
+{
+   if (pf->pf2 == value)
+      return;
+
+   tia_flush_line_cache(tia);
+
+   pf->pattern = (pf->pattern & 0x00000FFF) | ((uint32_t)value << 12);
+   pf->pf2     = value;
+
+   playfield_update_pattern(pf);
+}
+
+static void playfield_ctrlpf(tia_t *tia, tia_playfield_t *pf, uint8_t value)
+{
+   const bool reflected  = (value & 0x01) != 0;
+   const bool score_mode = (value & 0x06) == 0x02;
+
+   if (pf->reflected == reflected && pf->score_mode == score_mode)
+      return;
+
+   tia_flush_line_cache(tia);
+
+   pf->reflected  = reflected;
+   pf->score_mode = score_mode;
+   playfield_update_score_haste(pf);
+   playfield_apply_colors(tia, pf);
+}
+
+static void playfield_toggle_enabled(tia_playfield_t *pf, bool enabled)
+{
+   pf->is_suppressed = !enabled;
+
+   playfield_update_pattern(pf);
+}
+
+static void playfield_set_color(tia_t *tia, tia_playfield_t *pf, uint8_t color)
+{
+   if (color != pf->object_color && !pf->score_mode)
+      tia_flush_line_cache(tia);
+
+   pf->object_color = color;
+   playfield_apply_colors(tia, pf);
+}
+
+static void playfield_set_color_p0(tia_t *tia, tia_playfield_t *pf, uint8_t color)
+{
+   if (color != pf->color_p0 && pf->score_mode)
+      tia_flush_line_cache(tia);
+
+   pf->color_p0 = color;
+   playfield_apply_colors(tia, pf);
+}
+
+static void playfield_set_color_p1(tia_t *tia, tia_playfield_t *pf, uint8_t color)
+{
+   if (color != pf->color_p1 && pf->score_mode)
+      tia_flush_line_cache(tia);
+
+   pf->color_p1 = color;
+   playfield_apply_colors(tia, pf);
+}
+
+static void playfield_set_score_glitch(tia_playfield_t *pf, bool enable)
+{
+   pf->score_glitch = enable;
+   playfield_update_score_haste(pf);
+}
+
+static void playfield_set_debug_color(tia_t *tia, tia_playfield_t *pf, uint8_t color)
+{
+   tia_flush_line_cache(tia);
+   /* The three registers are told apart by brightness, keep room for that. */
+   if ((color & 0xe) == 0xe)
+      color -= 2;
+   if ((color & 0xe) == 0x0)
+      color += 2;
+   pf->debug_color = color;
+   playfield_apply_colors(tia, pf);
+}
+
+static void playfield_enable_debug_colors(tia_t *tia, tia_playfield_t *pf, bool enabled)
+{
+   tia_flush_line_cache(tia);
+   pf->debug_enabled = enabled;
+   playfield_apply_colors(tia, pf);
+}
+
+static void playfield_apply_color_loss(tia_t *tia, tia_playfield_t *pf)
+{
+   tia_flush_line_cache(tia);
+   playfield_apply_colors(tia, pf);
+}
+
+static uint8_t playfield_color(const tia_playfield_t *pf)
+{
+   const bool left = pf->x < (uint16_t)(TIA_H_PIXEL / 2 - pf->score_haste);
+
+   if (!pf->debug_enabled)
+      return left ? pf->color_left : pf->color_right;
+
+   if (left)
+   {
+      if (pf->x < 16)
+         return pf->debug_color - 2;    /* PF0 */
+      if (pf->x < 48)
+         return pf->debug_color;        /* PF1 */
+   }
+   else if (!pf->reflected)
+   {
+      if (pf->x < TIA_H_PIXEL / 2 + 16)
+         return pf->debug_color - 2;    /* PF0 */
+      if (pf->x < TIA_H_PIXEL / 2 + 48)
+         return pf->debug_color;        /* PF1 */
+   }
+   else
+   {
+      if (pf->x < TIA_H_PIXEL / 2 + 32)
+         return pf->debug_color - 2;    /* PF2 */
+      if (pf->x < TIA_H_PIXEL / 2 + 64)
+         return pf->debug_color;        /* PF1 */
+   }
+
+   return pf->debug_color + 2;          /* PF2/PF0 */
+}
+
+TIA_INLINE void playfield_tick(tia_playfield_t *pf, uint32_t x)
+{
+   uint32_t current_pixel;
+
+   pf->x = x;
+
+   /* Reflected is only evaluated at x = 0 and at the centre. */
+   if (x == TIA_H_PIXEL / 2 - 1 || x == 0)
+      pf->refp = pf->reflected;
+
+   if (x & 0x03)
+      return;
+
+   if (pf->effective_pattern == 0)
+      current_pixel = 0;
+   else if (x < TIA_H_PIXEL / 2 - 1)
+      current_pixel = pf->effective_pattern & (1 << (x >> 2));
+   else if (pf->refp)
+      current_pixel = pf->effective_pattern & (1 << (39 - (x >> 2)));
+   else
+      current_pixel = pf->effective_pattern & (1 << ((x >> 2) - 20));
+
+   pf->collision = current_pixel ? pf->collision_mask_enabled : pf->collision_mask_disabled;
+}
+
+static void playfield_save(const tia_playfield_t *pf, serializer_t *out)
+{
+   serializer_put_int(out, pf->collision);
+   serializer_put_int(out, pf->collision_mask_disabled);
+   serializer_put_int(out, pf->collision_mask_enabled);
+
+   serializer_put_bool(out, pf->is_suppressed);
+
+   serializer_put_byte(out, pf->color_left);
+   serializer_put_byte(out, pf->color_right);
+   serializer_put_byte(out, pf->color_p0);
+   serializer_put_byte(out, pf->color_p1);
+   serializer_put_byte(out, pf->object_color);
+   serializer_put_byte(out, pf->debug_color);
+   serializer_put_bool(out, pf->debug_enabled);
+
+   serializer_put_byte(out, pf->score_mode ? 1 : 0);
+   serializer_put_bool(out, pf->score_glitch);
+
+   serializer_put_int(out, pf->pattern);
+   serializer_put_int(out, pf->effective_pattern);
+   serializer_put_bool(out, pf->refp);
+   serializer_put_bool(out, pf->reflected);
+
+   serializer_put_byte(out, pf->pf0);
+   serializer_put_byte(out, pf->pf1);
+   serializer_put_byte(out, pf->pf2);
+
+   serializer_put_int(out, pf->x);
+}
+
+static void playfield_load(const tia_t *tia, tia_playfield_t *pf, serializer_t *in)
+{
+   pf->collision               = serializer_get_int(in);
+   pf->collision_mask_disabled = serializer_get_int(in);
+   pf->collision_mask_enabled  = serializer_get_int(in);
+
+   pf->is_suppressed = serializer_get_bool(in);
+
+   pf->color_left    = serializer_get_byte(in);
+   pf->color_right   = serializer_get_byte(in);
+   pf->color_p0      = serializer_get_byte(in);
+   pf->color_p1      = serializer_get_byte(in);
+   pf->object_color  = serializer_get_byte(in);
+   pf->debug_color   = serializer_get_byte(in);
+   pf->debug_enabled = serializer_get_bool(in);
+
+   pf->score_mode   = serializer_get_byte(in) == 1;
+   pf->score_glitch = serializer_get_bool(in);
+   playfield_update_score_haste(pf);
+
+   pf->pattern           = serializer_get_int(in);
+   pf->effective_pattern = serializer_get_int(in);
+   pf->refp              = serializer_get_bool(in);
+   pf->reflected         = serializer_get_bool(in);
+
+   pf->pf0 = serializer_get_byte(in);
+   pf->pf1 = serializer_get_byte(in);
+   pf->pf2 = serializer_get_byte(in);
+
+   pf->x = serializer_get_int(in);
+
+   playfield_apply_colors(tia, pf);
+   playfield_update_pattern(pf);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Missiles                                                               */
+/* ---------------------------------------------------------------------- */
+
+#define missile_update_collision(ms) \
+   ((void)((ms)->collision = ((ms)->is_visible && (ms)->is_enabled) \
+      ? (ms)->collision_mask_enabled : (ms)->collision_mask_disabled))
+
+static void missile_reset(tia_missile_t *ms)
+{
+   ms->decodes                  = draw_counter_decodes[ms->decodes_offset];
+   ms->is_enabled               = false;
+   ms->enam                     = false;
+   ms->resmp                    = 0;
+   ms->hmm_clocks               = 0;
+   ms->counter                  = 0;
+   ms->is_moving                = false;
+   ms->width                    = 1;
+   ms->effective_width          = 1;
+   ms->is_rendering             = false;
+   ms->is_visible               = false;
+   ms->render_counter           = 0;
+   ms->copy                     = 1;
+   ms->color                    = 0;
+   ms->object_color             = 0;
+   ms->debug_color              = 0;
+   ms->debug_enabled            = false;
+   ms->collision                = ms->collision_mask_disabled;
+   ms->inverted_phase_clock     = false;
+   ms->use_inverted_phase_clock = false;
+}
+
+static void missile_update_enabled(tia_t *tia, tia_missile_t *ms)
+{
+   ms->is_enabled = !ms->is_suppressed && ms->enam && !ms->resmp;
+
+   missile_update_collision(ms);
+   schedule_collision_update(tia);
+}
+
+static void missile_apply_colors(const tia_t *tia, tia_missile_t *ms)
+{
+   if (!ms->debug_enabled)
+   {
+      apply_color_loss_to(tia, ms->object_color);
+      ms->color = ms->object_color;
+   }
+   else
+      ms->color = ms->debug_color;
+}
+
+static void missile_enam(tia_t *tia, tia_missile_t *ms, uint8_t value)
+{
+   const bool old_enam = ms->enam;
+
+   ms->enam = (value & 0x02) != 0;
+
+   if (old_enam != ms->enam)
+   {
+      tia_flush_line_cache(tia);
+
+      missile_update_enabled(tia, ms);
+   }
+}
+
+#define missile_hmm(ms, value) ((void)((ms)->hmm_clocks = ((value) >> 4) ^ 0x08))
+
+static void missile_resm(tia_missile_t *ms, uint8_t counter, bool hblank)
+{
+   ms->counter = counter;
+
+   if (!ms->is_rendering)
+      return;
+
+   if (ms->render_counter < 0)
+   {
+      ms->render_counter = MISSILE_RENDER_COUNTER_OFFSET + (counter - 157);
+      return;
+   }
+
+   /* The copy being drawn is cut short or moves with the strobe. */
+   switch (ms->width)
+   {
+      case 8:
+         ms->render_counter = (counter - 157) + ((ms->render_counter >= 4) ? 4 : 0);
+         break;
+
+      case 4:
+         ms->render_counter = (counter - 157);
+         break;
+
+      case 2:
+         if (hblank)
+            ms->is_rendering = ms->render_counter > 1;
+         else if (ms->render_counter == 0)
+            ++ms->render_counter;
+         break;
+
+      default:
+         if (hblank)
+            ms->is_rendering = ms->render_counter > 0;
+         break;
+   }
+}
+
+/* Where a missile locked to its player (RESMP) is released. */
+static uint8_t player_resp_clock(const tia_player_t *pl)
+{
+   switch (pl->divider)
+   {
+      case 2:
+         return (pl->counter + TIA_H_PIXEL - 8) % TIA_H_PIXEL;
+
+      case 4:
+         return (pl->counter + TIA_H_PIXEL - 12) % TIA_H_PIXEL;
+
+      default:
+         return (pl->counter + TIA_H_PIXEL - 5) % TIA_H_PIXEL;
+   }
+}
+
+static void missile_resmp(tia_t *tia, tia_missile_t *ms, uint8_t value,
+                          const tia_player_t *player)
+{
+   const uint8_t resmp = value & 0x02;
+
+   if (resmp == ms->resmp)
+      return;
+
+   tia_flush_line_cache(tia);
+
+   ms->resmp = resmp;
+
+   if (!ms->resmp)
+      ms->counter = player_resp_clock(player);
+
+   missile_update_enabled(tia, ms);
+}
+
+static void missile_toggle_enabled(tia_t *tia, tia_missile_t *ms, bool enabled)
+{
+   ms->is_suppressed = !enabled;
+   missile_update_enabled(tia, ms);
+}
+
+static void missile_nusiz(tia_missile_t *ms, uint8_t value)
+{
+   ms->decodes_offset = value & 0x07;
+   ms->width          = object_widths[(value & 0x30) >> 4];
+   ms->decodes        = draw_counter_decodes[ms->decodes_offset];
+
+   if (ms->is_rendering && ms->render_counter >= ms->width)
+      ms->is_rendering = false;
+}
+
+static void missile_next_line(tia_missile_t *ms)
+{
+   ms->is_visible = ms->is_rendering && (ms->render_counter >= 0);
+   missile_update_collision(ms);
+}
+
+static void missile_set_color(tia_t *tia, tia_missile_t *ms, uint8_t color)
+{
+   if (color != ms->object_color && ms->is_enabled)
+      tia_flush_line_cache(tia);
+
+   ms->object_color = color;
+   missile_apply_colors(tia, ms);
+}
+
+static void missile_set_debug_color(tia_t *tia, tia_missile_t *ms, uint8_t color)
+{
+   tia_flush_line_cache(tia);
+   ms->debug_color = color;
+   missile_apply_colors(tia, ms);
+}
+
+static void missile_enable_debug_colors(tia_t *tia, tia_missile_t *ms, bool enabled)
+{
+   tia_flush_line_cache(tia);
+   ms->debug_enabled = enabled;
+   missile_apply_colors(tia, ms);
+}
+
+static void missile_apply_color_loss(tia_t *tia, tia_missile_t *ms)
+{
+   tia_flush_line_cache(tia);
+   missile_apply_colors(tia, ms);
+}
+
+/* With fixed colours, the copies of an object differ in brightness. */
+#define copy_color(object) \
+   ((uint8_t)(!(object)->debug_enabled ? (object)->color \
+      : (object)->copy == 2 ? (object)->color - 2 \
+      : (object)->copy == 3 ? (object)->color + 2 : (object)->color))
+
+TIA_INLINE void missile_tick(tia_missile_t *ms, uint8_t hclock, bool is_receiving_mclock)
+{
+   if (ms->use_inverted_phase_clock && ms->inverted_phase_clock)
+   {
+      ms->inverted_phase_clock = false;
+      return;
+   }
+
+   ms->is_visible =
+      ms->is_rendering &&
+      (ms->render_counter >= 0 || (ms->is_moving && is_receiving_mclock &&
+         ms->render_counter == -1 && ms->width < 4 && ((hclock + 1) % 4 == 3)));
+
+   missile_update_collision(ms);
+
+   if (ms->decodes[ms->counter] && !ms->resmp)
+   {
+      ms->is_rendering   = true;
+      ms->render_counter = MISSILE_RENDER_COUNTER_OFFSET;
+      ms->copy           = ms->decodes[ms->counter];
+   }
+   else if (ms->is_rendering)
+   {
+      if (ms->render_counter == -1)
+      {
+         if (ms->is_moving && is_receiving_mclock)
+         {
+            /* Movement pulses that arrive while the copy starts widen or
+               swallow it: the starfield effect. */
+            switch ((hclock + 1) % 4)
+            {
+               case 3:
+                  ms->effective_width = ms->width == 1 ? 2 : ms->width;
+                  if (ms->width < 4)
+                     ++ms->render_counter;
+                  break;
+
+               case 2:
+                  ms->effective_width = 0;
+                  break;
+
+               default:
+                  ms->effective_width = ms->width;
+                  break;
+            }
+         }
+         else
+            ms->effective_width = ms->width;
+      }
+
+      if (++ms->render_counter >= (ms->is_moving ? ms->effective_width : ms->width))
+         ms->is_rendering = false;
+   }
+
+   if (++ms->counter >= TIA_H_PIXEL)
+      ms->counter = 0;
+}
+
+TIA_INLINE void missile_movement_tick(tia_missile_t *ms, uint8_t clock, uint8_t hclock,
+                                      bool hblank)
+{
+   if (!ms->is_moving)
+      return;
+
+   if (clock == ms->hmm_clocks)
+      ms->is_moving = false;
+   else
+   {
+      if (hblank)
+         missile_tick(ms, hclock, false);
+      ms->inverted_phase_clock = !hblank;
+   }
+}
+
+uint8_t tia_missile_position(const tia_t *tia, const tia_missile_t *ms)
+{
+   /* The position is where the counter wraps, relative to the beam. */
+   return (317 - ms->counter - MISSILE_RENDER_COUNTER_OFFSET + tia_position(tia)) % TIA_H_PIXEL;
+}
+
+void tia_missile_set_position(tia_t *tia, tia_missile_t *ms, uint8_t position)
+{
+   tia_flush_line_cache(tia);
+
+   ms->counter = (317 - position - MISSILE_RENDER_COUNTER_OFFSET + tia_position(tia)) % TIA_H_PIXEL;
+}
+
+static void missile_save(const tia_missile_t *ms, serializer_t *out)
+{
+   serializer_put_int(out, ms->collision);
+   serializer_put_int(out, ms->collision_mask_disabled);
+   serializer_put_int(out, ms->collision_mask_enabled);
+
+   serializer_put_bool(out, ms->is_enabled);
+   serializer_put_bool(out, ms->is_suppressed);
+   serializer_put_bool(out, ms->enam);
+   serializer_put_byte(out, ms->resmp);
+
+   serializer_put_byte(out, ms->hmm_clocks);
+   serializer_put_byte(out, ms->counter);
+   serializer_put_bool(out, ms->is_moving);
+   serializer_put_byte(out, ms->width);
+   serializer_put_byte(out, ms->effective_width);
+
+   serializer_put_bool(out, ms->is_visible);
+   serializer_put_bool(out, ms->is_rendering);
+   serializer_put_byte(out, (uint8_t)ms->render_counter);
+   serializer_put_byte(out, (uint8_t)ms->copy);
+
+   serializer_put_byte(out, ms->decodes_offset);
+
+   serializer_put_byte(out, ms->color);
+   serializer_put_byte(out, ms->object_color);
+   serializer_put_byte(out, ms->debug_color);
+   serializer_put_bool(out, ms->debug_enabled);
+   serializer_put_bool(out, ms->inverted_phase_clock);
+}
+
+static void missile_load(const tia_t *tia, tia_missile_t *ms, serializer_t *in)
+{
+   ms->collision               = serializer_get_int(in);
+   ms->collision_mask_disabled = serializer_get_int(in);
+   ms->collision_mask_enabled  = serializer_get_int(in);
+
+   ms->is_enabled    = serializer_get_bool(in);
+   ms->is_suppressed = serializer_get_bool(in);
+   ms->enam          = serializer_get_bool(in);
+   ms->resmp         = serializer_get_byte(in);
+
+   ms->hmm_clocks      = serializer_get_byte(in);
+   ms->counter         = serializer_get_byte(in);
+   ms->is_moving       = serializer_get_bool(in);
+   ms->width           = serializer_get_byte(in);
+   ms->effective_width = serializer_get_byte(in);
+
+   ms->is_visible     = serializer_get_bool(in);
+   ms->is_rendering   = serializer_get_bool(in);
+   ms->render_counter = (int8_t)serializer_get_byte(in);
+   ms->copy           = (int8_t)serializer_get_byte(in);
+
+   ms->decodes_offset = serializer_get_byte(in) & 0x07;
+   ms->decodes        = draw_counter_decodes[ms->decodes_offset];
+
+   ms->color                = serializer_get_byte(in);
+   ms->object_color         = serializer_get_byte(in);
+   ms->debug_color          = serializer_get_byte(in);
+   ms->debug_enabled        = serializer_get_bool(in);
+   ms->inverted_phase_clock = serializer_get_bool(in);
+
+   missile_apply_colors(tia, ms);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Ball                                                                   */
+/* ---------------------------------------------------------------------- */
+
+#define ball_update_collision(bl) \
+   ((void)((bl)->collision = ((bl)->signal_active && (bl)->is_enabled) \
+      ? (bl)->collision_mask_enabled : (bl)->collision_mask_disabled))
+
+static void ball_reset(tia_ball_t *bl)
+{
+   bl->color                    = 0;
+   bl->object_color             = 0;
+   bl->debug_color              = 0;
+   bl->collision                = bl->collision_mask_disabled;
+   bl->is_enabled_old           = false;
+   bl->is_enabled_new           = false;
+   bl->is_enabled               = false;
+   bl->is_delaying              = false;
+   bl->signal_active            = false;
+   bl->hmm_clocks               = 0;
+   bl->counter                  = 0;
+   bl->is_moving                = false;
+   bl->effective_width          = 1;
+   bl->last_movement_tick       = 0;
+   bl->width                    = 1;
+   bl->is_rendering             = false;
+   bl->debug_enabled            = false;
+   bl->render_counter           = 0;
+   bl->inverted_phase_clock     = false;
+   bl->use_inverted_phase_clock = false;
+}
+
+static void ball_update_enabled(tia_t *tia, tia_ball_t *bl)
+{
+   bl->is_enabled = !bl->is_suppressed &&
+      (bl->is_delaying ? bl->is_enabled_old : bl->is_enabled_new);
+
+   ball_update_collision(bl);
+   schedule_collision_update(tia);
+}
+
+static void ball_apply_colors(const tia_t *tia, tia_ball_t *bl)
+{
+   if (!bl->debug_enabled)
+   {
+      apply_color_loss_to(tia, bl->object_color);
+      bl->color = bl->object_color;
+   }
+   else
+      bl->color = bl->debug_color;
+}
+
+static void ball_enabl(tia_t *tia, tia_ball_t *bl, uint8_t value)
+{
+   const bool enabled_new_old_value = bl->is_enabled_new;
+
+   bl->is_enabled_new = (value & 0x02) != 0;
+
+   if (bl->is_enabled_new != enabled_new_old_value && !bl->is_delaying)
+   {
+      tia_flush_line_cache(tia);
+
+      ball_update_enabled(tia, bl);
+   }
+}
+
+#define ball_hmbl(bl, value) ((void)((bl)->hmm_clocks = ((value) >> 4) ^ 0x08))
+
+static void ball_resbl(tia_ball_t *bl, uint8_t counter)
+{
+   bl->counter = counter;
+
+   bl->is_rendering   = true;
+   bl->render_counter = BALL_RENDER_COUNTER_OFFSET + (counter - 157);
+}
+
+static void ball_ctrlpf(tia_t *tia, tia_ball_t *bl, uint8_t value)
+{
+   const uint8_t new_width = object_widths[(value & 0x30) >> 4];
+
+   if (new_width != bl->width)
+   {
+      tia_flush_line_cache(tia);
+      bl->width = new_width;
+   }
+}
+
+static void ball_vdelbl(tia_t *tia, tia_ball_t *bl, uint8_t value)
+{
+   const bool old_is_delaying = bl->is_delaying;
+
+   bl->is_delaying = (value & 0x01) != 0;
+
+   if (old_is_delaying != bl->is_delaying)
+   {
+      tia_flush_line_cache(tia);
+      ball_update_enabled(tia, bl);
+   }
+}
+
+static void ball_toggle_enabled(tia_t *tia, tia_ball_t *bl, bool enabled)
+{
+   bl->is_suppressed = !enabled;
+   ball_update_enabled(tia, bl);
+}
+
+static void ball_set_color(tia_t *tia, tia_ball_t *bl, uint8_t color)
+{
+   if (color != bl->object_color && bl->is_enabled)
+      tia_flush_line_cache(tia);
+
+   bl->object_color = color;
+   ball_apply_colors(tia, bl);
+}
+
+static void ball_set_debug_color(tia_t *tia, tia_ball_t *bl, uint8_t color)
+{
+   tia_flush_line_cache(tia);
+   bl->debug_color = color;
+   ball_apply_colors(tia, bl);
+}
+
+static void ball_enable_debug_colors(tia_t *tia, tia_ball_t *bl, bool enabled)
+{
+   tia_flush_line_cache(tia);
+   bl->debug_enabled = enabled;
+   ball_apply_colors(tia, bl);
+}
+
+static void ball_apply_color_loss(tia_t *tia, tia_ball_t *bl)
+{
+   tia_flush_line_cache(tia);
+   ball_apply_colors(tia, bl);
+}
+
+static void ball_next_line(tia_ball_t *bl)
+{
+   bl->signal_active = bl->is_rendering && bl->render_counter >= 0;
+   ball_update_collision(bl);
+}
+
+void tia_ball_set_enabl_old(tia_t *tia, tia_ball_t *bl, bool enabled)
+{
+   tia_flush_line_cache(tia);
+
+   bl->is_enabled_old = enabled;
+   ball_update_enabled(tia, bl);
+}
+
+/* GRP1 was written: the delayed copy of ENABL takes the new value. */
+static void ball_shuffle_status(tia_t *tia, tia_ball_t *bl)
+{
+   const bool old_is_enabled_old = bl->is_enabled_old;
+
+   bl->is_enabled_old = bl->is_enabled_new;
+
+   if (bl->is_enabled_old != old_is_enabled_old && bl->is_delaying)
+   {
+      tia_flush_line_cache(tia);
+      ball_update_enabled(tia, bl);
+   }
+}
+
+TIA_INLINE void ball_tick(tia_ball_t *bl, bool is_receiving_regular_clock)
+{
+   bool starfield_effect;
+
+   if (bl->use_inverted_phase_clock && bl->inverted_phase_clock)
+   {
+      bl->inverted_phase_clock = false;
+      return;
+   }
+
+   bl->signal_active = bl->is_rendering && bl->render_counter >= 0;
+
+   ball_update_collision(bl);
+
+   /* Regular clock and movement pulses arrive together. */
+   starfield_effect = bl->is_moving && is_receiving_regular_clock;
+
+   if (bl->counter == 156)
+   {
+      const uint8_t starfield_delta =
+         (bl->counter + TIA_H_PIXEL - bl->last_movement_tick) % 4;
+
+      bl->is_rendering   = true;
+      bl->render_counter = BALL_RENDER_COUNTER_OFFSET;
+
+      if (starfield_effect && starfield_delta == 3 && bl->width < 4)
+         ++bl->render_counter;
+
+      switch (starfield_delta)
+      {
+         case 3:
+            bl->effective_width = bl->width == 1 ? 2 : bl->width;
+            break;
+
+         case 2:
+            bl->effective_width = 0;
+            break;
+
+         default:
+            bl->effective_width = bl->width;
+            break;
+      }
+   }
+   else if (bl->is_rendering &&
+            ++bl->render_counter >= (starfield_effect ? bl->effective_width : bl->width))
+      bl->is_rendering = false;
+
+   if (++bl->counter >= TIA_H_PIXEL)
+      bl->counter = 0;
+}
+
+TIA_INLINE void ball_movement_tick(tia_ball_t *bl, uint32_t clock, bool hblank)
+{
+   bl->last_movement_tick = bl->counter;
+
+   if (!bl->is_moving)
+      return;
+
+   if (clock == bl->hmm_clocks)
+      bl->is_moving = false;
+   else
+   {
+      if (hblank)
+         ball_tick(bl, false);
+      bl->inverted_phase_clock = !hblank;
+   }
+}
+
+uint8_t tia_ball_position(const tia_t *tia, const tia_ball_t *bl)
+{
+   return (317 - bl->counter - BALL_RENDER_COUNTER_OFFSET + tia_position(tia)) % TIA_H_PIXEL;
+}
+
+void tia_ball_set_position(tia_t *tia, tia_ball_t *bl, uint8_t position)
+{
+   tia_flush_line_cache(tia);
+
+   bl->counter = (317 - position - BALL_RENDER_COUNTER_OFFSET + tia_position(tia)) % TIA_H_PIXEL;
+}
+
+static void ball_save(const tia_ball_t *bl, serializer_t *out)
+{
+   serializer_put_int(out, bl->collision);
+   serializer_put_int(out, bl->collision_mask_disabled);
+   serializer_put_int(out, bl->collision_mask_enabled);
+
+   serializer_put_byte(out, bl->color);
+   serializer_put_byte(out, bl->object_color);
+   serializer_put_byte(out, bl->debug_color);
+   serializer_put_bool(out, bl->debug_enabled);
+
+   serializer_put_bool(out, bl->is_enabled_old);
+   serializer_put_bool(out, bl->is_enabled_new);
+   serializer_put_bool(out, bl->is_enabled);
+   serializer_put_bool(out, bl->is_suppressed);
+   serializer_put_bool(out, bl->is_delaying);
+   serializer_put_bool(out, bl->signal_active);
+
+   serializer_put_byte(out, bl->hmm_clocks);
+   serializer_put_byte(out, bl->counter);
+   serializer_put_bool(out, bl->is_moving);
+   serializer_put_byte(out, bl->width);
+   serializer_put_byte(out, bl->effective_width);
+   serializer_put_byte(out, bl->last_movement_tick);
+
+   serializer_put_bool(out, bl->is_rendering);
+   serializer_put_byte(out, (uint8_t)bl->render_counter);
+   serializer_put_bool(out, bl->inverted_phase_clock);
+}
+
+static void ball_load(const tia_t *tia, tia_ball_t *bl, serializer_t *in)
+{
+   bl->collision               = serializer_get_int(in);
+   bl->collision_mask_disabled = serializer_get_int(in);
+   bl->collision_mask_enabled  = serializer_get_int(in);
+
+   bl->color         = serializer_get_byte(in);
+   bl->object_color  = serializer_get_byte(in);
+   bl->debug_color   = serializer_get_byte(in);
+   bl->debug_enabled = serializer_get_bool(in);
+
+   bl->is_enabled_old = serializer_get_bool(in);
+   bl->is_enabled_new = serializer_get_bool(in);
+   bl->is_enabled     = serializer_get_bool(in);
+   bl->is_suppressed  = serializer_get_bool(in);
+   bl->is_delaying    = serializer_get_bool(in);
+   bl->signal_active  = serializer_get_bool(in);
+
+   bl->hmm_clocks         = serializer_get_byte(in);
+   bl->counter            = serializer_get_byte(in);
+   bl->is_moving          = serializer_get_bool(in);
+   bl->width              = serializer_get_byte(in);
+   bl->effective_width    = serializer_get_byte(in);
+   bl->last_movement_tick = serializer_get_byte(in);
+
+   bl->is_rendering         = serializer_get_bool(in);
+   bl->render_counter       = (int8_t)serializer_get_byte(in);
+   bl->inverted_phase_clock = serializer_get_bool(in);
+
+   ball_apply_colors(tia, bl);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Players                                                                */
+/* ---------------------------------------------------------------------- */
+
+/* The pixel being drawn decides; before the first one there is none. */
+#define player_update_collision(pl) \
+   ((void)((pl)->collision = \
+      (!(pl)->is_rendering || (pl)->render_counter < (pl)->render_counter_trip_point) \
+         ? (pl)->collision_mask_disabled \
+         : ((pl)->pattern & (1 << (pl)->sample_counter)) \
+            ? (pl)->collision_mask_enabled : (pl)->collision_mask_disabled))
+
+/* Pixels are 1, 2 or 4 colour clocks wide. */
+#define player_set_divider(pl, value) \
+   ((void)((pl)->divider = (value), \
+           (pl)->render_counter_trip_point = (pl)->divider == 1 ? 0 : 1))
+
+static void player_reset(tia_player_t *pl)
+{
+   pl->decodes                  = draw_counter_decodes[pl->decodes_offset];
+   pl->hmm_clocks               = 0;
+   pl->counter                  = 0;
+   pl->is_moving                = false;
+   pl->is_rendering             = false;
+   pl->render_counter           = 0;
+   pl->copy                     = 1;
+   pl->pattern_old              = 0;
+   pl->pattern_new              = 0;
+   pl->is_reflected             = false;
+   pl->is_delaying              = false;
+   pl->color                    = 0;
+   pl->object_color             = 0;
+   pl->debug_color              = 0;
+   pl->debug_enabled            = false;
+   pl->collision                = pl->collision_mask_disabled;
+   pl->sample_counter           = 0;
+   pl->divider_pending          = 0;
+   pl->divider_change_counter   = -1;
+   pl->inverted_phase_clock     = false;
+   pl->use_inverted_phase_clock = false;
+   pl->pattern                  = 0;
+
+   player_set_divider(pl, 1);
+}
+
+static void player_update_pattern(tia_t *tia, tia_player_t *pl)
+{
+   if (pl->is_suppressed)
+   {
+      pl->pattern = 0;
+      return;
+   }
+
+   pl->pattern = pl->is_delaying ? pl->pattern_old : pl->pattern_new;
+
+   /* Drawn from bit 0 up, so the pattern as written is the mirrored one. */
+   if (!pl->is_reflected)
+      pl->pattern = (
+         ((pl->pattern & 0x01) << 7) |
+         ((pl->pattern & 0x02) << 5) |
+         ((pl->pattern & 0x04) << 3) |
+         ((pl->pattern & 0x08) << 1) |
+         ((pl->pattern & 0x10) >> 1) |
+         ((pl->pattern & 0x20) >> 3) |
+         ((pl->pattern & 0x40) >> 5) |
+         ((pl->pattern & 0x80) >> 7)
+      );
+
+   if (pl->is_rendering && pl->render_counter >= pl->render_counter_trip_point)
+   {
+      pl->collision = (pl->pattern & (1 << pl->sample_counter))
+         ? pl->collision_mask_enabled : pl->collision_mask_disabled;
+      schedule_collision_update(tia);
+   }
+}
+
+static void player_apply_colors(const tia_t *tia, tia_player_t *pl)
+{
+   if (!pl->debug_enabled)
+   {
+      apply_color_loss_to(tia, pl->object_color);
+      pl->color = pl->object_color;
+   }
+   else
+      pl->color = pl->debug_color;
+}
+
+static void player_grp(tia_t *tia, tia_player_t *pl, uint8_t pattern)
+{
+   const uint8_t old_pattern_new = pl->pattern_new;
+
+   pl->pattern_new = pattern;
+
+   if (!pl->is_delaying && pl->pattern_new != old_pattern_new)
+   {
+      tia_flush_line_cache(tia);
+      player_update_pattern(tia, pl);
+   }
+}
+
+#define player_hmp(pl, value) ((void)((pl)->hmm_clocks = ((value) >> 4) ^ 0x08))
+
+static void player_nusiz(tia_player_t *pl, uint8_t value, bool hblank)
+{
+   const uint8_t *old_decodes = pl->decodes;
+
+   pl->decodes_offset = value & 0x07;
+
+   switch (pl->decodes_offset)
+   {
+      case 5:
+         pl->divider_pending = 2;
+         break;
+
+      case 7:
+         pl->divider_pending = 4;
+         break;
+
+      default:
+         pl->divider_pending = 1;
+         break;
+   }
+
+   pl->decodes = draw_counter_decodes[pl->decodes_offset];
+
+   /* Changing NUSIZ latches the start signal of a copy the counter has
+      just passed. */
+   if (!pl->is_rendering && pl->decodes[(pl->counter + TIA_H_PIXEL - 1) % TIA_H_PIXEL])
+   {
+      pl->is_rendering   = true;
+      pl->sample_counter = 0;
+      pl->render_counter = PLAYER_RENDER_COUNTER_OFFSET;
+      pl->copy           = pl->decodes[(pl->counter + TIA_H_PIXEL - 1) % TIA_H_PIXEL];
+   }
+
+   /* And it can still cancel a copy during its first two clocks. */
+   if (pl->decodes != old_decodes &&
+       pl->is_rendering &&
+       (pl->render_counter - PLAYER_RENDER_COUNTER_OFFSET) < 2 &&
+       !pl->decodes[(pl->counter - pl->render_counter + PLAYER_RENDER_COUNTER_OFFSET
+                     + TIA_H_PIXEL - 1) % TIA_H_PIXEL])
+      pl->is_rendering = false;
+
+   if (pl->divider_pending == pl->divider)
+      return;
+
+   /* The width changes at once, or a few clocks into the copy being drawn,
+      depending on how far that one is. */
+   if (pl->is_rendering)
+   {
+      const int8_t delta = pl->render_counter - PLAYER_RENDER_COUNTER_OFFSET;
+
+      switch ((pl->divider << 4) | pl->divider_pending)
+      {
+         case 0x12:
+         case 0x14:
+            if (hblank)
+            {
+               if (delta < 4)
+                  player_set_divider(pl, pl->divider_pending);
+               else
+                  pl->divider_change_counter = (delta < 5 ? 1 : 0);
+            }
+            else
+            {
+               if (delta < 3)
+                  player_set_divider(pl, pl->divider_pending);
+               else
+                  pl->divider_change_counter = 1;
+            }
+            break;
+
+         case 0x21:
+         case 0x41:
+            if (delta < (hblank ? 4 : 3))
+               player_set_divider(pl, pl->divider_pending);
+            else if (delta < (hblank ? 6 : 5))
+            {
+               player_set_divider(pl, pl->divider_pending);
+               --pl->render_counter;
+            }
+            else
+               pl->divider_change_counter = (hblank ? 0 : 1);
+            break;
+
+         case 0x42:
+         case 0x24:
+            if (pl->render_counter < 1 || (hblank && (pl->render_counter % pl->divider == 1)))
+               player_set_divider(pl, pl->divider_pending);
+            else
+               pl->divider_change_counter =
+                  (pl->divider - (pl->render_counter - 1) % pl->divider);
+            break;
+
+         default:
+            player_set_divider(pl, pl->divider_pending);
+            break;
+      }
+   }
+   else
+      player_set_divider(pl, pl->divider_pending);
+}
+
+static void player_resp(tia_player_t *pl, uint8_t counter)
+{
+   pl->counter = counter;
+
+   /* A copy that just started moves with the counter. */
+   if (pl->is_rendering && (pl->render_counter - PLAYER_RENDER_COUNTER_OFFSET) < 4)
+      pl->render_counter = PLAYER_RENDER_COUNTER_OFFSET + (counter - 157);
+}
+
+static void player_refp(tia_t *tia, tia_player_t *pl, uint8_t value)
+{
+   const bool old_is_reflected = pl->is_reflected;
+
+   pl->is_reflected = (value & 0x08) != 0;
+
+   if (old_is_reflected != pl->is_reflected)
+   {
+      tia_flush_line_cache(tia);
+      player_update_pattern(tia, pl);
+   }
+}
+
+static void player_vdelp(tia_t *tia, tia_player_t *pl, uint8_t value)
+{
+   const bool old_is_delaying = pl->is_delaying;
+
+   pl->is_delaying = (value & 0x01) != 0;
+
+   if (old_is_delaying != pl->is_delaying)
+   {
+      tia_flush_line_cache(tia);
+      player_update_pattern(tia, pl);
+   }
+}
+
+static void player_toggle_enabled(tia_t *tia, tia_player_t *pl, bool enabled)
+{
+   const bool old_is_suppressed = pl->is_suppressed;
+
+   pl->is_suppressed = !enabled;
+
+   if (old_is_suppressed != pl->is_suppressed)
+      player_update_pattern(tia, pl);
+}
+
+static void player_set_color(tia_t *tia, tia_player_t *pl, uint8_t color)
+{
+   if (color != pl->object_color && pl->pattern)
+      tia_flush_line_cache(tia);
+
+   pl->object_color = color;
+   player_apply_colors(tia, pl);
+}
+
+static void player_set_debug_color(tia_t *tia, tia_player_t *pl, uint8_t color)
+{
+   tia_flush_line_cache(tia);
+   pl->debug_color = color;
+   player_apply_colors(tia, pl);
+}
+
+static void player_enable_debug_colors(tia_t *tia, tia_player_t *pl, bool enabled)
+{
+   tia_flush_line_cache(tia);
+   pl->debug_enabled = enabled;
+   player_apply_colors(tia, pl);
+}
+
+static void player_apply_color_loss(tia_t *tia, tia_player_t *pl)
+{
+   tia_flush_line_cache(tia);
+   player_apply_colors(tia, pl);
+}
+
+/* The other GRP was written: the delayed copy takes the new pattern. */
+static void player_shuffle_patterns(tia_t *tia, tia_player_t *pl)
+{
+   const uint8_t old_pattern_old = pl->pattern_old;
+
+   pl->pattern_old = pl->pattern_new;
+
+   if (pl->is_delaying && pl->pattern_old != old_pattern_old)
+   {
+      tia_flush_line_cache(tia);
+      player_update_pattern(tia, pl);
+   }
+}
+
+void tia_player_set_grp_old(tia_t *tia, tia_player_t *pl, uint8_t pattern)
+{
+   tia_flush_line_cache(tia);
+
+   pl->pattern_old = pattern;
+   player_update_pattern(tia, pl);
+}
+
+TIA_INLINE void player_tick(tia_player_t *pl)
+{
+   if (pl->use_inverted_phase_clock && pl->inverted_phase_clock)
+   {
+      pl->inverted_phase_clock = false;
+      return;
+   }
+
+   player_update_collision(pl);
+
+   if (pl->decodes[pl->counter])
+   {
+      pl->is_rendering   = true;
+      pl->sample_counter = 0;
+      pl->render_counter = PLAYER_RENDER_COUNTER_OFFSET;
+      pl->copy           = pl->decodes[pl->counter];
+   }
+   else if (pl->is_rendering)
+   {
+      ++pl->render_counter;
+
+      switch (pl->divider)
+      {
+         case 1:
+            if (pl->render_counter > 0)
+               ++pl->sample_counter;
+
+            if (pl->render_counter >= 0 && pl->divider_change_counter >= 0 &&
+                pl->divider_change_counter-- == 0)
+               player_set_divider(pl, pl->divider_pending);
+            break;
+
+         default:
+            if (pl->render_counter > 1 && (((pl->render_counter - 1) % pl->divider) == 0))
+               ++pl->sample_counter;
+
+            if (pl->render_counter > 0 && pl->divider_change_counter >= 0 &&
+                pl->divider_change_counter-- == 0)
+               player_set_divider(pl, pl->divider_pending);
+            break;
+      }
+
+      if (pl->sample_counter > 7)
+         pl->is_rendering = false;
+   }
+
+   if (++pl->counter >= TIA_H_PIXEL)
+      pl->counter = 0;
+}
+
+TIA_INLINE void player_movement_tick(tia_player_t *pl, uint32_t clock, bool hblank)
+{
+   if (!pl->is_moving)
+      return;
+
+   if (clock == pl->hmm_clocks)
+      pl->is_moving = false;
+   else
+   {
+      if (hblank)
+         player_tick(pl);
+      pl->inverted_phase_clock = !hblank;
+   }
+}
+
+uint8_t tia_player_position(const tia_t *tia, const tia_player_t *pl)
+{
+   /* Wide players are shifted by one pixel. */
+   const uint8_t shift = pl->divider == 1 ? 0 : 1;
+
+   return (317 - pl->counter - PLAYER_RENDER_COUNTER_OFFSET + shift + tia_position(tia))
+      % TIA_H_PIXEL;
+}
+
+void tia_player_set_position(tia_t *tia, tia_player_t *pl, uint8_t position)
+{
+   const uint8_t shift = pl->divider == 1 ? 0 : 1;
+
+   tia_flush_line_cache(tia);
+
+   pl->counter = (317 - position - PLAYER_RENDER_COUNTER_OFFSET + shift + tia_position(tia))
+      % TIA_H_PIXEL;
+}
+
+static void player_save(const tia_player_t *pl, serializer_t *out)
+{
+   serializer_put_int(out, pl->collision);
+   serializer_put_int(out, pl->collision_mask_disabled);
+   serializer_put_int(out, pl->collision_mask_enabled);
+
+   serializer_put_byte(out, pl->color);
+   serializer_put_byte(out, pl->object_color);
+   serializer_put_byte(out, pl->debug_color);
+   serializer_put_bool(out, pl->debug_enabled);
+
+   serializer_put_bool(out, pl->is_suppressed);
+
+   serializer_put_byte(out, pl->hmm_clocks);
+   serializer_put_byte(out, pl->counter);
+   serializer_put_bool(out, pl->is_moving);
+
+   serializer_put_bool(out, pl->is_rendering);
+   serializer_put_byte(out, (uint8_t)pl->render_counter);
+   serializer_put_byte(out, (uint8_t)pl->render_counter_trip_point);
+   serializer_put_byte(out, (uint8_t)pl->copy);
+   serializer_put_byte(out, pl->divider);
+   serializer_put_byte(out, pl->divider_pending);
+   serializer_put_byte(out, pl->sample_counter);
+   serializer_put_byte(out, (uint8_t)pl->divider_change_counter);
+
+   serializer_put_byte(out, pl->decodes_offset);
+
+   serializer_put_byte(out, pl->pattern_old);
+   serializer_put_byte(out, pl->pattern_new);
+   serializer_put_byte(out, pl->pattern);
+
+   serializer_put_bool(out, pl->is_reflected);
+   serializer_put_bool(out, pl->is_delaying);
+   serializer_put_bool(out, pl->inverted_phase_clock);
+}
+
+static void player_load(const tia_t *tia, tia_player_t *pl, serializer_t *in)
+{
+   pl->collision               = serializer_get_int(in);
+   pl->collision_mask_disabled = serializer_get_int(in);
+   pl->collision_mask_enabled  = serializer_get_int(in);
+
+   pl->color         = serializer_get_byte(in);
+   pl->object_color  = serializer_get_byte(in);
+   pl->debug_color   = serializer_get_byte(in);
+   pl->debug_enabled = serializer_get_bool(in);
+
+   pl->is_suppressed = serializer_get_bool(in);
+
+   pl->hmm_clocks = serializer_get_byte(in);
+   pl->counter    = serializer_get_byte(in);
+   pl->is_moving  = serializer_get_bool(in);
+
+   pl->is_rendering              = serializer_get_bool(in);
+   pl->render_counter            = (int8_t)serializer_get_byte(in);
+   pl->render_counter_trip_point = (int8_t)serializer_get_byte(in);
+   pl->copy                      = (int8_t)serializer_get_byte(in);
+   pl->divider                   = serializer_get_byte(in);
+   pl->divider_pending           = serializer_get_byte(in);
+   pl->sample_counter            = serializer_get_byte(in);
+   pl->divider_change_counter    = (int8_t)serializer_get_byte(in);
+
+   pl->decodes_offset = serializer_get_byte(in) & 0x07;
+   pl->decodes        = draw_counter_decodes[pl->decodes_offset];
+
+   pl->pattern_old = serializer_get_byte(in);
+   pl->pattern_new = serializer_get_byte(in);
+   pl->pattern     = serializer_get_byte(in);
+
+   pl->is_reflected         = serializer_get_bool(in);
+   pl->is_delaying          = serializer_get_bool(in);
+   pl->inverted_phase_clock = serializer_get_bool(in);
+
+   player_apply_colors(tia, pl);
+}
+
+/* ---------------------------------------------------------------------- */
+/* The chip                                                               */
+/* ---------------------------------------------------------------------- */
+
+#ifdef DEBUGGER_SUPPORT
+#define data_used(tia, kind) \
+   ((void)((tia)->host.data_used ? ((tia)->host.data_used((tia)->host.data, kind), 0) : 0))
+#else
+#define data_used(tia, kind) ((void)0)
+#endif
+
+uint8_t tia_position(const tia_t *tia)
+{
+   const uint8_t real_hctr = (uint8_t)(tia->hctr - tia->hctr_delta);
+
+   return (real_hctr < TIA_H_BLANK_CLOCKS) ? 0 : (real_hctr - TIA_H_BLANK_CLOCKS);
+}
+
+static void apply_color_loss(tia_t *tia)
+{
+   missile_apply_color_loss(tia, &tia->missile0);
+   missile_apply_color_loss(tia, &tia->missile1);
+   player_apply_color_loss(tia, &tia->player0);
+   player_apply_color_loss(tia, &tia->player1);
+   ball_apply_color_loss(tia, &tia->ball);
+   playfield_apply_color_loss(tia, &tia->playfield);
+   background_apply_color_loss(tia, &tia->background);
+}
+
+bool tia_enable_color_loss(tia_t *tia, bool enabled)
+{
+   const bool allow_color_loss = tia->host.timing(tia->host.data) == 1;
+
+   if (allow_color_loss && enabled)
+   {
+      tia->color_loss_enabled = true;
+      tia->color_loss_active  = (tia->frame_manager->current_frame_final_lines & 0x1) != 0;
+   }
+   else
+   {
+      tia->color_loss_enabled = false;
+      tia->color_loss_active  = false;
+
+      apply_color_loss(tia);
+   }
+
+   return allow_color_loss;
+}
+
+void tia_enable_auto_phosphor(tia_t *tia, bool enabled, bool auto_on)
+{
+   tia->auto_phosphor_enabled = enabled;
+   tia->auto_phosphor_auto_on = auto_on;
+   tia->auto_phosphor_active  = false;
+}
+
+void tia_set_pf_bits_delay(tia_t *tia, bool delayed)
+{
+   tia->pf_bits_delay = delayed ? DELAY_PF + 1 : DELAY_PF;
+}
+
+void tia_set_pf_color_delay(tia_t *tia, bool delayed)
+{
+   tia->pf_color_delay = delayed ? 1 : 0;
+}
+
+void tia_set_pf_score_glitch(tia_t *tia, bool enable)
+{
+   playfield_set_score_glitch(&tia->playfield, enable);
+}
+
+void tia_set_bk_color_delay(tia_t *tia, bool delayed)
+{
+   tia->bk_color_delay = delayed ? 1 : 0;
+}
+
+void tia_set_pl_swap_delay(tia_t *tia, bool delayed)
+{
+   tia->pl_swap_delay = delayed ? DELAY_SHUFFLE_PLAYER + 1 : DELAY_SHUFFLE_PLAYER;
+}
+
+void tia_set_bl_swap_delay(tia_t *tia, bool delayed)
+{
+   tia->bl_swap_delay = delayed ? DELAY_SHUFFLE_BALL + 1 : DELAY_SHUFFLE_BALL;
+}
+
+void tia_set_pl_inverted_phase_clock(tia_t *tia, bool enable)
+{
+   tia->player0.use_inverted_phase_clock = enable;
+   tia->player1.use_inverted_phase_clock = enable;
+}
+
+void tia_set_ms_inverted_phase_clock(tia_t *tia, bool enable)
+{
+   tia->missile0.use_inverted_phase_clock = enable;
+   tia->missile1.use_inverted_phase_clock = enable;
+}
+
+void tia_set_bl_inverted_phase_clock(tia_t *tia, bool enable)
+{
+   tia->ball.use_inverted_phase_clock = enable;
+}
+
+static void apply_developer_settings(tia_t *tia, const tia_config_t *config)
+{
+   tia_set_pl_inverted_phase_clock(tia, config->pl_inverted_phase_clock);
+   tia_set_ms_inverted_phase_clock(tia, config->ms_inverted_phase_clock);
+   tia_set_bl_inverted_phase_clock(tia, config->bl_inverted_phase_clock);
+   tia_set_pf_bits_delay(tia, config->pf_bits_delay);
+   tia_set_pf_color_delay(tia, config->pf_color_delay);
+   tia_set_pf_score_glitch(tia, config->pf_score_glitch);
+   tia_set_bk_color_delay(tia, config->bk_color_delay);
+   tia_set_pl_swap_delay(tia, config->pl_swap_delay);
+   tia_set_bl_swap_delay(tia, config->bl_swap_delay);
+
+   tia->randomize   = config->randomize;
+   tia->pins_driven = config->pins_driven;
+
+   tia->enable_jitter      = config->jitter;
+   tia->jitter_sensitivity = config->jitter_sensitivity;
+   tia->jitter_recovery    = config->jitter_recovery;
+
+   if (tia->frame_manager)
+      tia_enable_color_loss(tia, config->color_loss);
+}
+
+bool tia_enable_fixed_colors(tia_t *tia, bool enable)
+{
+   const uint8_t *palette;
+   unsigned timing = tia->host.timing(tia->host.data);
+
+   if (timing > 2)
+      timing = 2;
+   palette = tia->fixed_color_palette[timing];
+
+   missile_set_debug_color(tia, &tia->missile0, palette[TIA_FIXED_M0]);
+   missile_set_debug_color(tia, &tia->missile1, palette[TIA_FIXED_M1]);
+   player_set_debug_color(tia, &tia->player0, palette[TIA_FIXED_P0]);
+   player_set_debug_color(tia, &tia->player1, palette[TIA_FIXED_P1]);
+   ball_set_debug_color(tia, &tia->ball, palette[TIA_FIXED_BL]);
+   playfield_set_debug_color(tia, &tia->playfield, palette[TIA_FIXED_PF]);
+   background_set_debug_color(tia, &tia->background, palette[TIA_FIXED_BK]);
+
+   missile_enable_debug_colors(tia, &tia->missile0, enable);
+   missile_enable_debug_colors(tia, &tia->missile1, enable);
+   player_enable_debug_colors(tia, &tia->player0, enable);
+   player_enable_debug_colors(tia, &tia->player1, enable);
+   ball_enable_debug_colors(tia, &tia->ball, enable);
+   playfield_enable_debug_colors(tia, &tia->playfield, enable);
+   background_enable_debug_colors(tia, &tia->background, enable);
+   tia->color_hblank = enable ? TIA_HBLANK_WHITE : 0x00;
+
+   return enable;
+}
+
+void tia_set_fixed_color_palette(tia_t *tia, const char *letters)
+{
+   unsigned i;
+
+   for (i = 0; i < TIA_FIXED_BK && letters[i]; ++i)
+   {
+      switch (letters[i])
+      {
+         case 'r':
+            tia->fixed_color_palette[0][i] = TIA_NTSC_RED;
+            tia->fixed_color_palette[1][i] = TIA_PAL_RED;
+            tia->fixed_color_palette[2][i] = TIA_SECAM_RED;
+            tia->fixed_color_names[i]      = "Red   ";
+            break;
+         case 'o':
+            tia->fixed_color_palette[0][i] = TIA_NTSC_ORANGE;
+            tia->fixed_color_palette[1][i] = TIA_PAL_ORANGE;
+            tia->fixed_color_palette[2][i] = TIA_SECAM_ORANGE;
+            tia->fixed_color_names[i]      = "Orange";
+            break;
+         case 'y':
+            tia->fixed_color_palette[0][i] = TIA_NTSC_YELLOW;
+            tia->fixed_color_palette[1][i] = TIA_PAL_YELLOW;
+            tia->fixed_color_palette[2][i] = TIA_SECAM_YELLOW;
+            tia->fixed_color_names[i]      = "Yellow";
+            break;
+         case 'g':
+            tia->fixed_color_palette[0][i] = TIA_NTSC_GREEN;
+            tia->fixed_color_palette[1][i] = TIA_PAL_GREEN;
+            tia->fixed_color_palette[2][i] = TIA_SECAM_GREEN;
+            tia->fixed_color_names[i]      = "Green ";
+            break;
+         case 'b':
+            tia->fixed_color_palette[0][i] = TIA_NTSC_BLUE;
+            tia->fixed_color_palette[1][i] = TIA_PAL_BLUE;
+            tia->fixed_color_palette[2][i] = TIA_SECAM_BLUE;
+            tia->fixed_color_names[i]      = "Blue  ";
+            break;
+         case 'p':
+            tia->fixed_color_palette[0][i] = TIA_NTSC_PURPLE;
+            tia->fixed_color_palette[1][i] = TIA_PAL_PURPLE;
+            tia->fixed_color_palette[2][i] = TIA_SECAM_PURPLE;
+            tia->fixed_color_names[i]      = "Purple";
+            break;
+         default:
+            break;
+      }
+   }
+   tia->fixed_color_palette[0][TIA_FIXED_BK] = TIA_NTSC_GREY;
+   tia->fixed_color_palette[1][TIA_FIXED_BK] = TIA_PAL_GREY;
+   tia->fixed_color_palette[2][TIA_FIXED_BK] = TIA_SECAM_GREY;
+
+   /* Have the objects take the new colours. */
+   if (tia_using_fixed_colors(tia))
+      tia_enable_fixed_colors(tia, true);
+}
+
+static void initialize(tia_t *tia)
+{
+   unsigned i;
+   tia_config_t config;
+
+   tia->hctr                 = 0;
+   tia->movement_in_progress = false;
+   tia->extended_hblank      = false;
+   tia->movement_clock       = 0;
+   tia->priority             = TIA_PRIORITY_NORMAL;
+   tia->hstate               = TIA_HSTATE_BLANK;
+   tia->collision_mask       = 0;
+   tia->lines_since_change   = 0;
+   tia->collision_update_required  = false;
+   tia->collision_update_scheduled = false;
+   tia->color_loss_enabled   = false;
+   tia->color_loss_active    = false;
+   tia->color_hblank         = 0;
+   tia->last_cycle           = 0;
+   tia->sub_clock            = 0;
+   tia->hctr_delta           = 0;
+   tia->x_at_rendering_start = 0;
+
+   memset(tia->shadow_registers, 0, sizeof(tia->shadow_registers));
+
+   background_reset(&tia->background);
+   playfield_reset(&tia->playfield);
+   missile_reset(&tia->missile0);
+   missile_reset(&tia->missile1);
+   player_reset(&tia->player0);
+   player_reset(&tia->player1);
+   ball_reset(&tia->ball);
+
+   memset(&tia->input0, 0, sizeof(tia->input0));
+   memset(&tia->input1, 0, sizeof(tia->input1));
+
+   tia_audio_reset(&tia->audio);
+
+   tia->timestamp = 0;
+   for (i = 0; i < 4; ++i)
+      analog_readout_reset(&tia->analog_readouts[i], tia->timestamp);
+
+   delay_queue_reset(&tia->delay_queue);
+
+   tia->cycles_at_frame_start = 0;
+   tia->frame_wsync_cycles    = 0;
+
+   if (tia->frame_manager)
+      frame_manager_reset(tia->frame_manager);
+
+   tia->front_buffer_scanlines = 0;
+   tia->frame_buffer_scanlines = 0;
+
+   tia->frames_since_last_render = 0;
+
+   memset(tia->back_buffer, 0, sizeof(tia->back_buffer));
+   memset(tia->front_buffer, 0, sizeof(tia->front_buffer));
+   memset(tia->frame_buffer, 0, sizeof(tia->frame_buffer));
+
+   memset(tia->pos_p0, 0, sizeof(tia->pos_p0));
+   memset(tia->pos_p1, 0, sizeof(tia->pos_p1));
+   memset(tia->pos_m0, 0, sizeof(tia->pos_m0));
+   memset(tia->pos_m1, 0, sizeof(tia->pos_m1));
+   memset(tia->pos_bl, 0, sizeof(tia->pos_bl));
+   memset(tia->pat_pf, 0, sizeof(tia->pat_pf));
+   tia->frame_end = 0;
+
+   memset(&config, 0, sizeof(config));
+   tia->host.config(tia->host.data, &config);
+   config.fixed_color_letters[sizeof(config.fixed_color_letters) - 1] = '\0';
+
+   apply_developer_settings(tia, &config);
+
+   tia_set_fixed_color_palette(tia, config.fixed_color_letters);
+   tia_enable_fixed_colors(tia, config.fixed_colors);
+   tia->auto_phosphor_auto_on = config.auto_phosphor_auto_on;
+   tia->auto_phosphor_enabled = config.auto_phosphor;
+   tia->auto_phosphor_active  = false;
+   tia->flicker_count         = 0;
+}
+
+void tia_init(tia_t *tia, const tia_host_t *host)
+{
+   unsigned i;
+
+   memset(tia, 0, sizeof(*tia));
+   tia->host = *host;
+
+   tia->playfield.collision_mask_disabled = ~TIA_COLLISION_PLAYFIELD & 0x7FFF;
+   tia->missile0.collision_mask_disabled  = ~TIA_COLLISION_MISSILE0 & 0x7FFF;
+   tia->missile1.collision_mask_disabled  = ~TIA_COLLISION_MISSILE1 & 0x7FFF;
+   tia->player0.collision_mask_disabled   = ~TIA_COLLISION_PLAYER0 & 0x7FFF;
+   tia->player1.collision_mask_disabled   = ~TIA_COLLISION_PLAYER1 & 0x7FFF;
+   tia->ball.collision_mask_disabled      = ~TIA_COLLISION_BALL & 0x7FFF;
+
+   tia->playfield.collision_mask_enabled = 0xFFFF;
+   tia->missile0.collision_mask_enabled  = 0xFFFF;
+   tia->missile1.collision_mask_enabled  = 0xFFFF;
+   tia->player0.collision_mask_enabled   = 0xFFFF;
+   tia->player1.collision_mask_enabled   = 0xFFFF;
+   tia->ball.collision_mask_enabled      = 0xFFFF;
+
+   tia->sprite_enabled_bits     = 0xFF;
+   tia->collisions_enabled_bits = 0xFF;
+
+   for (i = 0; i < TIA_FIXED_OBJECTS; ++i)
+      tia->fixed_color_names[i] = "";
+
+   tia_audio_init(&tia->audio);
+#ifdef GUI_SUPPORT
+   tia->audio.rewind_state = true;
+#endif
+   for (i = 0; i < 4; ++i)
+      analog_readout_init(&tia->analog_readouts[i]);
+
+   initialize(tia);
+}
+
+void tia_free(tia_t *tia)
+{
+   tia_clear_frame_manager(tia);
+   tia_audio_free(&tia->audio);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Drawing                                                                */
+/* ---------------------------------------------------------------------- */
+
+static void tick_hblank(tia_t *tia)
+{
+   switch (tia->hctr)
+   {
+      case 0:
+         tia->extended_hblank = false;
+         break;
+
+      case TIA_H_BLANK_CLOCKS - 1:
+         if (!tia->extended_hblank)
+            tia->hstate = TIA_HSTATE_FRAME;
+         break;
+
+      case TIA_H_BLANK_CLOCKS + 7:
+         if (tia->extended_hblank)
+            tia->hstate = TIA_HSTATE_FRAME;
+         break;
+
+      default:
+         break;
+   }
+
+   if (tia->extended_hblank && tia->hctr > TIA_H_BLANK_CLOCKS - 1)
+      playfield_tick(&tia->playfield, tia->hctr - TIA_H_BLANK_CLOCKS - tia->hctr_delta);
+}
+
+TIA_INLINE void render_pixel(tia_t *tia, uint32_t x, uint32_t y)
+{
+   uint8_t color = 0;
+
+   if (x >= TIA_H_PIXEL)
+      return;
+
+   if (!tia->frame_manager->vblank)
+   {
+      switch (tia->priority)
+      {
+         case TIA_PRIORITY_PFP:    /* CTRLPF D2=1, D1=ignored */
+            /* Playfield has priority, so ScoreBit isn't used. Priority from
+               highest to lowest: PF/BL => P0/M0 => P1/M1 => BK */
+            if (is_on(&tia->playfield))      color = playfield_color(&tia->playfield);
+            else if (is_on(&tia->ball))      color = tia->ball.color;
+            else if (is_on(&tia->player0))   color = copy_color(&tia->player0);
+            else if (is_on(&tia->missile0))  color = copy_color(&tia->missile0);
+            else if (is_on(&tia->player1))   color = copy_color(&tia->player1);
+            else if (is_on(&tia->missile1))  color = copy_color(&tia->missile1);
+            else                             color = tia->background.color;
+            break;
+
+         case TIA_PRIORITY_SCORE:  /* CTRLPF D2=0, D1=1 */
+            /* Formally we have (priority from highest to lowest)
+               PF/P0/M0 => P1/M1 => BL => BK
+               for the first half and
+               P0/M0 => PF/P1/M1 => BL => BK
+               for the second half. However, the first ordering is
+               equivalent to the second (PF has the same color as P0/M0),
+               so we can just write */
+            if (is_on(&tia->player0))        color = copy_color(&tia->player0);
+            else if (is_on(&tia->missile0))  color = copy_color(&tia->missile0);
+            else if (is_on(&tia->playfield)) color = playfield_color(&tia->playfield);
+            else if (is_on(&tia->player1))   color = copy_color(&tia->player1);
+            else if (is_on(&tia->missile1))  color = copy_color(&tia->missile1);
+            else if (is_on(&tia->ball))      color = tia->ball.color;
+            else                             color = tia->background.color;
+            break;
+
+         default:                  /* CTRLPF D2=0, D1=0 */
+            /* Priority from highest to lowest:
+               P0/M0 => P1/M1 => PF/BL => BK */
+            if (is_on(&tia->player0))        color = copy_color(&tia->player0);
+            else if (is_on(&tia->missile0))  color = copy_color(&tia->missile0);
+            else if (is_on(&tia->player1))   color = copy_color(&tia->player1);
+            else if (is_on(&tia->missile1))  color = copy_color(&tia->missile1);
+            else if (is_on(&tia->playfield)) color = playfield_color(&tia->playfield);
+            else if (is_on(&tia->ball))      color = tia->ball.color;
+            else                             color = tia->background.color;
+            break;
+      }
+   }
+
+   tia->back_buffer[y * TIA_H_PIXEL + x] = color;
+   if (tia->is_layout_detector)
+      frame_manager_pixel_color(tia->frame_manager, color);
+}
+
+static void tick_hframe(tia_t *tia)
+{
+   const uint32_t y = tia->frame_manager->y;
+   const uint32_t x = tia->hctr - TIA_H_BLANK_CLOCKS - tia->hctr_delta;
+
+   tia->collision_update_required = true;
+
+   playfield_tick(&tia->playfield, x);
+   missile_tick(&tia->missile0, tia->hctr, true);
+   missile_tick(&tia->missile1, tia->hctr, true);
+   player_tick(&tia->player0);
+   player_tick(&tia->player1);
+   ball_tick(&tia->ball, true);
+
+   if (tia->frame_manager->is_rendering)
+      render_pixel(tia, x, y);
+}
+
+TIA_INLINE void tick_movement(tia_t *tia)
+{
+   if (!tia->movement_in_progress)
+      return;
+
+   /* The movement clock runs at a quarter of the colour clock. */
+   if ((tia->hctr & 0x03) == 0)
+   {
+      const bool hblank = tia->hstate == TIA_HSTATE_BLANK;
+      const uint8_t movement_counter = tia->movement_clock > 15 ? 0 : tia->movement_clock;
+
+      missile_movement_tick(&tia->missile0, movement_counter, tia->hctr, hblank);
+      missile_movement_tick(&tia->missile1, movement_counter, tia->hctr, hblank);
+      player_movement_tick(&tia->player0, movement_counter, hblank);
+      player_movement_tick(&tia->player1, movement_counter, hblank);
+      ball_movement_tick(&tia->ball, movement_counter, hblank);
+
+      tia->movement_in_progress =
+         tia->missile0.is_moving ||
+         tia->missile1.is_moving ||
+         tia->player0.is_moving  ||
+         tia->player1.is_moving  ||
+         tia->ball.is_moving;
+
+      tia->collision_update_required =
+         tia->collision_update_required || tia->movement_in_progress;
+
+      ++tia->movement_clock;
+   }
+}
+
+void tia_flush_line_cache(tia_t *tia)
+{
+   const bool was_caching = tia->lines_since_change >= 2;
+
+   tia->lines_since_change = 0;
+
+   if (was_caching)
+   {
+      const uint8_t rewind_cycles = tia->hctr;
+
+      for (tia->hctr = 0; tia->hctr < rewind_cycles; ++tia->hctr)
+      {
+         if (tia->hstate == TIA_HSTATE_BLANK)
+            tick_hblank(tia);
+         else
+            tick_hframe(tia);
+      }
+   }
+}
+
+/* A line like the one above: copy it instead of drawing it. */
+static void clone_last_line(tia_t *tia)
+{
+   if (tia->is_layout_detector)
+   {
+      /* Only the colours count, and they are those of the line above. */
+      unsigned i;
+
+      for (i = 0; i < TIA_H_PIXEL; ++i)
+         frame_manager_pixel_color(tia->frame_manager, tia->back_buffer[i]);
+   }
+   else
+   {
+      const size_t y = tia->frame_manager->y;
+
+      if (!tia->frame_manager->is_rendering || y == 0)
+         return;
+
+      memcpy(tia->back_buffer + y * TIA_H_PIXEL,
+             tia->back_buffer + (y - 1) * TIA_H_PIXEL, TIA_H_PIXEL);
+
+      if (tia->auto_phosphor_enabled)
+      {
+         const int f = tia->flicker_frame;
+
+         tia->pos_p0[y][f] = tia->pos_p0[y - 1][f];
+         tia->pos_p1[y][f] = tia->pos_p1[y - 1][f];
+         tia->pos_m0[y][f] = tia->pos_m0[y - 1][f];
+         tia->pos_m1[y][f] = tia->pos_m1[y - 1][f];
+         tia->pos_bl[y][f] = tia->pos_bl[y - 1][f];
+         tia->pat_pf[y][f] = tia->pat_pf[y - 1][f];
+      }
+   }
+}
+
+TIA_INLINE void next_line(tia_t *tia)
+{
+   bool cloned = false;
+
+   if (tia->lines_since_change >= 2)
+   {
+      clone_last_line(tia);
+      cloned = true;
+   }
+
+   tia->hctr = 0;
+
+   if (!tia->movement_in_progress && tia->lines_since_change < 2)
+      ++tia->lines_since_change;
+
+   tia->hstate     = TIA_HSTATE_BLANK;
+   tia->hctr_delta = 0;
+
+   frame_manager_next_line(tia->frame_manager);
+   missile_next_line(&tia->missile0);
+   missile_next_line(&tia->missile1);
+   player_update_collision(&tia->player0);
+   player_update_collision(&tia->player1);
+   ball_next_line(&tia->ball);
+   tia->playfield.collision = tia->playfield.collision_mask_disabled;
+
+   if (tia->frame_manager->is_rendering)
+   {
+      if (tia->frame_manager->y == 0)
+         tia_flush_line_cache(tia);
+
+      /* Remember where the objects are, to find out whether they flicker. */
+      if (tia->auto_phosphor_enabled)
+      {
+         const uint32_t y = tia->frame_manager->y;
+         const int f      = tia->flicker_frame;
+
+         tia->pos_p0[y][f] = tia_player_position(tia, &tia->player0);
+         tia->pos_p1[y][f] = tia_player_position(tia, &tia->player1);
+         if (is_on(&tia->missile0))
+            tia->pos_m0[y][f] = tia_missile_position(tia, &tia->missile0);
+         if (is_on(&tia->missile1))
+            tia->pos_m1[y][f] = tia_missile_position(tia, &tia->missile1);
+         if (is_on(&tia->ball))
+            tia->pos_bl[y][f] = tia_ball_position(tia, &tia->ball);
+         tia->pat_pf[y][f] =
+              ((uint32_t)tia->shadow_registers[PF0] << 16)
+            | ((uint32_t)tia->shadow_registers[PF1] << 8)
+            |  (uint32_t)tia->shadow_registers[PF2];
+         if (!cloned)
+            tia->frame_end = y;
+      }
+   }
+   tia->host.resume(tia->host.data);
+}
+
+static void clear_hmove_comb(tia_t *tia)
+{
+   if (tia->frame_manager->is_rendering && tia->hstate == TIA_HSTATE_BLANK)
+      memset(tia->back_buffer + tia->frame_manager->y * TIA_H_PIXEL, tia->color_hblank, 8);
+}
+
+static void apply_rsync(tia_t *tia)
+{
+   const uint32_t x = tia->hctr > TIA_H_BLANK_CLOCKS ? tia->hctr - TIA_H_BLANK_CLOCKS : 0;
+
+   tia->hctr_delta = TIA_H_CLOCKS - 3 - tia->hctr;
+   if (tia->frame_manager->is_rendering)
+      memset(tia->back_buffer + tia->frame_manager->y * TIA_H_PIXEL + x, 0, TIA_H_PIXEL - x);
+
+   tia->hctr = TIA_H_CLOCKS - 3;
+}
+
+static void delayed_write(tia_t *tia, uint8_t address, uint8_t value)
+{
+   if (address < 64)
+      tia->shadow_registers[address] = value;
+
+   switch (address)
+   {
+      case VBLANK:
+         tia_flush_line_cache(tia);
+         frame_manager_set_vblank(tia->frame_manager, (value & 0x02) != 0);
+         break;
+
+      case HMOVE:
+         tia_flush_line_cache(tia);
+
+         tia->movement_clock       = 0;
+         tia->movement_in_progress = true;
+
+         if (!tia->extended_hblank)
+         {
+            clear_hmove_comb(tia);
+            tia->extended_hblank = true;
+         }
+
+         tia->missile0.is_moving = true;
+         tia->missile1.is_moving = true;
+         tia->player0.is_moving  = true;
+         tia->player1.is_moving  = true;
+         tia->ball.is_moving     = true;
+         break;
+
+      case PF0:
+         playfield_pf0(tia, &tia->playfield, value);
+         break;
+
+      case PF1:
+         playfield_pf1(tia, &tia->playfield, value);
+         break;
+
+      case PF2:
+         playfield_pf2(tia, &tia->playfield, value);
+         break;
+
+      case COLUBK:
+         background_set_color(tia, &tia->background, value);
+         break;
+
+      case COLUPF:
+         playfield_set_color(tia, &tia->playfield, value);
+         ball_set_color(tia, &tia->ball, value);
+         break;
+
+      case HMM0:
+         missile_hmm(&tia->missile0, value);
+         break;
+
+      case HMM1:
+         missile_hmm(&tia->missile1, value);
+         break;
+
+      case HMCLR:
+         /* The registers read back as zero as well. */
+         missile_hmm(&tia->missile0, 0);  tia->shadow_registers[HMM0] = 0;
+         missile_hmm(&tia->missile1, 0);  tia->shadow_registers[HMM1] = 0;
+         player_hmp(&tia->player0, 0);    tia->shadow_registers[HMP0] = 0;
+         player_hmp(&tia->player1, 0);    tia->shadow_registers[HMP1] = 0;
+         ball_hmbl(&tia->ball, 0);        tia->shadow_registers[HMBL] = 0;
+         break;
+
+      case GRP0:
+         player_grp(tia, &tia->player0, value);
+         break;
+
+      case GRP1:
+         player_grp(tia, &tia->player1, value);
+         break;
+
+      case TIA_SHUFFLE_P0:
+         player_shuffle_patterns(tia, &tia->player0);
+         break;
+
+      case TIA_SHUFFLE_P1:
+         player_shuffle_patterns(tia, &tia->player1);
+         break;
+
+      case TIA_SHUFFLE_BL:
+         ball_shuffle_status(tia, &tia->ball);
+         break;
+
+      case HMP0:
+         player_hmp(&tia->player0, value);
+         break;
+
+      case HMP1:
+         player_hmp(&tia->player1, value);
+         break;
+
+      case HMBL:
+         ball_hmbl(&tia->ball, value);
+         break;
+
+      case REFP0:
+         player_refp(tia, &tia->player0, value);
+         break;
+
+      case REFP1:
+         player_refp(tia, &tia->player1, value);
+         break;
+
+      case ENABL:
+         ball_enabl(tia, &tia->ball, value);
+         break;
+
+      case ENAM0:
+         missile_enam(tia, &tia->missile0, value);
+         break;
+
+      case ENAM1:
+         missile_enam(tia, &tia->missile1, value);
+         break;
+
+      default:
+         break;
+   }
+}
+
+/* Run the chip for a number of colour clocks. */
+static void cycle(tia_t *tia, uint32_t color_clocks)
+{
+   uint32_t i;
+
+   for (i = 0; i < color_clocks; ++i)
+   {
+      uint8_t j;
+      delay_queue_member_t *due = &tia->delay_queue.members[tia->delay_queue.index];
+
+      /* The writes that take effect on this clock. */
+      for (j = 0; j < due->size; ++j)
+      {
+         delayed_write(tia, due->entries[j].address, due->entries[j].value);
+         tia->delay_queue.indices[due->entries[j].address] = 0xFF;
+      }
+      due->size = 0;
+      tia->delay_queue.index = (tia->delay_queue.index + 1) % DELAY_QUEUE_LENGTH;
+
+      tia->collision_update_required  = tia->collision_update_scheduled;
+      tia->collision_update_scheduled = false;
+
+      if (tia->lines_since_change < 2)
+      {
+         tick_movement(tia);
+
+         if (tia->hstate == TIA_HSTATE_BLANK)
+            tick_hblank(tia);
+         else
+            tick_hframe(tia);
+
+         if (tia->collision_update_required && !tia->frame_manager->vblank)
+            tia->collision_mask |= (
+               tia->player0.collision &
+               tia->player1.collision &
+               tia->missile0.collision &
+               tia->missile1.collision &
+               tia->ball.collision &
+               tia->playfield.collision
+            );
+      }
+
+      if (++tia->hctr >= TIA_H_CLOCKS)
+         next_line(tia);
+
+#ifdef SOUND_SUPPORT
+      tia_audio_tick(&tia->audio);
+#endif
+
+      ++tia->timestamp;
+   }
+}
+
+void tia_update_emulation(tia_t *tia)
+{
+   const uint64_t system_cycles = *tia->host.cycles;
+   const uint32_t cycles_to_run =
+      TIA_CYCLE_CLOCKS * (uint32_t)(system_cycles - tia->last_cycle) + tia->sub_clock;
+
+   tia->sub_clock  = 0;
+   tia->last_cycle = system_cycles;
+
+   cycle(tia, cycles_to_run);
+}
+
+void tia_on_halt(tia_t *tia)
+{
+   /* The rest of the line, in CPU cycles and what is left of one. */
+   tia->sub_clock += (TIA_H_CLOCKS - tia->hctr) % TIA_H_CLOCKS;
+   *tia->host.cycles += tia->sub_clock / TIA_CYCLE_CLOCKS;
+#ifdef DEBUGGER_SUPPORT
+   tia->frame_wsync_cycles += 3 + tia->sub_clock / TIA_CYCLE_CLOCKS;
+#endif
+   tia->sub_clock %= TIA_CYCLE_CLOCKS;
+}
+
+/* ---------------------------------------------------------------------- */
+/* Frames                                                                 */
+/* ---------------------------------------------------------------------- */
+
+static void on_frame_start(void *data)
+{
+   tia_t *tia = (tia_t*)data;
+
+   tia->x_at_rendering_start = 0;
+#ifdef DEBUGGER_SUPPORT
+   tia->frame_wsync_cycles = 0;
+   if (tia->host.frame_started)
+      tia->host.frame_started(tia->host.data);
+#endif
+
+   /* Check for colour-loss emulation: frames with an odd number of lines
+      have no colour on PAL. */
+   if (tia->color_loss_enabled &&
+       frame_manager_scanline_parity_changed(tia->frame_manager))
+   {
+      tia->color_loss_active =
+         (tia->frame_manager->current_frame_final_lines & 0x1) != 0;
+
+      apply_color_loss(tia);
+   }
+}
+
+#define MIN_FLICKER_DELTA 6
+#define MAX_FLICKER_DELTA (TIA_H_PIXEL - MIN_FLICKER_DELTA)
+#define MIN_FLICKER_DIFF  4
+#define PHOSPHOR_FRAMES   8
+
+#define count_flicker(count, positions, y, a, b) \
+   do { \
+      const int delta = abs((int)(positions)[y][a] - (int)(positions)[y][b]); \
+      if (delta >= MIN_FLICKER_DELTA && delta <= MAX_FLICKER_DELTA) \
+         ++(count); \
+   } while (0)
+
+/* Objects that jump back and forth from frame to frame are drawn in turns;
+   blending frames makes them all visible. */
+static void detect_flicker(tia_t *tia)
+{
+   int frame;
+   int diff_count[TIA_FLICKER_FRAMES - 1];
+   const int current = tia->flicker_frame;
+
+   for (frame = 0; frame < TIA_FLICKER_FRAMES - 1; ++frame)
+   {
+      uint32_t y;
+      int count       = 0;
+      const int other = (current + frame + 1) % TIA_FLICKER_FRAMES;
+
+      for (y = 0; y <= tia->frame_end; ++y)
+      {
+         count_flicker(count, tia->pos_p0, y, current, other);
+         count_flicker(count, tia->pos_p1, y, current, other);
+         count_flicker(count, tia->pos_m0, y, current, other);
+         count_flicker(count, tia->pos_m1, y, current, other);
+         count_flicker(count, tia->pos_bl, y, current, other);
+         if (tia->pat_pf[y][current] != tia->pat_pf[y][other])
+            ++count;
+      }
+      diff_count[frame] = count;
+   }
+
+   /* More difference to the previous frame than to the ones before. */
+   if (diff_count[0] > MIN_FLICKER_DIFF &&
+       (diff_count[0] > diff_count[1] * 1.1 ||
+        diff_count[0] > diff_count[2] * 1.2 ||
+        diff_count[0] > diff_count[3] * 1.3))
+   {
+      if (tia->flicker_count < PHOSPHOR_FRAMES)
+      {
+         tia->flicker_count += 2; /* enabled phosphor twice as fast */
+         if (tia->flicker_count >= PHOSPHOR_FRAMES && !tia->auto_phosphor_active)
+         {
+            tia->auto_phosphor_active = true;
+            tia->host.phosphor(tia->host.data, true);
+            /* If auto-on, disable phosphor automatic (always on) */
+            if (tia->auto_phosphor_auto_on)
+               tia->auto_phosphor_enabled = false;
+         }
+      }
+   }
+   else if (tia->flicker_count)
+   {
+      if (--tia->flicker_count == 0 && tia->auto_phosphor_active)
+      {
+         tia->auto_phosphor_active = false;
+         tia->host.phosphor(tia->host.data, false);
+      }
+   }
+
+   if (--tia->flicker_frame < 0)
+      tia->flicker_frame = TIA_FLICKER_FRAMES - 1;
+}
+
+static void on_frame_complete(void *data)
+{
+   tia_t *tia = (tia_t*)data;
+   int32_t missing_scanlines;
+
+   tia->host.stop(tia->host.data);
+#ifdef DEBUGGER_SUPPORT
+   tia->cycles_at_frame_start = *tia->host.cycles;
+#endif
+
+   if (tia->x_at_rendering_start > 0)
+      memset(tia->back_buffer, 0, tia->x_at_rendering_start);
+
+   /* Blank out any extra lines not drawn this frame. */
+   missing_scanlines = frame_manager_missing_scanlines(tia->frame_manager);
+   if (missing_scanlines > 0)
+      memset(tia->back_buffer + TIA_H_PIXEL * tia->frame_manager->y, 0,
+             missing_scanlines * TIA_H_PIXEL);
+
+   memcpy(tia->front_buffer, tia->back_buffer, sizeof(tia->front_buffer));
+
+   tia->front_buffer_scanlines = tia_scanlines_last_frame(tia);
+
+   if (tia->auto_phosphor_enabled)
+      detect_flicker(tia);
+
+   ++tia->frames_since_last_render;
+}
+
+void tia_set_frame_manager(tia_t *tia, frame_manager_t *frame_manager, bool layout_detector)
+{
+   tia_clear_frame_manager(tia);
+
+   tia->frame_manager      = frame_manager;
+   tia->is_layout_detector = layout_detector;
+
+   frame_manager->callback_data     = tia;
+   frame_manager->on_frame_start    = on_frame_start;
+   frame_manager->on_frame_complete = on_frame_complete;
+
+   frame_manager_enable_jitter(frame_manager, tia->enable_jitter);
+   frame_manager_set_jitter_sensitivity(frame_manager, tia->jitter_sensitivity);
+   frame_manager->jitter_recovery = tia->jitter_recovery;
+}
+
+void tia_clear_frame_manager(tia_t *tia)
+{
+   if (!tia->frame_manager)
+      return;
+
+   tia->frame_manager->on_frame_start    = NULL;
+   tia->frame_manager->on_frame_complete = NULL;
+
+   tia->frame_manager = NULL;
+}
+
+void tia_reset(tia_t *tia, bool randomize)
+{
+   initialize(tia);
+
+   if (tia->randomize && randomize)
+   {
+      uint32_t i;
+
+      for (i = 0; i < 0x4000; ++i)
+      {
+         const uint16_t address = rng_next(tia->host.rng) & 0x3F;
+
+         if (address <= 0x2F)
+         {
+            tia_poke(tia, address, (uint8_t)rng_next(tia->host.rng));
+            cycle(tia, 1 + (rng_next(tia->host.rng) & 7)); /* process delay queue */
+         }
+      }
+      cycle(tia, 76); /* just to be sure :) */
+   }
+}
+
+void tia_render_to_frame_buffer(tia_t *tia)
+{
+   if (tia->frames_since_last_render == 0)
+      return;
+
+   tia->frames_since_last_render = 0;
+
+#ifndef __LIB_RETRO__
+   memcpy(tia->frame_buffer, tia->front_buffer, sizeof(tia->frame_buffer));
+#endif
+
+   tia->frame_buffer_scanlines = tia->front_buffer_scanlines;
+}
+
+void tia_clear_frame_buffer(tia_t *tia)
+{
+   memset(tia->frame_buffer, 0, sizeof(tia->frame_buffer));
+   memset(tia->front_buffer, 0, sizeof(tia->front_buffer));
+}
+
+int16_t *tia_take_audio_frame(tia_t *tia, uint32_t *frames)
+{
+   *frames                 = tia->audio.sample_index;
+   tia->audio.sample_index = 0;
+   return tia->audio.frame;
+}
+
+bool tia_electron_beam_pos(const tia_t *tia, uint32_t *x, uint32_t *y)
+{
+   const uint8_t clocks = (uint8_t)tia_clocks_this_line(tia);
+
+   *x = (clocks < TIA_H_BLANK_CLOCKS) ? 0 : clocks - TIA_H_BLANK_CLOCKS;
+   *y = tia->frame_manager->y;
+
+   return tia->frame_manager->is_rendering;
+}
+
+/* ---------------------------------------------------------------------- */
+/* Registers                                                              */
+/* ---------------------------------------------------------------------- */
+
+void tia_update_analog_readout(tia_t *tia, unsigned index)
+{
+   analog_readout_update(&tia->analog_readouts[index & 3],
+      tia->host.analog(tia->host.data, index & 3), tia->timestamp,
+      tia->host.timing(tia->host.data));
+}
+
+#define collision_of(tia, a, b) (((tia)->collision_mask & (a) & (b)) != 0)
+
+uint8_t tia_coll_cxm0p(const tia_t *tia)
+{
+   return (collision_of(tia, TIA_COLLISION_MISSILE0, TIA_COLLISION_PLAYER0) ? 0x40 : 0)
+        | (collision_of(tia, TIA_COLLISION_MISSILE0, TIA_COLLISION_PLAYER1) ? 0x80 : 0);
+}
+
+uint8_t tia_coll_cxm1p(const tia_t *tia)
+{
+   return (collision_of(tia, TIA_COLLISION_MISSILE1, TIA_COLLISION_PLAYER1) ? 0x40 : 0)
+        | (collision_of(tia, TIA_COLLISION_MISSILE1, TIA_COLLISION_PLAYER0) ? 0x80 : 0);
+}
+
+uint8_t tia_coll_cxp0fb(const tia_t *tia)
+{
+   return (collision_of(tia, TIA_COLLISION_PLAYER0, TIA_COLLISION_BALL) ? 0x40 : 0)
+        | (collision_of(tia, TIA_COLLISION_PLAYER0, TIA_COLLISION_PLAYFIELD) ? 0x80 : 0);
+}
+
+uint8_t tia_coll_cxp1fb(const tia_t *tia)
+{
+   return (collision_of(tia, TIA_COLLISION_PLAYER1, TIA_COLLISION_BALL) ? 0x40 : 0)
+        | (collision_of(tia, TIA_COLLISION_PLAYER1, TIA_COLLISION_PLAYFIELD) ? 0x80 : 0);
+}
+
+uint8_t tia_coll_cxm0fb(const tia_t *tia)
+{
+   return (collision_of(tia, TIA_COLLISION_MISSILE0, TIA_COLLISION_BALL) ? 0x40 : 0)
+        | (collision_of(tia, TIA_COLLISION_MISSILE0, TIA_COLLISION_PLAYFIELD) ? 0x80 : 0);
+}
+
+uint8_t tia_coll_cxm1fb(const tia_t *tia)
+{
+   return (collision_of(tia, TIA_COLLISION_MISSILE1, TIA_COLLISION_BALL) ? 0x40 : 0)
+        | (collision_of(tia, TIA_COLLISION_MISSILE1, TIA_COLLISION_PLAYFIELD) ? 0x80 : 0);
+}
+
+uint8_t tia_coll_cxppmm(const tia_t *tia)
+{
+   return (collision_of(tia, TIA_COLLISION_MISSILE0, TIA_COLLISION_MISSILE1) ? 0x40 : 0)
+        | (collision_of(tia, TIA_COLLISION_PLAYER0, TIA_COLLISION_PLAYER1) ? 0x80 : 0);
+}
+
+uint8_t tia_coll_cxblpf(const tia_t *tia)
+{
+   return collision_of(tia, TIA_COLLISION_BALL, TIA_COLLISION_PLAYFIELD) ? 0x80 : 0;
+}
+
+uint8_t tia_peek(tia_t *tia, uint16_t address)
+{
+   uint8_t result = 0;
+
+   tia_update_emulation(tia);
+
+   switch (address & 0x0F)
+   {
+      case CXM0P:
+         result = tia_coll_cxm0p(tia) & 0xC0;
+         break;
+
+      case CXM1P:
+         result = tia_coll_cxm1p(tia) & 0xC0;
+         break;
+
+      case CXP0FB:
+         result = tia_coll_cxp0fb(tia) & 0xC0;
+         break;
+
+      case CXP1FB:
+         result = tia_coll_cxp1fb(tia) & 0xC0;
+         break;
+
+      case CXM0FB:
+         result = tia_coll_cxm0fb(tia) & 0xC0;
+         break;
+
+      case CXM1FB:
+         result = tia_coll_cxm1fb(tia) & 0xC0;
+         break;
+
+      case CXPPMM:
+         result = tia_coll_cxppmm(tia) & 0xC0;
+         break;
+
+      case CXBLPF:
+         result = tia_coll_cxblpf(tia) & 0x80;
+         break;
+
+      case INPT0:
+      case INPT1:
+      case INPT2:
+      case INPT3:
+      {
+         const unsigned index = (address & 0x0F) - INPT0;
+
+         tia_update_analog_readout(tia, index);
+         result = analog_readout_inpt(&tia->analog_readouts[index], tia->timestamp) & 0x80;
+         break;
+      }
+
+      case INPT4:
+         result = latched_input_inpt(&tia->input0,
+            !tia->host.trigger(tia->host.data, 0)) & 0x80;
+         break;
+
+      case INPT5:
+         result = latched_input_inpt(&tia->input1,
+            !tia->host.trigger(tia->host.data, 1)) & 0x80;
+         break;
+
+      default:
+         break;
+   }
+
+   /* The lower six bits are not driven by the chip. */
+   return result | ((!tia->pins_driven ? *tia->host.data_bus
+                                       : rng_next(tia->host.rng)) & 0x3F);
+}
+
+static void update_dump_ports(tia_t *tia, uint8_t value)
+{
+   const bool new_is_dumped = (value & 0x80) != 0;
+
+   if (tia->are_ports_dumped != new_is_dumped)
+   {
+      tia->are_ports_dumped  = new_is_dumped;
+      tia->dump_ports_cycles = *tia->host.cycles;
+   }
+}
+
+static uint8_t resx_counter(const tia_t *tia)
+{
+   return tia->hstate == TIA_HSTATE_BLANK
+      ? (tia->hctr >= RESX_LATE_HBLANK_THRESHOLD ? RESX_COUNTER_LATE_HBLANK
+                                                 : RESX_COUNTER_HBLANK)
+      : RESX_COUNTER_FRAME;
+}
+
+void tia_poke(tia_t *tia, uint16_t address, uint8_t value)
+{
+   unsigned i;
+
+   tia_update_emulation(tia);
+
+   address &= 0x3F;
+
+   switch (address)
+   {
+      case WSYNC:
+         tia->host.halt(tia->host.data);
+         break;
+
+      case RSYNC:
+         tia_flush_line_cache(tia);
+         apply_rsync(tia);
+         tia->shadow_registers[address] = value;
+         break;
+
+      case VSYNC:
+         frame_manager_set_vsync(tia->frame_manager, (value & 0x02) != 0, *tia->host.cycles);
+         tia->shadow_registers[address] = value;
+         break;
+
+      case VBLANK:
+         latched_input_vblank(&tia->input0, value);
+         latched_input_vblank(&tia->input1, value);
+
+         for (i = 0; i < 4; ++i)
+            analog_readout_vblank(&tia->analog_readouts[i], value, tia->timestamp);
+         update_dump_ports(tia, value);
+
+         delay_queue_push(&tia->delay_queue, VBLANK, value, DELAY_VBLANK);
+         break;
+
+      case AUDV0:
+         tia_audio_channel_audv(&tia->audio.channel0, value);
+         tia->shadow_registers[address] = value;
+         data_used(tia, TIA_DATA_AUD);
+         break;
+
+      case AUDV1:
+         tia_audio_channel_audv(&tia->audio.channel1, value);
+         tia->shadow_registers[address] = value;
+         data_used(tia, TIA_DATA_AUD);
+         break;
+
+      case AUDF0:
+         tia_audio_channel_audf(&tia->audio.channel0, value);
+         tia->shadow_registers[address] = value;
+         data_used(tia, TIA_DATA_AUD);
+         break;
+
+      case AUDF1:
+         tia_audio_channel_audf(&tia->audio.channel1, value);
+         tia->shadow_registers[address] = value;
+         data_used(tia, TIA_DATA_AUD);
+         break;
+
+      case AUDC0:
+         tia_audio_channel_audc(&tia->audio.channel0, value);
+         tia->shadow_registers[address] = value;
+         data_used(tia, TIA_DATA_AUD);
+         break;
+
+      case AUDC1:
+         tia_audio_channel_audc(&tia->audio.channel1, value);
+         tia->shadow_registers[address] = value;
+         data_used(tia, TIA_DATA_AUD);
+         break;
+
+      case HMOVE:
+         delay_queue_push(&tia->delay_queue, HMOVE, value, DELAY_HMOVE);
+         break;
+
+      case COLUBK:
+         value &= 0xFE;
+         if (tia->bk_color_delay)
+            delay_queue_push(&tia->delay_queue, COLUBK, value, 1);
+         else
+         {
+            background_set_color(tia, &tia->background, value);
+            tia->shadow_registers[address] = value;
+         }
+         data_used(tia, TIA_DATA_BCOL);
+         break;
+
+      case COLUP0:
+         value &= 0xFE;
+         playfield_set_color_p0(tia, &tia->playfield, value);
+         missile_set_color(tia, &tia->missile0, value);
+         player_set_color(tia, &tia->player0, value);
+         tia->shadow_registers[address] = value;
+         data_used(tia, TIA_DATA_COL);
+         break;
+
+      case COLUP1:
+         value &= 0xFE;
+         playfield_set_color_p1(tia, &tia->playfield, value);
+         missile_set_color(tia, &tia->missile1, value);
+         player_set_color(tia, &tia->player1, value);
+         tia->shadow_registers[address] = value;
+         data_used(tia, TIA_DATA_COL);
+         break;
+
+      case CTRLPF:
+         tia_flush_line_cache(tia);
+         tia->priority = (value & 0x04) ? TIA_PRIORITY_PFP :
+                         (value & 0x02) ? TIA_PRIORITY_SCORE : TIA_PRIORITY_NORMAL;
+         playfield_ctrlpf(tia, &tia->playfield, value);
+         ball_ctrlpf(tia, &tia->ball, value);
+         tia->shadow_registers[address] = value;
+         break;
+
+      case COLUPF:
+         tia_flush_line_cache(tia);
+         value &= 0xFE;
+         if (tia->pf_color_delay)
+            delay_queue_push(&tia->delay_queue, COLUPF, value, 1);
+         else
+         {
+            playfield_set_color(tia, &tia->playfield, value);
+            ball_set_color(tia, &tia->ball, value);
+            tia->shadow_registers[address] = value;
+         }
+         data_used(tia, TIA_DATA_PCOL);
+         break;
+
+      case PF0:
+      case PF1:
+      case PF2:
+         delay_queue_push(&tia->delay_queue, (uint8_t)address, value, tia->pf_bits_delay);
+         data_used(tia, TIA_DATA_PGFX);
+         break;
+
+      case ENAM0:
+      case ENAM1:
+         delay_queue_push(&tia->delay_queue, (uint8_t)address, value, DELAY_ENAM);
+         break;
+
+      case RESM0:
+         tia_flush_line_cache(tia);
+         missile_resm(&tia->missile0, resx_counter(tia), tia->hstate == TIA_HSTATE_BLANK);
+         tia->shadow_registers[address] = value;
+         break;
+
+      case RESM1:
+         tia_flush_line_cache(tia);
+         missile_resm(&tia->missile1, resx_counter(tia), tia->hstate == TIA_HSTATE_BLANK);
+         tia->shadow_registers[address] = value;
+         break;
+
+      case RESMP0:
+         missile_resmp(tia, &tia->missile0, value, &tia->player0);
+         tia->shadow_registers[address] = value;
+         break;
+
+      case RESMP1:
+         missile_resmp(tia, &tia->missile1, value, &tia->player1);
+         tia->shadow_registers[address] = value;
+         break;
+
+      case NUSIZ0:
+         tia_flush_line_cache(tia);
+         missile_nusiz(&tia->missile0, value);
+         player_nusiz(&tia->player0, value, tia->hstate == TIA_HSTATE_BLANK);
+         tia->shadow_registers[address] = value;
+         break;
+
+      case NUSIZ1:
+         tia_flush_line_cache(tia);
+         missile_nusiz(&tia->missile1, value);
+         player_nusiz(&tia->player1, value, tia->hstate == TIA_HSTATE_BLANK);
+         tia->shadow_registers[address] = value;
+         break;
+
+      case HMM0:
+      case HMM1:
+         delay_queue_push(&tia->delay_queue, (uint8_t)address, value, DELAY_HMM);
+         break;
+
+      case HMCLR:
+         delay_queue_push(&tia->delay_queue, HMCLR, value, DELAY_HMCLR);
+         break;
+
+      case GRP0:
+         delay_queue_push(&tia->delay_queue, GRP0, value, DELAY_GRP);
+         delay_queue_push(&tia->delay_queue, TIA_SHUFFLE_P1, 0, tia->pl_swap_delay);
+         data_used(tia, TIA_DATA_GFX);
+         break;
+
+      case GRP1:
+         delay_queue_push(&tia->delay_queue, GRP1, value, DELAY_GRP);
+         delay_queue_push(&tia->delay_queue, TIA_SHUFFLE_P0, 0, tia->pl_swap_delay);
+         delay_queue_push(&tia->delay_queue, TIA_SHUFFLE_BL, 0, DELAY_SHUFFLE_BALL);
+         data_used(tia, TIA_DATA_GFX);
+         break;
+
+      case RESP0:
+         tia_flush_line_cache(tia);
+         player_resp(&tia->player0, resx_counter(tia));
+         tia->shadow_registers[address] = value;
+         break;
+
+      case RESP1:
+         tia_flush_line_cache(tia);
+         player_resp(&tia->player1, resx_counter(tia));
+         tia->shadow_registers[address] = value;
+         break;
+
+      case REFP0:
+      case REFP1:
+         delay_queue_push(&tia->delay_queue, (uint8_t)address, value, DELAY_REFP);
+         break;
+
+      case VDELP0:
+         player_vdelp(tia, &tia->player0, value);
+         tia->shadow_registers[address] = value;
+         break;
+
+      case VDELP1:
+         player_vdelp(tia, &tia->player1, value);
+         tia->shadow_registers[address] = value;
+         break;
+
+      case HMP0:
+      case HMP1:
+         delay_queue_push(&tia->delay_queue, (uint8_t)address, value, DELAY_HMP);
+         break;
+
+      case ENABL:
+         delay_queue_push(&tia->delay_queue, ENABL, value, DELAY_ENABL);
+         break;
+
+      case RESBL:
+         tia_flush_line_cache(tia);
+         ball_resbl(&tia->ball, resx_counter(tia));
+         tia->shadow_registers[address] = value;
+         break;
+
+      case VDELBL:
+         ball_vdelbl(tia, &tia->ball, value);
+         tia->shadow_registers[address] = value;
+         break;
+
+      case HMBL:
+         delay_queue_push(&tia->delay_queue, HMBL, value, DELAY_HMBL);
+         break;
+
+      case CXCLR:
+         tia_flush_line_cache(tia);
+         tia->collision_mask = 0;
+         tia->shadow_registers[address] = value;
+         break;
+
+      default:
+         break;
+   }
+}
+
+/* ---------------------------------------------------------------------- */
+/* Switches of the emulation                                              */
+/* ---------------------------------------------------------------------- */
+
+static uint8_t toggle_mask(uint8_t current, uint8_t bits, uint8_t mode)
+{
+   switch (mode)
+   {
+      case 0:
+         return 0;
+
+      case 1:
+         return bits;
+
+      case 2:
+         return ~current & bits;
+
+      default:
+         return current & bits;
+   }
+}
+
+bool tia_toggle_bit(tia_t *tia, uint8_t bits, uint8_t mode)
+{
+   const uint8_t mask = toggle_mask(tia->sprite_enabled_bits, bits, mode);
+   uint8_t enabled;
+
+   tia->sprite_enabled_bits = (tia->sprite_enabled_bits & ~bits) | mask;
+   enabled                  = tia->sprite_enabled_bits;
+
+   missile_toggle_enabled(tia, &tia->missile0, (enabled & M0Bit) != 0);
+   missile_toggle_enabled(tia, &tia->missile1, (enabled & M1Bit) != 0);
+   player_toggle_enabled(tia, &tia->player0, (enabled & P0Bit) != 0);
+   player_toggle_enabled(tia, &tia->player1, (enabled & P1Bit) != 0);
+   ball_toggle_enabled(tia, &tia->ball, (enabled & BLBit) != 0);
+   playfield_toggle_enabled(&tia->playfield, (enabled & PFBit) != 0);
+
+   return mask != 0;
+}
+
+bool tia_toggle_bits(tia_t *tia, bool toggle)
+{
+   tia_toggle_bit(tia, AllBits, toggle
+      ? (tia->sprite_enabled_bits > 0 ? 0 : 1)
+      : tia->sprite_enabled_bits);
+
+   return tia->sprite_enabled_bits != 0;
+}
+
+bool tia_toggle_collision(tia_t *tia, uint8_t bits, uint8_t mode)
+{
+   const uint8_t mask = toggle_mask(tia->collisions_enabled_bits, bits, mode);
+   uint8_t enabled;
+
+   tia->collisions_enabled_bits = (tia->collisions_enabled_bits & ~bits) | mask;
+   enabled                      = tia->collisions_enabled_bits;
+
+   tia->missile0.collision_mask_enabled  = collision_mask_for(&tia->missile0, enabled & M0Bit);
+   tia->missile1.collision_mask_enabled  = collision_mask_for(&tia->missile1, enabled & M1Bit);
+   tia->player0.collision_mask_enabled   = collision_mask_for(&tia->player0, enabled & P0Bit);
+   tia->player1.collision_mask_enabled   = collision_mask_for(&tia->player1, enabled & P1Bit);
+   tia->ball.collision_mask_enabled      = collision_mask_for(&tia->ball, enabled & BLBit);
+   tia->playfield.collision_mask_enabled = collision_mask_for(&tia->playfield, enabled & PFBit);
+
+   return mask != 0;
+}
+
+bool tia_toggle_collisions(tia_t *tia, bool toggle)
+{
+   tia_toggle_collision(tia, AllBits, toggle
+      ? (tia->collisions_enabled_bits > 0 ? 0 : 1)
+      : tia->collisions_enabled_bits);
+
+   return tia->collisions_enabled_bits != 0;
+}
+
+bool tia_drive_unused_pins_random(tia_t *tia, uint8_t mode)
+{
+   /* If mode is 0 or 1, use it as a boolean (off or on). Otherwise, return
+      the state. */
+   if (mode == 0 || mode == 1)
+      tia->pins_driven = mode != 0;
+
+   return tia->pins_driven;
+}
+
+bool tia_toggle_jitter(tia_t *tia, uint8_t mode)
+{
+   switch (mode)
+   {
+      case 0:
+         tia->enable_jitter = false;
+         break;
+
+      case 1:
+         tia->enable_jitter = true;
+         break;
+
+      case 2:
+         tia->enable_jitter = !tia->enable_jitter;
+         break;
+
+      default:
+         break;
+   }
+
+   if (tia->frame_manager)
+      frame_manager_enable_jitter(tia->frame_manager, tia->enable_jitter);
+
+   return tia->enable_jitter;
+}
+
+void tia_set_jitter_sensitivity(tia_t *tia, int32_t sensitivity)
+{
+   tia->jitter_sensitivity = (uint8_t)sensitivity;
+
+   if (tia->frame_manager)
+      frame_manager_set_jitter_sensitivity(tia->frame_manager, sensitivity);
+}
+
+void tia_set_jitter_recovery_factor(tia_t *tia, int32_t factor)
+{
+   tia->jitter_recovery = (uint8_t)factor;
+
+   if (tia->frame_manager)
+      tia->frame_manager->jitter_recovery = tia->jitter_recovery;
+}
+
+/* ---------------------------------------------------------------------- */
+/* States                                                                 */
+/* ---------------------------------------------------------------------- */
+
+bool tia_save(const tia_t *tia, serializer_t *out)
+{
+   unsigned i;
+
+   if (!delay_queue_save(&tia->delay_queue, out))
+      return false;
+   if (!frame_manager_save(tia->frame_manager, out))
+      return false;
+
+   background_save(&tia->background, out);
+   playfield_save(&tia->playfield, out);
+   missile_save(&tia->missile0, out);
+   missile_save(&tia->missile1, out);
+   player_save(&tia->player0, out);
+   player_save(&tia->player1, out);
+   ball_save(&tia->ball, out);
+   /* The audio has no state that changes with saving it, only a rewind
+      buffer it hands over. */
+   if (!tia_audio_save((tia_audio_t*)&tia->audio, out))
+      return false;
+
+   for (i = 0; i < 4; ++i)
+      if (!analog_readout_save(&tia->analog_readouts[i], out))
+         return false;
+
+   serializer_put_bool(out, tia->input0.mode_latched);
+   serializer_put_byte(out, tia->input0.latched_value);
+   serializer_put_bool(out, tia->input1.mode_latched);
+   serializer_put_byte(out, tia->input1.latched_value);
+
+   serializer_put_int(out, tia->hstate);
+
+   serializer_put_int(out, tia->hctr);
+   serializer_put_int(out, tia->hctr_delta);
+   serializer_put_int(out, tia->x_at_rendering_start);
+
+   serializer_put_bool(out, tia->collision_update_required);
+   serializer_put_bool(out, tia->collision_update_scheduled);
+   serializer_put_int(out, tia->collision_mask);
+
+   serializer_put_int(out, tia->movement_clock);
+   serializer_put_bool(out, tia->movement_in_progress);
+   serializer_put_bool(out, tia->extended_hblank);
+
+   serializer_put_int(out, tia->lines_since_change);
+
+   serializer_put_int(out, tia->priority);
+
+   serializer_put_byte(out, tia->sub_clock);
+   serializer_put_long(out, tia->last_cycle);
+
+   serializer_put_byte(out, tia->sprite_enabled_bits);
+   serializer_put_byte(out, tia->collisions_enabled_bits);
+
+   serializer_put_byte(out, tia->color_hblank);
+
+   serializer_put_long(out, tia->timestamp);
+
+   serializer_put_byte_array(out, tia->shadow_registers, sizeof(tia->shadow_registers));
+
+#ifdef DEBUGGER_SUPPORT
+   serializer_put_long(out, tia->cycles_at_frame_start);
+   serializer_put_long(out, tia->frame_wsync_cycles);
+#endif
+
+   serializer_put_int(out, tia->frame_buffer_scanlines);
+   serializer_put_int(out, tia->front_buffer_scanlines);
+
+   serializer_put_byte(out, tia->pf_bits_delay);
+   serializer_put_byte(out, tia->pf_color_delay);
+   serializer_put_byte(out, tia->bk_color_delay);
+   serializer_put_byte(out, tia->pl_swap_delay);
+
+   return serializer_ok(out);
+}
+
+bool tia_load(tia_t *tia, serializer_t *in)
+{
+   unsigned i;
+   tia_config_t config;
+
+   if (!delay_queue_load(&tia->delay_queue, in))
+      return false;
+   if (!frame_manager_load(tia->frame_manager, in))
+      return false;
+
+   background_load(tia, &tia->background, in);
+   playfield_load(tia, &tia->playfield, in);
+   missile_load(tia, &tia->missile0, in);
+   missile_load(tia, &tia->missile1, in);
+   player_load(tia, &tia->player0, in);
+   player_load(tia, &tia->player1, in);
+   ball_load(tia, &tia->ball, in);
+   if (!serializer_ok(in))
+      return false;
+   if (!tia_audio_load(&tia->audio, in))
+      return false;
+
+   for (i = 0; i < 4; ++i)
+      if (!analog_readout_load(&tia->analog_readouts[i], in))
+         return false;
+
+   tia->input0.mode_latched  = serializer_get_bool(in);
+   tia->input0.latched_value = serializer_get_byte(in);
+   tia->input1.mode_latched  = serializer_get_bool(in);
+   tia->input1.latched_value = serializer_get_byte(in);
+
+   tia->hstate = serializer_get_int(in) == TIA_HSTATE_FRAME ? TIA_HSTATE_FRAME
+                                                           : TIA_HSTATE_BLANK;
+
+   tia->hctr                 = (uint8_t)serializer_get_int(in);
+   tia->hctr_delta           = (int32_t)serializer_get_int(in);
+   tia->x_at_rendering_start = (uint8_t)serializer_get_int(in);
+
+   tia->collision_update_required  = serializer_get_bool(in);
+   tia->collision_update_scheduled = serializer_get_bool(in);
+   tia->collision_mask             = serializer_get_int(in);
+
+   tia->movement_clock       = serializer_get_int(in);
+   tia->movement_in_progress = serializer_get_bool(in);
+   tia->extended_hblank      = serializer_get_bool(in);
+
+   tia->lines_since_change = serializer_get_int(in);
+
+   tia->priority = (uint8_t)serializer_get_int(in);
+
+   tia->sub_clock  = serializer_get_byte(in);
+   tia->last_cycle = serializer_get_long(in);
+
+   tia->sprite_enabled_bits     = serializer_get_byte(in);
+   tia->collisions_enabled_bits = serializer_get_byte(in);
+
+   tia->color_hblank = serializer_get_byte(in);
+
+   tia->timestamp = serializer_get_long(in);
+
+   serializer_get_byte_array(in, tia->shadow_registers, sizeof(tia->shadow_registers));
+
+#ifdef DEBUGGER_SUPPORT
+   tia->cycles_at_frame_start = serializer_get_long(in);
+   tia->frame_wsync_cycles    = serializer_get_long(in);
+#endif
+
+   tia->frame_buffer_scanlines = serializer_get_int(in);
+   tia->front_buffer_scanlines = serializer_get_int(in);
+
+   tia->pf_bits_delay  = serializer_get_byte(in);
+   tia->pf_color_delay = serializer_get_byte(in);
+   tia->bk_color_delay = serializer_get_byte(in);
+   tia->pl_swap_delay  = serializer_get_byte(in);
+
+   /* The settings of this machine win over those of the state. */
+   memset(&config, 0, sizeof(config));
+   tia->host.config(tia->host.data, &config);
+   apply_developer_settings(tia, &config);
+
+   return serializer_ok(in);
+}
+
+bool tia_save_display(const tia_t *tia, serializer_t *out)
+{
+   serializer_put_byte_array(out, tia->frame_buffer, sizeof(tia->frame_buffer));
+   serializer_put_byte_array(out, tia->back_buffer, sizeof(tia->back_buffer));
+   serializer_put_byte_array(out, tia->front_buffer, sizeof(tia->front_buffer));
+   serializer_put_int(out, tia->frames_since_last_render);
+
+   return serializer_ok(out);
+}
+
+bool tia_load_display(tia_t *tia, serializer_t *in)
+{
+   serializer_get_byte_array(in, tia->frame_buffer, sizeof(tia->frame_buffer));
+   serializer_get_byte_array(in, tia->back_buffer, sizeof(tia->back_buffer));
+   serializer_get_byte_array(in, tia->front_buffer, sizeof(tia->front_buffer));
+   tia->frames_since_last_render = serializer_get_int(in);
+
+   return serializer_ok(in);
+}

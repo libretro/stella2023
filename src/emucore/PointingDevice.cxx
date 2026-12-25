@@ -40,7 +40,7 @@ PointingDevice::PointingDevice(Jack jack, const Event& event,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 PointingDevice::read()
 {
-  const int scanline = mySystem.tia().scanlines();
+  const int scanline = tia_scanlines(mySystem.tia().core());
 
   // Loop over all missed changes
   while(myScanCountH < scanline)
@@ -164,7 +164,7 @@ void PointingDevice::updateDirection(int counter, float& counterRemainder,
     trackBallCount = abs(trackBallCount);
 
     // Calculate lines to wait between sending new horz/vert values
-    trackBallLines = mySystem.tia().scanlinesLastFrame() / trackBallCount;
+    trackBallLines = tia_scanlines_last_frame(mySystem.tia().core()) / trackBallCount;
 
     // Set lower limit in case of (unrealistic) ultra fast mouse movements
     if (trackBallLines == 0) trackBallLines = 1;

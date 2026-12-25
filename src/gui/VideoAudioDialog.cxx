@@ -928,7 +928,7 @@ void VideoAudioDialog::saveConfig()
 
     if(vsizeChanged)
     {
-      instance().console().tia().clearFrameBuffer();
+      tia_clear_frame_buffer(instance().console().tia());
       instance().console().initializeVideo();
     }
   }

@@ -640,7 +640,26 @@ ifeq ($(STATIC_LINKING), 1)
       frame_manager_set_vsize_adjust frame_manager_set_vsync \
       latched_input_inpt latched_input_vblank tia_audio_channel_phase0 \
       tia_audio_free tia_audio_init tia_audio_load tia_audio_phase1 \
-      tia_audio_reset tia_audio_save tia_audio_set_queue,\
+      tia_audio_reset tia_audio_save tia_audio_set_queue \
+      tia_ball_position tia_ball_set_enabl_old tia_ball_set_position \
+      tia_clear_frame_buffer tia_clear_frame_manager tia_coll_cxblpf \
+      tia_coll_cxm0fb tia_coll_cxm0p tia_coll_cxm1fb tia_coll_cxm1p \
+      tia_coll_cxp0fb tia_coll_cxp1fb tia_coll_cxppmm \
+      tia_drive_unused_pins_random tia_electron_beam_pos \
+      tia_enable_auto_phosphor tia_enable_color_loss tia_enable_fixed_colors \
+      tia_flush_line_cache tia_free tia_init tia_load tia_load_display \
+      tia_missile_position tia_missile_set_position tia_on_halt tia_peek \
+      tia_player_position tia_player_set_grp_old tia_player_set_position \
+      tia_poke tia_position tia_render_to_frame_buffer tia_reset tia_save \
+      tia_save_display tia_set_bk_color_delay tia_set_bl_inverted_phase_clock \
+      tia_set_bl_swap_delay tia_set_fixed_color_palette tia_set_frame_manager \
+      tia_set_jitter_recovery_factor tia_set_jitter_sensitivity \
+      tia_set_ms_inverted_phase_clock tia_set_pf_bits_delay \
+      tia_set_pf_color_delay tia_set_pf_score_glitch \
+      tia_set_pl_inverted_phase_clock tia_set_pl_swap_delay \
+      tia_take_audio_frame tia_toggle_bit tia_toggle_bits tia_toggle_collision \
+      tia_toggle_collisions tia_toggle_jitter tia_update_analog_readout \
+      tia_update_emulation,\
       -D$(f)=$(TARGET_NAME)_$(f))
 endif
 

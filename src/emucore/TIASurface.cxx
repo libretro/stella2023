@@ -52,16 +52,16 @@ TIASurface::TIASurface(OSystem& system)
 
   // Create a surface for the TIA image and scanlines; we'll need them eventually
   myTiaSurface = myFB.allocateSurface(
-    AtariNTSC::outWidth(TIAConstants::frameBufferWidth),
-    TIAConstants::frameBufferHeight,
+    AtariNTSC::outWidth(TIA_FRAME_BUFFER_WIDTH),
+    TIA_FRAME_BUFFER_HEIGHT,
     !correctAspect()
       ? ScalingInterpolation::none
       : interpolationModeFromSettings(myOSystem.settings())
   );
 
   // Base TIA surface for use in taking snapshots in 1x mode
-  myBaseTiaSurface = myFB.allocateSurface(TIAConstants::frameBufferWidth*2,
-                                          TIAConstants::frameBufferHeight);
+  myBaseTiaSurface = myFB.allocateSurface(TIA_FRAME_BUFFER_WIDTH*2,
+                                          TIA_FRAME_BUFFER_HEIGHT);
 
   // Create shading surface
   static constexpr uInt32 data = 0xff000000;
@@ -92,7 +92,7 @@ TIASurface::~TIASurface()  // NOLINT (we need an empty d'tor)
 void TIASurface::initialize(const Console& console,
                             const VideoModeHandler::Mode& mode)
 {
-  myTIA = &(console.tia());
+  myTIA = console.tia();
 
   myTiaSurface->setDstPos(mode.imageR.x(), mode.imageR.y());
   myTiaSurface->setDstSize(mode.imageR.w(), mode.imageR.h());
@@ -127,7 +127,7 @@ void TIASurface::setPalette(const PaletteArray& tia_palette,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 const FBSurface& TIASurface::baseSurface(Common::Rect& rect) const
 {
-  const uInt32 tiaw = myTIA->width(), width = tiaw * 2, height = myTIA->height();
+  const uInt32 tiaw = tia_width(myTIA), width = tiaw * 2, height = tia_height(myTIA);
   rect.setBounds(0, 0, width, height);
 
   // Fill the surface with pixels from the TIA, scaled 2x horizontally
@@ -136,7 +136,7 @@ const FBSurface& TIASurface::baseSurface(Common::Rect& rect) const
 
   for(size_t y = 0; y < height; ++y)
     for(size_t x = 0; x < width; ++x)
-        *buf_ptr++ = myPalette[*(myTIA->frameBuffer() + y * tiaw + x / 2)];
+        *buf_ptr++ = myPalette[*(tia_frame_buffer(myTIA) + y * tiaw + x / 2)];
 
   return *myBaseTiaSurface;
 }
@@ -415,9 +415,9 @@ void TIASurface::createScanlineSurface()
   const auto pHeight = static_cast<uInt32>(Patterns[mask].data.size() / Patterns[mask].vRepeats);
   const uInt32 vRepeats = Patterns[mask].vRepeats;
   // Single width pattern need no horizontal repeats
-  const uInt32 width = pWidth > 1 ? TIAConstants::frameBufferWidth * pWidth : 1;
+  const uInt32 width = pWidth > 1 ? TIA_FRAME_BUFFER_WIDTH * pWidth : 1;
   // TODO: Idea, alternative mask pattern if destination is scaled smaller than mask height?
-  const uInt32 height = myTIA->height()* pHeight; // vRepeats are not used here
+  const uInt32 height = tia_height(myTIA)* pHeight; // vRepeats are not used here
   // Copy repeated pattern into surface data
   std::vector<uInt32> data(static_cast<size_t>(width) * height);
 
@@ -443,10 +443,10 @@ void TIASurface::enableNTSC(bool enable)
              : static_cast<uInt8>(myFilter) & 0x01);
 
   const uInt32 surfaceWidth = enable ?
-    AtariNTSC::outWidth(TIAConstants::frameBufferWidth) : TIAConstants::frameBufferWidth;
+    AtariNTSC::outWidth(TIA_FRAME_BUFFER_WIDTH) : TIA_FRAME_BUFFER_WIDTH;
 
-  if (surfaceWidth != myTiaSurface->srcRect().w() || myTIA->height() != myTiaSurface->srcRect().h()) {
-    myTiaSurface->setSrcSize(surfaceWidth, myTIA->height());
+  if (surfaceWidth != myTiaSurface->srcRect().w() || tia_height(myTIA) != myTiaSurface->srcRect().h()) {
+    myTiaSurface->setSrcSize(surfaceWidth, tia_height(myTIA));
 
     myTiaSurface->invalidate();
   }
@@ -519,7 +519,7 @@ inline uInt32 TIASurface::averageBuffers(uInt32 bufOfs)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIASurface::render(bool shade)
 {
-  const uInt32 width = myTIA->width(), height = myTIA->height();
+  const uInt32 width = tia_width(myTIA), height = tia_height(myTIA);
 
   uInt32 *out{nullptr}, outPitch{0};
   myTiaSurface->basePtr(out, outPitch);
@@ -528,7 +528,7 @@ void TIASurface::render(bool shade)
   {
     case Filter::Normal:
     {
-      const uInt8* tiaIn = myTIA->frameBuffer();
+      const uInt8* tiaIn = tia_frame_buffer(myTIA);
 
       uInt32 bufofs = 0, screenofsY = 0;
       for(uInt32 y = 0; y < height; ++y)
@@ -546,7 +546,7 @@ void TIASurface::render(bool shade)
 
     case Filter::Phosphor:
     {
-      const uInt8* tiaIn = myTIA->frameBuffer();
+      const uInt8* tiaIn = tia_frame_buffer(myTIA);
       uInt32* rgbIn = myRGBFramebuffer.data();
 
       if (mySaveSnapFlag)
@@ -572,7 +572,7 @@ void TIASurface::render(bool shade)
 
     case Filter::BlarggNormal:
     {
-      myNTSCFilter.render(myTIA->frameBuffer(), width, height, out, outPitch << 2);
+      myNTSCFilter.render(tia_frame_buffer(myTIA), width, height, out, outPitch << 2);
       break;
     }
 
@@ -582,7 +582,7 @@ void TIASurface::render(bool shade)
         std::copy_n(myRGBFramebuffer.begin(), height * outPitch,
                     myPrevRGBFramebuffer.begin());
 
-      myNTSCFilter.render(myTIA->frameBuffer(), width, height, out, outPitch << 2, myRGBFramebuffer.data());
+      myNTSCFilter.render(tia_frame_buffer(myTIA), width, height, out, outPitch << 2, myRGBFramebuffer.data());
       break;
     }
   }
@@ -618,7 +618,7 @@ void TIASurface::renderForSnapshot()
   // Furthermore, toggling the variable 'mySaveSnapFlag' in different places
   // is brittle, especially since rendering can happen in a different thread.
 
-  const uInt32 width = myTIA->width(), height = myTIA->height();
+  const uInt32 width = tia_width(myTIA), height = tia_height(myTIA);
   uInt32 pos{0};
   uInt32 *outPtr{nullptr}, outPitch{0};
   myTiaSurface->basePtr(outPtr, outPitch);

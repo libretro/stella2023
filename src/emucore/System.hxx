@@ -150,6 +150,13 @@ class System : public Serializable
     inline void incrementCycles(uInt32 amount) { myCycles += amount; }
 
     /**
+      Where the cycle counter and the state of the data bus live, for the
+      devices written in C.
+    */
+    uInt64* cyclesPointer() { return &myCycles; }
+    const uInt8* dataBusPointer() const { return &myDataBusState; }
+
+    /**
       Informs all attached devices that the console type has changed.
     */
     void consoleChanged(ConsoleTiming timing);

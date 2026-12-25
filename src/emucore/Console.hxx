@@ -21,7 +21,7 @@
 class Event;
 class Switches;
 class System;
-class TIA;
+#include "TIA.hxx"
 class M6502;
 class M6532;
 class Cartridge;
@@ -35,7 +35,7 @@ class DevSettingsHandler;
 #include "ConsoleIO.hxx"
 #include "Control.hxx"
 #include "Props.hxx"
-#include "TIAConstants.hxx"
+#include "tia_constants.h"
 #include "FrameBuffer.hxx"
 #include "FrameBufferConstants.hxx"
 #include "Serializable.hxx"
@@ -102,7 +102,14 @@ class Console : public Serializable, public ConsoleIO
 
       @return The TIA
     */
-    TIA& tia() const { return *myTIA; }
+    tia_t* tia() const { return myTIA->core(); }
+
+    /**
+      Get the TIA as the device the system and the CPU loop see
+
+      @return The TIA device
+    */
+    TIA& tiaDevice() const { return *myTIA; }
 
     /**
       Get the properties being used by the game
@@ -444,9 +451,9 @@ class Console : public Serializable, public ConsoleIO
                                              const Controller::Jack port,
                                              string_view romMd5);
 
-    void toggleTIABit(TIABit bit, string_view bitname,
+    void toggleTIABit(enum tia_bit bit, string_view bitname,
                       bool show = true, bool toggle = true) const;
-    void toggleTIACollision(TIABit bit, string_view bitname,
+    void toggleTIACollision(enum tia_bit bit, string_view bitname,
                             bool show = true, bool toggle = true) const;
 
   private:

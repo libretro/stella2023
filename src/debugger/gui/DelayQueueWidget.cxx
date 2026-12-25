@@ -63,15 +63,15 @@ void DelayQueueWidget::loadConfig() {
     const int delay = delayQueueIterator.delay_cycle;
 
     switch (address) {
-      case TIA::DummyRegisters::shuffleP0:
+      case TIA_SHUFFLE_P0:
         ss << delay << " clk, shuffle GRP0";
         break;
 
-      case TIA::DummyRegisters::shuffleP1:
+      case TIA_SHUFFLE_P1:
         ss << delay << " clk, shuffle GRP1";
         break;
 
-      case TIA::DummyRegisters::shuffleBL:
+      case TIA_SHUFFLE_BL:
         ss << delay << " clk, shuffle ENABL";
         break;
 

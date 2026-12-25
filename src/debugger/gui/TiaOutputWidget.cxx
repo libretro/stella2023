@@ -107,8 +107,8 @@ void TiaOutputWidget::saveSnapshot(int execDepth, string_view execPrefix,
   }
   sspath << ".png";
 
-  const uInt32 width  = instance().console().tia().width(),
-               height = instance().console().tia().height();
+  const uInt32 width  = tia_width(instance().console().tia()),
+               height = tia_height(instance().console().tia());
   const FBSurface& s = dialog().surface();
 
   // to skip borders, add 1 to origin
@@ -150,7 +150,7 @@ void TiaOutputWidget::handleMouseDown(int x, int y, MouseButton b, int clickCoun
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TiaOutputWidget::handleCommand(CommandSender* sender, int cmd, int data, int id)
 {
-  const uInt32 startLine = instance().console().tia().startLine();
+  const uInt32 startLine = tia_start_line(instance().console().tia());
 
   if(cmd == ContextMenu::kItemSelectedCmd)
   {
@@ -159,10 +159,10 @@ void TiaOutputWidget::handleCommand(CommandSender* sender, int cmd, int data, in
     if(rmb == "scanline")
     {
       ostringstream command;
-      int lines = myClickY + startLine - instance().console().tia().scanlines();
+      int lines = myClickY + startLine - tia_scanlines(instance().console().tia());
 
       if(lines < 0)
-        lines += instance().console().tia().scanlinesLastFrame();
+        lines += tia_scanlines_last_frame(instance().console().tia());
       if(lines > 0)
       {
         command << "scanLine #" << lines;
@@ -193,8 +193,8 @@ void TiaOutputWidget::handleCommand(CommandSender* sender, int cmd, int data, in
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Common::Point TiaOutputWidget::getToolTipIndex(const Common::Point& pos) const
 {
-  const Int32 width = instance().console().tia().width();
-  const Int32 height = instance().console().tia().height();
+  const Int32 width = tia_width(instance().console().tia());
+  const Int32 height = tia_height(instance().console().tia());
   const int col = (pos.x - 1 - getAbsX()) >> 1;
   const int row = pos.y - 1 - getAbsY();
 
@@ -212,13 +212,13 @@ string TiaOutputWidget::getToolTip(const Common::Point& pos) const
   if(idx.x < 0)
     return EmptyString;
 
-  const uInt32 startLine = instance().console().tia().startLine();
-  const uInt32 height = instance().console().tia().height();
+  const uInt32 startLine = tia_start_line(instance().console().tia());
+  const uInt32 height = tia_height(instance().console().tia());
   // limit to 274 lines (PAL default without scaling)
   const uInt32 yStart = height <= FRAME_MANAGER_BASE_HEIGHT_PAL
     ? 0 : (height - FRAME_MANAGER_BASE_HEIGHT_PAL) >> 1;
-  const Int32 i = idx.x + (yStart + idx.y) * instance().console().tia().width();
-  const uInt8* tiaOutputBuffer = instance().console().tia().outputBuffer();
+  const Int32 i = idx.x + (yStart + idx.y) * tia_width(instance().console().tia());
+  const uInt8* tiaOutputBuffer = tia_output_buffer(instance().console().tia());
   ostringstream buf;
 
   buf << _toolTipText
@@ -240,8 +240,8 @@ bool TiaOutputWidget::changedToolTip(const Common::Point& oldPos,
 void TiaOutputWidget::drawWidget(bool hilite)
 {
 //cerr << "TiaOutputWidget::drawWidget\n";
-  const uInt32 width = instance().console().tia().width();
-  uInt32 height = instance().console().tia().height();
+  const uInt32 width = tia_width(instance().console().tia());
+  uInt32 height = tia_height(instance().console().tia());
   // limit to 274 lines (PAL default without scaling)
   const uInt32 yStart = height <= FRAME_MANAGER_BASE_HEIGHT_PAL ? 0 :
       (height - FRAME_MANAGER_BASE_HEIGHT_PAL) / 2;
@@ -255,9 +255,9 @@ void TiaOutputWidget::drawWidget(bool hilite)
   // This determines where the frame greying should start, and where a
   // scanline 'pointer' should be drawn
   uInt32 scanx = 0, scany = 0;
-  const bool visible = instance().console().tia().electronBeamPos(scanx, scany);
+  const bool visible = tia_electron_beam_pos(instance().console().tia(), &scanx, &scany);
   const uInt32 scanoffset = width * scany + scanx;
-  const uInt8* tiaOutputBuffer = instance().console().tia().outputBuffer();
+  const uInt8* tiaOutputBuffer = tia_output_buffer(instance().console().tia());
   const TIASurface& tiaSurface = instance().frameBuffer().tiaSurface();
 
   for(uInt32 y = 0, i = yStart * width; y < height; ++y)

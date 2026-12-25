@@ -205,7 +205,7 @@ void M6502::execute(uInt64 cycles, DispatchResult& result)
   // Make sure that the hardware state matches the current system clock. This is necessary
   // to maintain a consistent state for the debugger after stepping and to make sure
   // that audio samples are generated for the whole timeslice.
-  mySystem->tia().updateEmulation();
+  tia_update_emulation(mySystem->tia().core());
   mySystem->m6532().updateEmulation();
 }
 
@@ -226,7 +226,7 @@ inline void M6502::_execute(uInt64 cycles, DispatchResult& result)
   myExecutionStatus = 0;
 
 #ifdef DEBUGGER_SUPPORT
-  TIA& tia = mySystem->tia();
+  tia_t* tia = mySystem->tia().core();
   M6532& riot = mySystem->m6532();
 #endif
 
@@ -280,7 +280,7 @@ inline void M6502::_execute(uInt64 cycles, DispatchResult& result)
               {
                 // Make sure that the TIA state matches the current system clock.
                 // Else Scanlines, Cycles and Pixels are not updated for logging.
-                mySystem->tia().updateEmulation();
+                tia_update_emulation(mySystem->tia().core());
                 myDebugger->log("BP:");
               }
               else
@@ -323,7 +323,7 @@ inline void M6502::_execute(uInt64 cycles, DispatchResult& result)
         {
           // Make sure that the TIA state matches the current system clock.
           // Else Scanlines, Cycles and Pixels are not updated for logging.
-          mySystem->tia().updateEmulation();
+          tia_update_emulation(mySystem->tia().core());
           myDebugger->log("trace");
         }
       }
@@ -409,7 +409,7 @@ inline void M6502::_execute(uInt64 cycles, DispatchResult& result)
         // Check out M6502::execute for an explanation.
         handleHalt();
 
-        tia.updateEmulation();
+        tia_update_emulation(tia);
         riot.updateEmulation();
       }
   #endif

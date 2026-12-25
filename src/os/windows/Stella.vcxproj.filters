@@ -264,6 +264,9 @@
     <ClCompile Include="..\..\emucore\serializer.c">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\emucore\tia\tia.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\emucore\tia\delay_queue.c">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
@@ -482,21 +485,6 @@
     </ClCompile>
     <ClCompile Include="..\..\emucore\Cart3EPlus.cxx">
       <Filter>Source Files\emucore</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\emucore\tia\Background.cxx">
-      <Filter>Source Files\emucore\tia</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\emucore\tia\Ball.cxx">
-      <Filter>Source Files\emucore\tia</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\emucore\tia\Missile.cxx">
-      <Filter>Source Files\emucore\tia</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\emucore\tia\Player.cxx">
-      <Filter>Source Files\emucore\tia</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\emucore\tia\Playfield.cxx">
-      <Filter>Source Files\emucore\tia</Filter>
     </ClCompile>
     <ClCompile Include="..\..\emucore\tia\TIA.cxx">
       <Filter>Source Files\emucore\tia</Filter>
@@ -1364,6 +1352,12 @@
     <ClInclude Include="..\..\emucore\serializer.h">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\emucore\tia\tia.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\emucore\tia\tia_constants.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\emucore\tia\delay_queue.h">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
@@ -1622,21 +1616,6 @@
     <ClInclude Include="..\..\emucore\Cart3EPlus.hxx">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\emucore\tia\Background.hxx">
-      <Filter>Header Files\emucore\tia</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\tia\Ball.hxx">
-      <Filter>Header Files\emucore\tia</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\tia\Missile.hxx">
-      <Filter>Header Files\emucore\tia</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\tia\Player.hxx">
-      <Filter>Header Files\emucore\tia</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\tia\Playfield.hxx">
-      <Filter>Header Files\emucore\tia</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\emucore\tia\TIA.hxx">
       <Filter>Header Files\emucore\tia</Filter>
     </ClInclude>
@@ -1684,9 +1663,6 @@
     </ClInclude>
     <ClInclude Include="..\..\gui\TimeMachineDialog.hxx">
       <Filter>Header Files\gui</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\tia\TIAConstants.hxx">
-      <Filter>Header Files\emucore\tia</Filter>
     </ClInclude>
     <ClInclude Include="..\..\gui\TimeLineWidget.hxx">
       <Filter>Header Files\gui</Filter>

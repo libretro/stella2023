@@ -57,7 +57,7 @@
   #include "TimerManager.hxx"
 #endif
 #include "Version.hxx"
-#include "TIAConstants.hxx"
+#include "tia_constants.h"
 #include "frame-manager/frame_manager.h"
 #ifndef __LIB_RETRO__
   #include "AudioQueue.hxx"
@@ -140,7 +140,7 @@ Console::Console(OSystem& osystem, unique_ptr<Cartridge>& cart,
   frame_manager_init(&myFrameManager, FRAME_MANAGER_DISPLAY);
   mySwitches = make_unique<Switches>(myEvent, myProperties, myOSystem.settings());
 
-  myTIA->setFrameManager(&myFrameManager);
+  tia_set_frame_manager(myTIA->core(), &myFrameManager, false);
   myOSystem.sound().stopWav();
 
   // Reinitialize the RNG
@@ -329,7 +329,7 @@ void Console::autodetectFrameLayout(bool reset)
 
   frame_manager_t frameLayoutDetector;
   frame_manager_init(&frameLayoutDetector, FRAME_MANAGER_DETECTOR);
-  myTIA->setFrameManager(&frameLayoutDetector, true);
+  tia_set_frame_manager(myTIA->core(), &frameLayoutDetector, true);
 
   if (reset) {
     mySystem->reset(true);
@@ -369,7 +369,7 @@ void Console::autodetectFrameLayout(bool reset)
       break;
   }
 
-  myTIA->setFrameManager(&myFrameManager);
+  tia_set_frame_manager(myTIA->core(), &myFrameManager, false);
 
   // Don't forget to reset the SC progress bars again
   settings.setValue("fastscbios", fastscbios);
@@ -573,11 +573,11 @@ void Console::setFormat(uInt32 format, bool force)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::toggleColorLoss(bool toggle)
 {
-  bool colorloss = myTIA->colorLossEnabled();
+  bool colorloss = tia_color_loss_enabled(myTIA->core());
   if(toggle)
   {
     colorloss = !colorloss;
-    if(myTIA->enableColorLoss(colorloss))
+    if(tia_enable_color_loss(myTIA->core(), colorloss))
       myOSystem.settings().setValue(
         myOSystem.settings().getBool("dev.settings") ? "dev.colorloss" : "plr.colorloss", colorloss);
     else {
@@ -593,7 +593,7 @@ void Console::toggleColorLoss(bool toggle)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::enableColorLoss(bool state)
 {
-  myTIA->enableColorLoss(state);
+  tia_enable_color_loss(myTIA->core(), state);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -680,7 +680,7 @@ void Console::togglePhosphor(bool toggle)
     myOSystem.frameBuffer().tiaSurface().enablePhosphor(enable);
 
     // disable auto-phosphor
-    myTIA->enableAutoPhosphor(false);
+    tia_enable_auto_phosphor(myTIA->core(), false, false);
   }
 
   ostringstream msg;
@@ -706,21 +706,21 @@ void Console::cyclePhosphorMode(int direction)
       case PhosphorHandler::Always:
         myOSystem.frameBuffer().tiaSurface().enablePhosphor(
           true, myOSystem.settings().getInt(PhosphorHandler::SETTING_BLEND));
-        myTIA->enableAutoPhosphor(false);
+        tia_enable_auto_phosphor(myTIA->core(), false, false);
         break;
 
       case PhosphorHandler::Auto_on:
       case PhosphorHandler::Auto:
         myOSystem.frameBuffer().tiaSurface().enablePhosphor(
           false, myOSystem.settings().getInt(PhosphorHandler::SETTING_BLEND));
-        myTIA->enableAutoPhosphor(true, mode == PhosphorHandler::Auto_on);
+        tia_enable_auto_phosphor(myTIA->core(), true, mode == PhosphorHandler::Auto_on);
         break;
 
       default: // PhosphorHandler::ByRom
         myOSystem.frameBuffer().tiaSurface().enablePhosphor(
           myProperties.get(PropType::Display_Phosphor) == "YES",
           BSPF::stoi(myProperties.get(PropType::Display_PPBlend)));
-        myTIA->enableAutoPhosphor(false);
+        tia_enable_auto_phosphor(myTIA->core(), false, false);
         break;
     }
     myOSystem.settings().setValue(PhosphorHandler::SETTING_MODE,
@@ -769,8 +769,8 @@ FBInitStatus Console::initializeVideo(bool full)
   if(full)
   {
     auto size = myOSystem.settings().getBool("tia.correct_aspect") ?
-      Common::Size(TIAConstants::viewableWidth, TIAConstants::viewableHeight) :
-      Common::Size(2 * myTIA->width(), myTIA->height());
+      Common::Size(TIA_VIEWABLE_WIDTH, TIA_VIEWABLE_HEIGHT) :
+      Common::Size(2 * tia_width(myTIA->core()), tia_height(myTIA->core()));
 
     const bool devSettings = myOSystem.settings().getBool("dev.settings");
     const string title = string{"Stella "} + STELLA_VERSION +
@@ -799,11 +799,11 @@ void Console::initializeAudio()
       : myOSystem.settings().getFloat("speed"));
 
 #ifdef __LIB_RETRO__
-  myTIA->setAudioStereo(useStereoAudio());
+  tia_set_audio_stereo(myTIA->core(), useStereoAudio());
 #else
   createAudioQueue();
   myTIA->setAudioQueue(myAudioQueue);
-  myTIA->setAudioRewindMode(myOSystem.state().mode() != StateManager::Mode::Off);
+  tia_set_audio_rewind_mode(myTIA->core(), myOSystem.state().mode() != StateManager::Mode::Off);
 
   myOSystem.sound().open(myAudioQueue, &myEmulationTiming);
 #endif
@@ -838,39 +838,39 @@ void Console::fry() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::changeVerticalCenter(int direction)
 {
-  Int32 vcenter = myTIA->vcenter();
+  Int32 vcenter = tia_vcenter(myTIA->core());
 
-  vcenter = BSPF::clamp(vcenter + direction, myTIA->minVcenter(), myTIA->maxVcenter());
+  vcenter = BSPF::clamp(vcenter + direction, tia_min_vcenter(myTIA->core()), tia_max_vcenter(myTIA->core()));
 
   ostringstream ss, val;
   ss << vcenter;
 
   myProperties.set(PropType::Display_VCenter, ss.str());
-  if (vcenter != myTIA->vcenter()) myTIA->setVcenter(vcenter);
+  if (vcenter != tia_vcenter(myTIA->core())) tia_set_vcenter(myTIA->core(), vcenter);
 
   val << (vcenter ? vcenter > 0 ? "+" : "" : " ") << vcenter << "px";
   myOSystem.frameBuffer().showGaugeMessage("V-Center", val.str(), vcenter,
-                                      myTIA->minVcenter(), myTIA->maxVcenter());
+                                      tia_min_vcenter(myTIA->core()), tia_max_vcenter(myTIA->core()));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::updateVcenter(Int32 vcenter)
 {
-  if ((vcenter > TIAConstants::maxVcenter) || (vcenter < TIAConstants::minVcenter))
+  if ((vcenter > TIA_MAX_VCENTER) || (vcenter < TIA_MIN_VCENTER))
     return;
 
-  if (vcenter != myTIA->vcenter()) myTIA->setVcenter(vcenter);
+  if (vcenter != tia_vcenter(myTIA->core())) tia_set_vcenter(myTIA->core(), vcenter);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::changeVSizeAdjust(int direction)
 {
-  Int32 newAdjustVSize = myTIA->adjustVSize();
+  Int32 newAdjustVSize = tia_adjust_vsize(myTIA->core());
 
   newAdjustVSize = BSPF::clamp(newAdjustVSize + direction, -5, 5);
 
-  if (newAdjustVSize != myTIA->adjustVSize()) {
-      myTIA->setAdjustVSize(newAdjustVSize);
+  if (newAdjustVSize != tia_adjust_vsize(myTIA->core())) {
+      tia_set_adjust_vsize(myTIA->core(), newAdjustVSize);
       myOSystem.settings().setValue("tia.vsizeadjust", newAdjustVSize);
       initializeVideo();
   }
@@ -909,18 +909,18 @@ void Console::setTIAProperties()
   if(gameRefreshRate() == 60)
   {
     // Assume we've got ~262 scanlines (NTSC-like format)
-    myTIA->setLayout(FRAME_LAYOUT_NTSC);
+    tia_set_layout(myTIA->core(), FRAME_LAYOUT_NTSC);
   }
   else
   {
     // Assume we've got ~312 scanlines (PAL-like format)
-    myTIA->setLayout(FRAME_LAYOUT_PAL);
+    tia_set_layout(myTIA->core(), FRAME_LAYOUT_PAL);
   }
 
-  myTIA->setAdjustVSize(myOSystem.settings().getInt("tia.vsizeadjust"));
-  myTIA->setVcenter(vcenter);
+  tia_set_adjust_vsize(myTIA->core(), myOSystem.settings().getInt("tia.vsizeadjust"));
+  tia_set_vcenter(myTIA->core(), vcenter);
 
-  myEmulationTiming.updateFrameLayout(myTIA->frameLayout());
+  myEmulationTiming.updateFrameLayout(tia_frame_layout(myTIA->core()));
   myEmulationTiming.updateConsoleTiming(myConsoleTiming);
 }
 
@@ -1299,7 +1299,7 @@ void Console::toggleAutoFire(bool toggle)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::changeAutoFireRate(int direction)
 {
-  const Int32 scanlines = std::max<Int32>(tia().scanlinesLastFrame(), 240);
+  const Int32 scanlines = std::max<Int32>(tia_scanlines_last_frame(tia()), 240);
   const bool isNTSC = scanlines <= 287;
 
   int rate = myOSystem.settings().getInt("autofirerate");
@@ -1328,7 +1328,7 @@ float Console::currentFrameRate() const
 {
   return
     (myConsoleTiming == ConsoleTiming::ntsc ? 262.F * 60.F : 312.F * 50.F) /
-     myTIA->frameBufferScanlinesLastFrame();
+     tia_frame_buffer_scanlines_last_frame(myTIA->core());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1360,10 +1360,10 @@ void Console::toggleDeveloperSet(bool toggle)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Console::toggleTIABit(TIABit bit, string_view bitname,
+void Console::toggleTIABit(enum tia_bit bit, string_view bitname,
                            bool show, bool toggle) const
 {
-  const bool result = myTIA->toggleBit(bit, toggle ? 2 : 3);
+  const bool result = tia_toggle_bit(myTIA->core(), bit, toggle ? 2 : 3);
   const string message = string{bitname} + (result ? " enabled" : " disabled");
 
   myOSystem.frameBuffer().showTextMessage(message);
@@ -1372,17 +1372,17 @@ void Console::toggleTIABit(TIABit bit, string_view bitname,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::toggleBits(bool toggle) const
 {
-  const bool enabled = myTIA->toggleBits(toggle);
+  const bool enabled = tia_toggle_bits(myTIA->core(), toggle);
   const string message = string("TIA bits ") + (enabled ? "enabled" : "disabled");
 
   myOSystem.frameBuffer().showTextMessage(message);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Console::toggleTIACollision(TIABit bit, string_view bitname,
+void Console::toggleTIACollision(enum tia_bit bit, string_view bitname,
                                  bool show, bool toggle) const
 {
-  const bool result = myTIA->toggleCollision(bit, toggle ? 2 : 3);
+  const bool result = tia_toggle_collision(myTIA->core(), bit, toggle ? 2 : 3);
   const string message = string{bitname} +
       (result ? " collision enabled" : " collision disabled");
 
@@ -1392,7 +1392,7 @@ void Console::toggleTIACollision(TIABit bit, string_view bitname,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::toggleCollisions(bool toggle) const
 {
-  const bool enabled = myTIA->toggleCollisions(toggle);
+  const bool enabled = tia_toggle_collisions(myTIA->core(), toggle);
   const string message = string("TIA collisions ") + (enabled ? "enabled" : "disabled");
 
   myOSystem.frameBuffer().showTextMessage(message);
@@ -1401,7 +1401,7 @@ void Console::toggleCollisions(bool toggle) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::toggleFixedColors(bool toggle) const
 {
-  const bool enabled = toggle ? myTIA->toggleFixedColors() : myTIA->usingFixedColors();
+  const bool enabled = toggle ? tia_toggle_fixed_colors(myTIA->core()) : tia_using_fixed_colors(myTIA->core());
   const string message = string("Fixed debug colors ") + (enabled ? "enabled" : "disabled");
 
   myOSystem.frameBuffer().showTextMessage(message);
@@ -1410,7 +1410,7 @@ void Console::toggleFixedColors(bool toggle) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::toggleJitter(bool toggle) const
 {
-  const bool enabled = myTIA->toggleJitter(toggle ? 2 : 3);
+  const bool enabled = tia_toggle_jitter(myTIA->core(), toggle ? 2 : 3);
   const string message = string("TV scanline jitter ") + (enabled ? "enabled" : "disabled");
 
   myOSystem.settings().setValue(
@@ -1423,10 +1423,10 @@ void Console::changeJitterSense(int direction) const
 {
   const string prefix = myOSystem.settings().getBool("dev.settings") ? "dev." : "plr.";
   int sensitivity = myOSystem.settings().getInt(prefix + "tv.jitter_sense");
-  const bool enabled = direction ? sensitivity + direction > 0 : myTIA->toggleJitter(3);
+  const bool enabled = direction ? sensitivity + direction > 0 : tia_toggle_jitter(myTIA->core(), 3);
 
   // if disabled, enable before first before increasing recovery
-  if(!myTIA->toggleJitter(3))
+  if(!tia_toggle_jitter(myTIA->core(), 3))
     direction = 0;
 
   sensitivity = BSPF::clamp(static_cast<Int32>(sensitivity + direction),
@@ -1437,8 +1437,8 @@ void Console::changeJitterSense(int direction) const
   {
     ostringstream val;
 
-    myTIA->toggleJitter(1);
-    myTIA->setJitterSensitivity(sensitivity);
+    tia_toggle_jitter(myTIA->core(), 1);
+    tia_set_jitter_sensitivity(myTIA->core(), sensitivity);
     myOSystem.settings().setValue(prefix + "tv.jitter_sense", sensitivity);
     val << sensitivity;
     myOSystem.frameBuffer().showGaugeMessage("TV jitter sensitivity", val.str(), sensitivity,
@@ -1446,7 +1446,7 @@ void Console::changeJitterSense(int direction) const
   }
   else
   {
-    myTIA->toggleJitter(0);
+    tia_toggle_jitter(myTIA->core(), 0);
     myOSystem.frameBuffer().showTextMessage("TV scanline jitter disabled");
   }
 }
@@ -1456,10 +1456,10 @@ void Console::changeJitterRecovery(int direction) const
 {
   const string prefix = myOSystem.settings().getBool("dev.settings") ? "dev." : "plr.";
   int recovery = myOSystem.settings().getInt(prefix + "tv.jitter_recovery");
-  const bool enabled = direction ? recovery + direction > 0 : myTIA->toggleJitter(3);
+  const bool enabled = direction ? recovery + direction > 0 : tia_toggle_jitter(myTIA->core(), 3);
 
   // if disabled, enable before first before increasing recovery
-  if(!myTIA->toggleJitter(3))
+  if(!tia_toggle_jitter(myTIA->core(), 3))
     direction = 0;
 
   recovery = BSPF::clamp(static_cast<Int32>(recovery + direction),
@@ -1470,8 +1470,8 @@ void Console::changeJitterRecovery(int direction) const
   {
     ostringstream val;
 
-    myTIA->toggleJitter(1);
-    myTIA->setJitterRecoveryFactor(recovery);
+    tia_toggle_jitter(myTIA->core(), 1);
+    tia_set_jitter_recovery_factor(myTIA->core(), recovery);
     myOSystem.settings().setValue(prefix + "tv.jitter_recovery", recovery);
     val << recovery;
     myOSystem.frameBuffer().showGaugeMessage("TV jitter roll", val.str(), recovery,
@@ -1479,7 +1479,7 @@ void Console::changeJitterRecovery(int direction) const
   }
   else
   {
-    myTIA->toggleJitter(0);
+    tia_toggle_jitter(myTIA->core(), 0);
     myOSystem.frameBuffer().showTextMessage("TV scanline jitter disabled");
   }
 }

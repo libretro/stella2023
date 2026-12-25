@@ -33,7 +33,7 @@ class Bezel;
 
 #include "Rect.hxx"
 #include "Variant.hxx"
-#include "TIAConstants.hxx"
+#include "tia_constants.h"
 #include "FBBackend.hxx"
 #include "FrameBufferConstants.hxx"
 #include "EventHandlerConstants.hxx"

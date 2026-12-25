@@ -276,7 +276,7 @@ void MinUICommandDialog::handleCommand(CommandSender* sender, int cmd,
     instance().eventHandler().leaveMenuMode();
     instance().eventHandler().handleEvent(event);
     instance().console().switches().update();
-    instance().console().tia().update();
+    instance().console().tiaDevice().update();
     instance().eventHandler().handleEvent(event, false);
   }
   else if(stateCmd)

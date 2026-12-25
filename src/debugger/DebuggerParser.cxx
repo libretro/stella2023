@@ -1346,12 +1346,12 @@ void DebuggerParser::executeDump()
         << Base::toString(0) << " "    // unused
         << Base::toString(0) << " "    // unused
         << Base::toString(0) << " - "  // unused
-        << Base::toString(debugger.peek(TIARegister::INPT0)) << " "
-        << Base::toString(debugger.peek(TIARegister::INPT1)) << " "
-        << Base::toString(debugger.peek(TIARegister::INPT2)) << " "
-        << Base::toString(debugger.peek(TIARegister::INPT3)) << " "
-        << Base::toString(debugger.peek(TIARegister::INPT4)) << " "
-        << Base::toString(debugger.peek(TIARegister::INPT5)) << " "
+        << Base::toString(debugger.peek(INPT0)) << " "
+        << Base::toString(debugger.peek(INPT1)) << " "
+        << Base::toString(debugger.peek(INPT2)) << " "
+        << Base::toString(debugger.peek(INPT3)) << " "
+        << Base::toString(debugger.peek(INPT4)) << " "
+        << Base::toString(debugger.peek(INPT5)) << " "
         << Base::toString(0) << " "    // unused
         << Base::toString(0) << " "    // unused
         << '\n';

@@ -622,7 +622,7 @@ void TiaWidget::handleCommand(CommandSender* sender, int cmd, int data, int id)
       break;
 
     case kDbgClCmd:
-      myFixedEnabled->setState(tia.tia().toggleFixedColors());
+      myFixedEnabled->setState(tia_toggle_fixed_colors(tia.tia()));
       break;
 
     case kVSyncCmd:
@@ -764,61 +764,61 @@ void TiaWidget::handleCommand(CommandSender* sender, int cmd, int data, int id)
       switch(id)
       {
         case kP0_PFID:
-          tia.collision(CollisionBit::P0PF, true);
+          tia.collision(COLLISION_BIT_P0PF, true);
           break;
 
         case kP0_BLID:
-          tia.collision(CollisionBit::P0BL, true);
+          tia.collision(COLLISION_BIT_P0BL, true);
           break;
 
         case kP0_M1ID:
-          tia.collision(CollisionBit::M1P0, true);
+          tia.collision(COLLISION_BIT_M1P0, true);
           break;
 
         case kP0_M0ID:
-          tia.collision(CollisionBit::M0P0, true);
+          tia.collision(COLLISION_BIT_M0P0, true);
           break;
 
         case kP0_P1ID:
-          tia.collision(CollisionBit::P0P1, true);
+          tia.collision(COLLISION_BIT_P0P1, true);
           break;
 
         case kP1_PFID:
-          tia.collision(CollisionBit::P1PF, true);
+          tia.collision(COLLISION_BIT_P1PF, true);
           break;
         case kP1_BLID:
-          tia.collision(CollisionBit::P1BL, true);
+          tia.collision(COLLISION_BIT_P1BL, true);
           break;
 
         case kP1_M1ID:
-          tia.collision(CollisionBit::M1P1, true);
+          tia.collision(COLLISION_BIT_M1P1, true);
           break;
         case kP1_M0ID:
-          tia.collision(CollisionBit::M0P1, true);
+          tia.collision(COLLISION_BIT_M0P1, true);
           break;
 
         case kM0_PFID:
-          tia.collision(CollisionBit::M0PF, true);
+          tia.collision(COLLISION_BIT_M0PF, true);
           break;
 
         case kM0_BLID:
-          tia.collision(CollisionBit::M0BL, true);
+          tia.collision(COLLISION_BIT_M0BL, true);
           break;
 
         case kM0_M1ID:
-          tia.collision(CollisionBit::M0M1, true);
+          tia.collision(COLLISION_BIT_M0M1, true);
           break;
 
         case kM1_PFID:
-          tia.collision(CollisionBit::M1PF, true);
+          tia.collision(COLLISION_BIT_M1PF, true);
           break;
 
         case kM1_BLID:
-          tia.collision(CollisionBit::M1BL, true);
+          tia.collision(COLLISION_BIT_M1BL, true);
           break;
 
         case kBL_PFID:
-          tia.collision(CollisionBit::BLPF, true);
+          tia.collision(COLLISION_BIT_BLPF, true);
           break;
 
         case kRefP0ID:
@@ -892,7 +892,7 @@ void TiaWidget::loadConfig()
   }
   myColorRegs->setList(alist, vlist, changed);
 
-  const bool fixed = tia.tia().usingFixedColors();
+  const bool fixed = tia_using_fixed_colors(tia.tia());
 
   myCOLUP0Color->setColor(state.coluRegs[0]);
   myCOLUP1Color->setColor(state.coluRegs[1]);

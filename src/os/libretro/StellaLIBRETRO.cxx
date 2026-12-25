@@ -177,7 +177,7 @@ void StellaLIBRETRO::updateInput()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void StellaLIBRETRO::updateVideo()
 {
-  TIA& tia = myOSystem->console().tia();
+  tia_t* tia = myOSystem->console().tia();
 
   System& system = myOSystem->console().system();
 
@@ -186,9 +186,9 @@ void StellaLIBRETRO::updateVideo()
   // longer than that, whatever it does.
   const uInt64 end = system.cycles() + static_cast<uInt64>(76) * 1000;
 
-  tia.clearPendingFrame();
+  tia_clear_pending_frame(tia);
 
-  while (!tia.newFramePending() && system.cycles() < end)
+  while (!tia_new_frame_pending(tia) && system.cycles() < end)
   {
     if (!cpu_jammed)
       cpu_jammed = !system.m6502().execute(1);
@@ -196,13 +196,13 @@ void StellaLIBRETRO::updateVideo()
     {
       // An invalid instruction stops the CPU for good, but nothing else
       system.incrementCycles(1);
-      tia.updateEmulation();
+      tia_update_emulation(tia);
       system.m6532().updateEmulation();
     }
   }
 
   // Part of the state, so it must not depend on whether the frame is shown
-  tia.renderToFrameBuffer();
+  tia_render_to_frame_buffer(tia);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -223,7 +223,7 @@ void StellaLIBRETRO::renderFrame(uInt32* pixels, uInt32 pitch)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void StellaLIBRETRO::updateAudio()
 {
-  audio_buffer = myOSystem->console().tia().takeAudioFrame(audio_samples);
+  audio_buffer = tia_take_audio_frame(myOSystem->console().tia(), &audio_samples);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -248,7 +248,7 @@ bool StellaLIBRETRO::saveState(serializer_t* out) const
 void StellaLIBRETRO::loadCarried(serializer_t* in)
 {
   cpu_jammed = serializer_get_bool(in);
-  myOSystem->console().tia().loadVsync(in);
+  tia_load_vsync(myOSystem->console().tia(), in);
   myOSystem->console().cartridge().loadCarried(in);
   myOSystem->console().leftController().loadMotion(in);
   myOSystem->console().rightController().loadMotion(in);
@@ -258,7 +258,7 @@ void StellaLIBRETRO::loadCarried(serializer_t* in)
 void StellaLIBRETRO::saveCarried(serializer_t* out) const
 {
   serializer_put_bool(out, cpu_jammed);
-  myOSystem->console().tia().saveVsync(out);
+  tia_save_vsync(myOSystem->console().tia(), out);
   myOSystem->console().cartridge().saveCarried(out);
   myOSystem->console().leftController().saveMotion(out);
   myOSystem->console().rightController().saveMotion(out);
@@ -290,7 +290,7 @@ float StellaLIBRETRO::getVideoAspectPar() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 float StellaLIBRETRO::getVideoAspect() const
 {
-  uInt32 width = myOSystem->console().tia().width() * 2;
+  uInt32 width = tia_width(myOSystem->console().tia()) * 2;
 
   // display aspect ratio
   return (width * getVideoAspectPar()) / getVideoHeight();

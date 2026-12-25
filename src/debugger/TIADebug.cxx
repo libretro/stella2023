@@ -45,14 +45,14 @@ const DebuggerState& TIADebug::getState()
     : myConsole.timing() == ConsoleTiming::pal ? 1 : 2;
 
   myState.fixedCols.clear();
-  myState.fixedCols.push_back(myTIA.myFixedColorPalette[timing][TIA::P0]);
-  myState.fixedCols.push_back(myTIA.myFixedColorPalette[timing][TIA::P1]);
-  myState.fixedCols.push_back(myTIA.myFixedColorPalette[timing][TIA::PF]);
-  myState.fixedCols.push_back(myTIA.myFixedColorPalette[timing][TIA::BK]);
-  myState.fixedCols.push_back(myTIA.myFixedColorPalette[timing][TIA::M0]);
-  myState.fixedCols.push_back(myTIA.myFixedColorPalette[timing][TIA::M1]);
-  myState.fixedCols.push_back(myTIA.myFixedColorPalette[timing][TIA::BL]);
-  myState.fixedCols.push_back(TIA::FixedColor::HBLANK_WHITE);
+  myState.fixedCols.push_back(myTIA->fixed_color_palette[timing][TIA_FIXED_P0]);
+  myState.fixedCols.push_back(myTIA->fixed_color_palette[timing][TIA_FIXED_P1]);
+  myState.fixedCols.push_back(myTIA->fixed_color_palette[timing][TIA_FIXED_PF]);
+  myState.fixedCols.push_back(myTIA->fixed_color_palette[timing][TIA_FIXED_BK]);
+  myState.fixedCols.push_back(myTIA->fixed_color_palette[timing][TIA_FIXED_M0]);
+  myState.fixedCols.push_back(myTIA->fixed_color_palette[timing][TIA_FIXED_M1]);
+  myState.fixedCols.push_back(myTIA->fixed_color_palette[timing][TIA_FIXED_BL]);
+  myState.fixedCols.push_back(TIA_HBLANK_WHITE);
 
   // Collisions
   myState.cx.clear();
@@ -74,12 +74,12 @@ const DebuggerState& TIADebug::getState()
 
   // Player 0 & 1 and Ball graphics registers
   myState.gr.clear();
-  myState.gr.push_back(myTIA.myPlayer0.getGRPNew());
-  myState.gr.push_back(myTIA.myPlayer1.getGRPNew());
-  myState.gr.push_back(myTIA.myPlayer0.getGRPOld());
-  myState.gr.push_back(myTIA.myPlayer1.getGRPOld());
-  myState.gr.push_back(myTIA.myBall.getENABLNew());
-  myState.gr.push_back(myTIA.myBall.getENABLOld());
+  myState.gr.push_back(myTIA->player0.pattern_new);
+  myState.gr.push_back(myTIA->player1.pattern_new);
+  myState.gr.push_back(myTIA->player0.pattern_old);
+  myState.gr.push_back(myTIA->player1.pattern_old);
+  myState.gr.push_back(myTIA->ball.is_enabled_new);
+  myState.gr.push_back(myTIA->ball.is_enabled_old);
   myState.gr.push_back(enaM0());
   myState.gr.push_back(enaM1());
 
@@ -186,12 +186,12 @@ void TIADebug::saveOldState()
 
   // Player 0 & 1 graphics registers
   myOldState.gr.clear();
-  myOldState.gr.push_back(myTIA.myPlayer0.getGRPNew());
-  myOldState.gr.push_back(myTIA.myPlayer1.getGRPNew());
-  myOldState.gr.push_back(myTIA.myPlayer0.getGRPOld());
-  myOldState.gr.push_back(myTIA.myPlayer1.getGRPOld());
-  myOldState.gr.push_back(myTIA.myBall.getENABLNew());
-  myOldState.gr.push_back(myTIA.myBall.getENABLOld());
+  myOldState.gr.push_back(myTIA->player0.pattern_new);
+  myOldState.gr.push_back(myTIA->player1.pattern_new);
+  myOldState.gr.push_back(myTIA->player0.pattern_old);
+  myOldState.gr.push_back(myTIA->player1.pattern_old);
+  myOldState.gr.push_back(myTIA->ball.is_enabled_new);
+  myOldState.gr.push_back(myTIA->ball.is_enabled_old);
   myOldState.gr.push_back(enaM0());
   myOldState.gr.push_back(enaM1());
 
@@ -294,7 +294,7 @@ bool TIADebug::vdelP0(int newVal)
   if(newVal > -1)
     mySystem.poke(VDELP0, static_cast<bool>(newVal));
 
-  return myTIA.registerValue(VDELP0) & 0x01;
+  return tia_register_value(myTIA, VDELP0) & 0x01;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -303,7 +303,7 @@ bool TIADebug::vdelP1(int newVal)
   if(newVal > -1)
     mySystem.poke(VDELP1, static_cast<bool>(newVal));
 
-  return myTIA.registerValue(VDELP1) & 0x01;
+  return tia_register_value(myTIA, VDELP1) & 0x01;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -312,7 +312,7 @@ bool TIADebug::vdelBL(int newVal)
   if(newVal > -1)
     mySystem.poke(VDELBL, static_cast<bool>(newVal));
 
-  return myTIA.registerValue(VDELBL) & 0x01;
+  return tia_register_value(myTIA, VDELBL) & 0x01;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -321,7 +321,7 @@ bool TIADebug::enaM0(int newVal)
   if(newVal > -1)
     mySystem.poke(ENAM0, static_cast<bool>(newVal) << 1);
 
-  return myTIA.registerValue(ENAM0) & 0x02;
+  return tia_register_value(myTIA, ENAM0) & 0x02;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -330,7 +330,7 @@ bool TIADebug::enaM1(int newVal)
   if(newVal > -1)
     mySystem.poke(ENAM1, static_cast<bool>(newVal) << 1);
 
-  return myTIA.registerValue(ENAM1) & 0x02;
+  return tia_register_value(myTIA, ENAM1) & 0x02;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -339,7 +339,7 @@ bool TIADebug::enaBL(int newVal)
   if(newVal > -1)
     mySystem.poke(ENABL, static_cast<bool>(newVal) << 1);
 
-  return myTIA.registerValue(ENABL) & 0x02;
+  return tia_register_value(myTIA, ENABL) & 0x02;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -348,7 +348,7 @@ bool TIADebug::resMP0(int newVal)
   if(newVal > -1)
     mySystem.poke(RESMP0, static_cast<bool>(newVal) << 1);
 
-  return myTIA.registerValue(RESMP0) & 0x02;
+  return tia_register_value(myTIA, RESMP0) & 0x02;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -357,7 +357,7 @@ bool TIADebug::resMP1(int newVal)
   if(newVal > -1)
     mySystem.poke(RESMP1, static_cast<bool>(newVal) << 1);
 
-  return myTIA.registerValue(RESMP1) & 0x02;
+  return tia_register_value(myTIA, RESMP1) & 0x02;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -366,7 +366,7 @@ bool TIADebug::refP0(int newVal)
   if(newVal > -1)
     mySystem.poke(REFP0, static_cast<bool>(newVal) << 3);
 
-  return myTIA.registerValue(REFP0) & 0x08;
+  return tia_register_value(myTIA, REFP0) & 0x08;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -375,7 +375,7 @@ bool TIADebug::refP1(int newVal)
   if(newVal > -1)
     mySystem.poke(REFP1, static_cast<bool>(newVal) << 3);
 
-  return myTIA.registerValue(REFP1) & 0x08;
+  return tia_register_value(myTIA, REFP1) & 0x08;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -383,7 +383,7 @@ bool TIADebug::refPF(int newVal)
 {
   if(newVal > -1)
   {
-    int tmp = myTIA.registerValue(CTRLPF);
+    int tmp = tia_register_value(myTIA, CTRLPF);
     if(newVal)
       tmp |= 0x01;
     else
@@ -391,7 +391,7 @@ bool TIADebug::refPF(int newVal)
     mySystem.poke(CTRLPF, tmp);
   }
 
-  return myTIA.registerValue(CTRLPF) & 0x01;
+  return tia_register_value(myTIA, CTRLPF) & 0x01;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -399,7 +399,7 @@ bool TIADebug::scorePF(int newVal)
 {
   if(newVal > -1)
   {
-    int tmp = myTIA.registerValue(CTRLPF);
+    int tmp = tia_register_value(myTIA, CTRLPF);
     if(newVal)
       tmp |= 0x02;
     else
@@ -407,7 +407,7 @@ bool TIADebug::scorePF(int newVal)
     mySystem.poke(CTRLPF, tmp);
   }
 
-  return myTIA.registerValue(CTRLPF) & 0x02;
+  return tia_register_value(myTIA, CTRLPF) & 0x02;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -415,7 +415,7 @@ bool TIADebug::priorityPF(int newVal)
 {
   if(newVal > -1)
   {
-    int tmp = myTIA.registerValue(CTRLPF);
+    int tmp = tia_register_value(myTIA, CTRLPF);
     if(newVal)
       tmp |= 0x04;
     else
@@ -423,87 +423,87 @@ bool TIADebug::priorityPF(int newVal)
     mySystem.poke(CTRLPF, tmp);
   }
 
-  return myTIA.registerValue(CTRLPF) & 0x04;
+  return tia_register_value(myTIA, CTRLPF) & 0x04;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool TIADebug::collision(CollisionBit id, bool toggle) const
+bool TIADebug::collision(enum tia_collision_bit id, bool toggle) const
 {
   switch(id)
   {
-    case CollisionBit::M0P1:
+    case COLLISION_BIT_M0P1:
       if(toggle)
-        myTIA.toggleCollP1M0();
-      return myTIA.collCXM0P()  & 0x80;
+        tia_toggle_coll(myTIA, TIA_COLLISION_PLAYER1, TIA_COLLISION_MISSILE0);
+      return tia_coll_cxm0p(myTIA)  & 0x80;
 
-    case CollisionBit::M0P0:
+    case COLLISION_BIT_M0P0:
       if(toggle)
-        myTIA.toggleCollP0M0();
-      return myTIA.collCXM0P()  & 0x40;
+        tia_toggle_coll(myTIA, TIA_COLLISION_PLAYER0, TIA_COLLISION_MISSILE0);
+      return tia_coll_cxm0p(myTIA)  & 0x40;
 
-    case CollisionBit::M1P0:
+    case COLLISION_BIT_M1P0:
       if(toggle)
-        myTIA.toggleCollP0M1();
-      return myTIA.collCXM1P()  & 0x80;
+        tia_toggle_coll(myTIA, TIA_COLLISION_PLAYER0, TIA_COLLISION_MISSILE1);
+      return tia_coll_cxm1p(myTIA)  & 0x80;
 
-    case CollisionBit::M1P1:
+    case COLLISION_BIT_M1P1:
       if(toggle)
-        myTIA.toggleCollP1M1();
-      return myTIA.collCXM1P()  & 0x40;
+        tia_toggle_coll(myTIA, TIA_COLLISION_PLAYER1, TIA_COLLISION_MISSILE1);
+      return tia_coll_cxm1p(myTIA)  & 0x40;
 
-    case CollisionBit::P0PF:
+    case COLLISION_BIT_P0PF:
       if(toggle)
-        myTIA.toggleCollP0PF();
-      return myTIA.collCXP0FB() & 0x80;
-    case CollisionBit::P0BL:
+        tia_toggle_coll(myTIA, TIA_COLLISION_PLAYER0, TIA_COLLISION_PLAYFIELD);
+      return tia_coll_cxp0fb(myTIA) & 0x80;
+    case COLLISION_BIT_P0BL:
       if(toggle)
-        myTIA.toggleCollP0BL();
-      return myTIA.collCXP0FB() & 0x40;
+        tia_toggle_coll(myTIA, TIA_COLLISION_PLAYER0, TIA_COLLISION_BALL);
+      return tia_coll_cxp0fb(myTIA) & 0x40;
 
-    case CollisionBit::P1PF:
+    case COLLISION_BIT_P1PF:
       if(toggle)
-        myTIA.toggleCollP1PF();
-      return myTIA.collCXP1FB() & 0x80;
+        tia_toggle_coll(myTIA, TIA_COLLISION_PLAYER1, TIA_COLLISION_PLAYFIELD);
+      return tia_coll_cxp1fb(myTIA) & 0x80;
 
-    case CollisionBit::P1BL:
+    case COLLISION_BIT_P1BL:
       if(toggle)
-        myTIA.toggleCollP1BL();
-      return myTIA.collCXP1FB() & 0x40;
+        tia_toggle_coll(myTIA, TIA_COLLISION_PLAYER1, TIA_COLLISION_BALL);
+      return tia_coll_cxp1fb(myTIA) & 0x40;
 
-    case CollisionBit::M0PF:
+    case COLLISION_BIT_M0PF:
       if(toggle)
-        myTIA.toggleCollM0PF();
-      return myTIA.collCXM0FB() & 0x80;
+        tia_toggle_coll(myTIA, TIA_COLLISION_MISSILE0, TIA_COLLISION_PLAYFIELD);
+      return tia_coll_cxm0fb(myTIA) & 0x80;
 
-    case CollisionBit::M0BL:
+    case COLLISION_BIT_M0BL:
       if(toggle)
-        myTIA.toggleCollM0BL();
-      return myTIA.collCXM0FB() & 0x40;
+        tia_toggle_coll(myTIA, TIA_COLLISION_MISSILE0, TIA_COLLISION_BALL);
+      return tia_coll_cxm0fb(myTIA) & 0x40;
 
-    case CollisionBit::M1PF:
+    case COLLISION_BIT_M1PF:
       if(toggle)
-        myTIA.toggleCollM1PF();
-      return myTIA.collCXM1FB() & 0x80;
+        tia_toggle_coll(myTIA, TIA_COLLISION_MISSILE1, TIA_COLLISION_PLAYFIELD);
+      return tia_coll_cxm1fb(myTIA) & 0x80;
 
-    case CollisionBit::M1BL:
+    case COLLISION_BIT_M1BL:
       if(toggle)
-        myTIA.toggleCollM1BL();
-      return myTIA.collCXM1FB() & 0x40;
+        tia_toggle_coll(myTIA, TIA_COLLISION_MISSILE1, TIA_COLLISION_BALL);
+      return tia_coll_cxm1fb(myTIA) & 0x40;
 
-    case CollisionBit::BLPF:
+    case COLLISION_BIT_BLPF:
       if(toggle)
-        myTIA.toggleCollBLPF();
-      return myTIA.collCXBLPF() & 0x80;
+        tia_toggle_coll(myTIA, TIA_COLLISION_BALL, TIA_COLLISION_PLAYFIELD);
+      return tia_coll_cxblpf(myTIA) & 0x80;
 
-    case CollisionBit::P0P1:
+    case COLLISION_BIT_P0P1:
       if(toggle)
-        myTIA.toggleCollP0P1();
-      return myTIA.collCXPPMM() & 0x80;
+        tia_toggle_coll(myTIA, TIA_COLLISION_PLAYER0, TIA_COLLISION_PLAYER1);
+      return tia_coll_cxppmm(myTIA) & 0x80;
 
-    case CollisionBit::M0M1:
+    case COLLISION_BIT_M0M1:
       if(toggle)
-        myTIA.toggleCollM0M1();
-      return myTIA.collCXPPMM() & 0x40;
+        tia_toggle_coll(myTIA, TIA_COLLISION_MISSILE0, TIA_COLLISION_MISSILE1);
+      return tia_coll_cxppmm(myTIA) & 0x40;
   }
   return false;  // make compiler happy
 }
@@ -514,7 +514,7 @@ uInt8 TIADebug::audC0(int newVal)
   if(newVal > -1)
     mySystem.poke(AUDC0, newVal);
 
-  return myTIA.registerValue(AUDC0) & 0x0f;
+  return tia_register_value(myTIA, AUDC0) & 0x0f;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -523,7 +523,7 @@ uInt8 TIADebug::audC1(int newVal)
   if(newVal > -1)
     mySystem.poke(AUDC1, newVal);
 
-  return myTIA.registerValue(AUDC1) & 0x0f;
+  return tia_register_value(myTIA, AUDC1) & 0x0f;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -532,7 +532,7 @@ uInt8 TIADebug::audV0(int newVal)
   if(newVal > -1)
     mySystem.poke(AUDV0, newVal);
 
-  return myTIA.registerValue(AUDV0) & 0x0f;
+  return tia_register_value(myTIA, AUDV0) & 0x0f;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -541,7 +541,7 @@ uInt8 TIADebug::audV1(int newVal)
   if(newVal > -1)
     mySystem.poke(AUDV1, newVal);
 
-  return myTIA.registerValue(AUDV1) & 0x0f;
+  return tia_register_value(myTIA, AUDV1) & 0x0f;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -550,7 +550,7 @@ uInt8 TIADebug::audF0(int newVal)
   if(newVal > -1)
     mySystem.poke(AUDF0, newVal);
 
-  return myTIA.registerValue(AUDF0) & 0x1f;
+  return tia_register_value(myTIA, AUDF0) & 0x1f;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -559,7 +559,7 @@ uInt8 TIADebug::audF1(int newVal)
   if(newVal > -1)
     mySystem.poke(AUDF1, newVal);
 
-  return myTIA.registerValue(AUDF1) & 0x1f;
+  return tia_register_value(myTIA, AUDF1) & 0x1f;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -568,7 +568,7 @@ uInt8 TIADebug::pf0(int newVal)
   if(newVal > -1)
     mySystem.poke(PF0, newVal << 4);
 
-  return myTIA.registerValue(PF0) >> 4;
+  return tia_register_value(myTIA, PF0) >> 4;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -577,7 +577,7 @@ uInt8 TIADebug::pf1(int newVal)
   if(newVal > -1)
     mySystem.poke(PF1, newVal);
 
-  return myTIA.registerValue(PF1);
+  return tia_register_value(myTIA, PF1);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -586,7 +586,7 @@ uInt8 TIADebug::pf2(int newVal)
   if(newVal > -1)
     mySystem.poke(PF2, newVal);
 
-  return myTIA.registerValue(PF2);
+  return tia_register_value(myTIA, PF2);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -595,7 +595,7 @@ uInt8 TIADebug::coluP0(int newVal)
   if(newVal > -1)
     mySystem.poke(COLUP0, newVal);
 
-  return myTIA.registerValue(COLUP0);
+  return tia_register_value(myTIA, COLUP0);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -604,7 +604,7 @@ uInt8 TIADebug::coluP1(int newVal)
   if(newVal > -1)
     mySystem.poke(COLUP1, newVal);
 
-  return myTIA.registerValue(COLUP1);
+  return tia_register_value(myTIA, COLUP1);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -613,7 +613,7 @@ uInt8 TIADebug::coluPF(int newVal)
   if(newVal > -1)
     mySystem.poke(COLUPF, newVal);
 
-  return myTIA.registerValue(COLUPF);
+  return tia_register_value(myTIA, COLUPF);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -622,7 +622,7 @@ uInt8 TIADebug::coluBK(int newVal)
   if(newVal > -1)
     mySystem.poke(COLUBK, newVal);
 
-  return myTIA.registerValue(COLUBK);
+  return tia_register_value(myTIA, COLUBK);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -631,7 +631,7 @@ uInt8 TIADebug::nusiz0(int newVal)
   if(newVal > -1)
     mySystem.poke(NUSIZ0, newVal);
 
-  return myTIA.registerValue(NUSIZ0);
+  return tia_register_value(myTIA, NUSIZ0);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -640,7 +640,7 @@ uInt8 TIADebug::nusiz1(int newVal)
   if(newVal > -1)
     mySystem.poke(NUSIZ1, newVal);
 
-  return myTIA.registerValue(NUSIZ1);
+  return tia_register_value(myTIA, NUSIZ1);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -648,12 +648,12 @@ uInt8 TIADebug::nusizP0(int newVal)
 {
   if(newVal > -1)
   {
-    uInt8 tmp = myTIA.registerValue(NUSIZ0) & ~0x07;
+    uInt8 tmp = tia_register_value(myTIA, NUSIZ0) & ~0x07;
     tmp |= (newVal & 0x07);
     mySystem.poke(NUSIZ0, tmp);
   }
 
-  return myTIA.registerValue(NUSIZ0) & 0x07;
+  return tia_register_value(myTIA, NUSIZ0) & 0x07;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -661,12 +661,12 @@ uInt8 TIADebug::nusizP1(int newVal)
 {
   if(newVal > -1)
   {
-    uInt8 tmp = myTIA.registerValue(NUSIZ1) & ~0x07;
+    uInt8 tmp = tia_register_value(myTIA, NUSIZ1) & ~0x07;
     tmp |= newVal & 0x07;
     mySystem.poke(NUSIZ1, tmp);
   }
 
-  return myTIA.registerValue(NUSIZ1) & 0x07;
+  return tia_register_value(myTIA, NUSIZ1) & 0x07;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -674,12 +674,12 @@ uInt8 TIADebug::nusizM0(int newVal)
 {
   if(newVal > -1)
   {
-    uInt8 tmp = myTIA.registerValue(NUSIZ0) & ~0x30;
+    uInt8 tmp = tia_register_value(myTIA, NUSIZ0) & ~0x30;
     tmp |= (newVal & 0x04) << 4;
     mySystem.poke(NUSIZ0, tmp);
   }
 
-  return (myTIA.registerValue(NUSIZ0) & 0x30) >> 4;
+  return (tia_register_value(myTIA, NUSIZ0) & 0x30) >> 4;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -687,12 +687,12 @@ uInt8 TIADebug::nusizM1(int newVal)
 {
   if(newVal > -1)
   {
-    uInt8 tmp = myTIA.registerValue(NUSIZ1) & ~0x30;
+    uInt8 tmp = tia_register_value(myTIA, NUSIZ1) & ~0x30;
     tmp |= (newVal & 0x04) << 4;
     mySystem.poke(NUSIZ1, tmp);
   }
 
-  return (myTIA.registerValue(NUSIZ1) & 0x30) >> 4;
+  return (tia_register_value(myTIA, NUSIZ1) & 0x30) >> 4;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -701,7 +701,7 @@ uInt8 TIADebug::grP0(int newVal)
   if(newVal > -1)
     mySystem.poke(GRP0, newVal);
 
-  return myTIA.registerValue(GRP0);
+  return tia_register_value(myTIA, GRP0);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -710,52 +710,52 @@ uInt8 TIADebug::grP1(int newVal)
   if(newVal > -1)
     mySystem.poke(GRP1, newVal);
 
-  return myTIA.registerValue(GRP1);
+  return tia_register_value(myTIA, GRP1);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 TIADebug::posP0(int newVal)
 {
   if(newVal > -1)
-    myTIA.myPlayer0.setPosition(newVal);
+    tia_player_set_position(myTIA, &myTIA->player0, newVal);
 
-  return myTIA.myPlayer0.getPosition();
+  return tia_player_position(myTIA, &myTIA->player0);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 TIADebug::posP1(int newVal)
 {
   if(newVal > -1)
-    myTIA.myPlayer1.setPosition(newVal);
+    tia_player_set_position(myTIA, &myTIA->player1, newVal);
 
-  return myTIA.myPlayer1.getPosition();
+  return tia_player_position(myTIA, &myTIA->player1);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 TIADebug::posM0(int newVal)
 {
   if(newVal > -1)
-    myTIA.myMissile0.setPosition(newVal);
+    tia_missile_set_position(myTIA, &myTIA->missile0, newVal);
 
-  return myTIA.myMissile0.getPosition();
+  return tia_missile_position(myTIA, &myTIA->missile0);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 TIADebug::posM1(int newVal)
 {
   if(newVal > -1)
-    myTIA.myMissile1.setPosition(newVal);
+    tia_missile_set_position(myTIA, &myTIA->missile1, newVal);
 
-  return myTIA.myMissile1.getPosition();
+  return tia_missile_position(myTIA, &myTIA->missile1);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 TIADebug::posBL(int newVal)
 {
   if(newVal > -1)
-    myTIA.myBall.setPosition(newVal);
+    tia_ball_set_position(myTIA, &myTIA->ball, newVal);
 
-  return myTIA.myBall.getPosition();
+  return tia_ball_position(myTIA, &myTIA->ball);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -764,7 +764,7 @@ uInt8 TIADebug::ctrlPF(int newVal)
   if(newVal > -1)
     mySystem.poke(CTRLPF, newVal);
 
-  return myTIA.registerValue(CTRLPF);
+  return tia_register_value(myTIA, CTRLPF);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -772,12 +772,12 @@ uInt8 TIADebug::sizeBL(int newVal)
 {
   if(newVal > -1)
   {
-    uInt8 tmp = myTIA.registerValue(CTRLPF) & ~0x30;
+    uInt8 tmp = tia_register_value(myTIA, CTRLPF) & ~0x30;
     tmp |= (newVal & 0x04) << 4;
     mySystem.poke(CTRLPF, tmp);
   }
 
-  return (myTIA.registerValue(CTRLPF) & 0x30) >> 4;
+  return (tia_register_value(myTIA, CTRLPF) & 0x30) >> 4;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -786,7 +786,7 @@ uInt8 TIADebug::hmP0(int newVal)
   if(newVal > -1)
     mySystem.poke(HMP0, newVal << 4);
 
-  return myTIA.registerValue(HMP0) >> 4;
+  return tia_register_value(myTIA, HMP0) >> 4;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -795,7 +795,7 @@ uInt8 TIADebug::hmP1(int newVal)
   if(newVal > -1)
     mySystem.poke(HMP1, newVal << 4);
 
-  return myTIA.registerValue(HMP1) >> 4;
+  return tia_register_value(myTIA, HMP1) >> 4;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -804,7 +804,7 @@ uInt8 TIADebug::hmM0(int newVal)
   if(newVal > -1)
     mySystem.poke(HMM0, newVal << 4);
 
-  return myTIA.registerValue(HMM0) >> 4;
+  return tia_register_value(myTIA, HMM0) >> 4;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -813,7 +813,7 @@ uInt8 TIADebug::hmM1(int newVal)
   if(newVal > -1)
     mySystem.poke(HMM1, newVal << 4);
 
-  return myTIA.registerValue(HMM1) >> 4;
+  return tia_register_value(myTIA, HMM1) >> 4;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -822,25 +822,25 @@ uInt8 TIADebug::hmBL(int newVal)
   if(newVal > -1)
     mySystem.poke(HMBL, newVal << 4);
 
-  return myTIA.registerValue(HMBL) >> 4;
+  return tia_register_value(myTIA, HMBL) >> 4;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIADebug::setGRP0Old(uInt8 b)
 {
-  myTIA.myPlayer0.setGRPOld(b);
+  tia_player_set_grp_old(myTIA, &myTIA->player0, b);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIADebug::setGRP1Old(uInt8 b)
 {
-  myTIA.myPlayer1.setGRPOld(b);
+  tia_player_set_grp_old(myTIA, &myTIA->player1, b);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIADebug::setENABLOld(bool b)
 {
-  myTIA.myBall.setENABLOld(b);
+  tia_ball_set_enabl_old(myTIA, &myTIA->ball, b);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -906,55 +906,55 @@ void TIADebug::strobeCxclr()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int TIADebug::frameCount() const
 {
-  return myTIA.frameCount();
+  return tia_frame_count(myTIA);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int TIADebug::frameCycles() const
 {
-  return myTIA.frameCycles();
+  return tia_frame_cycles(myTIA);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int TIADebug::frameWsyncCycles() const
 {
-  return myTIA.frameWSyncCycles();
+  return tia_frame_wsync_cycles(myTIA);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int TIADebug::cyclesLo() const
 {
-  return static_cast<int>(myTIA.cycles());
+  return static_cast<int>(tia_cycles(myTIA));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int TIADebug::cyclesHi() const
 {
-  return static_cast<int>(myTIA.cycles() >> 32);
+  return static_cast<int>(tia_cycles(myTIA) >> 32);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int TIADebug::scanlines() const
 {
-  return myTIA.scanlines();
+  return tia_scanlines(myTIA);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int TIADebug::scanlinesLastFrame() const
 {
-  return myTIA.scanlinesLastFrame();
+  return tia_scanlines_last_frame(myTIA);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int TIADebug::clocksThisLine() const
 {
-  return myTIA.clocksThisLine();
+  return tia_clocks_this_line(myTIA);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int TIADebug::cyclesThisLine() const
 {
-  return myTIA.clocksThisLine()/3;
+  return tia_clocks_this_line(myTIA)/3;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -963,13 +963,13 @@ bool TIADebug::vsync(int newVal)
   if (newVal > -1)
     mySystem.poke(VSYNC, newVal);
 
-  return myTIA.registerValue(VSYNC) & 0x02;
+  return tia_register_value(myTIA, VSYNC) & 0x02;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool TIADebug::vsync() const
 {
-  return myTIA.registerValue(VSYNC) & 0x02;
+  return tia_register_value(myTIA, VSYNC) & 0x02;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -978,19 +978,19 @@ bool TIADebug::vblank(int newVal)
   if (newVal > -1)
     mySystem.poke(VBLANK, newVal);
 
-  return myTIA.registerValue(VBLANK) & 0x02;
+  return tia_register_value(myTIA, VBLANK) & 0x02;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool TIADebug::vblank() const
 {
-  return myTIA.registerValue(VBLANK) & 0x02;
+  return tia_register_value(myTIA, VBLANK) & 0x02;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 const delay_queue_t* TIADebug::delayQueue() const
 {
-  return myTIA.delayQueue();
+  return tia_delay_queue(myTIA);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1132,21 +1132,21 @@ string TIADebug::debugColors() const
   const int timing = myConsole.timing() == ConsoleTiming::ntsc ? 0
     : myConsole.timing() == ConsoleTiming::pal ? 1 : 2;
 
-  buf << " " << myTIA.myFixedColorNames[TIA::P0] << " " << colorSwatch(myTIA.myFixedColorPalette[timing][TIA::P0])
+  buf << " " << myTIA->fixed_color_names[TIA_FIXED_P0] << " " << colorSwatch(myTIA->fixed_color_palette[timing][TIA_FIXED_P0])
       << " Player 0\n"
-      << " " << myTIA.myFixedColorNames[TIA::M0] << " " << colorSwatch(myTIA.myFixedColorPalette[timing][TIA::M0])
+      << " " << myTIA->fixed_color_names[TIA_FIXED_M0] << " " << colorSwatch(myTIA->fixed_color_palette[timing][TIA_FIXED_M0])
       << " Missile 0\n"
-      << " " << myTIA.myFixedColorNames[TIA::P1] << " " << colorSwatch(myTIA.myFixedColorPalette[timing][TIA::P1])
+      << " " << myTIA->fixed_color_names[TIA_FIXED_P1] << " " << colorSwatch(myTIA->fixed_color_palette[timing][TIA_FIXED_P1])
       << " Player 1\n"
-      << " " << myTIA.myFixedColorNames[TIA::M1] << " " << colorSwatch(myTIA.myFixedColorPalette[timing][TIA::M1])
+      << " " << myTIA->fixed_color_names[TIA_FIXED_M1] << " " << colorSwatch(myTIA->fixed_color_palette[timing][TIA_FIXED_M1])
       << " Missile 1\n"
-      << " " << myTIA.myFixedColorNames[TIA::PF] << " " << colorSwatch(myTIA.myFixedColorPalette[timing][TIA::PF])
+      << " " << myTIA->fixed_color_names[TIA_FIXED_PF] << " " << colorSwatch(myTIA->fixed_color_palette[timing][TIA_FIXED_PF])
       << " Playfield\n"
-      << " " << myTIA.myFixedColorNames[TIA::BL] << " " << colorSwatch(myTIA.myFixedColorPalette[timing][TIA::BL])
+      << " " << myTIA->fixed_color_names[TIA_FIXED_BL] << " " << colorSwatch(myTIA->fixed_color_palette[timing][TIA_FIXED_BL])
       << " Ball\n"
-      << " Grey   " << colorSwatch(myTIA.myFixedColorPalette[timing][TIA::BK])
+      << " Grey   " << colorSwatch(myTIA->fixed_color_palette[timing][TIA_FIXED_BK])
       << " Background\n"
-      << " White  " << colorSwatch(TIA::FixedColor::HBLANK_WHITE)
+      << " White  " << colorSwatch(TIA_HBLANK_WHITE)
       << " HMOVE\n";
 
   return buf.str();
@@ -1186,8 +1186,8 @@ string TIADebug::toString()
 
   // build up output, then return it.
   buf << std::setfill(' ') << std::left
-      << decWithLabel("scanline", myTIA.scanlines(),
-                      static_cast<int>(myTIA.scanlines()) != oldState.info[4]) << " "
+      << decWithLabel("scanline", tia_scanlines(myTIA),
+                      static_cast<int>(tia_scanlines(myTIA)) != oldState.info[4]) << " "
       << boolWithLabel("vsync",  vsync(),
                        state.vsb[0] != oldState.vsb[0]) << " "
       << boolWithLabel("vblank", vblank(),
@@ -1306,19 +1306,19 @@ string TIADebug::toString()
       << boolWithLabel("score",    scorePF(),    state.pf[4] != oldState.pf[4]) << " "
       << boolWithLabel("priority", priorityPF(), state.pf[5] != oldState.pf[5])
       << '\n'
-      << boolWithLabel("inpt0", myTIA.peek(0x08) & 0x80,
+      << boolWithLabel("inpt0", tia_peek(myTIA, 0x08) & 0x80,
                         (riotState.INPT0 & 0x80) != (oldRiotState.INPT0 & 0x80)) << " "
-      << boolWithLabel("inpt1", myTIA.peek(0x09) & 0x80,
+      << boolWithLabel("inpt1", tia_peek(myTIA, 0x09) & 0x80,
                         (riotState.INPT1 & 0x80) != (oldRiotState.INPT1 & 0x80)) << " "
-      << boolWithLabel("inpt2", myTIA.peek(0x0a) & 0x80,
+      << boolWithLabel("inpt2", tia_peek(myTIA, 0x0a) & 0x80,
                         (riotState.INPT2 & 0x80) != (oldRiotState.INPT2 & 0x80)) << " "
-      << boolWithLabel("inpt3", myTIA.peek(0x0b) & 0x80,
+      << boolWithLabel("inpt3", tia_peek(myTIA, 0x0b) & 0x80,
                         (riotState.INPT3 & 0x80) != (oldRiotState.INPT3 & 0x80)) << " "
-      << boolWithLabel("inpt4", myTIA.peek(0x0c) & 0x80,
+      << boolWithLabel("inpt4", tia_peek(myTIA, 0x0c) & 0x80,
                         (riotState.INPT4 & 0x80) != (oldRiotState.INPT4 & 0x80)) << " "
-      << boolWithLabel("inpt5", myTIA.peek(0x0d) & 0x80,
+      << boolWithLabel("inpt5", tia_peek(myTIA, 0x0d) & 0x80,
                         (riotState.INPT5 & 0x80) != (oldRiotState.INPT5 & 0x80)) << " "
-      << boolWithLabel("dump_gnd_0123", myTIA.myAnalogReadouts[0].is_dumped,
+      << boolWithLabel("dump_gnd_0123", myTIA->analog_readouts[0].is_dumped,
                         riotState.INPTDump != oldRiotState.INPTDump)
       << '\n'
       << "AUDF0: "

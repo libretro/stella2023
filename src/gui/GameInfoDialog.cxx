@@ -32,7 +32,7 @@
 #include "BrowserDialog.hxx"
 #include "QuadTariDialog.hxx"
 #include "TabWidget.hxx"
-#include "TIAConstants.hxx"
+#include "tia_constants.h"
 #include "Widget.hxx"
 #include "Font.hxx"
 
@@ -177,8 +177,8 @@ void GameInfoDialog::addEmulationTab()
   myVCenter = new SliderWidget(myTab, _font, HBORDER, ypos, "V-Center ",
                                0, kVCenterChanged, 7 * fontWidth, "px", 0, true);
 
-  myVCenter->setMinValue(TIAConstants::minVcenter);
-  myVCenter->setMaxValue(TIAConstants::maxVcenter);
+  myVCenter->setMinValue(TIA_MIN_VCENTER);
+  myVCenter->setMaxValue(TIA_MAX_VCENTER);
   myVCenter->setTickmarkIntervals(4);
   myVCenter->setToolTip(Event::VCenterDecrease, Event::VCenterIncrease);
   wid.push_back(myVCenter);

@@ -18,7 +18,7 @@
 #ifndef TIASURFACE_HXX
 #define TIASURFACE_HXX
 
-class TIA;
+#include "tia.h"
 class Console;
 class OSystem;
 class FBSurface;
@@ -29,7 +29,7 @@ class PaletteHandler;
 #include "NTSCFilter.hxx"
 #include "PhosphorHandler.hxx"
 #include "bspf.hxx"
-#include "TIAConstants.hxx"
+#include "tia_constants.h"
 
 /**
   This class is basically a wrapper around all things related to rendering
@@ -229,7 +229,7 @@ class TIASurface
   private:
     OSystem& myOSystem;
     FrameBuffer& myFB;
-    TIA* myTIA{nullptr};
+    tia_t* myTIA{nullptr};
 
     shared_ptr<FBSurface> myTiaSurface, mySLineSurface,
                           myBaseTiaSurface, myShadeSurface;
@@ -245,10 +245,10 @@ class TIASurface
     // Phosphor blend
     int myPBlend{0};
 
-    std::array<uInt32, AtariNTSC::outWidth(TIAConstants::frameBufferWidth) *
-        TIAConstants::frameBufferHeight> myRGBFramebuffer;
-    std::array<uInt32, AtariNTSC::outWidth(TIAConstants::frameBufferWidth) *
-        TIAConstants::frameBufferHeight> myPrevRGBFramebuffer;
+    std::array<uInt32, AtariNTSC::outWidth(TIA_FRAME_BUFFER_WIDTH) *
+        TIA_FRAME_BUFFER_HEIGHT> myRGBFramebuffer;
+    std::array<uInt32, AtariNTSC::outWidth(TIA_FRAME_BUFFER_WIDTH) *
+        TIA_FRAME_BUFFER_HEIGHT> myPrevRGBFramebuffer;
     /////////////////////////////////////////////////////////////
 
     // Use scanlines in TIA rendering mode

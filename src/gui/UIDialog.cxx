@@ -384,7 +384,7 @@ void UIDialog::loadConfig()
 
   // ROM launcher info viewer
   const float zoom = instance().settings().getFloat("romviewer");
-  const int percentage = zoom * TIAConstants::viewableWidth * 100 / w;
+  const int percentage = zoom * TIA_VIEWABLE_WIDTH * 100 / w;
   myRomViewerSize->setValue(percentage);
 
   // ROM launcher info viewer image path
@@ -476,7 +476,7 @@ void UIDialog::saveConfig()
 
   // ROM launcher info viewer
   const int w = myLauncherWidthSlider->getValue();
-  const float zoom = myRomViewerSize->getValue() * w / 100.F / TIAConstants::viewableWidth;
+  const float zoom = myRomViewerSize->getValue() * w / 100.F / TIA_VIEWABLE_WIDTH;
   settings.setValue("romviewer", zoom);
 
   // ROM launcher info viewer image path

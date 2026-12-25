@@ -18,13 +18,13 @@
 #ifndef FRAMEBUFFER_CONSTANTS_HXX
 #define FRAMEBUFFER_CONSTANTS_HXX
 
-#include "TIAConstants.hxx"
+#include "tia_constants.h"
 #include "bspf.hxx"
 
 // Minimum size for a framebuffer window
 namespace FBMinimum {
-  static constexpr uInt32 Width = TIAConstants::viewableWidth * 2;
-  static constexpr uInt32 Height = TIAConstants::viewableHeight * 2;
+  static constexpr uInt32 Width = TIA_VIEWABLE_WIDTH * 2;
+  static constexpr uInt32 Height = TIA_VIEWABLE_HEIGHT * 2;
 }
 
 // Return values for initialization of framebuffer window

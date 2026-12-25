@@ -173,7 +173,7 @@ void DevSettingsHandler::applySettings(SettingsSet set)
   if(myOSystem.hasConsole())
   {
     myOSystem.console().cartridge().enableRandomHotspots(myRandomHotspots[set]);
-    myOSystem.console().tia().driveUnusedPinsRandom(myUndrivenPins[set]);
+    tia_drive_unused_pins_random(myOSystem.console().tia(), myUndrivenPins[set]);
     // Notes:
     // - thumb exceptions not updated, because set in cart constructor
     // - other missing settings are used on-the-fly
@@ -191,24 +191,24 @@ void DevSettingsHandler::applySettings(SettingsSet set)
   // *** TIA tab ***
   if(myOSystem.hasConsole())
   {
-    myOSystem.console().tia().setPlInvertedPhaseClock(myPlInvPhase[set]);
-    myOSystem.console().tia().setMsInvertedPhaseClock(myMsInvPhase[set]);
-    myOSystem.console().tia().setBlInvertedPhaseClock(myBlInvPhase[set]);
-    myOSystem.console().tia().setPFBitsDelay(myPFBits[set]);
-    myOSystem.console().tia().setPFColorDelay(myPFColor[set]);
-    myOSystem.console().tia().setPFScoreGlitch(myPFScore[set]);
-    myOSystem.console().tia().setBKColorDelay(myBKColor[set]);
-    myOSystem.console().tia().setPlSwapDelay(myPlSwap[set]);
-    myOSystem.console().tia().setBlSwapDelay(myBlSwap[set]);
+    tia_set_pl_inverted_phase_clock(myOSystem.console().tia(), myPlInvPhase[set]);
+    tia_set_ms_inverted_phase_clock(myOSystem.console().tia(), myMsInvPhase[set]);
+    tia_set_bl_inverted_phase_clock(myOSystem.console().tia(), myBlInvPhase[set]);
+    tia_set_pf_bits_delay(myOSystem.console().tia(), myPFBits[set]);
+    tia_set_pf_color_delay(myOSystem.console().tia(), myPFColor[set]);
+    tia_set_pf_score_glitch(myOSystem.console().tia(), myPFScore[set]);
+    tia_set_bk_color_delay(myOSystem.console().tia(), myBKColor[set]);
+    tia_set_pl_swap_delay(myOSystem.console().tia(), myPlSwap[set]);
+    tia_set_bl_swap_delay(myOSystem.console().tia(), myBlSwap[set]);
   }
 
   // *** Video tab ***
   if(myOSystem.hasConsole())
   {
     // TV Jitter
-    myOSystem.console().tia().toggleJitter(myTVJitter[set] ? 1 : 0);
-    myOSystem.console().tia().setJitterSensitivity(myTVJitterSense[set]);
-    myOSystem.console().tia().setJitterRecoveryFactor(myTVJitterRec[set]);
+    tia_toggle_jitter(myOSystem.console().tia(), myTVJitter[set] ? 1 : 0);
+    tia_set_jitter_sensitivity(myOSystem.console().tia(), myTVJitterSense[set]);
+    tia_set_jitter_recovery_factor(myOSystem.console().tia(), myTVJitterRec[set]);
     // PAL color loss
     myOSystem.console().enableColorLoss(myColorLoss[set]);
   }
@@ -228,8 +228,8 @@ void DevSettingsHandler::handleEnableDebugColors(bool enable)
 {
   if(myOSystem.hasConsole())
   {
-    const bool fixed = myOSystem.console().tia().usingFixedColors();
+    const bool fixed = tia_using_fixed_colors(myOSystem.console().tia());
     if(fixed != enable)
-      myOSystem.console().tia().toggleFixedColors();
+      tia_toggle_fixed_colors(myOSystem.console().tia());
   }
 }

@@ -121,11 +121,6 @@ SOURCES_CXX := \
 	$(CORE_DIR)/emucore/Switches.cxx \
 	$(CORE_DIR)/emucore/System.cxx \
 	$(CORE_DIR)/emucore/Thumbulator.cxx \
-	$(CORE_DIR)/emucore/tia/Background.cxx \
-	$(CORE_DIR)/emucore/tia/Ball.cxx \
-	$(CORE_DIR)/emucore/tia/Missile.cxx \
-	$(CORE_DIR)/emucore/tia/Player.cxx \
-	$(CORE_DIR)/emucore/tia/Playfield.cxx \
 	$(CORE_DIR)/emucore/TIASurface.cxx \
 	$(CORE_DIR)/emucore/tia/TIA.cxx
 
@@ -136,6 +131,7 @@ SOURCES_C := \
 	$(CORE_DIR)/emucore/tia/delay_queue.c \
 	$(CORE_DIR)/emucore/tia/draw_counter_decodes.c \
 	$(CORE_DIR)/emucore/tia/frame-manager/frame_manager.c \
+	$(CORE_DIR)/emucore/tia/tia.c \
 	$(CORE_DIR)/emucore/tia/tia_audio.c \
 	$(CORE_DIR)/emucore/tia/tia_input.c \
 	$(LIBRETRO_COMM_DIR)/utils/md5.c \

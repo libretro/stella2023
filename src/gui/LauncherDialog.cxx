@@ -46,7 +46,7 @@
 #include "PropsSet.hxx"
 #include "RomImageWidget.hxx"
 #include "RomInfoWidget.hxx"
-#include "TIAConstants.hxx"
+#include "tia_constants.h"
 #include "Settings.hxx"
 #include "Font.hxx"
 #include "StellaFont.hxx"
@@ -305,7 +305,7 @@ int LauncherDialog::addRomWidgets(int ypos)
   const int listHeight = _h - ypos - VBORDER - buttonHeight - VGAP * 3;
 
   const float imgZoom = getRomInfoZoom(listHeight);
-  const int imageWidth = imgZoom * TIAConstants::viewableWidth;
+  const int imageWidth = imgZoom * TIA_VIEWABLE_WIDTH;
   const int listWidth = _w - (imageWidth > 0 ? imageWidth + fontWidth : 0) - HBORDER * 2;
 
   // remember initial ROM directory for returning there via home button
@@ -324,8 +324,8 @@ int LauncherDialog::addRomWidgets(int ypos)
     xpos += myList->getWidth() + fontWidth;
 
     // Initial surface size is the viewable area's width squared
-    const Common::Size imgSize(TIAConstants::viewableWidth * imgZoom,
-      TIAConstants::viewableWidth * imgZoom);
+    const Common::Size imgSize(TIA_VIEWABLE_WIDTH * imgZoom,
+      TIA_VIEWABLE_WIDTH * imgZoom);
 
     // Calculate font area, and in the process the font that can be used
     // Infofont is unknown yet, but used in image label too. Assuming maximum font height.
@@ -615,28 +615,28 @@ float LauncherDialog::getRomInfoZoom(int listHeight) const
               HBORDER   = Dialog::hBorder();
 
     // upper zoom limit - at least 24 launchers chars/line and 7 + 4 ROM info lines
-    if((_w - (HBORDER * 2 + fontWidth + 30) - zoom * TIAConstants::viewableWidth)
+    if((_w - (HBORDER * 2 + fontWidth + 30) - zoom * TIA_VIEWABLE_WIDTH)
        / fontWidth < MIN_LAUNCHER_CHARS)
     {
       zoom = static_cast<float>(_w - (HBORDER * 2 + fontWidth + 30) - MIN_LAUNCHER_CHARS * fontWidth)
-        / TIAConstants::viewableWidth;
+        / TIA_VIEWABLE_WIDTH;
     }
-    if((listHeight - 12 - zoom * TIAConstants::viewableHeight) <
+    if((listHeight - 12 - zoom * TIA_VIEWABLE_HEIGHT) <
        MIN_ROMINFO_ROWS * smallFont.getLineHeight() +
        MIN_ROMINFO_LINES * smallFont.getFontHeight())
     {
       zoom = static_cast<float>(listHeight - 12 -
                    MIN_ROMINFO_ROWS * smallFont.getLineHeight() -
                    MIN_ROMINFO_LINES * smallFont.getFontHeight())
-        / TIAConstants::viewableHeight;
+        / TIA_VIEWABLE_HEIGHT;
     }
 
     // lower zoom limit - at least 30 ROM info chars/line
-    if((zoom * TIAConstants::viewableWidth)
+    if((zoom * TIA_VIEWABLE_WIDTH)
        / smallFont.getMaxCharWidth() < MIN_ROMINFO_CHARS + 6)
     {
       zoom = static_cast<float>(MIN_ROMINFO_CHARS * smallFont.getMaxCharWidth() + 6)
-        / TIAConstants::viewableWidth;
+        / TIA_VIEWABLE_WIDTH;
     }
   }
   return zoom;

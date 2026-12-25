@@ -87,7 +87,7 @@ void QuadTariWidget::addController(GuiObject* boss, int x, int y,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void QuadTariWidget::loadConfig()
 {
-  const bool first = !(instance().console().tia().registerValue(VBLANK) & 0x80);
+  const bool first = !(tia_register_value(instance().console().tia(), VBLANK) & 0x80);
 
   myPointer->setLabel(first ? "<-" : "->");
 }

@@ -19,7 +19,7 @@
 #define TIA_DEBUG_HXX
 
 class Debugger;
-class TIA;
+#include "tia.h"
 #include "delay_queue.h"
 
 // Function type for TIADebug instance methods
@@ -55,7 +55,7 @@ class TIADebug : public DebuggerSystem
 {
   public:
     TIADebug(Debugger& dbg, Console& console);
-    TIA& tia() const { return myTIA; }
+    tia_t* tia() const { return myTIA; }
 
     const DebuggerState& getState() override;
     const DebuggerState& getOldState() override { return myOldState; }
@@ -135,24 +135,24 @@ class TIADebug : public DebuggerSystem
     bool vblank(int newVal = -1);
 
     /** Get specific bits in the collision register (used by collXX_XX) */
-    bool collision(CollisionBit id, bool toggle = false) const;
+    bool collision(enum tia_collision_bit id, bool toggle = false) const;
 
     // Collision registers
-    bool collM0_P1() const { return collision(CollisionBit::M0P1); }
-    bool collM0_P0() const { return collision(CollisionBit::M0P0); }
-    bool collM1_P0() const { return collision(CollisionBit::M1P0); }
-    bool collM1_P1() const { return collision(CollisionBit::M1P1); }
-    bool collP0_PF() const { return collision(CollisionBit::P0PF); }
-    bool collP0_BL() const { return collision(CollisionBit::P0BL); }
-    bool collP1_PF() const { return collision(CollisionBit::P1PF); }
-    bool collP1_BL() const { return collision(CollisionBit::P1BL); }
-    bool collM0_PF() const { return collision(CollisionBit::M0PF); }
-    bool collM0_BL() const { return collision(CollisionBit::M0BL); }
-    bool collM1_PF() const { return collision(CollisionBit::M1PF); }
-    bool collM1_BL() const { return collision(CollisionBit::M1BL); }
-    bool collBL_PF() const { return collision(CollisionBit::BLPF); }
-    bool collP0_P1() const { return collision(CollisionBit::P0P1); }
-    bool collM0_M1() const { return collision(CollisionBit::M0M1); }
+    bool collM0_P1() const { return collision(COLLISION_BIT_M0P1); }
+    bool collM0_P0() const { return collision(COLLISION_BIT_M0P0); }
+    bool collM1_P0() const { return collision(COLLISION_BIT_M1P0); }
+    bool collM1_P1() const { return collision(COLLISION_BIT_M1P1); }
+    bool collP0_PF() const { return collision(COLLISION_BIT_P0PF); }
+    bool collP0_BL() const { return collision(COLLISION_BIT_P0BL); }
+    bool collP1_PF() const { return collision(COLLISION_BIT_P1PF); }
+    bool collP1_BL() const { return collision(COLLISION_BIT_P1BL); }
+    bool collM0_PF() const { return collision(COLLISION_BIT_M0PF); }
+    bool collM0_BL() const { return collision(COLLISION_BIT_M0BL); }
+    bool collM1_PF() const { return collision(COLLISION_BIT_M1PF); }
+    bool collM1_BL() const { return collision(COLLISION_BIT_M1BL); }
+    bool collBL_PF() const { return collision(COLLISION_BIT_BLPF); }
+    bool collP0_P1() const { return collision(COLLISION_BIT_P0P1); }
+    bool collM0_M1() const { return collision(COLLISION_BIT_M0M1); }
 
     // TIA strobe registers
     void strobeWsync();
@@ -202,7 +202,7 @@ class TIADebug : public DebuggerSystem
     TiaState myState;
     TiaState myOldState;
 
-    TIA& myTIA;
+    tia_t* myTIA;
 
     static const std::array<string, 8> nusizStrings;
 

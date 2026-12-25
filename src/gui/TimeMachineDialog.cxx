@@ -498,7 +498,7 @@ void TimeMachineDialog::initBar()
 string TimeMachineDialog::getTimeString(uInt64 cycles) const
 {
   const size_t scanlines =
-      std::max<size_t>(instance().console().tia().scanlinesLastFrame(), 240);
+      std::max<size_t>(tia_scanlines_last_frame(instance().console().tia()), 240);
   const bool isNTSC = scanlines <= 287;
   constexpr size_t NTSC_FREQ = 1193182; // ~76*262*60
   constexpr size_t PAL_FREQ  = 1182298; // ~76*312*50
@@ -529,7 +529,7 @@ void TimeMachineDialog::handleWinds(Int32 numWinds)
     if(numWinds < 0)      r.rewindStates(-numWinds);
     else if(numWinds > 0) r.unwindStates(numWinds);
 
-    const uInt64 elapsed = instance().console().tia().cycles() - startCycles;
+    const uInt64 elapsed = tia_cycles(instance().console().tia()) - startCycles;
     if(elapsed > 0)
     {
       const string message = r.getUnitString(elapsed);

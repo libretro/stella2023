@@ -131,12 +131,12 @@ bool QuadTari::isFirst() const
 {
   constexpr int MIN_CYCLES = 76; // minimal cycles required for stable input switch (just to be safe)
 
-  if(mySystem.tia().dumpPortsCycles() < MIN_CYCLES)
+  if(tia_dump_ports_cycles(mySystem.tia().core()) < MIN_CYCLES)
     // Random controller if read too soon after dump ports changed
     return rng_next(mySystem.randGenerator()) % 2;
   else
     // If bit 7 of VBlank is not set, read first, else second controller
-    return !(mySystem.tia().registerValue(VBLANK) & 0x80);
+    return !(tia_register_value(mySystem.tia().core(), VBLANK) & 0x80);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

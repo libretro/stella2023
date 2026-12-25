@@ -883,9 +883,11 @@ void DeveloperDialog::saveConfig()
   string dbgcolors;
   for(int i = 0; i < DEBUG_COLORS; ++i)
     dbgcolors += myDbgColour[i]->getSelectedTag().toString();
-  if(instance().hasConsole() &&
-     instance().console().tia().setFixedColorPalette(dbgcolors))
+  if(instance().hasConsole())
+  {
+    tia_set_fixed_color_palette(instance().console().tia(), dbgcolors.c_str());
     instance().settings().setValue("tia.dbgcolors", dbgcolors);
+  }
 
 #ifdef DEBUGGER_SUPPORT
   // Debugger font style
@@ -1351,28 +1353,28 @@ void DeveloperDialog::handleDebugColours(int idx, int color)
 
   static constexpr BSPF::array2D<ColorId, 3, DEBUG_COLORS> dbg_color = {{
     {
-      TIA::FixedColor::NTSC_RED,
-      TIA::FixedColor::NTSC_ORANGE,
-      TIA::FixedColor::NTSC_YELLOW,
-      TIA::FixedColor::NTSC_GREEN,
-      TIA::FixedColor::NTSC_PURPLE,
-      TIA::FixedColor::NTSC_BLUE
+      TIA_NTSC_RED,
+      TIA_NTSC_ORANGE,
+      TIA_NTSC_YELLOW,
+      TIA_NTSC_GREEN,
+      TIA_NTSC_PURPLE,
+      TIA_NTSC_BLUE
     },
     {
-      TIA::FixedColor::PAL_RED,
-      TIA::FixedColor::PAL_ORANGE,
-      TIA::FixedColor::PAL_YELLOW,
-      TIA::FixedColor::PAL_GREEN,
-      TIA::FixedColor::PAL_PURPLE,
-      TIA::FixedColor::PAL_BLUE
+      TIA_PAL_RED,
+      TIA_PAL_ORANGE,
+      TIA_PAL_YELLOW,
+      TIA_PAL_GREEN,
+      TIA_PAL_PURPLE,
+      TIA_PAL_BLUE
     },
     {
-      TIA::FixedColor::SECAM_RED,
-      TIA::FixedColor::SECAM_ORANGE,
-      TIA::FixedColor::SECAM_YELLOW,
-      TIA::FixedColor::SECAM_GREEN,
-      TIA::FixedColor::SECAM_PURPLE,
-      TIA::FixedColor::SECAM_BLUE
+      TIA_SECAM_RED,
+      TIA_SECAM_ORANGE,
+      TIA_SECAM_YELLOW,
+      TIA_SECAM_GREEN,
+      TIA_SECAM_PURPLE,
+      TIA_SECAM_BLUE
     }
   }};
 

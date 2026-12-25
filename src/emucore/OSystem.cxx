@@ -45,7 +45,7 @@
 #include "CartDetector.hxx"
 #include "FrameBuffer.hxx"
 #include "TIASurface.hxx"
-#include "TIAConstants.hxx"
+#include "tia_constants.h"
 #include "Settings.hxx"
 #include "PropsSet.hxx"
 #include "EventHandler.hxx"
@@ -667,7 +667,7 @@ string OSystem::getROMInfo(const FSNode& romfile)
 void OSystem::toggleTimeMachine()
 {
   myStateManager->toggleTimeMachine();
-  myConsole->tia().setAudioRewindMode(myStateManager->mode() != StateManager::Mode::Off);
+  tia_set_audio_rewind_mode(myConsole->tia(), myStateManager->mode() != StateManager::Mode::Off);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -903,17 +903,17 @@ double OSystem::dispatchEmulation(EmulationWorker& emulationWorker)
 {
   if (!myConsole) return 0.;
 
-  TIA& tia(myConsole->tia());
+  tia_t* tia = myConsole->tia();
   const EmulationTiming& timing = myConsole->emulationTiming();
   DispatchResult dispatchResult;
 
   // Check whether we have a frame pending for rendering...
-  const bool framePending = tia.newFramePending();
+  const bool framePending = tia_new_frame_pending(tia);
   // ... and copy it to the frame buffer. It is important to do this before
   // the worker is started to avoid racing.
   if (framePending) {
-    myFpsMeter.render(tia.framesSinceLastRender());
-    tia.renderToFrameBuffer();
+    myFpsMeter.render(tia_frames_since_last_render(tia));
+    tia_render_to_frame_buffer(tia);
   }
 
   // Start emulation on a dedicated thread. It will do its own scheduling to
@@ -923,7 +923,7 @@ double OSystem::dispatchEmulation(EmulationWorker& emulationWorker)
     timing.maxCyclesPerTimeslice(),
     timing.minCyclesPerTimeslice(),
     &dispatchResult,
-    &tia
+    &myConsole->tiaDevice()
   );
 
   // Render the frame. This may block, but emulation will continue to run on
@@ -985,7 +985,7 @@ void OSystem::mainLoop()
   if(!retro_eventcount_init_lock_free(&frameDue))
     throw runtime_error("failed to initialize main loop");
 
-  myFpsMeter.reset(TIAConstants::initialGarbageFrames);
+  myFpsMeter.reset(TIA_INITIAL_GARBAGE_FRAMES);
 
   for(;;)
   {
@@ -1007,7 +1007,7 @@ void OSystem::mainLoop()
     else if(myEventHandler->state() == EventHandlerState::PLAYBACK)
     {
       // Playback at emulation speed
-      timesliceSeconds = static_cast<double>(myConsole->tia().scanlinesLastFrame() * 76) /
+      timesliceSeconds = static_cast<double>(tia_scanlines_last_frame(myConsole->tia()) * 76) /
         static_cast<double>(myConsole->emulationTiming().cyclesPerSecond());
       myFrameBuffer->update();
     }

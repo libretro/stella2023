@@ -1425,7 +1425,7 @@ string CartDebug::saveRom(string path)
 string CartDebug::saveAccessFile(string path)
 {
   stringstream out;
-  out << myConsole.tia().getAccessCounters();
+  out << myConsole.tiaDevice().getAccessCounters();
   out << myConsole.riot().getAccessCounters();
   out << myConsole.cartridge().getAccessCounters();
 

@@ -69,7 +69,7 @@ class StellaLIBRETRO
     void saveCarried(serializer_t* out) const;
 
     // How many bytes 'saveState' stays below its maximum at the moment
-    size_t getStateRoom() const { return myOSystem->console().tia().saveRoom(); }
+    size_t getStateRoom() const { return tia_save_room(myOSystem->console().tia()); }
 
   public:
     const char* getCoreName() const { return "Stella 2023"; }
@@ -106,21 +106,21 @@ class StellaLIBRETRO
     uInt32  getVideoPitch() const { return render_pitch; }
 
     uInt32 getVideoWidth() const {
-      return getVideoZoom() == 1 ? myOSystem->console().tia().width() : getVideoWidthMax();
+      return getVideoZoom() == 1 ? tia_width(myOSystem->console().tia()) : getVideoWidthMax();
     }
     uInt32 getVideoHeight() const {
-      return myOSystem->console().tia().height();
+      return tia_height(myOSystem->console().tia());
     }
 
     constexpr uInt32 getVideoWidthMax() const  { return AtariNTSC::outWidth(160); }
     constexpr uInt32 getVideoHeightMax() const { return 312; }
 
     uInt32 getRenderWidth() const {
-      return getVideoZoom() == 1 ? myOSystem->console().tia().width() * 2
+      return getVideoZoom() == 1 ? tia_width(myOSystem->console().tia()) * 2
                                  : getVideoWidthMax();
     }
     uInt32 getRenderHeight() const {
-      return myOSystem->console().tia().height() * getVideoZoom();
+      return tia_height(myOSystem->console().tia()) * getVideoZoom();
     }
 
     const Common::Rect& getImageRect() const {

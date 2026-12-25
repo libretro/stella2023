@@ -142,7 +142,7 @@ bool ProfilingRunner::runOne(const ProfilingRun& run)
 
   frame_manager_t frameLayoutDetector;
   frame_manager_init(&frameLayoutDetector, FRAME_MANAGER_DETECTOR);
-  tia.setFrameManager(&frameLayoutDetector);
+  tia_set_frame_manager(tia.core(), &frameLayoutDetector, false);
   system.reset();
 
   (cout << "detecting frame layout... ").flush();
@@ -170,8 +170,8 @@ bool ProfilingRunner::runOne(const ProfilingRun& run)
 
   frame_manager_t frameManager;
   frame_manager_init(&frameManager, FRAME_MANAGER_DISPLAY);
-  tia.setFrameManager(&frameManager);
-  tia.setLayout(frameLayout);
+  tia_set_frame_manager(tia.core(), &frameManager, false);
+  tia_set_layout(tia.core(), frameLayout);
 
   system.reset();
 
@@ -191,7 +191,7 @@ bool ProfilingRunner::runOne(const ProfilingRun& run)
     tia.update(dispatchResult);
     cycles += dispatchResult.getCycles();
 
-    if (tia.newFramePending()) tia.renderToFrameBuffer();
+    if (tia_new_frame_pending(tia.core())) tia_render_to_frame_buffer(tia.core());
 
     const uInt32 percentNow = static_cast<uInt32>(std::min((100 * cycles) /
       cyclesTarget, static_cast<uInt64>(100)));

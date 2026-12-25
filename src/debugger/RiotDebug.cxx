@@ -156,7 +156,7 @@ uInt8 RiotDebug::swbcnt(int newVal)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 RiotDebug::inpt(int x)
 {
-  static constexpr std::array<TIARegister, 6> _inpt = {
+  static constexpr std::array<enum tia_register, 6> _inpt = {
     INPT0, INPT1, INPT2, INPT3, INPT4, INPT5
   };
   return mySystem.peek(_inpt[x]);
@@ -166,9 +166,9 @@ uInt8 RiotDebug::inpt(int x)
 bool RiotDebug::vblank(int bit)
 {
   if(bit == 6)       // latches
-    return myConsole.tia().myInput0.mode_latched;
+    return myConsole.tia()->input0.mode_latched;
   else if(bit == 7)  // dump to ground
-    return myConsole.tia().myAnalogReadouts[0].is_dumped;
+    return myConsole.tia()->analog_readouts[0].is_dumped;
   else
     return true;
 }

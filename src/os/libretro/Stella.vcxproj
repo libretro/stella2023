@@ -190,6 +190,9 @@
     <ClCompile Include="..\..\emucore\tia\tia_input.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
+    <ClCompile Include="..\..\emucore\tia\tia.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
     <ClCompile Include="..\..\common\json_text.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
@@ -229,11 +232,6 @@
     <ClCompile Include="..\..\emucore\PointingDevice.cxx" />
     <ClCompile Include="..\..\emucore\ProfilingRunner.cxx" />
     <ClCompile Include="..\..\emucore\TIASurface.cxx" />
-    <ClCompile Include="..\..\emucore\tia\Background.cxx" />
-    <ClCompile Include="..\..\emucore\tia\Ball.cxx" />
-    <ClCompile Include="..\..\emucore\tia\Missile.cxx" />
-    <ClCompile Include="..\..\emucore\tia\Player.cxx" />
-    <ClCompile Include="..\..\emucore\tia\Playfield.cxx" />
     <ClCompile Include="..\..\emucore\tia\TIA.cxx" />
     <ClCompile Include="..\..\emucore\AtariVox.cxx" />
     <ClCompile Include="..\..\emucore\Booster.cxx" />
@@ -369,13 +367,7 @@
     <ClInclude Include="..\..\emucore\ProfilingRunner.hxx" />
     <ClInclude Include="..\..\emucore\QuadTari.hxx" />
     <ClInclude Include="..\..\emucore\TIASurface.hxx" />
-    <ClInclude Include="..\..\emucore\tia\Background.hxx" />
-    <ClInclude Include="..\..\emucore\tia\Ball.hxx" />
-    <ClInclude Include="..\..\emucore\tia\Missile.hxx" />
-    <ClInclude Include="..\..\emucore\tia\Player.hxx" />
-    <ClInclude Include="..\..\emucore\tia\Playfield.hxx" />
     <ClInclude Include="..\..\emucore\tia\TIA.hxx" />
-    <ClInclude Include="..\..\emucore\tia\TIAConstants.hxx" />
     <ClInclude Include="..\..\emucore\TrakBall.hxx" />
     <ClInclude Include="..\..\common\Stack.hxx" />
     <ClInclude Include="..\..\common\Version.hxx" />
@@ -437,6 +429,8 @@
     <ClInclude Include="..\..\emucore\SaveKey.hxx" />
     <ClInclude Include="..\..\emucore\Serializable.hxx" />
     <ClInclude Include="..\..\emucore\serializer.h" />
+    <ClInclude Include="..\..\emucore\tia\tia.h" />
+    <ClInclude Include="..\..\emucore\tia\tia_constants.h" />
     <ClInclude Include="..\..\emucore\tia\delay_queue.h" />
     <ClInclude Include="..\..\emucore\tia\draw_counter_decodes.h" />
     <ClInclude Include="..\..\emucore\tia\frame-manager\frame_manager.h" />

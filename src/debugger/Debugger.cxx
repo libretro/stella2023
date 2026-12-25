@@ -161,7 +161,7 @@ void Debugger::exit(bool exitrom)
   else
   {
     myOSystem.eventHandler().leaveDebugMode();
-    myOSystem.console().tia().clearPendingFrame();
+    tia_clear_pending_frame(myOSystem.console().tia());
   }
 }
 
@@ -306,7 +306,8 @@ int Debugger::step(bool save)
   const uInt64 startCycle = mySystem.cycles();
 
   unlockSystem();
-  myOSystem.console().tia().updateScanlineByStep().flushLineCache();
+  myOSystem.console().tiaDevice().updateScanlineByStep();
+  tia_flush_line_cache(myOSystem.console().tia());
   lockSystem();
 
   if(save)
@@ -344,7 +345,7 @@ int Debugger::trace()
 
     unlockSystem();
     mySystem.m6502().execute(11900000); // max. ~10 seconds
-    myOSystem.console().tia().flushLineCache();
+    tia_flush_line_cache(myOSystem.console().tia());
     lockSystem();
 
     addState("trace");
@@ -623,13 +624,13 @@ void Debugger::nextScanline(int lines)
   unlockSystem();
   while(lines)
   {
-    myOSystem.console().tia().updateScanline();
+    myOSystem.console().tiaDevice().updateScanline();
     --lines;
   }
   lockSystem();
 
   addState(buf.str());
-  myOSystem.console().tia().flushLineCache();
+  tia_flush_line_cache(myOSystem.console().tia());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -645,7 +646,7 @@ void Debugger::nextFrame(int frames)
   while(frames)
   {
     do
-      myOSystem.console().tia().update(dispatchResult, myOSystem.console().emulationTiming().maxCyclesPerTimeslice());
+      myOSystem.console().tiaDevice().update(dispatchResult, myOSystem.console().emulationTiming().maxCyclesPerTimeslice());
     while (dispatchResult.getStatus() == DispatchResult::Status::debugger);
     --frames;
   }
@@ -670,9 +671,9 @@ uInt16 Debugger::windStates(uInt16 numStates, bool unwind, string& message)
 
   unlockSystem();
 
-  const uInt64 startCycles = myOSystem.console().tia().cycles();
+  const uInt64 startCycles = tia_cycles(myOSystem.console().tia());
   const uInt16 winds = r.windStates(numStates, unwind);
-  message = r.getUnitString(myOSystem.console().tia().cycles() - startCycles);
+  message = r.getUnitString(tia_cycles(myOSystem.console().tia()) - startCycles);
 
   lockSystem();
 

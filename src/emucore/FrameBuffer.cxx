@@ -336,20 +336,20 @@ FBInitStatus FrameBuffer::createDisplay(string_view title, BufferType type,
       case PhosphorHandler::Always:
         enable = true;
         p_blend = myOSystem.settings().getInt(PhosphorHandler::SETTING_BLEND);
-        myOSystem.console().tia().enableAutoPhosphor(false);
+        tia_enable_auto_phosphor(myOSystem.console().tia(), false, false);
         break;
 
       case PhosphorHandler::Auto_on:
       case PhosphorHandler::Auto:
         enable = false;
         p_blend = myOSystem.settings().getInt(PhosphorHandler::SETTING_BLEND);
-        myOSystem.console().tia().enableAutoPhosphor(true, phosphorMode == PhosphorHandler::Auto_on);
+        tia_enable_auto_phosphor(myOSystem.console().tia(), true, phosphorMode == PhosphorHandler::Auto_on);
         break;
 
       default: // PhosphorHandler::ByRom
         enable = myOSystem.console().properties().get(PropType::Display_Phosphor) == "YES";
         p_blend = BSPF::stoi(myOSystem.console().properties().get(PropType::Display_PPBlend));
-        myOSystem.console().tia().enableAutoPhosphor(false);
+        tia_enable_auto_phosphor(myOSystem.console().tia(), false, false);
         break;
     }
     myTIASurface->enablePhosphor(enable, p_blend);
@@ -523,7 +523,7 @@ void FrameBuffer::update(UpdateMode mode)
         success = r.unwindStates(1);
 
         // Determine playback speed, the faster the more the states are apart
-        const Int64 frameCycles = static_cast<Int64>(76) * std::max<Int32>(myOSystem.console().tia().scanlinesLastFrame(), 240);
+        const Int64 frameCycles = static_cast<Int64>(76) * std::max<Int32>(tia_scanlines_last_frame(myOSystem.console().tia()), 240);
         const Int64 intervalFrames = r.getInterval() / frameCycles;
         const Int64 stateFrames = (r.getCurrentCycles() - prevCycles) / frameCycles;
 
@@ -604,7 +604,7 @@ void FrameBuffer::updateInEmulationMode(float framesPerSecond)
   if(myStatsMsg.enabled)
     drawFrameStats(framesPerSecond);
 
-  myLastScanlines = myOSystem.console().tia().frameBufferScanlinesLastFrame();
+  myLastScanlines = tia_frame_buffer_scanlines_last_frame(myOSystem.console().tia());
   myPausedCount = 0;
 
   // Draw any pending messages
@@ -710,11 +710,11 @@ void FrameBuffer::drawFrameStats(float framesPerSecond)
   myStatsMsg.surface->invalidate();
 
   // draw scanlines
-  ColorId color = myOSystem.console().tia().frameBufferScanlinesLastFrame() !=
+  ColorId color = tia_frame_buffer_scanlines_last_frame(myOSystem.console().tia()) !=
     myLastScanlines ? kDbgColorRed : myStatsMsg.color;
 
   ss
-    << myOSystem.console().tia().frameBufferScanlinesLastFrame()
+    << tia_frame_buffer_scanlines_last_frame(myOSystem.console().tia())
     << " / "
     << std::fixed << std::setprecision(1)
     << myOSystem.console().currentFrameRate()
@@ -1388,8 +1388,8 @@ double FrameBuffer::maxWindowZoom() const
   for(;;)
   {
     // Figure out the zoomed size of the window (incl. the bezel)
-    const uInt32 width  = static_cast<double>(TIAConstants::viewableWidth)  * myBezel->ratioW() * multiplier;
-    const uInt32 height = static_cast<double>(TIAConstants::viewableHeight) * myBezel->ratioH() * multiplier;
+    const uInt32 width  = static_cast<double>(TIA_VIEWABLE_WIDTH)  * myBezel->ratioW() * multiplier;
+    const uInt32 height = static_cast<double>(TIA_VIEWABLE_HEIGHT) * myBezel->ratioH() * multiplier;
 
     if((width > myAbsDesktopSize[display].w) ||
        (height > myAbsDesktopSize[display].h))

@@ -237,7 +237,7 @@ void AtariNTSC::renderWithPhosphorThread(const uInt8* atari_in, const uInt32 in_
   rgb_in += static_cast<size_t>(width) * yStart;
   // The filtered row stays here; 'rgb_out' may be slow to read from.  The last
   // pixels of a row are never written, and stay black.
-  std::array<uInt32, outWidth(TIAConstants::frameBufferWidth)> line{0};
+  std::array<uInt32, outWidth(TIA_FRAME_BUFFER_WIDTH)> line{0};
   atari_in += static_cast<size_t>(in_width) * yStart;
   rgb_out = static_cast<char*>(rgb_out) + static_cast<size_t>(out_pitch) * yStart;
 

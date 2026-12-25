@@ -109,12 +109,12 @@ bool RewindManager::addState(string_view message, bool timeMachine)
     if(interval >= 76 * 262 && interval <= 76 * 262 * 30)
     {
       const uInt32 scanlines = std::max<uInt32>
-        (myOSystem.console().tia().scanlinesLastFrame(), 240);
+        (tia_scanlines_last_frame(myOSystem.console().tia()), 240);
 
       interval = interval * scanlines / 262;
     }
 
-    if(myOSystem.console().tia().cycles() - lastState.cycles < interval)
+    if(tia_cycles(myOSystem.console().tia()) - lastState.cycles < interval)
       return false;
   }
 
@@ -132,10 +132,10 @@ bool RewindManager::addState(string_view message, bool timeMachine)
   serializer_t* s = &state.data;
 
   serializer_rewind(s);  // rewind Serializer internal buffers
-  if(myStateManager.saveState(s) && myOSystem.console().tia().saveDisplay(s))
+  if(myStateManager.saveState(s) && tia_save_display(myOSystem.console().tia(), s))
   {
     state.message = message;
-    state.cycles = myOSystem.console().tia().cycles();
+    state.cycles = tia_cycles(myOSystem.console().tia());
     myLastTimeMachineAdd = timeMachine;
     return true;
   }
@@ -145,7 +145,7 @@ bool RewindManager::addState(string_view message, bool timeMachine)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt32 RewindManager::rewindStates(uInt32 numStates)
 {
-  const uInt64 startCycles = myOSystem.console().tia().cycles();
+  const uInt64 startCycles = tia_cycles(myOSystem.console().tia());
   uInt32 i{0};
   string message;
 
@@ -185,7 +185,7 @@ uInt32 RewindManager::rewindStates(uInt32 numStates)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt32 RewindManager::unwindStates(uInt32 numStates)
 {
-  const uInt64 startCycles = myOSystem.console().tia().cycles();
+  const uInt64 startCycles = tia_cycles(myOSystem.console().tia());
   uInt32 i{0};
   string message;
 
@@ -406,7 +406,7 @@ string RewindManager::loadState(Int64 startCycles, uInt32 numStates)
   serializer_t* s = &state.data;
 
   myStateManager.loadState(s);
-  myOSystem.console().tia().loadDisplay(s);
+  tia_load_display(myOSystem.console().tia(), s);
 
   const Int64 diff = startCycles - state.cycles;
   stringstream message;
@@ -430,7 +430,7 @@ string RewindManager::getUnitString(Int64 cycles)
   constexpr size_t NTSC_FREQ = 1193182; // ~76*262*60
   constexpr size_t PAL_FREQ  = 1182298; // ~76*312*50
   const size_t scanlines = std::max<size_t>(
-      myOSystem.console().tia().scanlinesLastFrame(), 240);
+      tia_scanlines_last_frame(myOSystem.console().tia()), 240);
   const bool isNTSC = scanlines <= 287;
   const size_t freq = isNTSC ? NTSC_FREQ : PAL_FREQ; // = cycles/second
 

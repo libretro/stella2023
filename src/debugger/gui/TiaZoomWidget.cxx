@@ -100,8 +100,8 @@ void TiaZoomWidget::zoom(int level)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TiaZoomWidget::recalc()
 {
-  const int tw = instance().console().tia().width(),
-            th = instance().console().tia().height();
+  const int tw = tia_width(instance().console().tia()),
+            th = tia_height(instance().console().tia());
 
   // Don't go past end of framebuffer
   myOffX = BSPF::clamp(myOffX, 0, (tw << 1) - myNumCols);
@@ -242,16 +242,16 @@ void TiaZoomWidget::handleCommand(CommandSender* sender, int cmd, int data, int 
 {
   if(cmd == ContextMenu::kItemSelectedCmd)
   {
-    const uInt32 startLine = instance().console().tia().startLine();
+    const uInt32 startLine = tia_start_line(instance().console().tia());
     const string& rmb = myMenu->getSelectedTag().toString();
 
     if(rmb == "scanline")
     {
       ostringstream command;
-      int lines = myClickY / myZoomLevel + myOffY + startLine - instance().console().tia().scanlines();
+      int lines = myClickY / myZoomLevel + myOffY + startLine - tia_scanlines(instance().console().tia());
 
       if (lines < 0)
-        lines += instance().console().tia().scanlinesLastFrame();
+        lines += tia_scanlines_last_frame(instance().console().tia());
       if(lines > 0)
       {
         command << "scanline #" << lines;
@@ -279,8 +279,8 @@ void TiaZoomWidget::handleCommand(CommandSender* sender, int cmd, int data, int 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Common::Point TiaZoomWidget::getToolTipIndex(const Common::Point& pos) const
 {
-  const Int32 width = instance().console().tia().width() * 2;
-  const Int32 height = instance().console().tia().height();
+  const Int32 width = tia_width(instance().console().tia()) * 2;
+  const Int32 height = tia_height(instance().console().tia());
   const int col = (pos.x - 1 - getAbsX()) / (myZoomLevel << 1) + (myOffX >> 1);
   const int row = (pos.y - 1 - getAbsY()) / myZoomLevel + myOffY;
 
@@ -298,9 +298,9 @@ string TiaZoomWidget::getToolTip(const Common::Point& pos) const
   if(idx.x < 0)
     return EmptyString;
 
-  const Int32 i = idx.x + idx.y * instance().console().tia().width();
-  const uInt32 startLine = instance().console().tia().startLine();
-  const uInt8* tiaOutputBuffer = instance().console().tia().outputBuffer();
+  const Int32 i = idx.x + idx.y * tia_width(instance().console().tia());
+  const uInt32 startLine = tia_start_line(instance().console().tia());
+  const uInt8* tiaOutputBuffer = tia_output_buffer(instance().console().tia());
   ostringstream buf;
 
   buf << _toolTipText
@@ -330,15 +330,15 @@ void TiaZoomWidget::drawWidget(bool hilite)
   // Draw the zoomed image
   // This probably isn't as efficient as it can be, but it's a small area
   // and I don't have time to make it faster :)
-  const uInt8* currentFrame  = instance().console().tia().outputBuffer();
-  const int width = instance().console().tia().width(),
+  const uInt8* currentFrame  = tia_output_buffer(instance().console().tia());
+  const int width = tia_width(instance().console().tia()),
             wzoom = myZoomLevel << 1,
             hzoom = myZoomLevel;
 
   // Get current scanline position
   // This determines where the frame greying should start
   uInt32 scanx = 0, scany = 0;
-  instance().console().tia().electronBeamPos(scanx, scany);
+  tia_electron_beam_pos(instance().console().tia(), &scanx, &scany);
   const uInt32 scanoffset = width * scany + scanx;
 
   for(int y = myOffY, row = 0; y < myNumRows+myOffY; ++y, row += hzoom)
