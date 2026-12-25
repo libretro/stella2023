@@ -17,7 +17,7 @@
 
 #include "Event.hxx"
 #include "MindLink.hxx"
-#include "Serializer.hxx"
+#include "serializer.h"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 MindLink::MindLink(Jack jack, const Event& event, const System& system)
@@ -26,17 +26,17 @@ MindLink::MindLink(Jack jack, const Event& event, const System& system)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void MindLink::saveMotion(Serializer& out) const
+void MindLink::saveMotion(serializer_t* out) const
 {
-  out.putInt(myMindlinkPos);
-  out.putInt(myMindlinkShift);
+  serializer_put_int(out, myMindlinkPos);
+  serializer_put_int(out, myMindlinkShift);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void MindLink::loadMotion(Serializer& in)
+void MindLink::loadMotion(serializer_t* in)
 {
-  myMindlinkPos = in.getInt();
-  myMindlinkShift = in.getInt();
+  myMindlinkPos = serializer_get_int(in);
+  myMindlinkShift = serializer_get_int(in);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

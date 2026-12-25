@@ -116,12 +116,12 @@ class AbstractFrameManager : public Serializable
     /**
      * Save state.
      */
-    bool save(Serializer& out) const override;
+    bool save(serializer_t* out) const override;
 
     /**
      * Restore state.
      */
-    bool load(Serializer& in) override;
+    bool load(serializer_t* in) override;
 
   public:
     // The following methods are implement as noops and should be overriden as
@@ -208,8 +208,8 @@ class AbstractFrameManager : public Serializable
     /**
      * Save or load the cycles of the last VSYNC. They aren't part of the state.
      */
-    virtual void saveVsync(Serializer& out) const {}
-    virtual void loadVsync(Serializer& in) {}
+    virtual void saveVsync(serializer_t* out) const {}
+    virtual void loadVsync(serializer_t* in) {}
 
     /**
      * Set the frame layout. This may be a noop (on the autodetection manager).
@@ -249,12 +249,12 @@ class AbstractFrameManager : public Serializable
     /**
      * Called during state save (after the base class has serialized its state).
      */
-    virtual bool onSave(Serializer& out) const { throw runtime_error("cannot be serialized"); }
+    virtual bool onSave(serializer_t* out) const { throw runtime_error("cannot be serialized"); }
 
     /**
      * Called during state restore (after the base class has restored its state).
      */
-    virtual bool onLoad(Serializer& in) { throw runtime_error("cannot be serialized"); }
+    virtual bool onLoad(serializer_t* in) { throw runtime_error("cannot be serialized"); }
 
   protected:
     // These need to be called in order to drive the frame lifecycle of the

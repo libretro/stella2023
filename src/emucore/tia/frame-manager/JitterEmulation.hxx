@@ -22,7 +22,7 @@
 
 #include "bspf.hxx"
 #include "Serializable.hxx"
-#include "Random.hxx"
+#include "rng.h"
 
 class JitterEmulation : public Serializable
 {
@@ -55,12 +55,12 @@ class JitterEmulation : public Serializable
     /**
      * Save state.
      */
-    bool save(Serializer& out) const override;
+    bool save(serializer_t* out) const override;
 
     /**
      * Restore state.
      */
-    bool load(Serializer& in) override;
+    bool load(serializer_t* in) override;
 
   private:
     // varying scanlines:
@@ -85,7 +85,7 @@ class JitterEmulation : public Serializable
     static constexpr Int32 MAX_VSYNC_LINES = 5;
 
   private:
-    Random myRandom{0};
+    rng_t myRandom{0};
 
     Int32 myLastFrameScanlines{0};
     Int32 myLastFrameVsyncCycles{0};

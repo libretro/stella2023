@@ -757,19 +757,17 @@ size_t CartDetector::isProbablyMVC(const FSNode& rom)
   if(Bankswitch::typeFromExtension(rom) == Bankswitch::Type::_MVC)
     return frameSize;
 
-  Serializer s(rom.getPath(), Serializer::Mode::ReadOnly);
-  if(s)
-  {
-    if(s.size() < frameSize)
-      return 0;
+  serializer_t s;
+  if(!serializer_open(&s, rom.getPath().c_str(), SERIALIZER_READ_ONLY))
+    return 0;
 
-    uInt8 image[frameSize];
-    s.getByteArray(image, frameSize);
+  uInt8 image[frameSize];
+  serializer_get_byte_array(&s, image, frameSize);  // fails if it is shorter
+  const bool complete = serializer_ok(&s);
+  serializer_free(&s);
 
-    static constexpr uInt8 sig[] = { 'M', 'V', 'C', 0 };  // MVC version 0
-    return searchForBytes(image, frameSize, sig, 4) ? frameSize : 0;
-  }
-  return 0;
+  static constexpr uInt8 sig[] = { 'M', 'V', 'C', 0 };  // MVC version 0
+  return complete && searchForBytes(image, frameSize, sig, 4) ? frameSize : 0;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

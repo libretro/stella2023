@@ -43,8 +43,8 @@ class DelayQueueMember : public Serializable {
     /**
       Serializable methods (see that class for more information).
     */
-    bool save(Serializer& out) const override;
-    bool load(Serializer& in) override;
+    bool save(serializer_t* out) const override;
+    bool load(serializer_t* in) override;
 
   public:
     std::array<Entry, capacity> myEntries;
@@ -106,40 +106,32 @@ void DelayQueueMember<capacity>::clear()
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 template<unsigned capacity>
-bool DelayQueueMember<capacity>::save(Serializer& out) const
+bool DelayQueueMember<capacity>::save(serializer_t* out) const
 {
-  try
+  serializer_put_byte(out, mySize);
+  for(uInt8 i = 0; i < mySize; ++i)
   {
-    out.putByte(mySize);
-    for(uInt8 i = 0; i < mySize; ++i)
-    {
-      const Entry& e = myEntries[i];
-      out.putByte(e.address);
-      out.putByte(e.value);
-    }
-  }
-  catch(...)
-  {
-    cerr << "ERROR: TIA_DelayQueueMember::save\n";
-    return false;
+    const Entry& e = myEntries[i];
+    serializer_put_byte(out, e.address);
+    serializer_put_byte(out, e.value);
   }
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 template<unsigned capacity>
-bool DelayQueueMember<capacity>::load(Serializer& in)
+bool DelayQueueMember<capacity>::load(serializer_t* in)
 {
   try
   {
-    mySize = in.getByte();
+    mySize = serializer_get_byte(in);
     if (mySize > capacity) throw runtime_error("invalid delay queue size");
     for(uInt32 i = 0; i < mySize; ++i)
     {
       Entry& e = myEntries[i];
-      e.address = in.getByte();
-      e.value = in.getByte();
+      e.address = serializer_get_byte(in);
+      e.value = serializer_get_byte(in);
     }
   }
   catch(...)

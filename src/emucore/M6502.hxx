@@ -215,7 +215,7 @@ class M6502 : public Serializable
       @param out The serializer device to save to.
       @return The result of the save.  True on success, false on failure.
     */
-    bool save(Serializer& out) const override;
+    bool save(serializer_t* out) const override;
 
     /**
       Loads the current state of this device from the given Serializer.
@@ -223,7 +223,7 @@ class M6502 : public Serializable
       @param in The Serializer device to load from.
       @return The result of the load.  True on success, false on failure.
     */
-    bool load(Serializer& in) override;
+    bool load(serializer_t* in) override;
 
 #ifdef DEBUGGER_SUPPORT
   public:

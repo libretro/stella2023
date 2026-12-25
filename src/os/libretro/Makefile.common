@@ -107,7 +107,6 @@ SOURCES_CXX := \
 	$(CORE_DIR)/emucore/Lightgun.cxx \
 	$(CORE_DIR)/emucore/M6502.cxx \
 	$(CORE_DIR)/emucore/M6532.cxx \
-	$(CORE_DIR)/emucore/MD5.cxx \
 	$(CORE_DIR)/emucore/MindLink.cxx \
 	$(CORE_DIR)/emucore/MT24LC256.cxx \
 	$(CORE_DIR)/emucore/OSystem.cxx \
@@ -118,7 +117,6 @@ SOURCES_CXX := \
 	$(CORE_DIR)/emucore/PropsSet.cxx \
 	$(CORE_DIR)/emucore/QuadTari.cxx \
 	$(CORE_DIR)/emucore/SaveKey.cxx \
-	$(CORE_DIR)/emucore/Serializer.cxx \
 	$(CORE_DIR)/emucore/Settings.cxx \
 	$(CORE_DIR)/emucore/Switches.cxx \
 	$(CORE_DIR)/emucore/System.cxx \
@@ -142,5 +140,8 @@ SOURCES_CXX := \
 
 SOURCES_C := \
 	$(CORE_DIR)/common/json_text.c \
+	$(CORE_DIR)/emucore/md5_text.c \
+	$(CORE_DIR)/emucore/serializer.c \
+	$(LIBRETRO_COMM_DIR)/utils/md5.c \
 	$(LIBRETRO_COMM_DIR)/formats/json/rjson.c \
 	$(LIBRETRO_COMM_DIR)/string/rstrtod.c

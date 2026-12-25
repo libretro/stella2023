@@ -249,7 +249,7 @@ class Controller : public Serializable
       @param out The serializer device to save to.
       @return The result of the save.  True on success, false on failure.
     */
-    bool save(Serializer& out) const override;
+    bool save(serializer_t* out) const override;
 
     /**
       Loads the current state of this controller from the given Serializer.
@@ -257,15 +257,15 @@ class Controller : public Serializable
       @param in The serializer device to load from.
       @return The result of the load.  True on success, false on failure.
     */
-    bool load(Serializer& in) override;
+    bool load(serializer_t* in) override;
 
     /**
       Saves or loads where the player has moved the controller to.  It decides
       what 'update' makes of the next events, but isn't part of the state that
       'save' writes; a frontend that undoes frames has to undo it as well.
     */
-    virtual void saveMotion(Serializer& out) const { }
-    virtual void loadMotion(Serializer& in) { }
+    virtual void saveMotion(serializer_t* out) const { }
+    virtual void loadMotion(serializer_t* in) { }
 
     /**
       Inject a callback to be notified on analog pin updates.

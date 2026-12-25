@@ -15,7 +15,7 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "Serializer.hxx"
+#include "serializer.h"
 #include "Serializable.hxx"
 #include "System.hxx"
 #include "CartMVC.hxx"
@@ -54,13 +54,15 @@ namespace {
 class StreamReader : public Serializable
 {
   public:
-    StreamReader() { myBuffer1.fill(0);  myBuffer2.fill(0); }
+    StreamReader() { myBuffer1.fill(0);  myBuffer2.fill(0);  myFile = serializer_t(); }
+    ~StreamReader() override { serializer_free(&myFile); }
 
     bool open(string_view path) {
-      myFile = Serializer(path, Serializer::Mode::ReadOnly);
-      myFileSize = myFile ? myFile.size() : 0;
+      serializer_free(&myFile);
+      serializer_open(&myFile, string{path}.c_str(), SERIALIZER_READ_ONLY);
+      myFileSize = serializer_size(&myFile);
 
-      return static_cast<bool>(myFile);
+      return serializer_is_open(&myFile);
     }
 
     [[nodiscard]] bool isValid() const {
@@ -158,17 +160,17 @@ class StreamReader : public Serializable
     }
 
     bool readField(uInt32 fnum, bool index) {
-      if(myFile)
+      if(serializer_is_open(&myFile))
       {
         const size_t offset = ((fnum + 0) * CartridgeMVC::MVC_FIELD_SIZE);
 
         if(offset + CartridgeMVC::MVC_FIELD_SIZE <= myFileSize)
         {
-          myFile.setPosition(offset);
+          serializer_set_position(&myFile, offset);
           if(index)
-            myFile.getByteArray(myBuffer1.data(), myBuffer1.size());
+            serializer_get_byte_array(&myFile, myBuffer1.data(), myBuffer1.size());
           else
-            myFile.getByteArray(myBuffer2.data(), myBuffer2.size());
+            serializer_get_byte_array(&myFile, myBuffer2.data(), myBuffer2.size());
 
           return true;
         }
@@ -196,11 +198,9 @@ class StreamReader : public Serializable
 
     void startTimeCode() { myGraph = myTimecode; }
 
-    bool save(Serializer& out) const override {
-      try
-      {
-        out.putByteArray(myBuffer1.data(), myBuffer1.size());
-        out.putByteArray(myBuffer2.data(), myBuffer2.size());
+    bool save(serializer_t* out) const override {
+      serializer_put_byte_array(out, myBuffer1.data(), myBuffer1.size());
+      serializer_put_byte_array(out, myBuffer2.data(), myBuffer2.size());
 
       #if 0  // FIXME - determine whether we need to load/save this
         const uInt8*  myAudio
@@ -210,19 +210,12 @@ class StreamReader : public Serializable
         const uInt8*  myColor
         const uInt8*  myColorBK
       #endif
-      }
-      catch(...)
-      {
-        return false;
-      }
-      return true;
+      return serializer_ok(out);
     }
 
-    bool load(Serializer& in) override {
-      try
-      {
-        in.getByteArray(myBuffer1.data(), myBuffer1.size());
-        in.getByteArray(myBuffer2.data(), myBuffer2.size());
+    bool load(serializer_t* in) override {
+      serializer_get_byte_array(in, myBuffer1.data(), myBuffer1.size());
+      serializer_get_byte_array(in, myBuffer2.data(), myBuffer2.size());
 
       #if 0  // FIXME - determine whether we need to load/save this
         const uInt8*  myAudio
@@ -232,12 +225,7 @@ class StreamReader : public Serializable
         const uInt8*  myColor
         const uInt8*  myColorBK
       #endif
-      }
-      catch(...)
-      {
-        return false;
-      }
-      return true;
+      return serializer_ok(in);
     }
 
   private:
@@ -259,7 +247,7 @@ class StreamReader : public Serializable
     uInt8         myOverscanLines{30};
     uInt8         myEmbeddedFrame{0};
 
-    Serializer myFile;
+    serializer_t myFile;
     size_t myFileSize{0};
 };
 
@@ -294,34 +282,22 @@ class MovieInputs : public Serializable
       reset  = val & TRANSPORT_RESET;
     }
 
-    bool save(Serializer& out) const override {
-      try
-      {
-        out.putBool(bw);      out.putBool(fire);
-        out.putBool(select);  out.putBool(reset);
-        out.putBool(right);   out.putBool(left);
-        out.putBool(up);      out.putBool(down);
-      }
-      catch(...)
-      {
-        return false;
-      }
-      return true;
+    bool save(serializer_t* out) const override {
+      serializer_put_bool(out, bw);      serializer_put_bool(out, fire);
+      serializer_put_bool(out, select);  serializer_put_bool(out, reset);
+      serializer_put_bool(out, right);   serializer_put_bool(out, left);
+      serializer_put_bool(out, up);      serializer_put_bool(out, down);
+
+      return serializer_ok(out);
     }
 
-    bool load(Serializer& in) override {
-      try
-      {
-        bw = in.getBool();      fire = in.getBool();
-        select = in.getBool();  reset = in.getBool();
-        right = in.getBool();   left = in.getBool();
-        up = in.getBool();      down = in.getBool();
-      }
-      catch(...)
-      {
-        return false;
-      }
-      return true;
+    bool load(serializer_t* in) override {
+      bw = serializer_get_bool(in);      fire = serializer_get_bool(in);
+      select = serializer_get_bool(in);  reset = serializer_get_bool(in);
+      right = serializer_get_bool(in);   left = serializer_get_bool(in);
+      up = serializer_get_bool(in);      down = serializer_get_bool(in);
+
+      return serializer_ok(in);
     }
 
   private:
@@ -790,8 +766,8 @@ class MovieCart : public Serializable
     bool init(string_view path);
     bool process(uInt16 address);
 
-    bool save(Serializer& out) const override;
-    bool load(Serializer& in) override;
+    bool save(serializer_t* out) const override;
+    bool load(serializer_t* in) override;
 
     [[nodiscard]] uInt8 readROM(uInt16 address) const {
       return myROM[address & 1023];
@@ -1522,111 +1498,99 @@ bool MovieCart::process(uInt16 address)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool MovieCart::save(Serializer& out) const
+bool MovieCart::save(serializer_t* out) const
 {
-  try
-  {
-    out.putByteArray(myROM.data(), myROM.size());
+  serializer_put_byte_array(out, myROM.data(), myROM.size());
 
-    // title screen state
-    out.putInt(myTitleCycles);
-    out.putInt(static_cast<int>(myTitleState));
+  // title screen state
+  serializer_put_int(out, myTitleCycles);
+  serializer_put_int(out, static_cast<int>(myTitleState));
 
-    // address info
-    out.putBool(myA7);
-    out.putBool(myA10);
-    out.putByte(myA10_Count);
+  // address info
+  serializer_put_bool(out, myA7);
+  serializer_put_bool(out, myA10);
+  serializer_put_byte(out, myA10_Count);
 
-    // state machine info
-    out.putByte(myState);
-    out.putBool(myPlaying);
-    out.putBool(myOdd);
-    out.putBool(myBufferIndex);
+  // state machine info
+  serializer_put_byte(out, myState);
+  serializer_put_bool(out, myPlaying);
+  serializer_put_bool(out, myOdd);
+  serializer_put_bool(out, myBufferIndex);
 
-    out.putByte(myLines);
-    out.putInt(myFrameNumber);
+  serializer_put_byte(out, myLines);
+  serializer_put_int(out, myFrameNumber);
 
-    out.putByte(myMode);
-    out.putByte(myBright);
-    out.putByte(myForceColor);
+  serializer_put_byte(out, myMode);
+  serializer_put_byte(out, myBright);
+  serializer_put_byte(out, myForceColor);
 
-    // expressed in frames
-    out.putByte(myDrawLevelBars);
-    out.putByte(myDrawTimeCode);
+  // expressed in frames
+  serializer_put_byte(out, myDrawLevelBars);
+  serializer_put_byte(out, myDrawTimeCode);
 
-    if(!myStream.save(out)) return false;
-    if(!myInputs.save(out)) return false;
-    if(!myLastInputs.save(out)) return false;
+  if(!myStream.save(out)) return false;
+  if(!myInputs.save(out)) return false;
+  if(!myLastInputs.save(out)) return false;
 
-    out.putByte(mySpeed);
-    out.putByte(myJoyRepeat);
-    out.putByte(myDirectionValue);
-    out.putByte(myButtonsValue);
+  serializer_put_byte(out, mySpeed);
+  serializer_put_byte(out, myJoyRepeat);
+  serializer_put_byte(out, myDirectionValue);
+  serializer_put_byte(out, myButtonsValue);
 
-    out.putByte(myVolume);
-    // FIXME - determine whether we need to load/save this
-    // const uInt8* myVolumeScale{scales[DEFAULT_LEVEL]};
-    out.putByte(myFirstAudioVal);
-  }
-  catch(...)
-  {
-    return false;
-  }
-  return true;
+  serializer_put_byte(out, myVolume);
+  // FIXME - determine whether we need to load/save this
+  // const uInt8* myVolumeScale{scales[DEFAULT_LEVEL]};
+  serializer_put_byte(out, myFirstAudioVal);
+
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool MovieCart::load(Serializer& in)
+bool MovieCart::load(serializer_t* in)
 {
-  try
-  {
-    in.getByteArray(myROM.data(), myROM.size());
+  serializer_get_byte_array(in, myROM.data(), myROM.size());
 
-    // title screen state
-    myTitleCycles = in.getInt();
-    myTitleState = static_cast<TitleState>(in.getInt());
+  // title screen state
+  myTitleCycles = serializer_get_int(in);
+  myTitleState = static_cast<TitleState>(serializer_get_int(in));
 
-    // address info
-    myA7 = in.getBool();
-    myA10 = in.getBool();
-    myA10_Count = in.getByte();
+  // address info
+  myA7 = serializer_get_bool(in);
+  myA10 = serializer_get_bool(in);
+  myA10_Count = serializer_get_byte(in);
 
-    // state machine info
-    myState = in.getByte();
-    myPlaying = in.getBool();
-    myOdd = in.getBool();
-    myBufferIndex = in.getBool();
+  // state machine info
+  myState = serializer_get_byte(in);
+  myPlaying = serializer_get_bool(in);
+  myOdd = serializer_get_bool(in);
+  myBufferIndex = serializer_get_bool(in);
 
-    myLines = in.getByte();
-    myFrameNumber = in.getInt();
+  myLines = serializer_get_byte(in);
+  myFrameNumber = serializer_get_int(in);
 
-    myMode = in.getByte();
-    myBright = in.getByte();
-    myForceColor = in.getByte();
+  myMode = serializer_get_byte(in);
+  myBright = serializer_get_byte(in);
+  myForceColor = serializer_get_byte(in);
 
-    // expressed in frames
-    myDrawLevelBars = in.getByte();
-    myDrawTimeCode = in.getByte();
+  // expressed in frames
+  myDrawLevelBars = serializer_get_byte(in);
+  myDrawTimeCode = serializer_get_byte(in);
 
-    if(!myStream.load(in)) return false;
-    if(!myInputs.load(in)) return false;
-    if(!myLastInputs.load(in)) return false;
+  if(!myStream.load(in)) return false;
+  if(!myInputs.load(in)) return false;
+  if(!myLastInputs.load(in)) return false;
 
-    mySpeed = in.getByte();
-    myJoyRepeat = in.getByte();
-    myDirectionValue = in.getByte();
-    myButtonsValue = in.getByte();
+  mySpeed = serializer_get_byte(in);
+  myJoyRepeat = serializer_get_byte(in);
+  myDirectionValue = serializer_get_byte(in);
+  myButtonsValue = serializer_get_byte(in);
 
-    myVolume = in.getByte();
-    // FIXME - determine whether we need to load/save this
-    // const uInt8* myVolumeScale{scales[DEFAULT_LEVEL]};
-    myFirstAudioVal = in.getByte();
-  }
-  catch(...)
-  {
-    return false;
-  }
-  return true;
+  myVolume = serializer_get_byte(in);
+  // FIXME - determine whether we need to load/save this
+  // const uInt8* myVolumeScale{scales[DEFAULT_LEVEL]};
+  myFirstAudioVal = serializer_get_byte(in);
+
+  return serializer_ok(in);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1699,13 +1663,13 @@ bool CartridgeMVC::poke(uInt16 address, uInt8 value)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeMVC::save(Serializer& out) const
+bool CartridgeMVC::save(serializer_t* out) const
 {
   return myMovie->save(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeMVC::load(Serializer& in)
+bool CartridgeMVC::load(serializer_t* in)
 {
   return myMovie->load(in);
 }

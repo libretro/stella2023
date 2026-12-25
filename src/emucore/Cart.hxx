@@ -85,8 +85,8 @@ class Cartridge : public Device
       Saves or loads state that isn't part of what 'save' writes.  A frontend
       that undoes frames has to undo it as well.
     */
-    virtual void saveCarried(Serializer& out) const { }
-    virtual void loadCarried(Serializer& in) { }
+    virtual void saveCarried(serializer_t* out) const { }
+    virtual void loadCarried(serializer_t* in) { }
 
     /**
       Lock/unlock bankswitching and other hotspot capabilities. The debugger

@@ -270,7 +270,7 @@ void CartridgeAR::initializeROM()
 
   // The accumulator should contain a random value after exiting the
   // SC BIOS code - a value placed in offset 281 will be stored in A
-  ourDummyROMCode[281] = mySystem->randGenerator().next();
+  ourDummyROMCode[281] = rng_next(mySystem->randGenerator());
 
   // Initialize ROM with illegal 6502 opcode that causes a real 6502 to jam
   std::fill_n(myImage.begin() + (RAM_SIZE), BANK_SIZE, 0x02);
@@ -389,93 +389,77 @@ const ByteBuffer& CartridgeAR::getImage(size_t& size) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeAR::save(Serializer& out) const
+bool CartridgeAR::save(serializer_t* out) const
 {
-  try
-  {
-    // Indicates the offest within the image for the corresponding bank
-    out.putIntArray(myImageOffset.data(), myImageOffset.size());
+  // Indicates the offest within the image for the corresponding bank
+  serializer_put_int_array(out, myImageOffset.data(), myImageOffset.size());
 
-    // The 6K of RAM and 2K of ROM contained in the Supercharger
-    out.putByteArray(myImage.data(), myImage.size());
+  // The 6K of RAM and 2K of ROM contained in the Supercharger
+  serializer_put_byte_array(out, myImage.data(), myImage.size());
 
-    // The 256 byte header for the current 8448 byte load
-    out.putByteArray(myHeader.data(), myHeader.size());
+  // The 256 byte header for the current 8448 byte load
+  serializer_put_byte_array(out, myHeader.data(), myHeader.size());
 
-    // All of the 8448 byte loads associated with the game
-    // Note that the size of this array is myNumberOfLoadImages * 8448
-    out.putByteArray(myLoadImages.get(), myNumberOfLoadImages * LOAD_SIZE);
+  // All of the 8448 byte loads associated with the game
+  // Note that the size of this array is myNumberOfLoadImages * 8448
+  serializer_put_byte_array(out, myLoadImages.get(), myNumberOfLoadImages * LOAD_SIZE);
 
-    // Indicates how many 8448 loads there are
-    out.putByte(myNumberOfLoadImages);
+  // Indicates how many 8448 loads there are
+  serializer_put_byte(out, myNumberOfLoadImages);
 
-    // Indicates if the RAM is write enabled
-    out.putBool(myWriteEnabled);
+  // Indicates if the RAM is write enabled
+  serializer_put_bool(out, myWriteEnabled);
 
-    // Indicates if the ROM's power is on or off
-    out.putBool(myPower);
+  // Indicates if the ROM's power is on or off
+  serializer_put_bool(out, myPower);
 
-    // Data hold register used for writing
-    out.putByte(myDataHoldRegister);
+  // Data hold register used for writing
+  serializer_put_byte(out, myDataHoldRegister);
 
-    // Indicates number of distinct accesses when data hold register was set
-    out.putInt(myNumberOfDistinctAccesses);
+  // Indicates number of distinct accesses when data hold register was set
+  serializer_put_int(out, myNumberOfDistinctAccesses);
 
-    // Indicates if a write is pending or not
-    out.putBool(myWritePending);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: CartridgeAR::save\n";
-    return false;
-  }
+  // Indicates if a write is pending or not
+  serializer_put_bool(out, myWritePending);
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeAR::load(Serializer& in)
+bool CartridgeAR::load(serializer_t* in)
 {
-  try
-  {
-    // Indicates the offest within the image for the corresponding bank
-    in.getIntArray(myImageOffset.data(), myImageOffset.size());
+  // Indicates the offest within the image for the corresponding bank
+  serializer_get_int_array(in, myImageOffset.data(), myImageOffset.size());
 
-    // The 6K of RAM and 2K of ROM contained in the Supercharger
-    in.getByteArray(myImage.data(), myImage.size());
+  // The 6K of RAM and 2K of ROM contained in the Supercharger
+  serializer_get_byte_array(in, myImage.data(), myImage.size());
 
-    // The 256 byte header for the current 8448 byte load
-    in.getByteArray(myHeader.data(), myHeader.size());
+  // The 256 byte header for the current 8448 byte load
+  serializer_get_byte_array(in, myHeader.data(), myHeader.size());
 
-    // All of the 8448 byte loads associated with the game
-    // Note that the size of this array is myNumberOfLoadImages * 8448
-    in.getByteArray(myLoadImages.get(), myNumberOfLoadImages * LOAD_SIZE);
+  // All of the 8448 byte loads associated with the game
+  // Note that the size of this array is myNumberOfLoadImages * 8448
+  serializer_get_byte_array(in, myLoadImages.get(), myNumberOfLoadImages * LOAD_SIZE);
 
-    // Indicates how many 8448 loads there are
-    myNumberOfLoadImages = in.getByte();
+  // Indicates how many 8448 loads there are
+  myNumberOfLoadImages = serializer_get_byte(in);
 
-    // Indicates if the RAM is write enabled
-    myWriteEnabled = in.getBool();
+  // Indicates if the RAM is write enabled
+  myWriteEnabled = serializer_get_bool(in);
 
-    // Indicates if the ROM's power is on or off
-    myPower = in.getBool();
+  // Indicates if the ROM's power is on or off
+  myPower = serializer_get_bool(in);
 
-    // Data hold register used for writing
-    myDataHoldRegister = in.getByte();
+  // Data hold register used for writing
+  myDataHoldRegister = serializer_get_byte(in);
 
-    // Indicates number of distinct accesses when data hold register was set
-    myNumberOfDistinctAccesses = in.getInt();
+  // Indicates number of distinct accesses when data hold register was set
+  myNumberOfDistinctAccesses = serializer_get_int(in);
 
-    // Indicates if a write is pending or not
-    myWritePending = in.getBool();
-  }
-  catch(...)
-  {
-    cerr << "ERROR: CartridgeAR::load\n";
-    return false;
-  }
+  // Indicates if a write is pending or not
+  myWritePending = serializer_get_bool(in);
 
-  return true;
+  return serializer_ok(in);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

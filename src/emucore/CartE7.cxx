@@ -55,7 +55,7 @@ void CartridgeE7::reset()
 
   initializeStartBank(0);
   const uInt32 ramBank = randomStartBank() ?
-    mySystem->randGenerator().next() % 4 : 0;
+    rng_next(mySystem->randGenerator()) % 4 : 0;
 
   // Install some default banks for the RAM and first segment
   bankRAM(ramBank);
@@ -323,33 +323,25 @@ const ByteBuffer& CartridgeE7::getImage(size_t& size) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeE7::save(Serializer& out) const
+bool CartridgeE7::save(serializer_t* out) const
 {
-  try
-  {
-    out.putShortArray(myCurrentBank.data(), myCurrentBank.size());
-    out.putShort(myCurrentRAM);
-    out.putByteArray(myRAM.data(), myRAM.size());
-    if (myPlusROM->isValid() && !myPlusROM->save(out))
-        return false;
-  }
-  catch(...)
-  {
-    cerr << "ERROR: " << name() << "::save\n";
-    return false;
-  }
+  serializer_put_short_array(out, myCurrentBank.data(), myCurrentBank.size());
+  serializer_put_short(out, myCurrentRAM);
+  serializer_put_byte_array(out, myRAM.data(), myRAM.size());
+  if (myPlusROM->isValid() && !myPlusROM->save(out))
+      return false;
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeE7::load(Serializer& in)
+bool CartridgeE7::load(serializer_t* in)
 {
   try
   {
-    in.getShortArray(myCurrentBank.data(), myCurrentBank.size());
-    myCurrentRAM = in.getShort();
-    in.getByteArray(myRAM.data(), myRAM.size());
+    serializer_get_short_array(in, myCurrentBank.data(), myCurrentBank.size());
+    myCurrentRAM = serializer_get_short(in);
+    serializer_get_byte_array(in, myRAM.data(), myRAM.size());
     if (myPlusROM->isValid() && !myPlusROM->load(in))
         return false;
   }

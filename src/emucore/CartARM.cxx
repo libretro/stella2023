@@ -95,15 +95,15 @@ void CartridgeARM::cycleFactor(double factor)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeARM::save(Serializer& out) const
+bool CartridgeARM::save(serializer_t* out) const
 {
 #ifdef DEBUGGER_SUPPORT
   try
   {
-    out.putInt(myPrevCycles);
-    out.putInt(myPrevStats.instructions);
-    out.putInt(myCycles);
-    out.putInt(myStats.instructions);
+    serializer_put_int(out, myPrevCycles);
+    serializer_put_int(out, myPrevStats.instructions);
+    serializer_put_int(out, myCycles);
+    serializer_put_int(out, myStats.instructions);
 
     if(myPlusROM->isValid() && !myPlusROM->save(out))
       return false;
@@ -118,15 +118,15 @@ bool CartridgeARM::save(Serializer& out) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeARM::load(Serializer& in)
+bool CartridgeARM::load(serializer_t* in)
 {
 #ifdef DEBUGGER_SUPPORT
   try
   {
-    myPrevCycles = in.getInt();
-    myPrevStats.instructions = in.getInt();
-    myCycles = in.getInt();
-    myStats.instructions = in.getInt();
+    myPrevCycles = serializer_get_int(in);
+    myPrevStats.instructions = serializer_get_int(in);
+    myCycles = serializer_get_int(in);
+    myStats.instructions = serializer_get_int(in);
 
     if(myPlusROM->isValid() && !myPlusROM->load(in))
       return false;

@@ -170,49 +170,49 @@ void FrameManager::updateIsRendering() {
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool FrameManager::onSave(Serializer& out) const
+bool FrameManager::onSave(serializer_t* out) const
 {
   if (!myJitterEmulation.save(out)) return false;
 
-  out.putInt(static_cast<uInt32>(myState));
-  out.putInt(myLineInState);
-  out.putInt(myVsyncLines);
-  out.putInt(myY);
-  out.putInt(myLastY);
+  serializer_put_int(out, static_cast<uInt32>(myState));
+  serializer_put_int(out, myLineInState);
+  serializer_put_int(out, myVsyncLines);
+  serializer_put_int(out, myY);
+  serializer_put_int(out, myLastY);
 
-  out.putInt(myVblankLines);
-  out.putInt(myFrameLines);
-  out.putInt(myHeight);
-  out.putInt(myYStart);
-  out.putInt(myVcenter);
-  out.putInt(myMaxVcenter);
-  out.putInt(myVSizeAdjust);
+  serializer_put_int(out, myVblankLines);
+  serializer_put_int(out, myFrameLines);
+  serializer_put_int(out, myHeight);
+  serializer_put_int(out, myYStart);
+  serializer_put_int(out, myVcenter);
+  serializer_put_int(out, myMaxVcenter);
+  serializer_put_int(out, myVSizeAdjust);
 
-  out.putBool(myJitterEnabled);
+  serializer_put_bool(out, myJitterEnabled);
 
   return true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool FrameManager::onLoad(Serializer& in)
+bool FrameManager::onLoad(serializer_t* in)
 {
   if (!myJitterEmulation.load(in)) return false;
 
-  myState = static_cast<State>(in.getInt());
-  myLineInState = in.getInt();
-  myVsyncLines = in.getInt();
-  myY = in.getInt();
-  myLastY = in.getInt();
+  myState = static_cast<State>(serializer_get_int(in));
+  myLineInState = serializer_get_int(in);
+  myVsyncLines = serializer_get_int(in);
+  myY = serializer_get_int(in);
+  myLastY = serializer_get_int(in);
 
-  myVblankLines = in.getInt();
-  myFrameLines = in.getInt();
-  myHeight = in.getInt();
-  myYStart = in.getInt();
-  myVcenter = in.getInt();
-  myMaxVcenter = in.getInt();
-  myVSizeAdjust = in.getInt();
+  myVblankLines = serializer_get_int(in);
+  myFrameLines = serializer_get_int(in);
+  myHeight = serializer_get_int(in);
+  myYStart = serializer_get_int(in);
+  myVcenter = serializer_get_int(in);
+  myMaxVcenter = serializer_get_int(in);
+  myVSizeAdjust = serializer_get_int(in);
 
-  myJitterEnabled = in.getBool();
+  myJitterEnabled = serializer_get_bool(in);
 
   return true;
 }

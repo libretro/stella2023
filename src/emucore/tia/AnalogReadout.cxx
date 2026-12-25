@@ -117,87 +117,55 @@ void AnalogReadout::updateCharge(uInt64 timestamp)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool AnalogReadout::save(Serializer& out) const
+bool AnalogReadout::save(serializer_t* out) const
 {
-  try
-  {
-    out.putDouble(myUThresh);
-    out.putDouble(myU);
+  serializer_put_double(out, myUThresh);
+  serializer_put_double(out, myU);
 
-    myConnection.save(out);
-    out.putLong(myTimestamp);
+  myConnection.save(out);
+  serializer_put_long(out, myTimestamp);
 
-    out.putInt(static_cast<int>(myConsoleTiming));
-    out.putDouble(myClockFreq);
+  serializer_put_int(out, static_cast<int>(myConsoleTiming));
+  serializer_put_double(out, myClockFreq);
 
-    out.putBool(myIsDumped);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: TIA_AnalogReadout::save\n";
-    return false;
-  }
+  serializer_put_bool(out, myIsDumped);
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool AnalogReadout::load(Serializer& in)
+bool AnalogReadout::load(serializer_t* in)
 {
-  try
-  {
-    myUThresh = in.getDouble();
-    myU = in.getDouble();
+  myUThresh = serializer_get_double(in);
+  myU = serializer_get_double(in);
 
-    myConnection.load(in);
-    myTimestamp = in.getLong();
+  myConnection.load(in);
+  myTimestamp = serializer_get_long(in);
 
-    myConsoleTiming = static_cast<ConsoleTiming>(in.getInt());
-    myClockFreq = in.getDouble();
+  myConsoleTiming = static_cast<ConsoleTiming>(serializer_get_int(in));
+  myClockFreq = serializer_get_double(in);
 
-    myIsDumped = in.getBool();
-  }
-  catch(...)
-  {
-    cerr << "ERROR: TIA_AnalogReadout::load\n";
-    return false;
-  }
+  myIsDumped = serializer_get_bool(in);
 
-  return true;
+  return serializer_ok(in);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool AnalogReadout::Connection::save(Serializer& out) const
+bool AnalogReadout::Connection::save(serializer_t* out) const
 {
-  try
-  {
-    out.putInt(static_cast<uInt8>(type));
-    out.putInt(resistance);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: AnalogReadout::Connection::save\n";
-    return false;
-  }
+  serializer_put_int(out, static_cast<uInt8>(type));
+  serializer_put_int(out, resistance);
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool AnalogReadout::Connection::load(const Serializer& in)
+bool AnalogReadout::Connection::load(serializer_t* in)
 {
-  try
-  {
-    type = static_cast<ConnectionType>(in.getInt());
-    resistance = in.getInt();
-  }
-  catch(...)
-  {
-    cerr << "ERROR: AnalogReadout::Connection::load\n";
-    return false;
-  }
+  type = static_cast<ConnectionType>(serializer_get_int(in));
+  resistance = serializer_get_int(in);
 
-  return true;
+  return serializer_ok(in);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

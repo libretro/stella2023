@@ -26,7 +26,7 @@ class PopUpWidget;
 namespace GUI {
   class MessageBox;
 }
-class Serializer;
+#include "serializer.h"
 
 #include "OptionsMenu.hxx"
 #include "Dialog.hxx"

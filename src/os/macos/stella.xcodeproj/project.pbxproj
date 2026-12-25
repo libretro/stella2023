@@ -32,12 +32,12 @@
 		2D9173E509BA90380026E9FF /* Joystick.hxx in Headers */ = {isa = PBXBuildFile; fileRef = 2DE2DF430627AE07006BEC99 /* Joystick.hxx */; };
 		2D9173E609BA90380026E9FF /* Keyboard.hxx in Headers */ = {isa = PBXBuildFile; fileRef = 2DE2DF450627AE07006BEC99 /* Keyboard.hxx */; };
 		2D9173E709BA90380026E9FF /* M6532.hxx in Headers */ = {isa = PBXBuildFile; fileRef = 2DE2DF7D0627AE33006BEC99 /* M6532.hxx */; };
-		2D9173E809BA90380026E9FF /* MD5.hxx in Headers */ = {isa = PBXBuildFile; fileRef = 2DE2DF7F0627AE34006BEC99 /* MD5.hxx */; };
+		2D9173E809BA90380026E9FF /* md5_text.h in Headers */ = {isa = PBXBuildFile; fileRef = 2DE2DF7F0627AE34006BEC99 /* md5_text.h */; };
 		2D9173EA09BA90380026E9FF /* Paddles.hxx in Headers */ = {isa = PBXBuildFile; fileRef = 2DE2DF830627AE34006BEC99 /* Paddles.hxx */; };
 		2D9173EB09BA90380026E9FF /* Props.hxx in Headers */ = {isa = PBXBuildFile; fileRef = 2DE2DF850627AE34006BEC99 /* Props.hxx */; };
 		2D9173EC09BA90380026E9FF /* PropsSet.hxx in Headers */ = {isa = PBXBuildFile; fileRef = 2DE2DF870627AE34006BEC99 /* PropsSet.hxx */; };
-		2D9173ED09BA90380026E9FF /* Random.hxx in Headers */ = {isa = PBXBuildFile; fileRef = 2DE2DF890627AE34006BEC99 /* Random.hxx */; };
-		2D9173EE09BA90380026E9FF /* Serializer.hxx in Headers */ = {isa = PBXBuildFile; fileRef = 2DE2DF8B0627AE34006BEC99 /* Serializer.hxx */; };
+		2D9173ED09BA90380026E9FF /* rng.h in Headers */ = {isa = PBXBuildFile; fileRef = 2DE2DF890627AE34006BEC99 /* rng.h */; };
+		2D9173EE09BA90380026E9FF /* serializer.h in Headers */ = {isa = PBXBuildFile; fileRef = 2DE2DF8B0627AE34006BEC99 /* serializer.h */; };
 		2D9173EF09BA90380026E9FF /* Sound.hxx in Headers */ = {isa = PBXBuildFile; fileRef = 2DE2DF8D0627AE34006BEC99 /* Sound.hxx */; };
 		2D9173F009BA90380026E9FF /* Switches.hxx in Headers */ = {isa = PBXBuildFile; fileRef = 2DE2DF8F0627AE34006BEC99 /* Switches.hxx */; };
 		2D9173F909BA90380026E9FF /* EventHandler.hxx in Headers */ = {isa = PBXBuildFile; fileRef = 2D733D6F062895B2006265D9 /* EventHandler.hxx */; };
@@ -128,11 +128,11 @@
 		2D91748E09BA90380026E9FF /* Joystick.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 2DE2DF420627AE07006BEC99 /* Joystick.cxx */; };
 		2D91748F09BA90380026E9FF /* Keyboard.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 2DE2DF440627AE07006BEC99 /* Keyboard.cxx */; };
 		2D91749009BA90380026E9FF /* M6532.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 2DE2DF7C0627AE33006BEC99 /* M6532.cxx */; };
-		2D91749109BA90380026E9FF /* MD5.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 2DE2DF7E0627AE33006BEC99 /* MD5.cxx */; };
+		2D91749109BA90380026E9FF /* md5_text.c in Sources */ = {isa = PBXBuildFile; fileRef = 2DE2DF7E0627AE33006BEC99 /* md5_text.c */; };
 		2D91749309BA90380026E9FF /* Paddles.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 2DE2DF820627AE34006BEC99 /* Paddles.cxx */; };
 		2D91749409BA90380026E9FF /* Props.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 2DE2DF840627AE34006BEC99 /* Props.cxx */; };
 		2D91749509BA90380026E9FF /* PropsSet.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 2DE2DF860627AE34006BEC99 /* PropsSet.cxx */; };
-		2D91749709BA90380026E9FF /* Serializer.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 2DE2DF8A0627AE34006BEC99 /* Serializer.cxx */; };
+		2D91749709BA90380026E9FF /* serializer.c in Sources */ = {isa = PBXBuildFile; fileRef = 2DE2DF8A0627AE34006BEC99 /* serializer.c */; };
 		2D91749809BA90380026E9FF /* Switches.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 2DE2DF8E0627AE34006BEC99 /* Switches.cxx */; };
 		2D9174A109BA90380026E9FF /* EventHandler.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 2D733D6E062895B2006265D9 /* EventHandler.cxx */; };
 		2D9174A209BA90380026E9FF /* FrameBuffer.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 2D733D70062895B2006265D9 /* FrameBuffer.cxx */; };
@@ -768,6 +768,7 @@
 		DCA71120F1C0D0E000000001 /* vfs_implementation.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71121F1C0D0E000000001 /* vfs_implementation.c */; };
 		DCA71130F1C0D0E000000001 /* rjson.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71131F1C0D0E000000001 /* rjson.c */; };
 		DCA71140F1C0D0E000000001 /* rstrtod.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71141F1C0D0E000000001 /* rstrtod.c */; };
+		DCA71180F1C0D0E000000001 /* md5.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71181F1C0D0E000000001 /* md5.c */; };
 		DCA71150F1C0D0E000000001 /* file_lend.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71151F1C0D0E000000001 /* file_lend.c */; };
 		DCA71160F1C0D0E000000001 /* json_text.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71161F1C0D0E000000001 /* json_text.c */; };
 		DCA71170F1C0D0E000000001 /* image_text.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71171F1C0D0E000000001 /* image_text.c */; };
@@ -1004,17 +1005,17 @@
 		2DE2DF450627AE07006BEC99 /* Keyboard.hxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.h; path = Keyboard.hxx; sourceTree = "<group>"; };
 		2DE2DF7C0627AE33006BEC99 /* M6532.cxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = M6532.cxx; sourceTree = "<group>"; };
 		2DE2DF7D0627AE33006BEC99 /* M6532.hxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.h; path = M6532.hxx; sourceTree = "<group>"; };
-		2DE2DF7E0627AE33006BEC99 /* MD5.cxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = MD5.cxx; sourceTree = "<group>"; };
-		2DE2DF7F0627AE34006BEC99 /* MD5.hxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.h; path = MD5.hxx; sourceTree = "<group>"; };
+		2DE2DF7E0627AE33006BEC99 /* md5_text.c */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.c; path = md5_text.c; sourceTree = "<group>"; };
+		2DE2DF7F0627AE34006BEC99 /* md5_text.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = md5_text.h; sourceTree = "<group>"; };
 		2DE2DF820627AE34006BEC99 /* Paddles.cxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = Paddles.cxx; sourceTree = "<group>"; };
 		2DE2DF830627AE34006BEC99 /* Paddles.hxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.h; path = Paddles.hxx; sourceTree = "<group>"; };
 		2DE2DF840627AE34006BEC99 /* Props.cxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = Props.cxx; sourceTree = "<group>"; };
 		2DE2DF850627AE34006BEC99 /* Props.hxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.h; path = Props.hxx; sourceTree = "<group>"; };
 		2DE2DF860627AE34006BEC99 /* PropsSet.cxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = PropsSet.cxx; sourceTree = "<group>"; };
 		2DE2DF870627AE34006BEC99 /* PropsSet.hxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.h; path = PropsSet.hxx; sourceTree = "<group>"; };
-		2DE2DF890627AE34006BEC99 /* Random.hxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.h; path = Random.hxx; sourceTree = "<group>"; };
-		2DE2DF8A0627AE34006BEC99 /* Serializer.cxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = Serializer.cxx; sourceTree = "<group>"; };
-		2DE2DF8B0627AE34006BEC99 /* Serializer.hxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.h; path = Serializer.hxx; sourceTree = "<group>"; };
+		2DE2DF890627AE34006BEC99 /* rng.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = rng.h; sourceTree = "<group>"; };
+		2DE2DF8A0627AE34006BEC99 /* serializer.c */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.c; path = serializer.c; sourceTree = "<group>"; };
+		2DE2DF8B0627AE34006BEC99 /* serializer.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = serializer.h; sourceTree = "<group>"; };
 		2DE2DF8D0627AE34006BEC99 /* Sound.hxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.h; path = Sound.hxx; sourceTree = "<group>"; };
 		2DE2DF8E0627AE34006BEC99 /* Switches.cxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = Switches.cxx; sourceTree = "<group>"; };
 		2DE2DF8F0627AE34006BEC99 /* Switches.hxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.h; path = Switches.hxx; sourceTree = "<group>"; };
@@ -1605,6 +1606,7 @@
 		DCA71121F1C0D0E000000001 /* vfs_implementation.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = vfs_implementation.c; path = "../../../libretro-common/vfs/vfs_implementation.c"; sourceTree = SOURCE_ROOT; };
 		DCA71131F1C0D0E000000001 /* rjson.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = rjson.c; path = "../../../libretro-common/formats/json/rjson.c"; sourceTree = SOURCE_ROOT; };
 		DCA71141F1C0D0E000000001 /* rstrtod.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = rstrtod.c; path = "../../../libretro-common/string/rstrtod.c"; sourceTree = SOURCE_ROOT; };
+		DCA71181F1C0D0E000000001 /* md5.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = md5.c; path = "../../../libretro-common/utils/md5.c"; sourceTree = SOURCE_ROOT; };
 		DCA71151F1C0D0E000000001 /* file_lend.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = file_lend.c; path = "../../common/file_lend.c"; sourceTree = SOURCE_ROOT; };
 		DCA71161F1C0D0E000000001 /* json_text.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = json_text.c; path = "../../common/json_text.c"; sourceTree = SOURCE_ROOT; };
 		DCA71171F1C0D0E000000001 /* image_text.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = image_text.c; path = "../../common/image_text.c"; sourceTree = SOURCE_ROOT; };
@@ -2005,6 +2007,7 @@
 				DCA71121F1C0D0E000000001 /* vfs_implementation.c */,
 				DCA71131F1C0D0E000000001 /* rjson.c */,
 				DCA71141F1C0D0E000000001 /* rstrtod.c */,
+				DCA71181F1C0D0E000000001 /* md5.c */,
 				DCA71151F1C0D0E000000001 /* file_lend.c */,
 				DCA71161F1C0D0E000000001 /* json_text.c */,
 				DCA71171F1C0D0E000000001 /* image_text.c */,
@@ -2208,8 +2211,8 @@
 				DCC527CB10B9DA19005E1287 /* M6502.hxx */,
 				2DE2DF7C0627AE33006BEC99 /* M6532.cxx */,
 				2DE2DF7D0627AE33006BEC99 /* M6532.hxx */,
-				2DE2DF7E0627AE33006BEC99 /* MD5.cxx */,
-				2DE2DF7F0627AE34006BEC99 /* MD5.hxx */,
+				2DE2DF7E0627AE33006BEC99 /* md5_text.c */,
+				2DE2DF7F0627AE34006BEC99 /* md5_text.h */,
 				DC8C1BAB14B25DE7006440EE /* MindLink.cxx */,
 				DC8C1BAC14B25DE7006440EE /* MindLink.hxx */,
 				DC11F78B0DB36933003B505E /* MT24LC256.cxx */,
@@ -2233,12 +2236,12 @@
 				2DE2DF870627AE34006BEC99 /* PropsSet.hxx */,
 				DC22F12C2507D20800AB43E9 /* QuadTari.cxx */,
 				DC22F12B2507D20800AB43E9 /* QuadTari.hxx */,
-				2DE2DF890627AE34006BEC99 /* Random.hxx */,
+				2DE2DF890627AE34006BEC99 /* rng.h */,
 				DC4AC6F10DC8DAEF00CD3AD2 /* SaveKey.cxx */,
 				DC4AC6F20DC8DAEF00CD3AD2 /* SaveKey.hxx */,
 				DC932D400F278A5200FEFEFC /* Serializable.hxx */,
-				2DE2DF8A0627AE34006BEC99 /* Serializer.cxx */,
-				2DE2DF8B0627AE34006BEC99 /* Serializer.hxx */,
+				2DE2DF8A0627AE34006BEC99 /* serializer.c */,
+				2DE2DF8B0627AE34006BEC99 /* serializer.h */,
 				DC932D410F278A5200FEFEFC /* SerialPort.hxx */,
 				2D944848062904E800DD9879 /* Settings.cxx */,
 				2D733D77062895F1006265D9 /* Settings.hxx */,
@@ -2677,14 +2680,14 @@
 				2D9173E709BA90380026E9FF /* M6532.hxx in Headers */,
 				E0893AF3211B9842008B170D /* HighPass.hxx in Headers */,
 				DCE7161B2AA78BD700B870EA /* Bezel.hxx in Headers */,
-				2D9173E809BA90380026E9FF /* MD5.hxx in Headers */,
+				2D9173E809BA90380026E9FF /* md5_text.h in Headers */,
 				2D9173EA09BA90380026E9FF /* Paddles.hxx in Headers */,
 				2D9173EB09BA90380026E9FF /* Props.hxx in Headers */,
 				DC5ACB5C1FBFCE8E00A213FD /* DeveloperDialog.hxx in Headers */,
 				2D9173EC09BA90380026E9FF /* PropsSet.hxx in Headers */,
-				2D9173ED09BA90380026E9FF /* Random.hxx in Headers */,
+				2D9173ED09BA90380026E9FF /* rng.h in Headers */,
 				E0A384172589741A0062AA93 /* SqliteDatabase.hxx in Headers */,
-				2D9173EE09BA90380026E9FF /* Serializer.hxx in Headers */,
+				2D9173EE09BA90380026E9FF /* serializer.h in Headers */,
 				2D9173EF09BA90380026E9FF /* Sound.hxx in Headers */,
 				2D9173F009BA90380026E9FF /* Switches.hxx in Headers */,
 				E09F413B201E901D004A3391 /* AudioQueue.hxx in Headers */,
@@ -3178,14 +3181,14 @@
 				DCB60AC92535E30600A5C1D2 /* VideoModeHandler.cxx in Sources */,
 				2D91748F09BA90380026E9FF /* Keyboard.cxx in Sources */,
 				2D91749009BA90380026E9FF /* M6532.cxx in Sources */,
-				2D91749109BA90380026E9FF /* MD5.cxx in Sources */,
+				2D91749109BA90380026E9FF /* md5_text.c in Sources */,
 				E09F4143201E9050004A3391 /* AudioChannel.cxx in Sources */,
 				DC44019E1F1A5D01008C08F6 /* ColorWidget.cxx in Sources */,
 				2D91749309BA90380026E9FF /* Paddles.cxx in Sources */,
 				2D91749409BA90380026E9FF /* Props.cxx in Sources */,
 				DC7C83D628EF2E080097B5AE /* TimerMap.cxx in Sources */,
 				2D91749509BA90380026E9FF /* PropsSet.cxx in Sources */,
-				2D91749709BA90380026E9FF /* Serializer.cxx in Sources */,
+				2D91749709BA90380026E9FF /* serializer.c in Sources */,
 				2D91749809BA90380026E9FF /* Switches.cxx in Sources */,
 				2D9174A109BA90380026E9FF /* EventHandler.cxx in Sources */,
 				2D9174A209BA90380026E9FF /* FrameBuffer.cxx in Sources */,
@@ -3420,6 +3423,7 @@
 				DCA71120F1C0D0E000000001 /* vfs_implementation.c in Sources */,
 				DCA71130F1C0D0E000000001 /* rjson.c in Sources */,
 				DCA71140F1C0D0E000000001 /* rstrtod.c in Sources */,
+				DCA71180F1C0D0E000000001 /* md5.c in Sources */,
 				DCA71150F1C0D0E000000001 /* file_lend.c in Sources */,
 				DCA71160F1C0D0E000000001 /* json_text.c in Sources */,
 				DCA71170F1C0D0E000000001 /* image_text.c in Sources */,

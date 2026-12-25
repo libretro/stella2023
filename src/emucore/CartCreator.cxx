@@ -63,7 +63,7 @@
 #include "CartUA.hxx"
 #include "CartWD.hxx"
 #include "CartX07.hxx"
-#include "MD5.hxx"
+#include "md5_text.h"
 #include "Settings.hxx"
 
 #include "CartDetector.hxx"
@@ -204,7 +204,9 @@ CartCreator::createFromMultiCart(const ByteBuffer& image, size_t& size,
   std::copy_n(image.get() + i * size, size, slice.get());
 
   // We need a new md5 and name
-  md5 = MD5::hash(slice, size);
+  char text[MD5_TEXT_SIZE];
+  md5_text(slice.get(), size, text);
+  md5 = text;
   ostringstream buf;
   buf << " [G" << (i+1) << "]";
   id = buf.str();

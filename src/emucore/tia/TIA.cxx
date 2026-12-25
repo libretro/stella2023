@@ -231,12 +231,12 @@ void TIA::reset()
   {
     for(uInt32 i = 0; i < 0x4000; ++i)
     {
-      const uInt16 address = mySystem->randGenerator().next() & 0x3F;
+      const uInt16 address = rng_next(mySystem->randGenerator()) & 0x3F;
 
       if(address <= 0x2F)
       {
-        poke(address, mySystem->randGenerator().next());
-        cycle(1 + (mySystem->randGenerator().next() & 7)); // process delay queue
+        poke(address, rng_next(mySystem->randGenerator()));
+        cycle(1 + (rng_next(mySystem->randGenerator()) & 7)); // process delay queue
       }
     }
     cycle(76); // just to be sure :)
@@ -273,156 +273,140 @@ void TIA::installDelegate(System& system, Device& device)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool TIA::save(Serializer& out) const
+bool TIA::save(serializer_t* out) const
 {
-  try
-  {
-    if(!myDelayQueue.save(out))   return false;
-    if(!myFrameManager->save(out)) return false;
+  if(!myDelayQueue.save(out))   return false;
+  if(!myFrameManager->save(out)) return false;
 
-    if(!myBackground.save(out)) return false;
-    if(!myPlayfield.save(out))  return false;
-    if(!myMissile0.save(out))   return false;
-    if(!myMissile1.save(out))   return false;
-    if(!myPlayer0.save(out))    return false;
-    if(!myPlayer1.save(out))    return false;
-    if(!myBall.save(out))       return false;
-    if(!myAudio.save(out))      return false;
+  if(!myBackground.save(out)) return false;
+  if(!myPlayfield.save(out))  return false;
+  if(!myMissile0.save(out))   return false;
+  if(!myMissile1.save(out))   return false;
+  if(!myPlayer0.save(out))    return false;
+  if(!myPlayer1.save(out))    return false;
+  if(!myBall.save(out))       return false;
+  if(!myAudio.save(out))      return false;
 
-    for (const AnalogReadout& analogReadout : myAnalogReadouts)
-      if(!analogReadout.save(out)) return false;
+  for (const AnalogReadout& analogReadout : myAnalogReadouts)
+    if(!analogReadout.save(out)) return false;
 
-    if(!myInput0.save(out)) return false;
-    if(!myInput1.save(out)) return false;
+  if(!myInput0.save(out)) return false;
+  if(!myInput1.save(out)) return false;
 
-    out.putInt(static_cast<int>(myHstate));
+  serializer_put_int(out, static_cast<int>(myHstate));
 
-    out.putInt(myHctr);
-    out.putInt(myHctrDelta);
-    out.putInt(myXAtRenderingStart);
+  serializer_put_int(out, myHctr);
+  serializer_put_int(out, myHctrDelta);
+  serializer_put_int(out, myXAtRenderingStart);
 
-    out.putBool(myCollisionUpdateRequired);
-    out.putBool(myCollisionUpdateScheduled);
-    out.putInt(myCollisionMask);
+  serializer_put_bool(out, myCollisionUpdateRequired);
+  serializer_put_bool(out, myCollisionUpdateScheduled);
+  serializer_put_int(out, myCollisionMask);
 
-    out.putInt(myMovementClock);
-    out.putBool(myMovementInProgress);
-    out.putBool(myExtendedHblank);
+  serializer_put_int(out, myMovementClock);
+  serializer_put_bool(out, myMovementInProgress);
+  serializer_put_bool(out, myExtendedHblank);
 
-    out.putInt(myLinesSinceChange);
+  serializer_put_int(out, myLinesSinceChange);
 
-    out.putInt(static_cast<int>(myPriority));
+  serializer_put_int(out, static_cast<int>(myPriority));
 
-    out.putByte(mySubClock);
-    out.putLong(myLastCycle);
+  serializer_put_byte(out, mySubClock);
+  serializer_put_long(out, myLastCycle);
 
-    out.putByte(mySpriteEnabledBits);
-    out.putByte(myCollisionsEnabledBits);
+  serializer_put_byte(out, mySpriteEnabledBits);
+  serializer_put_byte(out, myCollisionsEnabledBits);
 
-    out.putByte(myColorHBlank);
+  serializer_put_byte(out, myColorHBlank);
 
-    out.putLong(myTimestamp);
+  serializer_put_long(out, myTimestamp);
 
-    out.putByteArray(myShadowRegisters.data(), myShadowRegisters.size());
+  serializer_put_byte_array(out, myShadowRegisters.data(), myShadowRegisters.size());
 
   #ifdef DEBUGGER_SUPPORT
-    out.putLong(myCyclesAtFrameStart);
-    out.putLong(myFrameWsyncCycles);
+  serializer_put_long(out, myCyclesAtFrameStart);
+  serializer_put_long(out, myFrameWsyncCycles);
   #endif
 
-    out.putInt(myFrameBufferScanlines);
-    out.putInt(myFrontBufferScanlines);
+  serializer_put_int(out, myFrameBufferScanlines);
+  serializer_put_int(out, myFrontBufferScanlines);
 
-    out.putByte(myPFBitsDelay);
-    out.putByte(myPFColorDelay);
-    out.putByte(myBKColorDelay);
-    out.putByte(myPlSwapDelay);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: TIA::save\n";
-    return false;
-  }
+  serializer_put_byte(out, myPFBitsDelay);
+  serializer_put_byte(out, myPFColorDelay);
+  serializer_put_byte(out, myBKColorDelay);
+  serializer_put_byte(out, myPlSwapDelay);
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool TIA::load(Serializer& in)
+bool TIA::load(serializer_t* in)
 {
-  try
-  {
-    if(!myDelayQueue.load(in))   return false;
-    if(!myFrameManager->load(in)) return false;
+  if(!myDelayQueue.load(in))   return false;
+  if(!myFrameManager->load(in)) return false;
 
-    if(!myBackground.load(in)) return false;
-    if(!myPlayfield.load(in))  return false;
-    if(!myMissile0.load(in))   return false;
-    if(!myMissile1.load(in))   return false;
-    if(!myPlayer0.load(in))    return false;
-    if(!myPlayer1.load(in))    return false;
-    if(!myBall.load(in))       return false;
-    if(!myAudio.load(in))       return false;
+  if(!myBackground.load(in)) return false;
+  if(!myPlayfield.load(in))  return false;
+  if(!myMissile0.load(in))   return false;
+  if(!myMissile1.load(in))   return false;
+  if(!myPlayer0.load(in))    return false;
+  if(!myPlayer1.load(in))    return false;
+  if(!myBall.load(in))       return false;
+  if(!myAudio.load(in))       return false;
 
-    for (AnalogReadout& analogReadout : myAnalogReadouts)
-      if(!analogReadout.load(in)) return false;
+  for (AnalogReadout& analogReadout : myAnalogReadouts)
+    if(!analogReadout.load(in)) return false;
 
-    if(!myInput0.load(in)) return false;
-    if(!myInput1.load(in)) return false;
+  if(!myInput0.load(in)) return false;
+  if(!myInput1.load(in)) return false;
 
-    myHstate = static_cast<HState>(in.getInt());
+  myHstate = static_cast<HState>(serializer_get_int(in));
 
-    myHctr = in.getInt();
-    myHctrDelta = in.getInt();
-    myXAtRenderingStart = in.getInt();
+  myHctr = serializer_get_int(in);
+  myHctrDelta = serializer_get_int(in);
+  myXAtRenderingStart = serializer_get_int(in);
 
-    myCollisionUpdateRequired = in.getBool();
-    myCollisionUpdateScheduled = in.getBool();
-    myCollisionMask = in.getInt();
+  myCollisionUpdateRequired = serializer_get_bool(in);
+  myCollisionUpdateScheduled = serializer_get_bool(in);
+  myCollisionMask = serializer_get_int(in);
 
-    myMovementClock = in.getInt();
-    myMovementInProgress = in.getBool();
-    myExtendedHblank = in.getBool();
+  myMovementClock = serializer_get_int(in);
+  myMovementInProgress = serializer_get_bool(in);
+  myExtendedHblank = serializer_get_bool(in);
 
-    myLinesSinceChange = in.getInt();
+  myLinesSinceChange = serializer_get_int(in);
 
-    myPriority = static_cast<Priority>(in.getInt());
+  myPriority = static_cast<Priority>(serializer_get_int(in));
 
-    mySubClock = in.getByte();
-    myLastCycle = in.getLong();
+  mySubClock = serializer_get_byte(in);
+  myLastCycle = serializer_get_long(in);
 
-    mySpriteEnabledBits = in.getByte();
-    myCollisionsEnabledBits = in.getByte();
+  mySpriteEnabledBits = serializer_get_byte(in);
+  myCollisionsEnabledBits = serializer_get_byte(in);
 
-    myColorHBlank = in.getByte();
+  myColorHBlank = serializer_get_byte(in);
 
-    myTimestamp = in.getLong();
+  myTimestamp = serializer_get_long(in);
 
-    in.getByteArray(myShadowRegisters.data(), myShadowRegisters.size());
+  serializer_get_byte_array(in, myShadowRegisters.data(), myShadowRegisters.size());
 
   #ifdef DEBUGGER_SUPPORT
-    myCyclesAtFrameStart = in.getLong();
-    myFrameWsyncCycles = in.getLong();
+  myCyclesAtFrameStart = serializer_get_long(in);
+  myFrameWsyncCycles = serializer_get_long(in);
   #endif
 
-    myFrameBufferScanlines = in.getInt();
-    myFrontBufferScanlines = in.getInt();
+  myFrameBufferScanlines = serializer_get_int(in);
+  myFrontBufferScanlines = serializer_get_int(in);
 
-    myPFBitsDelay = in.getByte();
-    myPFColorDelay = in.getByte();
-    myBKColorDelay = in.getByte();
-    myPlSwapDelay = in.getByte();
+  myPFBitsDelay = serializer_get_byte(in);
+  myPFColorDelay = serializer_get_byte(in);
+  myBKColorDelay = serializer_get_byte(in);
+  myPlSwapDelay = serializer_get_byte(in);
 
-    // Re-apply dev settings
-    applyDeveloperSettings();
-  }
-  catch(...)
-  {
-    cerr << "ERROR: TIA::load\n";
-    return false;
-  }
+  // Re-apply dev settings
+  applyDeveloperSettings();
 
-  return true;
+  return serializer_ok(in);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -543,7 +527,7 @@ uInt8 TIA::peek(uInt16 address)
   // Bits D5 .. D0 are floating
   // The options are either to use the last databus value, or use random data
   return result | ((!myTIAPinsDriven ? mySystem->getDataBusState() :
-    mySystem->randGenerator().next()) & 0b00111111);
+    rng_next(mySystem->randGenerator())) & 0b00111111);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -920,42 +904,26 @@ bool TIA::poke(uInt16 address, uInt8 value)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool TIA::saveDisplay(Serializer& out) const
+bool TIA::saveDisplay(serializer_t* out) const
 {
-  try
-  {
-    out.putByteArray(myFramebuffer.data(), myFramebuffer.size());
-    out.putByteArray(myBackBuffer.data(), myBackBuffer.size());
-    out.putByteArray(myFrontBuffer.data(), myFrontBuffer.size());
-    out.putInt(myFramesSinceLastRender);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: TIA::saveDisplay\n";
-    return false;
-  }
+  serializer_put_byte_array(out, myFramebuffer.data(), myFramebuffer.size());
+  serializer_put_byte_array(out, myBackBuffer.data(), myBackBuffer.size());
+  serializer_put_byte_array(out, myFrontBuffer.data(), myFrontBuffer.size());
+  serializer_put_int(out, myFramesSinceLastRender);
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool TIA::loadDisplay(const Serializer& in)
+bool TIA::loadDisplay(serializer_t* in)
 {
-  try
-  {
-    // Reset frame buffer pointer and data
-    in.getByteArray(myFramebuffer.data(), myFramebuffer.size());
-    in.getByteArray(myBackBuffer.data(), myBackBuffer.size());
-    in.getByteArray(myFrontBuffer.data(), myFrontBuffer.size());
-    myFramesSinceLastRender = in.getInt();
-  }
-  catch(...)
-  {
-    cerr << "ERROR: TIA::loadDisplay\n";
-    return false;
-  }
+  // Reset frame buffer pointer and data
+  serializer_get_byte_array(in, myFramebuffer.data(), myFramebuffer.size());
+  serializer_get_byte_array(in, myBackBuffer.data(), myBackBuffer.size());
+  serializer_get_byte_array(in, myFrontBuffer.data(), myFrontBuffer.size());
+  myFramesSinceLastRender = serializer_get_int(in);
 
-  return true;
+  return serializer_ok(in);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

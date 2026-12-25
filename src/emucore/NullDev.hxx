@@ -56,7 +56,7 @@ class NullDevice : public Device
       @param out  The Serializer object to use
       @return  False on any errors, else true
     */
-    bool save(Serializer& out) const override { return true; }
+    bool save(serializer_t* out) const override { return true; }
 
     /**
       Load the current state of this device from the given Serializer.
@@ -64,7 +64,7 @@ class NullDevice : public Device
       @param in  The Serializer object to use
       @return  False on any errors, else true
     */
-    bool load(Serializer& in) override { return true; }
+    bool load(serializer_t* in) override { return true; }
 
   public:
     /**

@@ -46,7 +46,7 @@ class DelayQueue : public Serializable
     /**
       Serializable methods (see that class for more information).
     */
-    bool save(Serializer& out) const override;
+    bool save(serializer_t* out) const override;
 
     /**
       How many bytes 'save' stays below its maximum; only what is queued is
@@ -60,7 +60,7 @@ class DelayQueue : public Serializable
         room -= myMembers[i].mySize;
       return 2 * room;
     }
-    bool load(Serializer& in) override;
+    bool load(serializer_t* in) override;
 
   private:
     std::array<DelayQueueMember<capacity>, length> myMembers;
@@ -133,40 +133,32 @@ void DelayQueue<length, capacity>::execute(T executor)
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 template<unsigned length, unsigned capacity>
-bool DelayQueue<length, capacity>::save(Serializer& out) const
+bool DelayQueue<length, capacity>::save(serializer_t* out) const
 {
-  try
-  {
-    out.putInt(length);
+  serializer_put_int(out, length);
 
-    for (uInt32 i = 0; i < length; ++i)
-      myMembers[i].save(out);
+  for (uInt32 i = 0; i < length; ++i)
+    myMembers[i].save(out);
 
-    out.putByte(myIndex);
-    out.putByteArray(myIndices.data(), myIndices.size());
-  }
-  catch(...)
-  {
-    cerr << "ERROR: TIA_DelayQueue::save\n";
-    return false;
-  }
+  serializer_put_byte(out, myIndex);
+  serializer_put_byte_array(out, myIndices.data(), myIndices.size());
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 template<unsigned length, unsigned capacity>
-bool DelayQueue<length, capacity>::load(Serializer& in)
+bool DelayQueue<length, capacity>::load(serializer_t* in)
 {
   try
   {
-    if (in.getInt() != length) throw runtime_error("delay queue length mismatch");
+    if (serializer_get_int(in) != length) throw runtime_error("delay queue length mismatch");
 
     for (uInt32 i = 0; i < length; ++i)
       myMembers[i].load(in);
 
-    myIndex = in.getByte();
-    in.getByteArray(myIndices.data(), myIndices.size());
+    myIndex = serializer_get_byte(in);
+    serializer_get_byte_array(in, myIndices.data(), myIndices.size());
   }
   catch(...)
   {

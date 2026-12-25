@@ -614,7 +614,18 @@ ifeq ($(STATIC_LINKING), 1)
       json_equal json_find json_get_bool json_get_int json_get_string json_read \
       json_walk_next json_walk_start json_write_bool json_write_close \
       json_write_finish json_write_int json_write_name json_write_null \
-      json_write_open json_write_start json_write_string json_write_value,\
+      json_write_open json_write_start json_write_string json_write_value \
+      MD5_Final MD5_Init MD5_Update md5_text serializer_data serializer_free \
+      serializer_get_bool serializer_get_byte serializer_get_byte_array \
+      serializer_get_double serializer_get_int serializer_get_int_array \
+      serializer_get_long serializer_get_short serializer_get_short_array \
+      serializer_get_string serializer_init serializer_init_read \
+      serializer_init_write serializer_is_open serializer_ok serializer_open \
+      serializer_peek_byte serializer_put_bool serializer_put_byte \
+      serializer_put_byte_array serializer_put_double serializer_put_int \
+      serializer_put_int_array serializer_put_long serializer_put_short \
+      serializer_put_short_array serializer_put_string serializer_reserve \
+      serializer_rewind serializer_set_position serializer_size,\
       -D$(f)=$(TARGET_NAME)_$(f))
 endif
 

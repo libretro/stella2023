@@ -44,8 +44,8 @@ class Background : public Serializable
     /**
       Serializable methods (see that class for more information).
     */
-    bool save(Serializer& out) const override;
-    bool load(Serializer& in) override;
+    bool save(serializer_t* out) const override;
+    bool load(serializer_t* in) override;
 
   private:
     void applyColors();

@@ -93,7 +93,7 @@ void JitterEmulation::frameComplete(Int32 scanlineCount, Int32 vsyncCycles)
         const Int32 scanlineDifference = scanlineCount - myLastFrameScanlines;
 
         if(abs(scanlineDifference) >= myScanlineDelta
-          && abs(myJitter) < static_cast<Int32>(myRandom.next() % myJitterLines))
+          && abs(myJitter) < static_cast<Int32>(rng_next(&myRandom) % myJitterLines))
         {
           // Repeated invalid frames cause randomly repeated jitter
           myJitter = std::max(std::min(scanlineDifference, myJitterLines), -myYStart);
@@ -139,40 +139,31 @@ void JitterEmulation::frameComplete(Int32 scanlineCount, Int32 vsyncCycles)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool JitterEmulation::save(Serializer& out) const
+bool JitterEmulation::save(serializer_t* out) const
 {
-  try
-  {
-    out.putInt(mySensitivity);
-    out.putInt(myJitterRecovery);
-    out.putInt(myYStart);
-    out.putInt(myLastFrameScanlines);
-    out.putInt(myLastFrameVsyncCycles);
-    out.putInt(myUnstableCount);
-    out.putInt(myJitter);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: JitterEmulation::save\n";
+  serializer_put_int(out, mySensitivity);
+  serializer_put_int(out, myJitterRecovery);
+  serializer_put_int(out, myYStart);
+  serializer_put_int(out, myLastFrameScanlines);
+  serializer_put_int(out, myLastFrameVsyncCycles);
+  serializer_put_int(out, myUnstableCount);
+  serializer_put_int(out, myJitter);
 
-    return false;
-  }
-
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool JitterEmulation::load(Serializer& in)
+bool JitterEmulation::load(serializer_t* in)
 {
   try
   {
-    mySensitivity = in.getInt();
-    myJitterRecovery = in.getInt();
-    myYStart = in.getInt();
-    myLastFrameScanlines = in.getInt();
-    myLastFrameVsyncCycles = in.getInt();
-    myUnstableCount = in.getInt();
-    myJitter = in.getInt();
+    mySensitivity = serializer_get_int(in);
+    myJitterRecovery = serializer_get_int(in);
+    myYStart = serializer_get_int(in);
+    myLastFrameScanlines = serializer_get_int(in);
+    myLastFrameVsyncCycles = serializer_get_int(in);
+    myUnstableCount = serializer_get_int(in);
+    myJitter = serializer_get_int(in);
   }
   catch (...)
   {

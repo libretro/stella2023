@@ -199,39 +199,39 @@ void KidVid::update()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool KidVid::save(Serializer& out) const
+bool KidVid::save(serializer_t* out) const
 {
   // Save WAV player state
-  out.putInt(myTape);
-  out.putBool(myFilesFound);
-  out.putBool(myTapeBusy);
-  out.putBool(myBeep);
-  out.putBool(mySongPlaying);
-  out.putInt(mySongPointer);
-  out.putInt(mySongLength);
+  serializer_put_int(out, myTape);
+  serializer_put_bool(out, myFilesFound);
+  serializer_put_bool(out, myTapeBusy);
+  serializer_put_bool(out, myBeep);
+  serializer_put_bool(out, mySongPlaying);
+  serializer_put_int(out, mySongPointer);
+  serializer_put_int(out, mySongLength);
   // Save tape input simulation state
-  out.putInt(myIdx);
-  out.putInt(myBlockIdx);
-  out.putInt(myBlock);
+  serializer_put_int(out, myIdx);
+  serializer_put_int(out, myBlockIdx);
+  serializer_put_int(out, myBlock);
 
   return Controller::save(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool KidVid::load(Serializer& in)
+bool KidVid::load(serializer_t* in)
 {
   // Load WAV player state
-  myTape = in.getInt();
-  myFilesFound = in.getBool();
-  myTapeBusy = in.getBool();
-  myBeep = in.getBool();
-  mySongPlaying = in.getBool();
-  mySongPointer = in.getInt();
-  mySongLength = in.getInt();
+  myTape = serializer_get_int(in);
+  myFilesFound = serializer_get_bool(in);
+  myTapeBusy = serializer_get_bool(in);
+  myBeep = serializer_get_bool(in);
+  mySongPlaying = serializer_get_bool(in);
+  mySongPointer = serializer_get_int(in);
+  mySongLength = serializer_get_int(in);
   // Load tape input simulation state
-  myIdx = in.getInt();
-  myBlockIdx = in.getInt();
-  myBlock = in.getInt();
+  myIdx = serializer_get_int(in);
+  myBlockIdx = serializer_get_int(in);
+  myBlock = serializer_get_int(in);
 
   myContinueSong = myFilesFound && mySongPlaying;
 

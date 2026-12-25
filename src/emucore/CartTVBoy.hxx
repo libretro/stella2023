@@ -72,7 +72,7 @@ class CartridgeTVBoy : public CartridgeEnhanced
       @param out  The Serializer object to use
       @return  False on any errors, else true
     */
-    bool save(Serializer& out) const override;
+    bool save(serializer_t* out) const override;
 
     /**
       Load the current state of this cart from the given Serializer.
@@ -80,7 +80,7 @@ class CartridgeTVBoy : public CartridgeEnhanced
       @param in  The Serializer object to use
       @return  False on any errors, else true
     */
-    bool load(Serializer& in) override;
+    bool load(serializer_t* in) override;
 
     /**
       Get a descriptor for the device name (used in error checking).

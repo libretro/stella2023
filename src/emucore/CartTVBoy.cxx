@@ -60,37 +60,21 @@ void CartridgeTVBoy::reset()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeTVBoy::save(Serializer& out) const
+bool CartridgeTVBoy::save(serializer_t* out) const
 {
   CartridgeEnhanced::save(out);
-  try
-  {
-    out.putBool(myBankingDisabled);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: CartridgeTVBoy::save\n";
-    return false;
-  }
+  serializer_put_bool(out, myBankingDisabled);
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeTVBoy::load(Serializer& in)
+bool CartridgeTVBoy::load(serializer_t* in)
 {
   // The lock applies from here on, it must not keep the bank from coming back
   myBankingDisabled = false;
   CartridgeEnhanced::load(in);
-  try
-  {
-    myBankingDisabled = in.getBool();
-  }
-  catch(...)
-  {
-    cerr << "ERROR: CartridgeTVBoy::load\n";
-    return false;
-  }
+  myBankingDisabled = serializer_get_bool(in);
 
-  return true;
+  return serializer_ok(in);
 }

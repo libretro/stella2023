@@ -23,7 +23,7 @@
 
 #include "AtariNTSC.hxx"
 #include "AudioSettings.hxx"
-#include "Serializer.hxx"
+#include "serializer.h"
 #include "StateManager.hxx"
 #include "Switches.hxx"
 #include "TIA.hxx"
@@ -227,7 +227,7 @@ void StellaLIBRETRO::updateAudio()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool StellaLIBRETRO::loadState(Serializer& in)
+bool StellaLIBRETRO::loadState(serializer_t* in)
 {
   if(!myOSystem->state().loadState(in))
     return false;
@@ -239,15 +239,15 @@ bool StellaLIBRETRO::loadState(Serializer& in)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool StellaLIBRETRO::saveState(Serializer& out) const
+bool StellaLIBRETRO::saveState(serializer_t* out) const
 {
   return myOSystem->state().saveState(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void StellaLIBRETRO::loadCarried(Serializer& in)
+void StellaLIBRETRO::loadCarried(serializer_t* in)
 {
-  cpu_jammed = in.getBool();
+  cpu_jammed = serializer_get_bool(in);
   myOSystem->console().tia().loadVsync(in);
   myOSystem->console().cartridge().loadCarried(in);
   myOSystem->console().leftController().loadMotion(in);
@@ -255,9 +255,9 @@ void StellaLIBRETRO::loadCarried(Serializer& in)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void StellaLIBRETRO::saveCarried(Serializer& out) const
+void StellaLIBRETRO::saveCarried(serializer_t* out) const
 {
-  out.putBool(cpu_jammed);
+  serializer_put_bool(out, cpu_jammed);
   myOSystem->console().tia().saveVsync(out);
   myOSystem->console().cartridge().saveCarried(out);
   myOSystem->console().leftController().saveMotion(out);

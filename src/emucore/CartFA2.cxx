@@ -113,34 +113,24 @@ uInt8 CartridgeFA2::ramReadWrite()
 
     // We go ahead and do the access now, and only return when a sufficient
     // amount of time has passed
-    Serializer serializer(myFlashFile);
-    if(serializer)
+    serializer_t serializer;
+    if(serializer_open(&serializer, myFlashFile.c_str(), SERIALIZER_READ_WRITE))
     {
       if(myRAM[255] == 1)       // read
       {
-        try
-        {
-          serializer.getByteArray(myRAM.get(), myRamSize);
-        }
-        catch(...)
-        {
-          std::fill_n(myRAM.get(), myRamSize, 0);
-        }
+        // Zeros when it can't be read
+        serializer_get_byte_array(&serializer, myRAM.get(), myRamSize);
         myRamAccessTimeout += 597;     // Add 0.5 ms delay for read
       }
       else if(myRAM[255] == 2)  // write
       {
-        try
-        {
-          serializer.putByteArray(myRAM.get(), myRamSize);
-        }
-        catch(...)
-        {
-          // Maybe add logging here that save failed?
+        serializer_put_byte_array(&serializer, myRAM.get(), myRamSize);
+        if(!serializer_ok(&serializer))
           cerr << name() << ": ERROR saving score table\n";
-        }
         myRamAccessTimeout += 120511;  // Add 101 ms delay for write
       }
+
+      serializer_free(&serializer);
     }
     // Bit 6 is 1, busy
     return myImage[myCurrentSegOffset[0] + 0xFF4] | 0x40;
@@ -167,44 +157,28 @@ uInt8 CartridgeFA2::ramReadWrite()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeFA2::flash(uInt8 operation)
 {
-  Serializer serializer(myFlashFile);
-  if(serializer)
+  serializer_t serializer;
+  if(serializer_open(&serializer, myFlashFile.c_str(), SERIALIZER_READ_WRITE))
   {
     if(operation == 0)       // erase
     {
-      try
-      {
-        std::array<uInt8, 256> buf = {};
-        serializer.putByteArray(buf.data(), buf.size());
-      }
-      catch(...)
-      {
-        // Maybe add logging here that erase failed?
+      std::array<uInt8, 256> buf = {};
+      serializer_put_byte_array(&serializer, buf.data(), buf.size());
+      if(!serializer_ok(&serializer))
         cerr << name() << ": ERROR erasing score table\n";
-      }
     }
     else if(operation == 1)  // read
     {
-      try
-      {
-        serializer.getByteArray(myRAM.get(), myRamSize);
-      }
-      catch(...)
-      {
-        std::fill_n(myRAM.get(), myRamSize, 0);
-      }
+      // Zeros when it can't be read
+      serializer_get_byte_array(&serializer, myRAM.get(), myRamSize);
     }
     else if(operation == 2)  // write
     {
-      try
-      {
-        serializer.putByteArray(myRAM.get(), myRamSize);
-      }
-      catch(...)
-      {
-        // Maybe add logging here that save failed?
+      serializer_put_byte_array(&serializer, myRAM.get(), myRamSize);
+      if(!serializer_ok(&serializer))
         cerr << name() << ": ERROR saving score table\n";
-      }
     }
+
+    serializer_free(&serializer);
   }
 }

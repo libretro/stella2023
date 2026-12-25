@@ -23,7 +23,7 @@ class FrameBuffer;
 class EventHandler;
 class Properties;
 class PropertiesSet;
-class Random;
+#include "rng.h"
 class Sound;
 class StateManager;
 class HighScoresManager;
@@ -126,7 +126,7 @@ class OSystem
 
       @return The random object
     */
-    Random& random() const { return *myRandom; }
+    rng_t* random() { return &myRandom; }
 
     /**
       Get the set of game properties for the system.
@@ -521,7 +521,7 @@ class OSystem
     unique_ptr<Settings> mySettings;
 
     // Pointer to the Random object
-    unique_ptr<Random> myRandom;
+    rng_t myRandom{0};
 
     // Pointer to the PropertiesSet object
     unique_ptr<PropertiesSet> myPropSet;

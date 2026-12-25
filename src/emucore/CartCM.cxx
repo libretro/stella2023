@@ -192,33 +192,25 @@ const ByteBuffer& CartridgeCM::getImage(size_t& size) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeCM::save(Serializer& out) const
+bool CartridgeCM::save(serializer_t* out) const
 {
-  try
-  {
-    out.putShort(myBankOffset);
-    out.putByte(mySWCHA);
-    out.putByte(myCompuMate->column());
-    out.putByteArray(myRAM.data(), myRAM.size());
-  }
-  catch(...)
-  {
-    cerr << "ERROR: CartridgeCM::save\n";
-    return false;
-  }
+  serializer_put_short(out, myBankOffset);
+  serializer_put_byte(out, mySWCHA);
+  serializer_put_byte(out, myCompuMate->column());
+  serializer_put_byte_array(out, myRAM.data(), myRAM.size());
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeCM::load(Serializer& in)
+bool CartridgeCM::load(serializer_t* in)
 {
   try
   {
-    myBankOffset = in.getShort();
-    mySWCHA = in.getByte();
-    myCompuMate->column() = in.getByte();
-    in.getByteArray(myRAM.data(), myRAM.size());
+    myBankOffset = serializer_get_short(in);
+    mySWCHA = serializer_get_byte(in);
+    myCompuMate->column() = serializer_get_byte(in);
+    serializer_get_byte_array(in, myRAM.data(), myRAM.size());
   }
   catch(...)
   {

@@ -56,7 +56,7 @@ class CartridgeARM : public Cartridge
       @param out  The Serializer object to use
       @return  False on any errors, else true
     */
-    bool save(Serializer& out) const override;
+    bool save(serializer_t* out) const override;
 
     /**
       Load the current state of this cart from the given Serializer.
@@ -64,7 +64,7 @@ class CartridgeARM : public Cartridge
       @param in  The Serializer object to use
       @return  False on any errors, else true
     */
-    bool load(Serializer& in) override;
+    bool load(serializer_t* in) override;
 
     /**
       Sets the initial state of the MAM mode

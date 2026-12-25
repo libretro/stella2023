@@ -1020,91 +1020,76 @@ void retro_deinit()
 // next on this side.  States without it are older, and still load.
 #define CARRIED_STATE 0x4C525331  // "LRS1"
 
-static bool save_state(Serializer& out)
+static bool save_state(serializer_t* out)
 {
   if(!stella.saveState(out)) return false;
 
-  try
-  {
-    out.putInt(CARRIED_STATE);
-    out.putInt(dc_block_x_prev_l);
-    out.putInt(dc_block_y_prev_l);
-    out.putInt(dc_block_x_prev_r);
-    out.putInt(dc_block_y_prev_r);
-    for(int32_t axis: paddle_axis)
-      out.putInt(axis);
-    stella.saveCarried(out);
+  serializer_put_int(out, CARRIED_STATE);
+  serializer_put_int(out, dc_block_x_prev_l);
+  serializer_put_int(out, dc_block_y_prev_l);
+  serializer_put_int(out, dc_block_x_prev_r);
+  serializer_put_int(out, dc_block_y_prev_r);
+  for(int32_t axis: paddle_axis)
+    serializer_put_int(out, axis);
+  stella.saveCarried(out);
 
-    // The frontend asks for the size only once in a while, it must not vary
-    static const uInt8 blank[64] = { 0 };
-    for(size_t room = stella.getStateRoom(); room; )
-    {
-      const size_t part = std::min(room, sizeof(blank));
-      out.putByteArray(blank, part);
-      room -= part;
-    }
-  }
-  catch(...)
+  // The frontend asks for the size only once in a while, it must not vary
+  static const uInt8 blank[64] = { 0 };
+  for(size_t room = stella.getStateRoom(); room; )
   {
-    return false;
+    const size_t part = std::min(room, sizeof(blank));
+    serializer_put_byte_array(out, blank, part);
+    room -= part;
   }
-  return true;
+
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-static bool load_state(Serializer& in)
+static bool load_state(serializer_t* in)
 {
   if(!stella.loadState(in)) return false;
 
-  try
-  {
-    if(in.getInt() != CARRIED_STATE) return true;
-  }
-  catch(...)
-  {
-    return true;
-  }
+  // Reading past the end of an older state answers zero
+  if(serializer_get_int(in) != CARRIED_STATE) return true;
 
-  try
-  {
-    dc_block_x_prev_l = in.getInt();
-    dc_block_y_prev_l = in.getInt();
-    dc_block_x_prev_r = in.getInt();
-    dc_block_y_prev_r = in.getInt();
-    for(int32_t& axis: paddle_axis)
-      axis = in.getInt();
-    stella.loadCarried(in);
-  }
-  catch(...)
-  {
-    return false;
-  }
-  return true;
+  dc_block_x_prev_l = serializer_get_int(in);
+  dc_block_y_prev_l = serializer_get_int(in);
+  dc_block_x_prev_r = serializer_get_int(in);
+  dc_block_y_prev_r = serializer_get_int(in);
+  for(int32_t& axis: paddle_axis)
+    axis = serializer_get_int(in);
+  stella.loadCarried(in);
+
+  return serializer_ok(in);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 size_t retro_serialize_size()
 {
-  Serializer state(static_cast<uInt8*>(nullptr), 0);  // only counts
+  serializer_t state;
 
-  return save_state(state) ? state.size() : 0;
+  serializer_init_write(&state, NULL, 0);  // only counts
+  return save_state(&state) ? serializer_size(&state) : 0;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool retro_serialize(void *data, size_t size)
 {
   // Fails when it doesn't fit
-  Serializer state(static_cast<uInt8*>(data), size);
+  serializer_t state;
 
-  return data && save_state(state);
+  serializer_init_write(&state, static_cast<uint8_t*>(data), size);
+  return data && save_state(&state);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool retro_unserialize(const void *data, size_t size)
 {
-  Serializer state(static_cast<const uInt8*>(data), size);
+  serializer_t state;
 
-  return data && load_state(state);
+  serializer_init_read(&state, static_cast<const uint8_t*>(data), size);
+  return data && load_state(&state);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

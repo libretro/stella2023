@@ -52,7 +52,7 @@
 #include "FrameBuffer.hxx"
 #include "TIASurface.hxx"
 #include "OSystem.hxx"
-#include "Serializer.hxx"
+#include "serializer.h"
 #ifndef __LIB_RETRO__
   #include "TimerManager.hxx"
 #endif
@@ -147,9 +147,9 @@ Console::Console(OSystem& osystem, unique_ptr<Cartridge>& cart,
   // Reinitialize the RNG
 #ifdef __LIB_RETRO__
   // The same content and input always have to play out the same way
-  myOSystem.random().initSeed(0x2600);
+  rng_seed(myOSystem.random(), 0x2600);
 #else
-  myOSystem.random().initSeed(static_cast<uInt32>(TimerManager::getTicks()));
+  rng_seed(myOSystem.random(), TimerManager::getTicks());
 #endif
 
   // Construct the system and components
@@ -352,11 +352,13 @@ void Console::autodetectFrameLayout(bool reset)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::redetectFrameLayout()
 {
-  Serializer s;
+  serializer_t s;
 
-  save(s);
+  serializer_init(&s);
+  save(&s);
   autodetectFrameLayout(false);
-  load(s);
+  load(&s);
+  serializer_free(&s);
 
   initializeAudio();
 }
@@ -396,7 +398,7 @@ string Console::formatFromFilename() const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool Console::save(Serializer& out) const
+bool Console::save(serializer_t* out) const
 {
   try
   {
@@ -419,7 +421,7 @@ bool Console::save(Serializer& out) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool Console::load(Serializer& in)
+bool Console::load(serializer_t* in)
 {
   try
   {
@@ -803,8 +805,8 @@ void Console::initializeAudio()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::fry() const
 {
-  for(int i = 0; i < 0x100; i += mySystem->randGenerator().next() % 4)
-    mySystem->poke(i, mySystem->peek(i) & mySystem->randGenerator().next());
+  for(int i = 0; i < 0x100; i += rng_next(mySystem->randGenerator()) % 4)
+    mySystem->poke(i, mySystem->peek(i) & rng_next(mySystem->randGenerator()));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

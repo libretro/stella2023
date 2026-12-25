@@ -50,11 +50,11 @@ void M6532::reset()
     std::copy_n(RAM_7800.begin(), RAM_7800.size(), myRAM.begin());
   else if(mySettings.getBool(devSettings ? "dev.ramrandom" : "plr.ramrandom"))
     for(auto& ram: myRAM)
-      ram = mySystem->randGenerator().next();
+      ram = rng_next(mySystem->randGenerator());
   else
     myRAM.fill(0);
 
-  myTimer = mySystem->randGenerator().next() & 0xff;
+  myTimer = rng_next(mySystem->randGenerator()) & 0xff;
   myDivider = 1024;
   mySubTimer = 0;
   myWrappedThisCycle = false;
@@ -369,73 +369,57 @@ void M6532::setPinState(bool swcha)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool M6532::save(Serializer& out) const
+bool M6532::save(serializer_t* out) const
 {
-  try
-  {
-    out.putByteArray(myRAM.data(), myRAM.size());
+  serializer_put_byte_array(out, myRAM.data(), myRAM.size());
 
-    out.putInt(myTimer);
-    out.putInt(mySubTimer);
-    out.putInt(myDivider);
-    out.putBool(myWrappedThisCycle);
-    out.putLong(myLastCycle);
-    out.putLong(mySetTimerCycle);
+  serializer_put_int(out, myTimer);
+  serializer_put_int(out, mySubTimer);
+  serializer_put_int(out, myDivider);
+  serializer_put_bool(out, myWrappedThisCycle);
+  serializer_put_long(out, myLastCycle);
+  serializer_put_long(out, mySetTimerCycle);
   #ifdef DEBUGGER_SUPPORT
-    out.putInt(myTimReadCycles);
+  serializer_put_int(out, myTimReadCycles);
   #endif
 
-    out.putByte(myDDRA);
-    out.putByte(myDDRB);
-    out.putByte(myOutA);
-    out.putByte(myOutB);
+  serializer_put_byte(out, myDDRA);
+  serializer_put_byte(out, myDDRB);
+  serializer_put_byte(out, myOutA);
+  serializer_put_byte(out, myOutB);
 
-    out.putByte(myInterruptFlag);
-    out.putBool(myEdgeDetectPositive);
-    out.putByteArray(myOutTimer.data(), myOutTimer.size());
-  }
-  catch(...)
-  {
-    cerr << "ERROR: M6532::save\n";
-    return false;
-  }
+  serializer_put_byte(out, myInterruptFlag);
+  serializer_put_bool(out, myEdgeDetectPositive);
+  serializer_put_byte_array(out, myOutTimer.data(), myOutTimer.size());
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool M6532::load(Serializer& in)
+bool M6532::load(serializer_t* in)
 {
-  try
-  {
-    in.getByteArray(myRAM.data(), myRAM.size());
+  serializer_get_byte_array(in, myRAM.data(), myRAM.size());
 
-    myTimer = in.getInt();
-    mySubTimer = in.getInt();
-    myDivider = in.getInt();
-    myWrappedThisCycle = in.getBool();
-    myLastCycle = in.getLong();
-    mySetTimerCycle = in.getLong();
+  myTimer = serializer_get_int(in);
+  mySubTimer = serializer_get_int(in);
+  myDivider = serializer_get_int(in);
+  myWrappedThisCycle = serializer_get_bool(in);
+  myLastCycle = serializer_get_long(in);
+  mySetTimerCycle = serializer_get_long(in);
   #ifdef DEBUGGER_SUPPORT
-    myTimReadCycles = in.getInt();
+  myTimReadCycles = serializer_get_int(in);
   #endif
 
-    myDDRA = in.getByte();
-    myDDRB = in.getByte();
-    myOutA = in.getByte();
-    myOutB = in.getByte();
+  myDDRA = serializer_get_byte(in);
+  myDDRB = serializer_get_byte(in);
+  myOutA = serializer_get_byte(in);
+  myOutB = serializer_get_byte(in);
 
-    myInterruptFlag = in.getByte();
-    myEdgeDetectPositive = in.getBool();
-    in.getByteArray(myOutTimer.data(), myOutTimer.size());
-  }
-  catch(...)
-  {
-    cerr << "ERROR: M6532::load\n";
-    return false;
-  }
+  myInterruptFlag = serializer_get_byte(in);
+  myEdgeDetectPositive = serializer_get_bool(in);
+  serializer_get_byte_array(in, myOutTimer.data(), myOutTimer.size());
 
-  return true;
+  return serializer_ok(in);
 }
 
 #ifdef DEBUGGER_SUPPORT

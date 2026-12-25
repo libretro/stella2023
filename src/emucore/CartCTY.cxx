@@ -16,7 +16,7 @@
 //============================================================================
 
 #include "OSystem.hxx"
-#include "Serializer.hxx"
+#include "serializer.h"
 #include "System.hxx"
 #include "CartCTY.hxx"
 
@@ -302,57 +302,42 @@ const ByteBuffer& CartridgeCTY::getImage(size_t& size) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeCTY::save(Serializer& out) const
+bool CartridgeCTY::save(serializer_t* out) const
 {
-  try
-  {
-    out.putShort(getBank());
-    out.putByteArray(myRAM.data(), myRAM.size());
+  serializer_put_short(out, getBank());
+  serializer_put_byte_array(out, myRAM.data(), myRAM.size());
 
-    out.putByte(myOperationType);
-    out.putShort(myTunePosition);
-    out.putBool(myLDAimmediate);
-    out.putInt(myRandomNumber);
-    out.putLong(myAudioCycles);
-    out.putDouble(myFractionalClocks);
-    out.putIntArray(myMusicCounters.data(), myMusicCounters.size());
-    out.putIntArray(myMusicFrequencies.data(), myMusicFrequencies.size());
-    out.putLong(myFrequencyImage - myTuneData.data()); // FIXME - storing pointer diff!
-  }
-  catch(...)
-  {
-    cerr << "ERROR: CartridgeCTY::save\n";
-    return false;
-  }
+  serializer_put_byte(out, myOperationType);
+  serializer_put_short(out, myTunePosition);
+  serializer_put_bool(out, myLDAimmediate);
+  serializer_put_int(out, myRandomNumber);
+  serializer_put_long(out, myAudioCycles);
+  serializer_put_double(out, myFractionalClocks);
+  serializer_put_int_array(out, myMusicCounters.data(), myMusicCounters.size());
+  serializer_put_int_array(out, myMusicFrequencies.data(), myMusicFrequencies.size());
+  serializer_put_long(out, myFrequencyImage - myTuneData.data()); // FIXME - storing pointer diff!
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeCTY::load(Serializer& in)
+bool CartridgeCTY::load(serializer_t* in)
 {
-  try
-  {
-    // Remember what bank we were in
-    bank(in.getShort());
-    in.getByteArray(myRAM.data(), myRAM.size());
+  // Remember what bank we were in
+  bank(serializer_get_short(in));
+  serializer_get_byte_array(in, myRAM.data(), myRAM.size());
 
-    myOperationType = in.getByte();
-    myTunePosition = in.getShort();
-    myLDAimmediate = in.getBool();
-    myRandomNumber = in.getInt();
-    myAudioCycles = in.getLong();
-    myFractionalClocks = in.getDouble();
-    in.getIntArray(myMusicCounters.data(), myMusicCounters.size());
-    in.getIntArray(myMusicFrequencies.data(), myMusicFrequencies.size());
-    myFrequencyImage = myTuneData.data() + in.getLong();
-  }
-  catch(...)
-  {
-    cerr << "ERROR: CartridgeCTY::load\n";
-    return false;
-  }
-  return true;
+  myOperationType = serializer_get_byte(in);
+  myTunePosition = serializer_get_short(in);
+  myLDAimmediate = serializer_get_bool(in);
+  myRandomNumber = serializer_get_int(in);
+  myAudioCycles = serializer_get_long(in);
+  myFractionalClocks = serializer_get_double(in);
+  serializer_get_int_array(in, myMusicCounters.data(), myMusicCounters.size());
+  serializer_get_int_array(in, myMusicFrequencies.data(), myMusicFrequencies.size());
+  myFrequencyImage = myTuneData.data() + serializer_get_long(in);
+
+  return serializer_ok(in);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -513,75 +498,57 @@ void CartridgeCTY::updateTune()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeCTY::loadScore(uInt8 index)
 {
-  const Serializer serializer(myEEPROMFile, Serializer::Mode::ReadOnly);
-  if(serializer)
+  serializer_t serializer;
+  if(serializer_open(&serializer, myEEPROMFile.c_str(), SERIALIZER_READ_ONLY))
   {
     std::array<uInt8, 256> scoreRAM;
-    try
-    {
-      serializer.getByteArray(scoreRAM.data(), scoreRAM.size());
-    }
-    catch(...)
-    {
-      scoreRAM.fill(0);
-    }
+    // Zeros when it can't be read
+    serializer_get_byte_array(&serializer, scoreRAM.data(), scoreRAM.size());
 
     // Grab 60B slice @ given index (first 4 bytes are ignored)
     std::copy_n(scoreRAM.begin() + (index << 6) + 4, 60, myRAM.begin() + 4);
+
+    serializer_free(&serializer);
   }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeCTY::saveScore(uInt8 index)
 {
-  Serializer serializer(myEEPROMFile);
-  if(serializer)
+  serializer_t serializer;
+  if(serializer_open(&serializer, myEEPROMFile.c_str(), SERIALIZER_READ_WRITE))
   {
     // Load score RAM
     std::array<uInt8, 256> scoreRAM;
-    try
-    {
-      serializer.getByteArray(scoreRAM.data(), scoreRAM.size());
-    }
-    catch(...)
-    {
-      scoreRAM.fill(0);
-    }
+    // Zeros when it can't be read
+    serializer_get_byte_array(&serializer, scoreRAM.data(), scoreRAM.size());
 
     // Add 60B RAM to score table @ given index (first 4 bytes are ignored)
     std::copy_n(myRAM.begin() + 4, 60, scoreRAM.begin() + (index << 6) + 4);
 
     // Save score RAM
-    serializer.rewind();
-    try
-    {
-      serializer.putByteArray(scoreRAM.data(), scoreRAM.size());
-    }
-    catch(...)
-    {
-      // Maybe add logging here that save failed?
+    serializer_rewind(&serializer);
+    serializer_put_byte_array(&serializer, scoreRAM.data(), scoreRAM.size());
+    if(!serializer_ok(&serializer))
       cerr << name() << ": ERROR saving score table " << static_cast<int>(index) << '\n';
-    }
+
+    serializer_free(&serializer);
   }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeCTY::wipeAllScores()
 {
-  Serializer serializer(myEEPROMFile);
-  if(serializer)
+  serializer_t serializer;
+  if(serializer_open(&serializer, myEEPROMFile.c_str(), SERIALIZER_READ_WRITE))
   {
     // Erase score RAM
     std::array<uInt8, 256> scoreRAM = {};
-    try
-    {
-      serializer.putByteArray(scoreRAM.data(), scoreRAM.size());
-    }
-    catch(...)
-    {
-      // Maybe add logging here that save failed?
+    serializer_put_byte_array(&serializer, scoreRAM.data(), scoreRAM.size());
+    if(!serializer_ok(&serializer))
       cerr << name() << ": ERROR wiping score tables\n";
-    }
+
+    serializer_free(&serializer);
   }
 }
 

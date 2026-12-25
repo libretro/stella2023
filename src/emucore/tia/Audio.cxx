@@ -113,70 +113,54 @@ void Audio::addSample(uInt8 sample0, uInt8 sample1)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool Audio::save(Serializer& out) const
+bool Audio::save(serializer_t* out) const
 {
-  try
-  {
-    out.putByte(myCounter);
+  serializer_put_byte(out, myCounter);
 
-    // The queue starts out pristine after loading, so we don't need to save
-    // any other parts of our state
+  // The queue starts out pristine after loading, so we don't need to save
+  // any other parts of our state
 
-    if (!myChannel0.save(out)) return false;
-    if (!myChannel1.save(out)) return false;
+  if (!myChannel0.save(out)) return false;
+  if (!myChannel1.save(out)) return false;
   #ifdef GUI_SUPPORT
-    out.putLong(static_cast<uInt64>(mySamples.size()));
-    out.putByteArray(mySamples.data(), mySamples.size());
+  serializer_put_long(out, static_cast<uInt64>(mySamples.size()));
+  serializer_put_byte_array(out, mySamples.data(), mySamples.size());
 
-    // TODO: check if this improves sound of playback for larger state gaps
-    //out.putInt(mySampleIndex);
-    //out.putShortArray((uInt16*)myCurrentFragment, myAudioQueue->fragmentSize());
+  // TODO: check if this improves sound of playback for larger state gaps
+  //serializer_put_int(out, mySampleIndex);
+  //serializer_put_short_array(out, (uInt16*)myCurrentFragment, myAudioQueue->fragmentSize());
 
-    mySamples.clear();
+  mySamples.clear();
   #endif
-  }
-  catch(...)
-  {
-    cerr << "ERROR: TIA_Audio::save\n";
-    return false;
-  }
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool Audio::load(Serializer& in)
+bool Audio::load(serializer_t* in)
 {
-  try
-  {
-    myCounter = in.getByte();
+  myCounter = serializer_get_byte(in);
 
-    if (!myChannel0.load(in)) return false;
-    if (!myChannel1.load(in)) return false;
+  if (!myChannel0.load(in)) return false;
+  if (!myChannel1.load(in)) return false;
   #ifdef GUI_SUPPORT
-    const uInt64 sampleSize = in.getLong();
-    ByteArray samples(sampleSize);
-    in.getByteArray(samples.data(), sampleSize);
+  const uInt64 sampleSize = serializer_get_long(in);
+  ByteArray samples(sampleSize);
+  serializer_get_byte_array(in, samples.data(), sampleSize);
 
-    //mySampleIndex = in.getInt();
-    //in.getShortArray((uInt16*)myCurrentFragment, myAudioQueue->fragmentSize());
+  //mySampleIndex = serializer_get_int(in);
+  //serializer_get_short_array(in, (uInt16*)myCurrentFragment, myAudioQueue->fragmentSize());
 
-    // Feed all loaded samples into the audio queue
-    for(size_t i = 0; i < sampleSize; i++)
-    {
-      const uInt8 sample = samples[i];
-      const uInt8 sample0 = sample & 0x0f;
-      const uInt8 sample1 = sample >> 4;
-
-      addSample(sample0, sample1);
-    }
-  #endif
-  }
-  catch(...)
+  // Feed all loaded samples into the audio queue
+  for(size_t i = 0; i < sampleSize; i++)
   {
-    cerr << "ERROR: TIA_Audio::load\n";
-    return false;
-  }
+    const uInt8 sample = samples[i];
+    const uInt8 sample0 = sample & 0x0f;
+    const uInt8 sample1 = sample >> 4;
 
-  return true;
+    addSample(sample0, sample1);
+  }
+  #endif
+
+  return serializer_ok(in);
 }

@@ -15,7 +15,7 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "Serializer.hxx"
+#include "serializer.h"
 #include "System.hxx"
 #include "MT24LC256.hxx"
 
@@ -139,52 +139,52 @@ void MT24LC256::update()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void MT24LC256::save(Serializer& out) const
+void MT24LC256::save(serializer_t* out) const
 {
-  out.putBool(mySDA);
-  out.putBool(mySCL);
-  out.putBool(myTimerActive);
-  out.putLong(myCyclesWhenTimerSet);
-  out.putLong(myCyclesWhenSDASet);
-  out.putLong(myCyclesWhenSCLSet);
+  serializer_put_bool(out, mySDA);
+  serializer_put_bool(out, mySCL);
+  serializer_put_bool(out, myTimerActive);
+  serializer_put_long(out, myCyclesWhenTimerSet);
+  serializer_put_long(out, myCyclesWhenSDASet);
+  serializer_put_long(out, myCyclesWhenSCLSet);
 
-  out.putInt(jpee_mdat);
-  out.putInt(jpee_sdat);
-  out.putInt(jpee_mclk);
-  out.putInt(jpee_pptr);
-  out.putInt(jpee_state);
-  out.putInt(jpee_nb);
-  out.putInt(jpee_address);
-  out.putInt(jpee_ad_known);
-  out.putByteArray(jpee_packet.data(), jpee_packet.size());
+  serializer_put_int(out, jpee_mdat);
+  serializer_put_int(out, jpee_sdat);
+  serializer_put_int(out, jpee_mclk);
+  serializer_put_int(out, jpee_pptr);
+  serializer_put_int(out, jpee_state);
+  serializer_put_int(out, jpee_nb);
+  serializer_put_int(out, jpee_address);
+  serializer_put_int(out, jpee_ad_known);
+  serializer_put_byte_array(out, jpee_packet.data(), jpee_packet.size());
 
 #ifdef __LIB_RETRO__
-  out.putBool(true);
-  out.putByteArray(myData, FLASH_SIZE);
+  serializer_put_bool(out, true);
+  serializer_put_byte_array(out, myData, FLASH_SIZE);
 #else
-  out.putBool(false);
+  serializer_put_bool(out, false);
 #endif
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void MT24LC256::load(Serializer& in)
+void MT24LC256::load(serializer_t* in)
 {
-  mySDA = in.getBool();
-  mySCL = in.getBool();
-  myTimerActive = in.getBool();
-  myCyclesWhenTimerSet = in.getLong();
-  myCyclesWhenSDASet = in.getLong();
-  myCyclesWhenSCLSet = in.getLong();
+  mySDA = serializer_get_bool(in);
+  mySCL = serializer_get_bool(in);
+  myTimerActive = serializer_get_bool(in);
+  myCyclesWhenTimerSet = serializer_get_long(in);
+  myCyclesWhenSDASet = serializer_get_long(in);
+  myCyclesWhenSCLSet = serializer_get_long(in);
 
-  jpee_mdat = in.getInt();
-  jpee_sdat = in.getInt();
-  jpee_mclk = in.getInt();
-  jpee_pptr = in.getInt();
-  jpee_state = in.getInt();
-  jpee_nb = in.getInt();
-  jpee_address = in.getInt();
-  jpee_ad_known = in.getInt();
-  in.getByteArray(jpee_packet.data(), jpee_packet.size());
+  jpee_mdat = serializer_get_int(in);
+  jpee_sdat = serializer_get_int(in);
+  jpee_mclk = serializer_get_int(in);
+  jpee_pptr = serializer_get_int(in);
+  jpee_state = serializer_get_int(in);
+  jpee_nb = serializer_get_int(in);
+  jpee_address = serializer_get_int(in);
+  jpee_ad_known = serializer_get_int(in);
+  serializer_get_byte_array(in, jpee_packet.data(), jpee_packet.size());
 
   if(jpee_pptr < 0 || jpee_pptr > static_cast<Int32>(jpee_packet.size()))
   {
@@ -192,14 +192,14 @@ void MT24LC256::load(Serializer& in)
     throw runtime_error("invalid EEPROM state");
   }
 
-  if(in.getBool())
+  if(serializer_get_bool(in))
   {
 #ifdef __LIB_RETRO__
-    in.getByteArray(myData, FLASH_SIZE);
+    serializer_get_byte_array(in, myData, FLASH_SIZE);
 #else
     std::array<uInt8, PAGE_SIZE> skipped;
     for(size_t page = 0; page < PAGE_NUM; ++page)
-      in.getByteArray(skipped.data(), skipped.size());
+      serializer_get_byte_array(in, skipped.data(), skipped.size());
 #endif
   }
 }

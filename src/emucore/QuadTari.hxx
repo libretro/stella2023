@@ -80,8 +80,8 @@ class QuadTari : public Controller
     /**
       Saves or loads where the player has moved the controller to.
     */
-    void saveMotion(Serializer& out) const override;
-    void loadMotion(Serializer& in) override;
+    void saveMotion(serializer_t* out) const override;
+    void loadMotion(serializer_t* in) override;
 
     /**
       Returns the name of this controller.
@@ -95,7 +95,7 @@ class QuadTari : public Controller
       @param out The serializer device to save to.
       @return The result of the save.  True on success, false on failure.
     */
-    bool save(Serializer& out) const override;
+    bool save(serializer_t* out) const override;
 
     /**
       Loads the current state of this device, and of both attached
@@ -104,7 +104,7 @@ class QuadTari : public Controller
       @param in The serializer device to load from.
       @return The result of the load.  True on success, false on failure.
     */
-    bool load(Serializer& in) override;
+    bool load(serializer_t* in) override;
 
     /**
       Returns the first attached controller.

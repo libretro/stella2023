@@ -39,7 +39,7 @@
 #endif
 
 #include "FSNode.hxx"
-#include "MD5.hxx"
+#include "md5_text.h"
 #include "Cart.hxx"
 #include "CartCreator.hxx"
 #include "CartDetector.hxx"
@@ -52,7 +52,7 @@
 #include "PNGLibrary.hxx"
 #include "JPGLibrary.hxx"
 #include "Console.hxx"
-#include "Random.hxx"
+#include "rng.h"
 #include "StateManager.hxx"
 #ifdef GUI_SUPPORT
   #include "HighScoresManager.hxx"
@@ -176,7 +176,6 @@ bool OSystem::initialize(const Settings::Options& options)
   createSound();
 
   // Create random number generator; every console seeds it again
-  myRandom = make_unique<Random>(0);
 
 #ifdef CHEATCODE_SUPPORT
   myCheatManager = make_unique<CheatManager>(*this);
@@ -566,13 +565,13 @@ string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom
         constexpr string_view HEX_DIGITS{ "0123456789ABCDEF" };
         char id_chr[ID_LEN] = { 0 };
       #ifdef __LIB_RETRO__
-        const Random rnd(0);
+        rng_t rnd = { 0 };
       #else
-        const Random rnd(static_cast<uInt32>(TimerManager::getTicks()));
+        rng_t rnd = { static_cast<uInt32>(TimerManager::getTicks()) };
       #endif
 
         for(char& c : id_chr)
-          c = HEX_DIGITS[rnd.next() % 16];
+          c = HEX_DIGITS[rng_next(&rnd) % 16];
 
         settings().setValue("plusroms.fixedid", string(id_chr, ID_LEN));
 
@@ -807,7 +806,11 @@ ByteBuffer OSystem::openROM(const FSNode& rom, string& md5, size_t& size)
     // Now we make sure that the file has a valid properties entry
     // To save time, only generate an MD5 if we really need one
     if(md5.empty())
-      md5 = MD5::hash(image, size);
+    {
+      char text[MD5_TEXT_SIZE];
+      md5_text(image.get(), size, text);
+      md5 = text;
+    }
 
     // Make sure to load a per-ROM properties entry, if one exists
     myPropSet->loadPerROM(rom, md5);
@@ -822,7 +825,12 @@ string OSystem::getROMMD5(const FSNode& rom)
   size_t size = 0;
   const ByteBuffer image = openROM(rom, size, false);  // ignore error message
 
-  return image ? MD5::hash(image, size) : EmptyString;
+  if(!image)
+    return EmptyString;
+
+  char text[MD5_TEXT_SIZE];
+  md5_text(image.get(), size, text);
+  return text;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

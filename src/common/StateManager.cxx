@@ -39,88 +39,42 @@ StateManager::~StateManager()  // NOLINT (we need an empty d'tor)
 {
 }
 
-#if 0
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void StateManager::toggleRecordMode()
+bool StateManager::hasStateHeader(serializer_t* in)
 {
-  if(myActiveMode != kMovieRecordMode)  // Turn on movie record mode
+  char header[sizeof(STATE_HEADER) + 1];
+
+  serializer_get_string(in, header, sizeof(header));
+  return serializer_ok(in) && !strcmp(header, STATE_HEADER);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool StateManager::loadConsole(serializer_t* in)
+{
+  // Not everything a device does with what it reads is known to be harmless
+  try
   {
-    myActiveMode = kOffMode;
-
-    string moviefile = /*myOSystem.baseDir() +*/ "test.inp";
-    if(myMovieWriter.isOpen())
-      myMovieWriter.close();
-    if(!myMovieWriter.open(moviefile))
-      return false;
-
-    // Prepend the ROM md5 so this state file only works with that ROM
-    myMovieWriter.putString(myOSystem.console().properties().get(Cartridge_MD5));
-
-    if(!myOSystem.console().save(myMovieWriter))
-      return false;
-
-    // Save controller types for this ROM
-    // We need to check this, since some controllers save more state than
-    // normal, and those states files wouldn't be compatible with normal
-    // controllers.
-    myMovieWriter.putString(
-      myOSystem.console().controller(Controller::Jack::Left).name());
-    myMovieWriter.putString(
-      myOSystem.console().controller(Controller::Jack::Right).name());
-
-    // If we get this far, we're really in movie record mode
-    myActiveMode = kMovieRecordMode;
+    return myOSystem.console().load(in) && serializer_ok(in);
   }
-  else  // Turn off movie record mode
+  catch(...)
   {
-    myActiveMode = kOffMode;
-    myMovieWriter.close();
-    return false;
-  }
-
-  return myActiveMode == kMovieRecordMode;
-////////////////////////////////////////////////////////
-// FIXME - For now, I'm going to use this to activate movie playback
-  // Close the writer, since we're about to re-open in read mode
-  myMovieWriter.close();
-
-  if(myActiveMode != kMoviePlaybackMode)  // Turn on movie playback mode
-  {
-    myActiveMode = kOffMode;
-
-    string moviefile = /*myOSystem.baseDir() + */ "test.inp";
-    if(myMovieReader.isOpen())
-      myMovieReader.close();
-    if(!myMovieReader.open(moviefile))
-      return false;
-
-    // Check the ROM md5
-    if(myMovieReader.getString() !=
-       myOSystem.console().properties().get(Cartridge_MD5))
-      return false;
-
-    if(!myOSystem.console().load(myMovieReader))
-      return false;
-
-    // Check controller types
-    const string& left  = myMovieReader.getString();
-    const string& right = myMovieReader.getString();
-
-    if(left != myOSystem.console().controller(Controller::Jack::Left).name() ||
-       right != myOSystem.console().controller(Controller::Jack::Right).name())
-      return false;
-
-    // If we get this far, we're really in movie record mode
-    myActiveMode = kMoviePlaybackMode;
-  }
-  else  // Turn off movie playback mode
-  {
-    myActiveMode = kOffMode;
-    myMovieReader.close();
     return false;
   }
 }
-#endif
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool StateManager::saveConsole(serializer_t* out)
+{
+  try
+  {
+    return myOSystem.console().save(out) && serializer_ok(out);
+  }
+  catch(...)
+  {
+    return false;
+  }
+}
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void StateManager::toggleTimeMachine()
@@ -176,19 +130,6 @@ void StateManager::update()
       myRewindManager->addState("Time Machine", true);
       break;
 
-#if 0
-    case Mode::MovieRecord:
-      myOSystem.console().controller(Controller::Jack::Left).save(myMovieWriter);
-      myOSystem.console().controller(Controller::Jack::Right).save(myMovieWriter);
-      myOSystem.console().switches().save(myMovieWriter);
-      break;
-
-    case Mode::MoviePlayback:
-      myOSystem.console().controller(Controller::Jack::Left).load(myMovieReader);
-      myOSystem.console().controller(Controller::Jack::Right).load(myMovieReader);
-      myOSystem.console().switches().load(myMovieReader);
-      break;
-#endif
     default:
       break;
   }
@@ -207,8 +148,9 @@ void StateManager::loadState(int slot)
         << ".st" << slot;
 
     // Make sure the file can be opened in read-only mode
-    Serializer in(buf.str(), Serializer::Mode::ReadOnly);
-    if(!in)
+    serializer_t file;
+    serializer_t* const in = &file;
+    if(!serializer_open(in, buf.str().c_str(), SERIALIZER_READ_ONLY))
     {
       buf.str("");
       buf << "Can't open/load from state file " << slot;
@@ -219,22 +161,13 @@ void StateManager::loadState(int slot)
     // First test if we have a valid header
     // If so, do a complete state load using the Console
     buf.str("");
-    try
-    {
-      if(in.getString() != STATE_HEADER)
-        buf << "Incompatible state " << slot << " file";
-      else
-      {
-        if(myOSystem.console().load(in))
-          buf << "State " << slot << " loaded";
-        else
-          buf << "Invalid data in state " << slot << " file";
-      }
-    }
-    catch(...)
-    {
+    if(!hasStateHeader(in))
+      buf << "Incompatible state " << slot << " file";
+    else if(loadConsole(in))
+      buf << "State " << slot << " loaded";
+    else
       buf << "Invalid data in state " << slot << " file";
-    }
+    serializer_free(in);
 
     myOSystem.frameBuffer().showTextMessage(buf.str());
   }
@@ -253,8 +186,9 @@ void StateManager::saveState(int slot)
         << ".st" << slot;
 
     // Make sure the file can be opened for writing
-    Serializer out(buf.str(), Serializer::Mode::ReadWriteTrunc);
-    if(!out)
+    serializer_t file;
+    serializer_t* const out = &file;
+    if(!serializer_open(out, buf.str().c_str(), SERIALIZER_READ_WRITE_TRUNC))
     {
       buf.str("");
       buf << "Can't open/save to state file " << slot;
@@ -262,22 +196,15 @@ void StateManager::saveState(int slot)
       return;
     }
 
-    try
-    {
-      // Add header so that if the state format changes in the future,
-      // we'll know right away, without having to parse the rest of the file
-      out.putString(STATE_HEADER);
-    }
-    catch(...)
-    {
-      buf << "Error saving state " << slot;
-      myOSystem.frameBuffer().showTextMessage(buf.str());
-      return;
-    }
+    // Add header so that if the state format changes in the future,
+    // we'll know right away, without having to parse the rest of the file
+    serializer_put_string(out, STATE_HEADER, strlen(STATE_HEADER));
 
     // Do a complete state save using the Console
     buf.str("");
-    if(myOSystem.console().save(out))
+    const bool saved = saveConsole(out);
+    serializer_free(out);
+    if(saved)
     {
       buf << "State " << slot << " saved";
       if(myOSystem.settings().getBool("autoslot"))
@@ -321,54 +248,26 @@ void StateManager::toggleAutoSlot()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool StateManager::loadState(Serializer& in)
+bool StateManager::loadState(serializer_t* in)
 {
-  try
-  {
-    if(myOSystem.hasConsole())
-    {
-      // Make sure the file can be opened for reading
-      if(in)
-      {
-        // First test if we have a valid header
-        // If so, do a complete state load using the Console
-        return in.getString() == STATE_HEADER &&
-               myOSystem.console().load(in);
-      }
-    }
-  }
-  catch(...)
-  {
-    cerr << "ERROR: StateManager::loadState(Serializer&)\n";
-  }
-  return false;
+  // First test if we have a valid header
+  // If so, do a complete state load using the Console
+  return myOSystem.hasConsole() && serializer_is_open(in) &&
+         hasStateHeader(in) && loadConsole(in);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool StateManager::saveState(Serializer& out)
+bool StateManager::saveState(serializer_t* out)
 {
-  try
-  {
-    if(myOSystem.hasConsole())
-    {
-      // Make sure the file can be opened for writing
-      if(out)
-      {
-        // Add header so that if the state format changes in the future,
-        // we'll know right away, without having to parse the rest of the file
-        out.putString(STATE_HEADER);
+  if(!myOSystem.hasConsole() || !serializer_is_open(out))
+    return false;
 
-        // Do a complete state save using the Console
-        if(myOSystem.console().save(out))
-          return true;
-      }
-    }
-  }
-  catch(...)
-  {
-    cerr << "ERROR: StateManager::saveState(Serializer&)\n";
-  }
-  return false;
+  // Add header so that if the state format changes in the future,
+  // we'll know right away, without having to parse the rest of the file
+  serializer_put_string(out, STATE_HEADER, strlen(STATE_HEADER));
+
+  // Do a complete state save using the Console
+  return saveConsole(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -378,22 +277,4 @@ void StateManager::reset()
   myActiveMode = myOSystem.settings().getBool(
     myOSystem.settings().getBool("dev.settings") ? "dev.timemachine" : "plr.timemachine") ? Mode::TimeMachine : Mode::Off;
 
-#if 0
-  myCurrentSlot = 0;
-
-  switch(myActiveMode)
-  {
-    case kMovieRecordMode:
-      myMovieWriter.close();
-      break;
-
-    case kMoviePlaybackMode:
-      myMovieReader.close();
-      break;
-
-    default:
-      break;
-  }
-  myActiveMode = kOffMode;
-#endif
 }

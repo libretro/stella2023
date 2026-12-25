@@ -110,37 +110,21 @@ void CartridgeMDM::reset()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeMDM::save(Serializer& out) const
+bool CartridgeMDM::save(serializer_t* out) const
 {
   CartridgeEnhanced::save(out);
-  try
-  {
-    out.putBool(myBankingDisabled);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: CartridgeMDM::save\n";
-    return false;
-  }
+  serializer_put_bool(out, myBankingDisabled);
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeMDM::load(Serializer& in)
+bool CartridgeMDM::load(serializer_t* in)
 {
   // The lock applies from here on, it must not keep the bank from coming back
   myBankingDisabled = false;
   CartridgeEnhanced::load(in);
-  try
-  {
-    myBankingDisabled = in.getBool();
-  }
-  catch(...)
-  {
-    cerr << "ERROR: CartridgeMDM::load\n";
-    return false;
-  }
+  myBankingDisabled = serializer_get_bool(in);
 
-  return true;
+  return serializer_ok(in);
 }

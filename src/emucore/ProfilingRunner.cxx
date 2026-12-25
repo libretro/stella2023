@@ -21,7 +21,7 @@
 #include "FSNode.hxx"
 #include "Cart.hxx"
 #include "CartCreator.hxx"
-#include "MD5.hxx"
+#include "md5_text.h"
 #include "Control.hxx"
 #include "M6502.hxx"
 #include "M6532.hxx"
@@ -32,7 +32,7 @@
 #include "EmulationTiming.hxx"
 #include "System.hxx"
 #include "Joystick.hxx"
-#include "Random.hxx"
+#include "rng.h"
 #include "DispatchResult.hxx"
 
 using namespace std::chrono;
@@ -109,7 +109,9 @@ bool ProfilingRunner::runOne(const ProfilingRun& run)
     return false;
   }
 
-  string md5 = MD5::hash(image, size);
+  char text[MD5_TEXT_SIZE];
+  md5_text(image.get(), size, text);
+  string md5 = text;
   const string type;
   unique_ptr<Cartridge> cartridge = CartCreator::create(
       imageFile, image, size, md5, type, mySettings);
@@ -120,7 +122,7 @@ bool ProfilingRunner::runOne(const ProfilingRun& run)
   }
 
   IO consoleIO;
-  Random rng(0);
+  rng_t rng = { 0 };
   const Event event;
 
   M6502 cpu(mySettings);
@@ -129,7 +131,7 @@ bool ProfilingRunner::runOne(const ProfilingRun& run)
   const TIA::onPhosphorCallback callback = [] (bool enable) {};
 
   TIA tia(consoleIO, []() { return ConsoleTiming::ntsc; }, mySettings, callback);
-  System system(rng, cpu, riot, tia, *cartridge);
+  System system(&rng, cpu, riot, tia, *cartridge);
 
   consoleIO.myLeftControl = make_unique<Joystick>(Controller::Jack::Left, event, system);
   consoleIO.myRightControl = make_unique<Joystick>(Controller::Jack::Right, event, system);

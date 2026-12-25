@@ -78,7 +78,7 @@ MODULE_OBJS := \
 	src/emucore/M6502.o \
 	src/emucore/M6532.o \
 	src/emucore/MT24LC256.o \
-	src/emucore/MD5.o \
+	src/emucore/md5_text.o \
 	src/emucore/OSystem.o \
 	src/emucore/OSystemStandalone.o \
 	src/emucore/Paddles.o \
@@ -89,7 +89,7 @@ MODULE_OBJS := \
 	src/emucore/PropsSet.o \
 	src/emucore/QuadTari.o \
 	src/emucore/SaveKey.o \
-	src/emucore/Serializer.o \
+	src/emucore/serializer.o \
 	src/emucore/Settings.o \
 	src/emucore/Switches.o \
 	src/emucore/System.o \

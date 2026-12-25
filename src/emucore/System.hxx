@@ -26,7 +26,7 @@ class Cartridge;
 #include "bspf.hxx"
 #include "Device.hxx"
 #include "NullDev.hxx"
-#include "Random.hxx"
+#include "rng.h"
 #include "Serializable.hxx"
 
 /**
@@ -48,7 +48,7 @@ class System : public Serializable
       Create a new system with an addressing space of 2^13 bytes and
       pages of 2^6 bytes.
     */
-    System(Random& random, M6502& m6502, M6532& m6532,
+    System(rng_t* random, M6502& m6502, M6532& m6532,
            TIA& mTIA, Cartridge& mCart);
     ~System() override = default;
 
@@ -122,7 +122,7 @@ class System : public Serializable
 
       @return The random generator
     */
-    Random& randGenerator() const { return myRandom; }
+    rng_t* randGenerator() const { return myRandom; }
 
     /**
       Get the null device associated with the system.  Every system
@@ -355,7 +355,7 @@ class System : public Serializable
       @param out  The Serializer object to use
       @return  False on any errors, else true
     */
-    bool save(Serializer& out) const override;
+    bool save(serializer_t* out) const override;
 
     /**
       Load the current state of this system from the given Serializer.
@@ -363,11 +363,11 @@ class System : public Serializable
       @param in  The Serializer object to use
       @return  False on any errors, else true
     */
-    bool load(Serializer& in) override;
+    bool load(serializer_t* in) override;
 
   private:
     // The system RNG
-    Random& myRandom;
+    rng_t* const myRandom;
 
     // 6502 processor attached to the system
     M6502& myM6502;

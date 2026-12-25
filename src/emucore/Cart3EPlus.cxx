@@ -35,9 +35,9 @@ void Cartridge3EPlus::reset()
 {
   CartridgeEnhanced::reset();
 
-  bank(mySystem->randGenerator().next() % romBankCount(), 0);
-  bank(mySystem->randGenerator().next() % romBankCount(), 1);
-  bank(mySystem->randGenerator().next() % romBankCount(), 2);
+  bank(rng_next(mySystem->randGenerator()) % romBankCount(), 0);
+  bank(rng_next(mySystem->randGenerator()) % romBankCount(), 1);
+  bank(rng_next(mySystem->randGenerator()) % romBankCount(), 2);
   bank(startBank(), 3);
 }
 

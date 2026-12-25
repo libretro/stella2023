@@ -46,3 +46,7 @@ test/libretro/core_test
 test/libretro/core_test.exe
 libretro-common/**/*.o
 libretro-common/**/*.d
+test/libretro/serializer_test
+test/libretro/serializer_test.exe
+serializer_test
+serializer_test.exe

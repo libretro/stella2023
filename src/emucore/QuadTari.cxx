@@ -28,7 +28,7 @@
 #include "Joystick.hxx"
 #include "Paddles.hxx"
 #include "SaveKey.hxx"
-#include "Serializer.hxx"
+#include "serializer.h"
 #include "QuadTari.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -133,7 +133,7 @@ bool QuadTari::isFirst() const
 
   if(mySystem.tia().dumpPortsCycles() < MIN_CYCLES)
     // Random controller if read too soon after dump ports changed
-    return mySystem.randGenerator().next() % 2;
+    return rng_next(mySystem.randGenerator()) % 2;
   else
     // If bit 7 of VBlank is not set, read first, else second controller
     return !(mySystem.tia().registerValue(VBLANK) & 0x80);
@@ -162,14 +162,14 @@ void QuadTari::write(DigitalPin pin, bool value)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void QuadTari::saveMotion(Serializer& out) const
+void QuadTari::saveMotion(serializer_t* out) const
 {
   myFirstController->saveMotion(out);
   mySecondController->saveMotion(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void QuadTari::loadMotion(Serializer& in)
+void QuadTari::loadMotion(serializer_t* in)
 {
   myFirstController->loadMotion(in);
   mySecondController->loadMotion(in);
@@ -183,11 +183,11 @@ void QuadTari::update()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool QuadTari::save(Serializer& out) const
+bool QuadTari::save(serializer_t* out) const
 {
   try
   {
-    out.putByte(ATTACHED_STATE);
+    serializer_put_byte(out, ATTACHED_STATE);
     return Controller::save(out) && myFirstController->save(out) &&
            mySecondController->save(out);
   }
@@ -199,15 +199,15 @@ bool QuadTari::save(Serializer& out) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool QuadTari::load(Serializer& in)
+bool QuadTari::load(serializer_t* in)
 {
   try
   {
     // Older states only have the pins of the QuadTari
-    if(in.peekByte() != ATTACHED_STATE)
+    if(serializer_peek_byte(in) != ATTACHED_STATE)
       return Controller::load(in);
 
-    in.getByte();
+    serializer_get_byte(in);
     return Controller::load(in) && myFirstController->load(in) &&
            mySecondController->load(in);
   }

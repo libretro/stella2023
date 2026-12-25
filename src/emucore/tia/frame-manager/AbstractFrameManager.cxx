@@ -109,18 +109,18 @@ void AbstractFrameManager::layout(FrameLayout layout)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool AbstractFrameManager::save(Serializer& out) const
+bool AbstractFrameManager::save(serializer_t* out) const
 {
   try
   {
-    out.putBool(myIsRendering);
-    out.putBool(myVsync);
-    out.putBool(myVblank);
-    out.putInt(myCurrentFrameTotalLines);
-    out.putInt(myCurrentFrameFinalLines);
-    out.putInt(myPreviousFrameFinalLines);
-    out.putInt(myTotalFrames);
-    out.putInt(static_cast<uInt32>(myLayout));
+    serializer_put_bool(out, myIsRendering);
+    serializer_put_bool(out, myVsync);
+    serializer_put_bool(out, myVblank);
+    serializer_put_int(out, myCurrentFrameTotalLines);
+    serializer_put_int(out, myCurrentFrameFinalLines);
+    serializer_put_int(out, myPreviousFrameFinalLines);
+    serializer_put_int(out, myTotalFrames);
+    serializer_put_int(out, static_cast<uInt32>(myLayout));
 
     return onSave(out);
   }
@@ -132,18 +132,18 @@ bool AbstractFrameManager::save(Serializer& out) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool AbstractFrameManager::load(Serializer& in)
+bool AbstractFrameManager::load(serializer_t* in)
 {
   try
   {
-    myIsRendering = in.getBool();
-    myVsync = in.getBool();
-    myVblank = in.getBool();
-    myCurrentFrameTotalLines = in.getInt();
-    myCurrentFrameFinalLines = in.getInt();
-    myPreviousFrameFinalLines = in.getInt();
-    myTotalFrames = in.getInt();
-    myLayout = static_cast<FrameLayout>(in.getInt());
+    myIsRendering = serializer_get_bool(in);
+    myVsync = serializer_get_bool(in);
+    myVblank = serializer_get_bool(in);
+    myCurrentFrameTotalLines = serializer_get_int(in);
+    myCurrentFrameFinalLines = serializer_get_int(in);
+    myPreviousFrameFinalLines = serializer_get_int(in);
+    myTotalFrames = serializer_get_int(in);
+    myLayout = static_cast<FrameLayout>(serializer_get_int(in));
 
     return onLoad(in);
   }

@@ -68,15 +68,15 @@ void M6502::reset()
   const bool devSettings = mySettings.getBool("dev.settings");
   const string& cpurandom = mySettings.getString(devSettings ? "dev.cpurandom" : "plr.cpurandom");
   SP = BSPF::containsIgnoreCase(cpurandom, "S") ?
-          mySystem->randGenerator().next() : 0xfd;
+          rng_next(mySystem->randGenerator()) : 0xfd;
   A  = BSPF::containsIgnoreCase(cpurandom, "A") ?
-          mySystem->randGenerator().next() : 0x00;
+          rng_next(mySystem->randGenerator()) : 0x00;
   X  = BSPF::containsIgnoreCase(cpurandom, "X") ?
-          mySystem->randGenerator().next() : 0x00;
+          rng_next(mySystem->randGenerator()) : 0x00;
   Y  = BSPF::containsIgnoreCase(cpurandom, "Y") ?
-          mySystem->randGenerator().next() : 0x00;
+          rng_next(mySystem->randGenerator()) : 0x00;
   PS(BSPF::containsIgnoreCase(cpurandom, "P") ?
-          mySystem->randGenerator().next() : 0x20);
+          rng_next(mySystem->randGenerator()) : 0x20);
 
   icycles = 0;
 
@@ -476,101 +476,85 @@ void M6502::interruptHandler()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool M6502::save(Serializer& out) const
+bool M6502::save(serializer_t* out) const
 {
-  try
-  {
-    out.putByte(A);    // Accumulator
-    out.putByte(X);    // X index register
-    out.putByte(Y);    // Y index register
-    out.putByte(SP);   // Stack Pointer
-    out.putByte(IR);   // Instruction register
-    out.putShort(PC);  // Program Counter
+  serializer_put_byte(out, A);    // Accumulator
+  serializer_put_byte(out, X);    // X index register
+  serializer_put_byte(out, Y);    // Y index register
+  serializer_put_byte(out, SP);   // Stack Pointer
+  serializer_put_byte(out, IR);   // Instruction register
+  serializer_put_short(out, PC);  // Program Counter
 
-    out.putBool(N);    // N flag for processor status register
-    out.putBool(V);    // V flag for processor status register
-    out.putBool(B);    // B flag for processor status register
-    out.putBool(D);    // D flag for processor status register
-    out.putBool(I);    // I flag for processor status register
-    out.putBool(notZ); // Z flag complement for processor status register
-    out.putBool(C);    // C flag for processor status register
+  serializer_put_bool(out, N);    // N flag for processor status register
+  serializer_put_bool(out, V);    // V flag for processor status register
+  serializer_put_bool(out, B);    // B flag for processor status register
+  serializer_put_bool(out, D);    // D flag for processor status register
+  serializer_put_bool(out, I);    // I flag for processor status register
+  serializer_put_bool(out, notZ); // Z flag complement for processor status register
+  serializer_put_bool(out, C);    // C flag for processor status register
 
-    out.putByte(myExecutionStatus);
+  serializer_put_byte(out, myExecutionStatus);
 
-    // Indicates the number of distinct memory accesses
-    out.putInt(myNumberOfDistinctAccesses);
-    // Indicates the last addresses which were accessed
-    out.putShort(myLastAddress);
-    out.putShort(myLastPeekAddress);
-    out.putShort(myLastPokeAddress);
-    out.putShort(myDataAddressForPoke);
-    out.putInt(myLastSrcAddressS);
-    out.putInt(myLastSrcAddressA);
-    out.putInt(myLastSrcAddressX);
-    out.putInt(myLastSrcAddressY);
-    out.putByte(myFlags);
+  // Indicates the number of distinct memory accesses
+  serializer_put_int(out, myNumberOfDistinctAccesses);
+  // Indicates the last addresses which were accessed
+  serializer_put_short(out, myLastAddress);
+  serializer_put_short(out, myLastPeekAddress);
+  serializer_put_short(out, myLastPokeAddress);
+  serializer_put_short(out, myDataAddressForPoke);
+  serializer_put_int(out, myLastSrcAddressS);
+  serializer_put_int(out, myLastSrcAddressA);
+  serializer_put_int(out, myLastSrcAddressX);
+  serializer_put_int(out, myLastSrcAddressY);
+  serializer_put_byte(out, myFlags);
 
-    out.putBool(myHaltRequested);
-    out.putLong(myLastBreakCycle);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: M6502::save\n";
-    return false;
-  }
+  serializer_put_bool(out, myHaltRequested);
+  serializer_put_long(out, myLastBreakCycle);
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool M6502::load(Serializer& in)
+bool M6502::load(serializer_t* in)
 {
-  try
-  {
-    A = in.getByte();    // Accumulator
-    X = in.getByte();    // X index register
-    Y = in.getByte();    // Y index register
-    SP = in.getByte();   // Stack Pointer
-    IR = in.getByte();   // Instruction register
-    PC = in.getShort();  // Program Counter
+  A = serializer_get_byte(in);    // Accumulator
+  X = serializer_get_byte(in);    // X index register
+  Y = serializer_get_byte(in);    // Y index register
+  SP = serializer_get_byte(in);   // Stack Pointer
+  IR = serializer_get_byte(in);   // Instruction register
+  PC = serializer_get_short(in);  // Program Counter
 
-    N = in.getBool();    // N flag for processor status register
-    V = in.getBool();    // V flag for processor status register
-    B = in.getBool();    // B flag for processor status register
-    D = in.getBool();    // D flag for processor status register
-    I = in.getBool();    // I flag for processor status register
-    notZ = in.getBool(); // Z flag complement for processor status register
-    C = in.getBool();    // C flag for processor status register
+  N = serializer_get_bool(in);    // N flag for processor status register
+  V = serializer_get_bool(in);    // V flag for processor status register
+  B = serializer_get_bool(in);    // B flag for processor status register
+  D = serializer_get_bool(in);    // D flag for processor status register
+  I = serializer_get_bool(in);    // I flag for processor status register
+  notZ = serializer_get_bool(in); // Z flag complement for processor status register
+  C = serializer_get_bool(in);    // C flag for processor status register
 
-    myExecutionStatus = in.getByte();
+  myExecutionStatus = serializer_get_byte(in);
 
-    // Indicates the number of distinct memory accesses
-    myNumberOfDistinctAccesses = in.getInt();
-    // Indicates the last addresses which were accessed
-    myLastAddress = in.getShort();
-    myLastPeekAddress = in.getShort();
-    myLastPokeAddress = in.getShort();
-    myDataAddressForPoke = in.getShort();
-    myLastSrcAddressS = in.getInt();
-    myLastSrcAddressA = in.getInt();
-    myLastSrcAddressX = in.getInt();
-    myLastSrcAddressY = in.getInt();
-    myFlags = in.getByte();
+  // Indicates the number of distinct memory accesses
+  myNumberOfDistinctAccesses = serializer_get_int(in);
+  // Indicates the last addresses which were accessed
+  myLastAddress = serializer_get_short(in);
+  myLastPeekAddress = serializer_get_short(in);
+  myLastPokeAddress = serializer_get_short(in);
+  myDataAddressForPoke = serializer_get_short(in);
+  myLastSrcAddressS = serializer_get_int(in);
+  myLastSrcAddressA = serializer_get_int(in);
+  myLastSrcAddressX = serializer_get_int(in);
+  myLastSrcAddressY = serializer_get_int(in);
+  myFlags = serializer_get_byte(in);
 
-    myHaltRequested = in.getBool();
-    myLastBreakCycle = in.getLong();
+  myHaltRequested = serializer_get_bool(in);
+  myLastBreakCycle = serializer_get_long(in);
 
   #ifdef DEBUGGER_SUPPORT
-    updateStepStateByInstruction();
+  updateStepStateByInstruction();
   #endif
-  }
-  catch(...)
-  {
-    cerr << "ERROR: M6502::load\n";
-    return false;
-  }
 
-  return true;
+  return serializer_ok(in);
 }
 
 #ifdef DEBUGGER_SUPPORT

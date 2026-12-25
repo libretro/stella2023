@@ -145,7 +145,7 @@ class Console : public Serializable, public ConsoleIO
       @param out The serializer device to save to.
       @return The result of the save.  True on success, false on failure.
     */
-    bool save(Serializer& out) const override;
+    bool save(serializer_t* out) const override;
 
     /**
       Loads the current state of this console class from the given Serializer.
@@ -153,7 +153,7 @@ class Console : public Serializable, public ConsoleIO
       @param in The Serializer device to load from.
       @return The result of the load.  True on success, false on failure.
     */
-    bool load(Serializer& in) override;
+    bool load(serializer_t* in) override;
 
     /**
       Set the properties to those given

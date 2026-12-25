@@ -272,89 +272,73 @@ void Playfield::updatePattern()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool Playfield::save(Serializer& out) const
+bool Playfield::save(serializer_t* out) const
 {
-  try
-  {
-    out.putInt(collision);
-    out.putInt(myCollisionMaskDisabled);
-    out.putInt(myCollisionMaskEnabled);
+  serializer_put_int(out, collision);
+  serializer_put_int(out, myCollisionMaskDisabled);
+  serializer_put_int(out, myCollisionMaskEnabled);
 
-    out.putBool(myIsSuppressed);
+  serializer_put_bool(out, myIsSuppressed);
 
-    out.putByte(myColorLeft);
-    out.putByte(myColorRight);
-    out.putByte(myColorP0);
-    out.putByte(myColorP1);
-    out.putByte(myObjectColor);
-    out.putByte(myDebugColor);
-    out.putBool(myDebugEnabled);
+  serializer_put_byte(out, myColorLeft);
+  serializer_put_byte(out, myColorRight);
+  serializer_put_byte(out, myColorP0);
+  serializer_put_byte(out, myColorP1);
+  serializer_put_byte(out, myObjectColor);
+  serializer_put_byte(out, myDebugColor);
+  serializer_put_bool(out, myDebugEnabled);
 
-    out.putByte(static_cast<uInt8>(myColorMode));
-    out.putBool(myScoreGlitch);
+  serializer_put_byte(out, static_cast<uInt8>(myColorMode));
+  serializer_put_bool(out, myScoreGlitch);
 
-    out.putInt(myPattern);
-    out.putInt(myEffectivePattern);
-    out.putBool(myRefp);
-    out.putBool(myReflected);
+  serializer_put_int(out, myPattern);
+  serializer_put_int(out, myEffectivePattern);
+  serializer_put_bool(out, myRefp);
+  serializer_put_bool(out, myReflected);
 
-    out.putByte(myPf0);
-    out.putByte(myPf1);
-    out.putByte(myPf2);
+  serializer_put_byte(out, myPf0);
+  serializer_put_byte(out, myPf1);
+  serializer_put_byte(out, myPf2);
 
-    out.putInt(myX);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: TIA_Playfield::save\n";
-    return false;
-  }
+  serializer_put_int(out, myX);
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool Playfield::load(Serializer& in)
+bool Playfield::load(serializer_t* in)
 {
-  try
-  {
-    collision = in.getInt();
-    myCollisionMaskDisabled = in.getInt();
-    myCollisionMaskEnabled = in.getInt();
+  collision = serializer_get_int(in);
+  myCollisionMaskDisabled = serializer_get_int(in);
+  myCollisionMaskEnabled = serializer_get_int(in);
 
-    myIsSuppressed = in.getBool();
+  myIsSuppressed = serializer_get_bool(in);
 
-    myColorLeft = in.getByte();
-    myColorRight = in.getByte();
-    myColorP0 = in.getByte();
-    myColorP1 = in.getByte();
-    myObjectColor = in.getByte();
-    myDebugColor = in.getByte();
-    myDebugEnabled = in.getBool();
+  myColorLeft = serializer_get_byte(in);
+  myColorRight = serializer_get_byte(in);
+  myColorP0 = serializer_get_byte(in);
+  myColorP1 = serializer_get_byte(in);
+  myObjectColor = serializer_get_byte(in);
+  myDebugColor = serializer_get_byte(in);
+  myDebugEnabled = serializer_get_bool(in);
 
-    myColorMode = static_cast<ColorMode>(in.getByte());
-    myScoreGlitch = in.getBool();
-    myScoreHaste = myColorMode == ColorMode::score && myScoreGlitch ? 1 : 0;
+  myColorMode = static_cast<ColorMode>(serializer_get_byte(in));
+  myScoreGlitch = serializer_get_bool(in);
+  myScoreHaste = myColorMode == ColorMode::score && myScoreGlitch ? 1 : 0;
 
-    myPattern = in.getInt();
-    myEffectivePattern = in.getInt();
-    myRefp = in.getBool();
-    myReflected = in.getBool();
+  myPattern = serializer_get_int(in);
+  myEffectivePattern = serializer_get_int(in);
+  myRefp = serializer_get_bool(in);
+  myReflected = serializer_get_bool(in);
 
-    myPf0 = in.getByte();
-    myPf1 = in.getByte();
-    myPf2 = in.getByte();
+  myPf0 = serializer_get_byte(in);
+  myPf1 = serializer_get_byte(in);
+  myPf2 = serializer_get_byte(in);
 
-    myX = in.getInt();
+  myX = serializer_get_int(in);
 
-    applyColors();
-    updatePattern();
-  }
-  catch(...)
-  {
-    cerr << "ERROR: TIA_Playfield::load\n";
-    return false;
-  }
+  applyColors();
+  updatePattern();
 
-  return true;
+  return serializer_ok(in);
 }

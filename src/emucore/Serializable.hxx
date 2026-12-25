@@ -18,7 +18,7 @@
 #ifndef SERIALIZABLE_HXX
 #define SERIALIZABLE_HXX
 
-#include "Serializer.hxx"
+#include "serializer.h"
 
 /**
   This class provides an interface for (de)serializing objects.
@@ -44,7 +44,7 @@ class Serializable
       @param out  The Serializer object to use
       @return  False on any errors, else true
     */
-    virtual bool save(Serializer& out) const = 0;
+    virtual bool save(serializer_t* out) const = 0;
 
     /**
       Load the current state of the object from the given Serializer.
@@ -52,7 +52,7 @@ class Serializable
       @param in  The Serializer object to use
       @return  False on any errors, else true
     */
-    virtual bool load(Serializer& in) = 0;
+    virtual bool load(serializer_t* in) = 0;
 };
 
 #endif

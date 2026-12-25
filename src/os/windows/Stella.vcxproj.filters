@@ -240,7 +240,7 @@
     <ClCompile Include="..\..\emucore\M6532.cxx">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\emucore\MD5.cxx">
+    <ClCompile Include="..\..\emucore\md5_text.c">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
     <ClCompile Include="..\..\emucore\MT24LC256.cxx">
@@ -261,7 +261,7 @@
     <ClCompile Include="..\..\emucore\SaveKey.cxx">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\emucore\Serializer.cxx">
+    <ClCompile Include="..\..\emucore\serializer.c">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
     <ClCompile Include="..\..\emucore\Settings.cxx">
@@ -1092,6 +1092,9 @@
     <ClCompile Include="..\..\..\libretro-common\string\rstrtod.c">
       <Filter>Source Files\common</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\utils\md5.c">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\common\file_lend.c">
       <Filter>Source Files\common</Filter>
     </ClCompile>
@@ -1340,7 +1343,7 @@
     <ClInclude Include="..\..\emucore\M6532.hxx">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\emucore\MD5.hxx">
+    <ClInclude Include="..\..\emucore\md5_text.h">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\MT24LC256.hxx">
@@ -1361,7 +1364,7 @@
     <ClInclude Include="..\..\emucore\PropsSet.hxx">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\emucore\Random.hxx">
+    <ClInclude Include="..\..\emucore\rng.h">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\SaveKey.hxx">
@@ -1370,7 +1373,7 @@
     <ClInclude Include="..\..\emucore\Serializable.hxx">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\emucore\Serializer.hxx">
+    <ClInclude Include="..\..\emucore\serializer.h">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\Settings.hxx">

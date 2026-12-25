@@ -16,7 +16,7 @@
 //============================================================================
 
 #include "Driving.hxx"
-#include "Serializer.hxx"
+#include "serializer.h"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Driving::Driving(Jack jack, const Event& event, const System& system, bool altmap)
@@ -65,25 +65,25 @@ Driving::Driving(Jack jack, const Event& event, const System& system, bool altma
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Driving::saveMotion(Serializer& out) const
+void Driving::saveMotion(serializer_t* out) const
 {
-  out.putInt(myCounter);
-  out.putInt(myCounterHires);
-  out.putInt(myLastCCWEvent);
-  out.putInt(myLastCWEvent);
-  out.putInt(myGrayIndex);
-  out.putInt(myLastYaxis);
+  serializer_put_int(out, myCounter);
+  serializer_put_int(out, myCounterHires);
+  serializer_put_int(out, myLastCCWEvent);
+  serializer_put_int(out, myLastCWEvent);
+  serializer_put_int(out, myGrayIndex);
+  serializer_put_int(out, myLastYaxis);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Driving::loadMotion(Serializer& in)
+void Driving::loadMotion(serializer_t* in)
 {
-  myCounter = in.getInt();
-  myCounterHires = in.getInt();
-  myLastCCWEvent = in.getInt();
-  myLastCWEvent = in.getInt();
-  myGrayIndex = in.getInt();
-  myLastYaxis = in.getInt();
+  myCounter = serializer_get_int(in);
+  myCounterHires = serializer_get_int(in);
+  myLastCCWEvent = serializer_get_int(in);
+  myLastCWEvent = serializer_get_int(in);
+  myGrayIndex = serializer_get_int(in);
+  myLastYaxis = serializer_get_int(in);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

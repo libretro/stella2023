@@ -19,7 +19,7 @@
 
 #include "Event.hxx"
 #include "Paddles.hxx"
-#include "Serializer.hxx"
+#include "serializer.h"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Paddles::Paddles(Jack jack, const Event& event, const System& system,
@@ -144,33 +144,33 @@ Paddles::Paddles(Jack jack, const Event& event, const System& system,
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Paddles::saveMotion(Serializer& out) const
+void Paddles::saveMotion(serializer_t* out) const
 {
-  out.putInt(myCharge[0]);
-  out.putInt(myCharge[1]);
-  out.putInt(myLastCharge[0]);
-  out.putInt(myLastCharge[1]);
-  out.putInt(myLastAxisX);
-  out.putInt(myLastAxisY);
-  out.putInt(myPaddleRepeatA);
-  out.putInt(myPaddleRepeatB);
-  out.putBool(myKeyRepeatA);
-  out.putBool(myKeyRepeatB);
+  serializer_put_int(out, myCharge[0]);
+  serializer_put_int(out, myCharge[1]);
+  serializer_put_int(out, myLastCharge[0]);
+  serializer_put_int(out, myLastCharge[1]);
+  serializer_put_int(out, myLastAxisX);
+  serializer_put_int(out, myLastAxisY);
+  serializer_put_int(out, myPaddleRepeatA);
+  serializer_put_int(out, myPaddleRepeatB);
+  serializer_put_bool(out, myKeyRepeatA);
+  serializer_put_bool(out, myKeyRepeatB);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Paddles::loadMotion(Serializer& in)
+void Paddles::loadMotion(serializer_t* in)
 {
-  myCharge[0] = in.getInt();
-  myCharge[1] = in.getInt();
-  myLastCharge[0] = in.getInt();
-  myLastCharge[1] = in.getInt();
-  myLastAxisX = in.getInt();
-  myLastAxisY = in.getInt();
-  myPaddleRepeatA = in.getInt();
-  myPaddleRepeatB = in.getInt();
-  myKeyRepeatA = in.getBool();
-  myKeyRepeatB = in.getBool();
+  myCharge[0] = serializer_get_int(in);
+  myCharge[1] = serializer_get_int(in);
+  myLastCharge[0] = serializer_get_int(in);
+  myLastCharge[1] = serializer_get_int(in);
+  myLastAxisX = serializer_get_int(in);
+  myLastAxisY = serializer_get_int(in);
+  myPaddleRepeatA = serializer_get_int(in);
+  myPaddleRepeatB = serializer_get_int(in);
+  myKeyRepeatA = serializer_get_bool(in);
+  myKeyRepeatB = serializer_get_bool(in);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

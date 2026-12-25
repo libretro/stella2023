@@ -358,62 +358,46 @@ const ByteBuffer& Cartridge4A50::getImage(size_t& size) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool Cartridge4A50::save(Serializer& out) const
+bool Cartridge4A50::save(serializer_t* out) const
 {
-  try
-  {
-    // The 32K bytes of RAM
-    out.putByteArray(myRAM.data(), myRAM.size());
+  // The 32K bytes of RAM
+  serializer_put_byte_array(out, myRAM.data(), myRAM.size());
 
-    // Index pointers
-    out.putShort(mySliceLow);
-    out.putShort(mySliceMiddle);
-    out.putShort(mySliceHigh);
+  // Index pointers
+  serializer_put_short(out, mySliceLow);
+  serializer_put_short(out, mySliceMiddle);
+  serializer_put_short(out, mySliceHigh);
 
-    // Whether index pointers are for ROM or RAM
-    out.putBool(myIsRomLow);
-    out.putBool(myIsRomMiddle);
-    out.putBool(myIsRomHigh);
+  // Whether index pointers are for ROM or RAM
+  serializer_put_bool(out, myIsRomLow);
+  serializer_put_bool(out, myIsRomMiddle);
+  serializer_put_bool(out, myIsRomHigh);
 
-    // Last address and data values
-    out.putByte(myLastData);
-    out.putShort(myLastAddress);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: Cartridge4A40::save\n";
-    return false;
-  }
+  // Last address and data values
+  serializer_put_byte(out, myLastData);
+  serializer_put_short(out, myLastAddress);
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool Cartridge4A50::load(Serializer& in)
+bool Cartridge4A50::load(serializer_t* in)
 {
-  try
-  {
-    in.getByteArray(myRAM.data(), myRAM.size());
+  serializer_get_byte_array(in, myRAM.data(), myRAM.size());
 
-    // Index pointers
-    mySliceLow = in.getShort();
-    mySliceMiddle = in.getShort();
-    mySliceHigh = in.getShort();
+  // Index pointers
+  mySliceLow = serializer_get_short(in);
+  mySliceMiddle = serializer_get_short(in);
+  mySliceHigh = serializer_get_short(in);
 
-    // Whether index pointers are for ROM or RAM
-    myIsRomLow = in.getBool();
-    myIsRomMiddle = in.getBool();
-    myIsRomHigh = in.getBool();
+  // Whether index pointers are for ROM or RAM
+  myIsRomLow = serializer_get_bool(in);
+  myIsRomMiddle = serializer_get_bool(in);
+  myIsRomHigh = serializer_get_bool(in);
 
-    // Last address and data values
-    myLastData = in.getByte();
-    myLastAddress = in.getShort();
-  }
-  catch(...)
-  {
-    cerr << "ERROR: Cartridge4A50::load\n";
-    return false;
-  }
+  // Last address and data values
+  myLastData = serializer_get_byte(in);
+  myLastAddress = serializer_get_short(in);
 
-  return true;
+  return serializer_ok(in);
 }

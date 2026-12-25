@@ -559,77 +559,69 @@ uInt8 CartridgeCDF::internalRamGetValue(uInt16 addr) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeCDF::save(Serializer& out) const
+bool CartridgeCDF::save(serializer_t* out) const
 {
-  try
-  {
-    // Indicates which bank is currently active
-    out.putShort(myBankOffset);
+  // Indicates which bank is currently active
+  serializer_put_short(out, myBankOffset);
 
-    // Indicates current mode
-    out.putByte(myMode);
+  // Indicates current mode
+  serializer_put_byte(out, myMode);
 
-    // State of FastJump
-    out.putByte(myFastJumpActive);
+  // State of FastJump
+  serializer_put_byte(out, myFastJumpActive);
 
-    // operand addresses
-    out.putShort(myLDAXYimmediateOperandAddress);
-    out.putShort(myJMPoperandAddress);
+  // operand addresses
+  serializer_put_short(out, myLDAXYimmediateOperandAddress);
+  serializer_put_short(out, myJMPoperandAddress);
 
-    // Harmony RAM
-    out.putByteArray(myRAM.data(), myRAM.size());
+  // Harmony RAM
+  serializer_put_byte_array(out, myRAM.data(), myRAM.size());
 
-    // Audio info
-    out.putIntArray(myMusicCounters.data(), myMusicCounters.size());
-    out.putIntArray(myMusicFrequencies.data(), myMusicFrequencies.size());
-    out.putByteArray(myMusicWaveformSize.data(), myMusicWaveformSize.size());
+  // Audio info
+  serializer_put_int_array(out, myMusicCounters.data(), myMusicCounters.size());
+  serializer_put_int_array(out, myMusicFrequencies.data(), myMusicFrequencies.size());
+  serializer_put_byte_array(out, myMusicWaveformSize.data(), myMusicWaveformSize.size());
 
-    // Save cycles and clocks
-    out.putLong(myAudioCycles);
-    out.putDouble(myFractionalClocks);
-    out.putLong(myARMCycles);
+  // Save cycles and clocks
+  serializer_put_long(out, myAudioCycles);
+  serializer_put_double(out, myFractionalClocks);
+  serializer_put_long(out, myARMCycles);
 
-    CartridgeARM::save(out);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: CartridgeCDF::save\n";
-    return false;
-  }
+  CartridgeARM::save(out);
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeCDF::load(Serializer& in)
+bool CartridgeCDF::load(serializer_t* in)
 {
   try
   {
     // Indicates which bank is currently active
-    myBankOffset = in.getShort();
+    myBankOffset = serializer_get_short(in);
 
     // Indicates current mode
-    myMode = in.getByte();
+    myMode = serializer_get_byte(in);
 
     // State of FastJump
-    myFastJumpActive = in.getByte();
+    myFastJumpActive = serializer_get_byte(in);
 
     // Address of LDA # operand
-    myLDAXYimmediateOperandAddress = in.getShort();
-    myJMPoperandAddress = in.getShort();
+    myLDAXYimmediateOperandAddress = serializer_get_short(in);
+    myJMPoperandAddress = serializer_get_short(in);
 
     // Harmony RAM
-    in.getByteArray(myRAM.data(), myRAM.size());
+    serializer_get_byte_array(in, myRAM.data(), myRAM.size());
 
     // Audio info
-    in.getIntArray(myMusicCounters.data(), myMusicCounters.size());
-    in.getIntArray(myMusicFrequencies.data(), myMusicFrequencies.size());
-    in.getByteArray(myMusicWaveformSize.data(), myMusicWaveformSize.size());
+    serializer_get_int_array(in, myMusicCounters.data(), myMusicCounters.size());
+    serializer_get_int_array(in, myMusicFrequencies.data(), myMusicFrequencies.size());
+    serializer_get_byte_array(in, myMusicWaveformSize.data(), myMusicWaveformSize.size());
 
     // Get cycles and clocks
-    myAudioCycles = in.getLong();
-    myFractionalClocks = in.getDouble();
-    myARMCycles = in.getLong();
+    myAudioCycles = serializer_get_long(in);
+    myFractionalClocks = serializer_get_double(in);
+    myARMCycles = serializer_get_long(in);
 
     CartridgeARM::load(in);
   }

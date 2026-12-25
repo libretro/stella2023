@@ -49,7 +49,7 @@
 #include "Console.hxx"
 #include "Launcher.hxx"
 #include "Base.hxx"
-#include "MD5.hxx"
+#include "md5_text.h"
 
 #include "jsonDefinitions.hxx"
 #include "HighScoresManager.hxx"
@@ -448,7 +448,10 @@ string HighScoresManager::md5Props() const
 
   buf << info.specialAddr << info.specialBCD << info.specialZeroBased;
 
-  return MD5::hash(buf.str());
+  const string str = buf.str();
+  char text[MD5_TEXT_SIZE];
+  md5_text(reinterpret_cast<const uint8_t*>(str.data()), str.size(), text);
+  return text;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -552,7 +555,10 @@ string HighScoresManager::hash(const ScoresData& data) const
       << data.scores[r].date;
   }
 
-  return MD5::hash(buf.str());
+  const string str = buf.str();
+  char text[MD5_TEXT_SIZE];
+  md5_text(reinterpret_cast<const uint8_t*>(str.data()), str.size(), text);
+  return text;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

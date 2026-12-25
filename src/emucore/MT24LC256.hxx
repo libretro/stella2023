@@ -19,7 +19,7 @@
 #define MT24LC256_HXX
 
 class System;
-class Serializer;
+#include "serializer.h"
 
 #include "Control.hxx"
 #include "FSNode.hxx"
@@ -67,8 +67,8 @@ class MT24LC256
       on.  Its contents are part of that in the libretro port, where they
       belong to the ROM; elsewhere all ROMs share them, so they are left alone.
     */
-    void save(Serializer& out) const;
-    void load(Serializer& in);
+    void save(serializer_t* out) const;
+    void load(serializer_t* in);
 
     /** Called when the system is being reset */
     void systemReset();

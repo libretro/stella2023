@@ -102,7 +102,7 @@ class Device : public Serializable
       @param out  The Serializer object to use
       @return  False on any errors, else true
     */
-    virtual bool save(Serializer& out) const override = 0;
+    virtual bool save(serializer_t* out) const override = 0;
 
     /**
       Load the current state of this device from the given Serializer.
@@ -110,7 +110,7 @@ class Device : public Serializable
       @param in  The Serializer object to use
       @return  False on any errors, else true
     */
-    virtual bool load(Serializer& in) override = 0;
+    virtual bool load(serializer_t* in) override = 0;
 
   public:
     /**

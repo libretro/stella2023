@@ -18,7 +18,7 @@
 #ifdef DEBUGGER_SUPPORT
   #include "Debugger.hxx"
 #endif
-#include "MD5.hxx"
+#include "md5_text.h"
 #include "Settings.hxx"
 #include "System.hxx"
 #include "CartDPCPlus.hxx"
@@ -73,7 +73,9 @@ CartridgeDPCPlus::CartridgeDPCPlus(const ByteBuffer& image, size_t size,
   //
   // The default mask for DFxFRACLOW implements the Jitter behavior. This
   // changes the mask to implement the Stable behavior.
-  myDriverMD5 = MD5::hash(image, 3_KB);
+  char text[MD5_TEXT_SIZE];
+  md5_text(image.get(), 3_KB, text);
+  myDriverMD5 = text;
   if(myDriverMD5 == "5f80b5a5adbe483addc3f6e6f1b472f8" ||
      myDriverMD5 == "8dd73b44fd11c488326ce507cbeb19d1" )
     myFractionalLowMask = 0x0F0000;
@@ -678,119 +680,111 @@ uInt8 CartridgeDPCPlus::internalRamGetValue(uInt16 addr) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeDPCPlus::save(Serializer& out) const
+bool CartridgeDPCPlus::save(serializer_t* out) const
 {
-  try
-  {
-    // Indicates which bank is currently active
-    out.putShort(myBankOffset);
+  // Indicates which bank is currently active
+  serializer_put_short(out, myBankOffset);
 
-    // Harmony RAM
-    out.putByteArray(myDPCRAM.data(), myDPCRAM.size());
+  // Harmony RAM
+  serializer_put_byte_array(out, myDPCRAM.data(), myDPCRAM.size());
 
-    // The top registers for the data fetchers
-    out.putByteArray(myTops.data(), myTops.size());
+  // The top registers for the data fetchers
+  serializer_put_byte_array(out, myTops.data(), myTops.size());
 
-    // The bottom registers for the data fetchers
-    out.putByteArray(myBottoms.data(), myBottoms.size());
+  // The bottom registers for the data fetchers
+  serializer_put_byte_array(out, myBottoms.data(), myBottoms.size());
 
-    // The counter registers for the data fetchers
-    out.putShortArray(myCounters.data(), myCounters.size());
+  // The counter registers for the data fetchers
+  serializer_put_short_array(out, myCounters.data(), myCounters.size());
 
-    // The counter registers for the fractional data fetchers
-    out.putIntArray(myFractionalCounters.data(), myFractionalCounters.size());
+  // The counter registers for the fractional data fetchers
+  serializer_put_int_array(out, myFractionalCounters.data(), myFractionalCounters.size());
 
-    // The fractional registers for the data fetchers
-    out.putByteArray(myFractionalIncrements.data(), myFractionalIncrements.size());
+  // The fractional registers for the data fetchers
+  serializer_put_byte_array(out, myFractionalIncrements.data(), myFractionalIncrements.size());
 
-    // The Fast Fetcher Enabled flag
-    out.putBool(myFastFetch);
-    out.putBool(myLDAimmediate);
+  // The Fast Fetcher Enabled flag
+  serializer_put_bool(out, myFastFetch);
+  serializer_put_bool(out, myLDAimmediate);
 
-    // Control Byte to update
-    out.putByteArray(myParameter.data(), myParameter.size());
+  // Control Byte to update
+  serializer_put_byte_array(out, myParameter.data(), myParameter.size());
 
-    // The music counters
-    out.putIntArray(myMusicCounters.data(), myMusicCounters.size());
+  // The music counters
+  serializer_put_int_array(out, myMusicCounters.data(), myMusicCounters.size());
 
-    // The music frequencies
-    out.putIntArray(myMusicFrequencies.data(), myMusicFrequencies.size());
+  // The music frequencies
+  serializer_put_int_array(out, myMusicFrequencies.data(), myMusicFrequencies.size());
 
-    // The music waveforms
-    out.putShortArray(myMusicWaveforms.data(), myMusicWaveforms.size());
+  // The music waveforms
+  serializer_put_short_array(out, myMusicWaveforms.data(), myMusicWaveforms.size());
 
-    // The random number generator register
-    out.putInt(myRandomNumber);
+  // The random number generator register
+  serializer_put_int(out, myRandomNumber);
 
-    // Get system cycles and fractional clocks
-    out.putLong(myAudioCycles);
-    out.putDouble(myFractionalClocks);
+  // Get system cycles and fractional clocks
+  serializer_put_long(out, myAudioCycles);
+  serializer_put_double(out, myFractionalClocks);
 
-    // Clock info for Thumbulator
-    out.putLong(myARMCycles);
+  // Clock info for Thumbulator
+  serializer_put_long(out, myARMCycles);
 
-    CartridgeARM::save(out);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: CartridgeDPCPlus::save\n";
-    return false;
-  }
+  CartridgeARM::save(out);
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeDPCPlus::load(Serializer& in)
+bool CartridgeDPCPlus::load(serializer_t* in)
 {
   try
   {
     // Indicates which bank is currently active
-    myBankOffset = in.getShort();
+    myBankOffset = serializer_get_short(in);
 
     // Harmony RAM
-    in.getByteArray(myDPCRAM.data(), myDPCRAM.size());
+    serializer_get_byte_array(in, myDPCRAM.data(), myDPCRAM.size());
 
     // The top registers for the data fetchers
-    in.getByteArray(myTops.data(), myTops.size());
+    serializer_get_byte_array(in, myTops.data(), myTops.size());
 
     // The bottom registers for the data fetchers
-    in.getByteArray(myBottoms.data(), myBottoms.size());
+    serializer_get_byte_array(in, myBottoms.data(), myBottoms.size());
 
     // The counter registers for the data fetchers
-    in.getShortArray(myCounters.data(), myCounters.size());
+    serializer_get_short_array(in, myCounters.data(), myCounters.size());
 
     // The counter registers for the fractional data fetchers
-    in.getIntArray(myFractionalCounters.data(), myFractionalCounters.size());
+    serializer_get_int_array(in, myFractionalCounters.data(), myFractionalCounters.size());
 
     // The fractional registers for the data fetchers
-    in.getByteArray(myFractionalIncrements.data(), myFractionalIncrements.size());
+    serializer_get_byte_array(in, myFractionalIncrements.data(), myFractionalIncrements.size());
 
     // The Fast Fetcher Enabled flag
-    myFastFetch = in.getBool();
-    myLDAimmediate = in.getBool();
+    myFastFetch = serializer_get_bool(in);
+    myLDAimmediate = serializer_get_bool(in);
 
     // Control Byte to update
-    in.getByteArray(myParameter.data(), myParameter.size());
+    serializer_get_byte_array(in, myParameter.data(), myParameter.size());
 
     // The music mode counters for the data fetchers
-    in.getIntArray(myMusicCounters.data(), myMusicCounters.size());
+    serializer_get_int_array(in, myMusicCounters.data(), myMusicCounters.size());
 
     // The music mode frequency addends for the data fetchers
-    in.getIntArray(myMusicFrequencies.data(), myMusicFrequencies.size());
+    serializer_get_int_array(in, myMusicFrequencies.data(), myMusicFrequencies.size());
 
     // The music waveforms
-    in.getShortArray(myMusicWaveforms.data(), myMusicWaveforms.size());
+    serializer_get_short_array(in, myMusicWaveforms.data(), myMusicWaveforms.size());
 
     // The random number generator register
-    myRandomNumber = in.getInt();
+    myRandomNumber = serializer_get_int(in);
 
     // Get audio cycles and fractional clocks
-    myAudioCycles = in.getLong();
-    myFractionalClocks = in.getDouble();
+    myAudioCycles = serializer_get_long(in);
+    myFractionalClocks = serializer_get_double(in);
 
     // Clock info for Thumbulator
-    myARMCycles = in.getLong();
+    myARMCycles = serializer_get_long(in);
 
     CartridgeARM::load(in);
   }

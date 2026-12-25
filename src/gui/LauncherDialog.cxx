@@ -61,7 +61,7 @@
 #include "Version.hxx"
 #include "MediaFactory.hxx"
 #include "LauncherDialog.hxx"
-#include "Random.hxx"
+#include "rng.h"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 LauncherDialog::LauncherDialog(OSystem& osystem, DialogContainer& parent,
@@ -1256,11 +1256,11 @@ void LauncherDialog::openContextMenu(int x, int y)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void LauncherDialog::loadRandomRom()
 {
-  const Random rand(static_cast<uInt32>(TimerManager::getTicks()));
+  rng_t rand = { static_cast<uInt32>(TimerManager::getTicks()) };
   int tries = 100; // limit to 100 tries, in case the directory contains no ROMs
 
   do {
-    myList->setSelected(rand.next() % myList->getList().size());
+    myList->setSelected(rng_next(&rand) % myList->getList().size());
   } while(myList->isDirectory(myList->selected()) && --tries);
   if(tries)
     loadRom();

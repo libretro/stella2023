@@ -60,13 +60,13 @@ class StellaLIBRETRO
     */
     void renderFrame(uInt32* pixels, uInt32 pitch);
 
-    bool loadState(Serializer& in);
-    bool saveState(Serializer& out) const;
+    bool loadState(serializer_t* in);
+    bool saveState(serializer_t* out) const;
 
     // What 'saveState' leaves out: whether the CPU has jammed, the last VSYNC,
     // some details of the cartridge, and where the controllers have been moved to
-    void loadCarried(Serializer& in);
-    void saveCarried(Serializer& out) const;
+    void loadCarried(serializer_t* in);
+    void saveCarried(serializer_t* out) const;
 
     // How many bytes 'saveState' stays below its maximum at the moment
     size_t getStateRoom() const { return myOSystem->console().tia().saveRoom(); }

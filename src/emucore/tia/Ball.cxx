@@ -238,85 +238,69 @@ void Ball::setPosition(uInt8 newPosition)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool Ball::save(Serializer& out) const
+bool Ball::save(serializer_t* out) const
 {
-  try
-  {
-    out.putInt(collision);
-    out.putInt(myCollisionMaskDisabled);
-    out.putInt(myCollisionMaskEnabled);
+  serializer_put_int(out, collision);
+  serializer_put_int(out, myCollisionMaskDisabled);
+  serializer_put_int(out, myCollisionMaskEnabled);
 
-    out.putByte(myColor);
-    out.putByte(myObjectColor);
-    out.putByte(myDebugColor);
-    out.putBool(myDebugEnabled);
+  serializer_put_byte(out, myColor);
+  serializer_put_byte(out, myObjectColor);
+  serializer_put_byte(out, myDebugColor);
+  serializer_put_bool(out, myDebugEnabled);
 
-    out.putBool(myIsEnabledOld);
-    out.putBool(myIsEnabledNew);
-    out.putBool(myIsEnabled);
-    out.putBool(myIsSuppressed);
-    out.putBool(myIsDelaying);
-    out.putBool(mySignalActive);
+  serializer_put_bool(out, myIsEnabledOld);
+  serializer_put_bool(out, myIsEnabledNew);
+  serializer_put_bool(out, myIsEnabled);
+  serializer_put_bool(out, myIsSuppressed);
+  serializer_put_bool(out, myIsDelaying);
+  serializer_put_bool(out, mySignalActive);
 
-    out.putByte(myHmmClocks);
-    out.putByte(myCounter);
-    out.putBool(isMoving);
-    out.putByte(myWidth);
-    out.putByte(myEffectiveWidth);
-    out.putByte(myLastMovementTick);
+  serializer_put_byte(out, myHmmClocks);
+  serializer_put_byte(out, myCounter);
+  serializer_put_bool(out, isMoving);
+  serializer_put_byte(out, myWidth);
+  serializer_put_byte(out, myEffectiveWidth);
+  serializer_put_byte(out, myLastMovementTick);
 
-    out.putBool(myIsRendering);
-    out.putByte(myRenderCounter);
-    out.putBool(myInvertedPhaseClock);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: TIA_Ball::save\n";
-    return false;
-  }
+  serializer_put_bool(out, myIsRendering);
+  serializer_put_byte(out, myRenderCounter);
+  serializer_put_bool(out, myInvertedPhaseClock);
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool Ball::load(Serializer& in)
+bool Ball::load(serializer_t* in)
 {
-  try
-  {
-    collision = in.getInt();
-    myCollisionMaskDisabled = in.getInt();
-    myCollisionMaskEnabled = in.getInt();
+  collision = serializer_get_int(in);
+  myCollisionMaskDisabled = serializer_get_int(in);
+  myCollisionMaskEnabled = serializer_get_int(in);
 
-    myColor = in.getByte();
-    myObjectColor = in.getByte();
-    myDebugColor = in.getByte();
-    myDebugEnabled = in.getBool();
+  myColor = serializer_get_byte(in);
+  myObjectColor = serializer_get_byte(in);
+  myDebugColor = serializer_get_byte(in);
+  myDebugEnabled = serializer_get_bool(in);
 
-    myIsEnabledOld = in.getBool();
-    myIsEnabledNew = in.getBool();
-    myIsEnabled = in.getBool();
-    myIsSuppressed = in.getBool();
-    myIsDelaying = in.getBool();
-    mySignalActive = in.getBool();
+  myIsEnabledOld = serializer_get_bool(in);
+  myIsEnabledNew = serializer_get_bool(in);
+  myIsEnabled = serializer_get_bool(in);
+  myIsSuppressed = serializer_get_bool(in);
+  myIsDelaying = serializer_get_bool(in);
+  mySignalActive = serializer_get_bool(in);
 
-    myHmmClocks = in.getByte();
-    myCounter = in.getByte();
-    isMoving = in.getBool();
-    myWidth = in.getByte();
-    myEffectiveWidth = in.getByte();
-    myLastMovementTick = in.getByte();
+  myHmmClocks = serializer_get_byte(in);
+  myCounter = serializer_get_byte(in);
+  isMoving = serializer_get_bool(in);
+  myWidth = serializer_get_byte(in);
+  myEffectiveWidth = serializer_get_byte(in);
+  myLastMovementTick = serializer_get_byte(in);
 
-    myIsRendering = in.getBool();
-    myRenderCounter = in.getByte();
-    myInvertedPhaseClock = in.getBool();
+  myIsRendering = serializer_get_bool(in);
+  myRenderCounter = serializer_get_byte(in);
+  myInvertedPhaseClock = serializer_get_bool(in);
 
-    applyColors();
-  }
-  catch(...)
-  {
-    cerr << "ERROR: TIA_Ball::load\n";
-    return false;
-  }
+  applyColors();
 
-  return true;
+  return serializer_ok(in);
 }

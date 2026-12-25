@@ -391,34 +391,26 @@ const ByteBuffer& CartridgeEnhanced::getImage(size_t& size) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeEnhanced::save(Serializer& out) const
+bool CartridgeEnhanced::save(serializer_t* out) const
 {
-  try
-  {
-    out.putIntArray(myCurrentSegOffset.get(), myBankSegs);
-    if(myRamSize > 0)
-      out.putByteArray(myRAM.get(), myRamSize);
+  serializer_put_int_array(out, myCurrentSegOffset.get(), myBankSegs);
+  if(myRamSize > 0)
+    serializer_put_byte_array(out, myRAM.get(), myRamSize);
 
-    if(myPlusROM->isValid() && !myPlusROM->save(out))
-      return false;
-  }
-  catch(...)
-  {
-    cerr << "ERROR: << " << name() << "::save\n";
+  if(myPlusROM->isValid() && !myPlusROM->save(out))
     return false;
-  }
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeEnhanced::load(Serializer& in)
+bool CartridgeEnhanced::load(serializer_t* in)
 {
   try
   {
-    in.getIntArray(myCurrentSegOffset.get(), myBankSegs);
+    serializer_get_int_array(in, myCurrentSegOffset.get(), myBankSegs);
     if(myRamSize > 0)
-      in.getByteArray(myRAM.get(), myRamSize);
+      serializer_get_byte_array(in, myRAM.get(), myRamSize);
 
     if(myPlusROM->isValid() && !myPlusROM->load(in))
       return false;

@@ -71,41 +71,25 @@ void Background::applyColors()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool Background::save(Serializer& out) const
+bool Background::save(serializer_t* out) const
 {
-  try
-  {
-    out.putByte(myColor);
-    out.putByte(myObjectColor);
-    out.putByte(myDebugColor);
-    out.putBool(myDebugEnabled);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: TIA_BK::save\n";
-    return false;
-  }
+  serializer_put_byte(out, myColor);
+  serializer_put_byte(out, myObjectColor);
+  serializer_put_byte(out, myDebugColor);
+  serializer_put_bool(out, myDebugEnabled);
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool Background::load(Serializer& in)
+bool Background::load(serializer_t* in)
 {
-  try
-  {
-    myColor = in.getByte();
-    myObjectColor = in.getByte();
-    myDebugColor = in.getByte();
-    myDebugEnabled = in.getBool();
+  myColor = serializer_get_byte(in);
+  myObjectColor = serializer_get_byte(in);
+  myDebugColor = serializer_get_byte(in);
+  myDebugEnabled = serializer_get_bool(in);
 
-    applyColors();
-  }
-  catch(...)
-  {
-    cerr << "ERROR: TIA_BK::load\n";
-    return false;
-  }
+  applyColors();
 
-  return true;
+  return serializer_ok(in);
 }

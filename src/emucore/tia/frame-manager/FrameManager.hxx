@@ -79,16 +79,16 @@ class FrameManager: public AbstractFrameManager {
 
     uInt32 startLine() const override { return myYStart; }
 
-    void saveVsync(Serializer& out) const override
+    void saveVsync(serializer_t* out) const override
     {
-      out.putLong(myVsyncStart);
-      out.putLong(myVsyncEnd);
+      serializer_put_long(out, myVsyncStart);
+      serializer_put_long(out, myVsyncEnd);
     }
 
-    void loadVsync(Serializer& in) override
+    void loadVsync(serializer_t* in) override
     {
-      myVsyncStart = in.getLong();
-      myVsyncEnd = in.getLong();
+      myVsyncStart = serializer_get_long(in);
+      myVsyncEnd = serializer_get_long(in);
     }
 
     void setLayout(FrameLayout mode) override { layout(mode); }
@@ -101,9 +101,9 @@ class FrameManager: public AbstractFrameManager {
 
     void onLayoutChange() override;
 
-    bool onSave(Serializer& out) const override;
+    bool onSave(serializer_t* out) const override;
 
-    bool onLoad(Serializer& in) override;
+    bool onLoad(serializer_t* in) override;
 
   private:
 

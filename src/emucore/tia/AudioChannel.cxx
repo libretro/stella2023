@@ -141,55 +141,39 @@ void AudioChannel::audf(uInt8 value)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool AudioChannel::save(Serializer& out) const
+bool AudioChannel::save(serializer_t* out) const
 {
-  try
-  {
-    out.putByte(myAudc);
-    out.putByte(myAudv);
-    out.putByte(myAudf);
+  serializer_put_byte(out, myAudc);
+  serializer_put_byte(out, myAudv);
+  serializer_put_byte(out, myAudf);
 
-    out.putBool(myClockEnable);
-    out.putBool(myNoiseFeedback);
-    out.putBool(myNoiseCounterBit4);
-    out.putBool(myPulseCounterHold);
+  serializer_put_bool(out, myClockEnable);
+  serializer_put_bool(out, myNoiseFeedback);
+  serializer_put_bool(out, myNoiseCounterBit4);
+  serializer_put_bool(out, myPulseCounterHold);
 
-    out.putByte(myDivCounter);
-    out.putByte(myPulseCounter);
-    out.putByte(myNoiseCounter);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: TIA_AudioChannel::save\n";
-    return false;
-  }
+  serializer_put_byte(out, myDivCounter);
+  serializer_put_byte(out, myPulseCounter);
+  serializer_put_byte(out, myNoiseCounter);
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool AudioChannel::load(Serializer& in)
+bool AudioChannel::load(serializer_t* in)
 {
-  try
-  {
-    myAudc = in.getByte();
-    myAudv = in.getByte();
-    myAudf = in.getByte();
+  myAudc = serializer_get_byte(in);
+  myAudv = serializer_get_byte(in);
+  myAudf = serializer_get_byte(in);
 
-    myClockEnable = in.getBool();
-    myNoiseFeedback = in.getBool();
-    myNoiseCounterBit4 = in.getBool();
-    myPulseCounterHold = in.getBool();
+  myClockEnable = serializer_get_bool(in);
+  myNoiseFeedback = serializer_get_bool(in);
+  myNoiseCounterBit4 = serializer_get_bool(in);
+  myPulseCounterHold = serializer_get_bool(in);
 
-    myDivCounter = in.getByte();
-    myPulseCounter = in.getByte();
-    myNoiseCounter = in.getByte();
-  }
-  catch(...)
-  {
-    cerr << "ERROR: TIA_AudioChannel::load\n";
-    return false;
-  }
+  myDivCounter = serializer_get_byte(in);
+  myPulseCounter = serializer_get_byte(in);
+  myNoiseCounter = serializer_get_byte(in);
 
-  return true;
+  return serializer_ok(in);
 }

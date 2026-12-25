@@ -156,33 +156,19 @@ void Switches::setRightDifficultyA(bool setToA)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool Switches::save(Serializer& out) const
+bool Switches::save(serializer_t* out) const
 {
-  try
-  {
-    out.putByte(mySwitches);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: Switches::save() exception\n";
-    return false;
-  }
-  return true;
+  serializer_put_byte(out, mySwitches);
+
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool Switches::load(Serializer& in)
+bool Switches::load(serializer_t* in)
 {
-  try
-  {
-    mySwitches = in.getByte();
-  }
-  catch(...)
-  {
-    cerr << "ERROR: Switches::load() exception\n";
-    return false;
-  }
-  return true;
+  mySwitches = serializer_get_byte(in);
+
+  return serializer_ok(in);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

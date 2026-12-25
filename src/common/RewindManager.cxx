@@ -19,7 +19,7 @@
 
 #include "OSystem.hxx"
 #include "Console.hxx"
-#include "Serializer.hxx"
+#include "serializer.h"
 #include "StateManager.hxx"
 #include "TIA.hxx"
 #include "EventHandler.hxx"
@@ -129,9 +129,9 @@ bool RewindManager::addState(string_view message, bool timeMachine)
   // This updates the 'current' iterator inside the list
   myStateList.addLast();
   RewindState& state = myStateList.current();
-  Serializer& s = state.data;
+  serializer_t* s = &state.data;
 
-  s.rewind();  // rewind Serializer internal buffers
+  serializer_rewind(s);  // rewind Serializer internal buffers
   if(myStateManager.saveState(s) && myOSystem.console().tia().saveDisplay(s))
   {
     state.message = message;
@@ -163,8 +163,8 @@ uInt32 RewindManager::rewindStates(uInt32 numStates)
         myLastTimeMachineAdd = false;
 
       RewindState& state = myStateList.current();
-      Serializer& s = state.data;
-      s.rewind();  // rewind Serializer internal buffers
+      serializer_t* s = &state.data;
+      serializer_rewind(s);  // rewind Serializer internal buffers
     }
     else
       break;
@@ -198,8 +198,8 @@ uInt32 RewindManager::unwindStates(uInt32 numStates)
       myStateList.moveToNext();
 
       RewindState& state = myStateList.current();
-      Serializer& s = state.data;
-      s.rewind();  // rewind Serializer internal buffers
+      serializer_t* s = &state.data;
+      serializer_rewind(s);  // rewind Serializer internal buffers
     }
     else
       break;
@@ -239,8 +239,9 @@ string RewindManager::saveAllStates()
       << myOSystem.console().properties().get(PropType::Cart_Name)
       << ".sta";
 
-    Serializer out(buf.str(), Serializer::Mode::ReadWriteTrunc);
-    if (!out)
+    serializer_t file;
+    serializer_t* const out = &file;
+    if (!serializer_open(out, buf.str().c_str(), SERIALIZER_READ_WRITE_TRUNC))
       return "Can't save to all states file";
 
     const uInt32 curIdx = getCurrentIdx();
@@ -249,29 +250,34 @@ string RewindManager::saveAllStates()
 
     // Save header
     buf.str("");
-    out.putString(STATE_HEADER);
-    out.putShort(numStates);
+    serializer_put_string(out, STATE_HEADER, strlen(STATE_HEADER));
+    serializer_put_short(out, numStates);
 
     for (uInt32 i = 0; i < numStates; ++i)
     {
       RewindState& state = myStateList.current();
-      Serializer& s = state.data;
-      const auto stateSize = static_cast<uInt32>(s.size());
+      serializer_t* s = &state.data;
+      const auto stateSize = static_cast<uInt32>(serializer_size(s));
 
-      out.putInt(stateSize);
+      serializer_put_int(out, stateSize);
 
       // Rewind Serializer internal buffers
-      s.rewind();
+      serializer_rewind(s);
 
       // Save state
-      out.putByteArray(s.data(), stateSize);
-      out.putString(state.message);
-      out.putLong(state.cycles);
+      serializer_put_byte_array(out, serializer_data(s), stateSize);
+      serializer_put_string(out, state.message.data(), state.message.size());
+      serializer_put_long(out, state.cycles);
 
       unwindStates(1);
     }
     // restore old state position
     rewindStates(numStates - curIdx);
+
+    const bool saved = serializer_ok(out);
+    serializer_free(out);
+    if (!saved)
+      return "Error saving all states";
 
     buf.str("");
     buf << "Saved " << numStates << " states";
@@ -294,8 +300,10 @@ string RewindManager::loadAllStates()
       << ".sta";
 
     // Make sure the file can be opened for reading
-    const Serializer in(buf.str(), Serializer::Mode::ReadOnly);
-    if (!in)
+    serializer_t file;
+    serializer_t* const in = &file;
+    char text[256];
+    if (!serializer_open(in, buf.str().c_str(), SERIALIZER_READ_ONLY))
       return "Can't load from all states file";
 
     clear();
@@ -304,30 +312,44 @@ string RewindManager::loadAllStates()
     // Load header
     buf.str("");
     // Check compatibility
-    if (in.getString() != STATE_HEADER)
+    serializer_get_string(in, text, sizeof(text));
+    if (strcmp(text, STATE_HEADER))
+    {
+      serializer_free(in);
       return "Incompatible all states file";
-    numStates = in.getShort();
+    }
+    numStates = serializer_get_short(in);
 
-    for (uInt32 i = 0; i < numStates; ++i)
+    for (uInt32 i = 0; i < numStates && serializer_ok(in); ++i)
     {
       if (myStateList.full())
         compressStates();
 
-      const uInt32 stateSize = in.getInt();
+      const uInt32 stateSize = serializer_get_int(in);
 
       // Add new state at the end of the list (queue adds at end)
       // This updates the 'current' iterator inside the list
       myStateList.addLast();
       RewindState& state = myStateList.current();
-      Serializer& s = state.data;
+      serializer_t* s = &state.data;
 
       // Rewind Serializer internal buffers
-      s.rewind();
+      serializer_rewind(s);
 
       // Fill new state with saved values
-      in.getByteArray(s.reserve(stateSize), stateSize);
-      state.message = in.getString();
-      state.cycles = in.getLong();
+      uInt8* const data = serializer_reserve(s, stateSize);
+      if (data)
+        serializer_get_byte_array(in, data, stateSize);
+      state.message.assign(text, serializer_get_string(in, text, sizeof(text)));
+      state.cycles = serializer_get_long(in);
+    }
+
+    const bool loaded = serializer_ok(in);
+    serializer_free(in);
+    if (!loaded)
+    {
+      clear();
+      return "Error loading all states";
     }
 
     // initialize current state (parameters ignored)
@@ -381,7 +403,7 @@ void RewindManager::compressStates()
 string RewindManager::loadState(Int64 startCycles, uInt32 numStates)
 {
   RewindState& state = myStateList.current();
-  Serializer& s = state.data;
+  serializer_t* s = &state.data;
 
   myStateManager.loadState(s);
   myOSystem.console().tia().loadDisplay(s);

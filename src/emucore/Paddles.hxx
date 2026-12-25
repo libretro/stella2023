@@ -74,8 +74,8 @@ class Paddles : public Controller
     /**
       Saves or loads where the player has moved the controller to.
     */
-    void saveMotion(Serializer& out) const override;
-    void loadMotion(Serializer& in) override;
+    void saveMotion(serializer_t* out) const override;
+    void loadMotion(serializer_t* in) override;
 
     /**
       Returns the name of this controller.

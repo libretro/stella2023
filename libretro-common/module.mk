@@ -11,7 +11,8 @@ MODULE_OBJS := \
 	libretro-common/rthreads/tpool.o \
 	libretro-common/string/rstrtod.o \
 	libretro-common/string/stdstring.o \
-	libretro-common/time/rtime.o
+	libretro-common/time/rtime.o \
+	libretro-common/utils/md5.o
 
 MODULE_DIRS += \
 	libretro-common/compat \

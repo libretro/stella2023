@@ -124,41 +124,25 @@ uInt16 CartridgeWD::getBank(uInt16) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeWD::save(Serializer& out) const
+bool CartridgeWD::save(serializer_t* out) const
 {
   CartridgeEnhanced::save(out);
-  try
-  {
-    out.putShort(myCurrentBank);
-    out.putLong(myCyclesAtBankswitchInit);
-    out.putShort(myPendingBank);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: CartridgeWD::save\n";
-    return false;
-  }
+  serializer_put_short(out, myCurrentBank);
+  serializer_put_long(out, myCyclesAtBankswitchInit);
+  serializer_put_short(out, myPendingBank);
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeWD::load(Serializer& in)
+bool CartridgeWD::load(serializer_t* in)
 {
   CartridgeEnhanced::load(in);
-  try
-  {
-    myCurrentBank = in.getShort();
-    myCyclesAtBankswitchInit = in.getLong();
-    myPendingBank = in.getShort();
+  myCurrentBank = serializer_get_short(in);
+  myCyclesAtBankswitchInit = serializer_get_long(in);
+  myPendingBank = serializer_get_short(in);
 
-    bank(myCurrentBank);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: CartridgeWD::load\n";
-    return false;
-  }
+  bank(myCurrentBank);
 
-  return true;
+  return serializer_ok(in);
 }

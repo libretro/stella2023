@@ -23,7 +23,7 @@
 #include "TIA.hxx"
 
 #include "PointingDevice.hxx"
-#include "Serializer.hxx"
+#include "serializer.h"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 PointingDevice::PointingDevice(Jack jack, const Event& event,
@@ -76,37 +76,37 @@ uInt8 PointingDevice::read()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void PointingDevice::saveMotion(Serializer& out) const
+void PointingDevice::saveMotion(serializer_t* out) const
 {
-  out.putInt(myTrackBallLinesH);
-  out.putInt(myTrackBallLinesV);
-  out.putInt(myScanCountH);
-  out.putInt(myScanCountV);
-  out.putInt(myFirstScanOffsetH);
-  out.putInt(myFirstScanOffsetV);
-  out.putBool(myTrackBallLeft);
-  out.putBool(myTrackBallDown);
-  out.putByte(myCountH);
-  out.putByte(myCountV);
-  out.putDouble(myHCounterRemainder);
-  out.putDouble(myVCounterRemainder);
+  serializer_put_int(out, myTrackBallLinesH);
+  serializer_put_int(out, myTrackBallLinesV);
+  serializer_put_int(out, myScanCountH);
+  serializer_put_int(out, myScanCountV);
+  serializer_put_int(out, myFirstScanOffsetH);
+  serializer_put_int(out, myFirstScanOffsetV);
+  serializer_put_bool(out, myTrackBallLeft);
+  serializer_put_bool(out, myTrackBallDown);
+  serializer_put_byte(out, myCountH);
+  serializer_put_byte(out, myCountV);
+  serializer_put_double(out, myHCounterRemainder);
+  serializer_put_double(out, myVCounterRemainder);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void PointingDevice::loadMotion(Serializer& in)
+void PointingDevice::loadMotion(serializer_t* in)
 {
-  myTrackBallLinesH = in.getInt();
-  myTrackBallLinesV = in.getInt();
-  myScanCountH = in.getInt();
-  myScanCountV = in.getInt();
-  myFirstScanOffsetH = in.getInt();
-  myFirstScanOffsetV = in.getInt();
-  myTrackBallLeft = in.getBool();
-  myTrackBallDown = in.getBool();
-  myCountH = in.getByte();
-  myCountV = in.getByte();
-  myHCounterRemainder = static_cast<float>(in.getDouble());
-  myVCounterRemainder = static_cast<float>(in.getDouble());
+  myTrackBallLinesH = serializer_get_int(in);
+  myTrackBallLinesV = serializer_get_int(in);
+  myScanCountH = serializer_get_int(in);
+  myScanCountV = serializer_get_int(in);
+  myFirstScanOffsetH = serializer_get_int(in);
+  myFirstScanOffsetV = serializer_get_int(in);
+  myTrackBallLeft = serializer_get_bool(in);
+  myTrackBallDown = serializer_get_bool(in);
+  myCountH = serializer_get_byte(in);
+  myCountV = serializer_get_byte(in);
+  myHCounterRemainder = static_cast<float>(serializer_get_double(in));
+  myVCounterRemainder = static_cast<float>(serializer_get_double(in));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -178,7 +178,7 @@ void PointingDevice::updateDirection(int counter, float& counterRemainder,
     scanCount = INT_MAX;
 
     // Define offset factor for first change, move randomly forward by up to 1/8th
-    firstScanOffset = (((firstScanOffset << 3) + mySystem.randGenerator().next() %
+    firstScanOffset = (((firstScanOffset << 3) + rng_next(mySystem.randGenerator()) %
                       (1 << 12)) >> 3) & ((1 << 12) - 1);
   }
 }

@@ -24,7 +24,7 @@ class System;
 #include "Cart.hxx"
 #ifdef DEBUGGER_SUPPORT
   #include "CartCTYWidget.hxx"
-#include "Serializer.hxx"
+#include "serializer.h"
 #endif
 
 /**
@@ -191,7 +191,7 @@ class CartridgeCTY : public Cartridge
       @param out  The Serializer object to use
       @return  False on any errors, else true
     */
-    bool save(Serializer& out) const override;
+    bool save(serializer_t* out) const override;
 
     /**
       Load the current state of this cart from the given Serializer.
@@ -199,13 +199,13 @@ class CartridgeCTY : public Cartridge
       @param in  The Serializer object to use
       @return  False on any errors, else true
     */
-    bool load(Serializer& in) override;
+    bool load(serializer_t* in) override;
 
     /**
       Saves or loads what 'save' leaves out, see the Cartridge class.
     */
-    void saveCarried(Serializer& out) const override { out.putLong(myRamAccessTimeout); }
-    void loadCarried(Serializer& in) override { myRamAccessTimeout = in.getLong(); }
+    void saveCarried(serializer_t* out) const override { serializer_put_long(out, myRamAccessTimeout); }
+    void loadCarried(serializer_t* in) override { myRamAccessTimeout = serializer_get_long(in); }
 
     /**
       Get a descriptor for the device name (used in error checking).

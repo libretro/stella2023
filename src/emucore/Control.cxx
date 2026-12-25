@@ -54,51 +54,37 @@ AnalogReadout::Connection Controller::read(AnalogPin pin)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool Controller::save(Serializer& out) const
+bool Controller::save(serializer_t* out) const
 {
-  try
-  {
-    // Output the digital pins
-    out.putBool(getPin(DigitalPin::One));
-    out.putBool(getPin(DigitalPin::Two));
-    out.putBool(getPin(DigitalPin::Three));
-    out.putBool(getPin(DigitalPin::Four));
-    out.putBool(getPin(DigitalPin::Six));
+  // Output the digital pins
+  serializer_put_bool(out, getPin(DigitalPin::One));
+  serializer_put_bool(out, getPin(DigitalPin::Two));
+  serializer_put_bool(out, getPin(DigitalPin::Three));
+  serializer_put_bool(out, getPin(DigitalPin::Four));
+  serializer_put_bool(out, getPin(DigitalPin::Six));
 
-    // Output the analog pins
-    getPin(AnalogPin::Five).save(out);
-    getPin(AnalogPin::Nine).save(out);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: Controller::save() exception\n";
-    return false;
-  }
-  return true;
+  // Output the analog pins
+  getPin(AnalogPin::Five).save(out);
+  getPin(AnalogPin::Nine).save(out);
+
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool Controller::load(Serializer& in)
+bool Controller::load(serializer_t* in)
 {
-  try
-  {
-    // Input the digital pins
-    setPin(DigitalPin::One,   in.getBool());
-    setPin(DigitalPin::Two,   in.getBool());
-    setPin(DigitalPin::Three, in.getBool());
-    setPin(DigitalPin::Four,  in.getBool());
-    setPin(DigitalPin::Six,   in.getBool());
+  // Input the digital pins
+  setPin(DigitalPin::One,   serializer_get_bool(in));
+  setPin(DigitalPin::Two,   serializer_get_bool(in));
+  setPin(DigitalPin::Three, serializer_get_bool(in));
+  setPin(DigitalPin::Four,  serializer_get_bool(in));
+  setPin(DigitalPin::Six,   serializer_get_bool(in));
 
-    // Input the analog pins
-    getPin(AnalogPin::Five).load(in);
-    getPin(AnalogPin::Nine).load(in);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: Controller::load() exception\n";
-    return false;
-  }
-  return true;
+  // Input the analog pins
+  getPin(AnalogPin::Five).load(in);
+  getPin(AnalogPin::Nine).load(in);
+
+  return serializer_ok(in);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

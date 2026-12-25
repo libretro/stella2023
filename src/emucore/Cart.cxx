@@ -33,9 +33,9 @@ Cartridge::Cartridge(const Settings& settings, string_view md5)
     BSPF::stoi<16>(md5.substr(0, 8))  ^ BSPF::stoi<16>(md5.substr(8, 8)) ^
     BSPF::stoi<16>(md5.substr(16, 8)) ^ BSPF::stoi<16>(md5.substr(24, 8));
 
-  const Random rand(seed);
+  rng_t rand = { seed };
   for(uInt32 i = 0; i < 256; ++i)
-    myRWPRandomValues[i] = rand.next();
+    myRWPRandomValues[i] = rng_next(&rand);
 
   const bool devSettings = mySettings.getBool("dev.settings");
   myRandomHotspots = devSettings ? mySettings.getBool("dev.randomhs") : false;
@@ -222,7 +222,7 @@ void Cartridge::initializeRAM(uInt8* arr, size_t size, uInt8 val) const
 {
   if(randomInitialRAM())
     for(size_t i = 0; i < size; ++i)
-      arr[i] = mySystem->randGenerator().next();
+      arr[i] = rng_next(mySystem->randGenerator());
   else
     std::fill_n(arr, size, val);
 }
@@ -233,7 +233,7 @@ uInt16 Cartridge::initializeStartBank(uInt16 defaultBank)
   const int propsBank = myStartBankFromPropsFunc();
 
   if(randomStartBank())
-    return myStartBank = mySystem->randGenerator().next() % romBankCount();
+    return myStartBank = rng_next(mySystem->randGenerator()) % romBankCount();
   else if(propsBank >= 0)
     return myStartBank = BSPF::clamp(propsBank, 0, romBankCount() - 1);
   else

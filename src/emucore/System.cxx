@@ -25,7 +25,7 @@
 #include "System.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-System::System(Random& random, M6502& m6502, M6532& m6532,
+System::System(rng_t* random, M6502& m6502, M6532& m6532,
                TIA& mTIA, Cartridge& mCart)
   : myRandom{random},
     myM6502{m6502},
@@ -220,59 +220,41 @@ void System::increaseAccessCounter(uInt16 addr, bool isWrite) const
 #endif
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool System::save(Serializer& out) const
+bool System::save(serializer_t* out) const
 {
-  try
-  {
-    out.putLong(myCycles);
-    out.putByte(myDataBusState);
+  serializer_put_long(out, myCycles);
+  serializer_put_byte(out, myDataBusState);
 
-    // Save the state of each device
-    if(!myM6502.save(out))
-      return false;
-    if(!myM6532.save(out))
-      return false;
-    if(!myTIA.save(out))
-      return false;
-    if(!myCart.save(out))
-      return false;
-    if(!randGenerator().save(out))
-      return false;
-  }
-  catch(...)
-  {
-    cerr << "ERROR: System::save\n";
+  // Save the state of each device
+  if(!myM6502.save(out))
     return false;
-  }
+  if(!myM6532.save(out))
+    return false;
+  if(!myTIA.save(out))
+    return false;
+  if(!myCart.save(out))
+    return false;
+  serializer_put_int(out, randGenerator()->value);
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool System::load(Serializer& in)
+bool System::load(serializer_t* in)
 {
-  try
-  {
-    myCycles = in.getLong();
-    myDataBusState = in.getByte();
+  myCycles = serializer_get_long(in);
+  myDataBusState = serializer_get_byte(in);
 
-    // Load the state of each device
-    if(!myM6502.load(in))
-      return false;
-    if(!myM6532.load(in))
-      return false;
-    if(!myTIA.load(in))
-      return false;
-    if(!myCart.load(in))
-      return false;
-    if(!randGenerator().load(in))
-      return false;
-  }
-  catch(...)
-  {
-    cerr << "ERROR: System::load\n";
+  // Load the state of each device
+  if(!myM6502.load(in))
     return false;
-  }
+  if(!myM6532.load(in))
+    return false;
+  if(!myTIA.load(in))
+    return false;
+  if(!myCart.load(in))
+    return false;
+  randGenerator()->value = serializer_get_int(in);
 
-  return true;
+  return serializer_ok(in);
 }

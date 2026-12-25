@@ -321,45 +321,29 @@ bool PlusROM::pokeHotspot(uInt16 address, uInt8 value)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool PlusROM::save(Serializer& out) const
+bool PlusROM::save(serializer_t* out) const
 {
-  try
-  {
-    out.putByteArray(myRxBuffer.data(), myRxBuffer.size());
-    out.putByteArray(myTxBuffer.data(), myTxBuffer.size());
-    out.putInt(myRxReadPos);
-    out.putInt(myRxWritePos);
-    out.putInt(myTxPos);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: PlusROM::save\n";
-    return false;
-  }
+  serializer_put_byte_array(out, myRxBuffer.data(), myRxBuffer.size());
+  serializer_put_byte_array(out, myTxBuffer.data(), myTxBuffer.size());
+  serializer_put_int(out, myRxReadPos);
+  serializer_put_int(out, myRxWritePos);
+  serializer_put_int(out, myTxPos);
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool PlusROM::load(Serializer& in)
+bool PlusROM::load(serializer_t* in)
 {
   myPendingRequests.clear();
 
-  try
-  {
-    in.getByteArray(myRxBuffer.data(), myRxBuffer.size());
-    in.getByteArray(myTxBuffer.data(), myTxBuffer.size());
-    myRxReadPos = in.getInt();
-    myRxWritePos = in.getInt();
-    myTxPos = in.getInt();
-  }
-  catch(...)
-  {
-    cerr << "ERROR: PlusROM::load\n";
-    return false;
-  }
+  serializer_get_byte_array(in, myRxBuffer.data(), myRxBuffer.size());
+  serializer_get_byte_array(in, myTxBuffer.data(), myTxBuffer.size());
+  myRxReadPos = serializer_get_int(in);
+  myRxWritePos = serializer_get_int(in);
+  myTxPos = serializer_get_int(in);
 
-  return true;
+  return serializer_ok(in);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

@@ -16,7 +16,7 @@
 //============================================================================
 
 #include "MT24LC256.hxx"
-#include "Serializer.hxx"
+#include "serializer.h"
 #include "System.hxx"
 #include "SaveKey.hxx"
 
@@ -93,43 +93,29 @@ void SaveKey::reset()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool SaveKey::save(Serializer& out) const
+bool SaveKey::save(serializer_t* out) const
 {
-  try
-  {
-    out.putByte(EEPROM_STATE);
-    if(!Controller::save(out))
-      return false;
-    myEEPROM->save(out);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: SaveKey::save() exception\n";
+  serializer_put_byte(out, EEPROM_STATE);
+  if(!Controller::save(out))
     return false;
-  }
-  return true;
+  myEEPROM->save(out);
+
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool SaveKey::load(Serializer& in)
+bool SaveKey::load(serializer_t* in)
 {
-  try
-  {
-    // Older states only have the pins
-    const bool hasEEPROM = in.peekByte() == EEPROM_STATE;
-    if(hasEEPROM)
-      in.getByte();
-    if(!Controller::load(in))
-      return false;
-    if(hasEEPROM)
-      myEEPROM->load(in);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: SaveKey::load() exception\n";
+  // Older states only have the pins
+  const bool hasEEPROM = serializer_peek_byte(in) == EEPROM_STATE;
+  if(hasEEPROM)
+    serializer_get_byte(in);
+  if(!Controller::load(in))
     return false;
-  }
-  return true;
+  if(hasEEPROM)
+    myEEPROM->load(in);
+
+  return serializer_ok(in);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

@@ -166,6 +166,15 @@
     <ClCompile Include="..\..\..\libretro-common\string\rstrtod.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
+    <ClCompile Include="..\..\emucore\md5_text.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\serializer.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\..\libretro-common\utils\md5.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
     <ClCompile Include="..\..\common\json_text.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
@@ -266,14 +275,12 @@
     <ClCompile Include="..\..\emucore\KidVid.cxx" />
     <ClCompile Include="..\..\emucore\M6502.cxx" />
     <ClCompile Include="..\..\emucore\M6532.cxx" />
-    <ClCompile Include="..\..\emucore\MD5.cxx" />
     <ClCompile Include="..\..\emucore\MT24LC256.cxx" />
     <ClCompile Include="..\..\emucore\OSystem.cxx" />
     <ClCompile Include="..\..\emucore\Paddles.cxx" />
     <ClCompile Include="..\..\emucore\Props.cxx" />
     <ClCompile Include="..\..\emucore\PropsSet.cxx" />
     <ClCompile Include="..\..\emucore\SaveKey.cxx" />
-    <ClCompile Include="..\..\emucore\Serializer.cxx" />
     <ClCompile Include="..\..\emucore\Settings.cxx" />
     <ClCompile Include="..\..\emucore\Switches.cxx" />
     <ClCompile Include="..\..\emucore\System.cxx" />
@@ -427,17 +434,17 @@
     <ClInclude Include="..\..\emucore\KidVid.hxx" />
     <ClInclude Include="..\..\emucore\M6502.hxx" />
     <ClInclude Include="..\..\emucore\M6532.hxx" />
-    <ClInclude Include="..\..\emucore\MD5.hxx" />
+    <ClInclude Include="..\..\emucore\md5_text.h" />
+    <ClInclude Include="..\..\emucore\rng.h" />
     <ClInclude Include="..\..\emucore\MT24LC256.hxx" />
     <ClInclude Include="..\..\emucore\NullDev.hxx" />
     <ClInclude Include="..\..\emucore\OSystem.hxx" />
     <ClInclude Include="..\..\emucore\Paddles.hxx" />
     <ClInclude Include="..\..\emucore\Props.hxx" />
     <ClInclude Include="..\..\emucore\PropsSet.hxx" />
-    <ClInclude Include="..\..\emucore\Random.hxx" />
     <ClInclude Include="..\..\emucore\SaveKey.hxx" />
     <ClInclude Include="..\..\emucore\Serializable.hxx" />
-    <ClInclude Include="..\..\emucore\Serializer.hxx" />
+    <ClInclude Include="..\..\emucore\serializer.h" />
     <ClInclude Include="..\..\emucore\Settings.hxx" />
     <ClInclude Include="..\..\emucore\Sound.hxx" />
     <ClInclude Include="..\..\emucore\Switches.hxx" />

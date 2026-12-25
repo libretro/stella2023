@@ -83,35 +83,19 @@ bool CartridgeFE::poke(uInt16 address, uInt8 value)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeFE::save(Serializer& out) const
+bool CartridgeFE::save(serializer_t* out) const
 {
   CartridgeEnhanced::save(out);
-  try
-  {
-    out.putBool(myLastAccessWasFE);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: CartridgeFE::save\n";
-    return false;
-  }
+  serializer_put_bool(out, myLastAccessWasFE);
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeFE::load(Serializer& in)
+bool CartridgeFE::load(serializer_t* in)
 {
   CartridgeEnhanced::load(in);
-  try
-  {
-    myLastAccessWasFE = in.getBool();
-  }
-  catch(...)
-  {
-    cerr << "ERROR: CartridgeFE::load\n";
-    return false;
-  }
+  myLastAccessWasFE = serializer_get_bool(in);
 
-  return true;
+  return serializer_ok(in);
 }

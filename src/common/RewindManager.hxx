@@ -178,18 +178,33 @@ class RewindManager
     bool   myLastTimeMachineAdd{false};
 
     struct RewindState {
-      Serializer data;  // actual save state
+      serializer_t data;  // actual save state
       string message;   // describes save state origin
       uInt64 cycles{0}; // cycles since emulation started
 
       // We do nothing on object instantiation or copy
       // The goal of LinkedObjectPool is to not do any allocations at all
-      RewindState() = default;
-      ~RewindState() = default;
-      RewindState(const RewindState& rs) : cycles(rs.cycles) { }
+      RewindState() { serializer_init(&data); }
+      ~RewindState() { serializer_free(&data); }
+      RewindState(const RewindState& rs) : cycles(rs.cycles) { serializer_init(&data); }
       RewindState& operator= (const RewindState& rs) { cycles = rs.cycles; return *this; }
-      RewindState(RewindState&&) = default;
-      RewindState& operator=(RewindState&&) = default;
+      RewindState(RewindState&& rs) noexcept
+        : data(rs.data), message(std::move(rs.message)), cycles(rs.cycles)
+      {
+        serializer_init(&rs.data);  // its memory is ours now
+      }
+      RewindState& operator=(RewindState&& rs) noexcept
+      {
+        if(this != &rs)
+        {
+          serializer_free(&data);
+          data = rs.data;
+          serializer_init(&rs.data);
+          message = std::move(rs.message);
+          cycles = rs.cycles;
+        }
+        return *this;
+      }
 
       // Output object info; used for debugging only
       friend ostream& operator<<(ostream& os, const RewindState& s) {

@@ -25,7 +25,7 @@
 #include "ConsoleTiming.hxx"
 #include "Settings.hxx"
 #include "Device.hxx"
-#include "Serializer.hxx"
+#include "serializer.h"
 #include "TIAConstants.hxx"
 #include "DelayQueue.hxx"
 #include "DelayQueueIterator.hxx"
@@ -136,8 +136,8 @@ class TIA : public Device
     /**
       Saves or loads when the TV has last seen a VSYNC, which 'save' leaves out.
     */
-    void saveVsync(Serializer& out) const { myFrameManager->saveVsync(out); }
-    void loadVsync(Serializer& in) { myFrameManager->loadVsync(in); }
+    void saveVsync(serializer_t* out) const { myFrameManager->saveVsync(out); }
+    void loadVsync(serializer_t* in) { myFrameManager->loadVsync(in); }
 
     /**
       The samples of a frame, see the Audio class.
@@ -228,8 +228,8 @@ class TIA : public Device
       more information.  The methods below save/load this extra info,
       and eliminate having to save approx. 50K to normal state files.
     */
-    bool saveDisplay(Serializer& out) const;
-    bool loadDisplay(const Serializer& in);
+    bool saveDisplay(serializer_t* out) const;
+    bool loadDisplay(serializer_t* in);
 
     /**
       This method should be called at an interval corresponding to the
@@ -595,7 +595,7 @@ class TIA : public Device
       @param out  The Serializer object to use
       @return  False on any errors, else true
     */
-    bool save(Serializer& out) const override;
+    bool save(serializer_t* out) const override;
 
     /**
       Load the current state of this device from the given Serializer.
@@ -603,7 +603,7 @@ class TIA : public Device
       @param in  The Serializer object to use
       @return  False on any errors, else true
     */
-    bool load(Serializer& in) override;
+    bool load(serializer_t* in) override;
 
     /**
      * Run and forward TIA emulation to the current system clock.

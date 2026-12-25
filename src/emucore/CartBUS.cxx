@@ -910,79 +910,71 @@ uInt8 CartridgeBUS::internalRamGetValue(uInt16 addr) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeBUS::save(Serializer& out) const
+bool CartridgeBUS::save(serializer_t* out) const
 {
-  try
-  {
-    // Indicates which bank is currently active
-    out.putShort(myBankOffset);
+  // Indicates which bank is currently active
+  serializer_put_short(out, myBankOffset);
 
-    // Harmony RAM
-    out.putByteArray(myRAM.data(), myRAM.size());
+  // Harmony RAM
+  serializer_put_byte_array(out, myRAM.data(), myRAM.size());
 
-    // Addresses for bus override logic
-    out.putShort(myBusOverdriveAddress);
-    out.putShort(mySTYZeroPageAddress);
-    out.putShort(myJMPoperandAddress);
+  // Addresses for bus override logic
+  serializer_put_short(out, myBusOverdriveAddress);
+  serializer_put_short(out, mySTYZeroPageAddress);
+  serializer_put_short(out, myJMPoperandAddress);
 
-    // Save cycles and clocks
-    out.putLong(myAudioCycles);
-    out.putDouble(myFractionalClocks);
-    out.putLong(myARMCycles);
+  // Save cycles and clocks
+  serializer_put_long(out, myAudioCycles);
+  serializer_put_double(out, myFractionalClocks);
+  serializer_put_long(out, myARMCycles);
 
-    // Audio info
-    out.putIntArray(myMusicCounters.data(), myMusicCounters.size());
-    out.putIntArray(myMusicFrequencies.data(), myMusicFrequencies.size());
-    out.putByteArray(myMusicWaveformSize.data(), myMusicWaveformSize.size());
+  // Audio info
+  serializer_put_int_array(out, myMusicCounters.data(), myMusicCounters.size());
+  serializer_put_int_array(out, myMusicFrequencies.data(), myMusicFrequencies.size());
+  serializer_put_byte_array(out, myMusicWaveformSize.data(), myMusicWaveformSize.size());
 
-    // Indicates current mode
-    out.putByte(myMode);
+  // Indicates current mode
+  serializer_put_byte(out, myMode);
 
-    // Indicates if in the middle of a fast jump
-    out.putByte(myFastJumpActive);
+  // Indicates if in the middle of a fast jump
+  serializer_put_byte(out, myFastJumpActive);
 
-    CartridgeARM::save(out);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: CartridgeBUS::save\n";
-    return false;
-  }
+  CartridgeARM::save(out);
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeBUS::load(Serializer& in)
+bool CartridgeBUS::load(serializer_t* in)
 {
   try
   {
     // Indicates which bank is currently active
-    myBankOffset = in.getShort();
+    myBankOffset = serializer_get_short(in);
 
     // Harmony RAM
-    in.getByteArray(myRAM.data(), myRAM.size());
+    serializer_get_byte_array(in, myRAM.data(), myRAM.size());
 
     // Addresses for bus override logic
-    myBusOverdriveAddress = in.getShort();
-    mySTYZeroPageAddress = in.getShort();
-    myJMPoperandAddress = in.getShort();
+    myBusOverdriveAddress = serializer_get_short(in);
+    mySTYZeroPageAddress = serializer_get_short(in);
+    myJMPoperandAddress = serializer_get_short(in);
 
     // Get system cycles and fractional clocks
-    myAudioCycles = in.getLong();
-    myFractionalClocks = in.getDouble();
-    myARMCycles = in.getLong();
+    myAudioCycles = serializer_get_long(in);
+    myFractionalClocks = serializer_get_double(in);
+    myARMCycles = serializer_get_long(in);
 
     // Audio info
-    in.getIntArray(myMusicCounters.data(), myMusicCounters.size());
-    in.getIntArray(myMusicFrequencies.data(), myMusicFrequencies.size());
-    in.getByteArray(myMusicWaveformSize.data(), myMusicWaveformSize.size());
+    serializer_get_int_array(in, myMusicCounters.data(), myMusicCounters.size());
+    serializer_get_int_array(in, myMusicFrequencies.data(), myMusicFrequencies.size());
+    serializer_get_byte_array(in, myMusicWaveformSize.data(), myMusicWaveformSize.size());
 
     // Indicates current mode
-    myMode = in.getByte();
+    myMode = serializer_get_byte(in);
 
     // Indicates if in the middle of a fast jump
-    myFastJumpActive = in.getByte();
+    myFastJumpActive = serializer_get_byte(in);
 
     CartridgeARM::load(in);
   }

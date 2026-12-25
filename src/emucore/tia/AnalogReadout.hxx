@@ -34,8 +34,8 @@ class AnalogReadout : public Serializable
       ConnectionType type{ConnectionType::ground};
       uInt32 resistance{0};
 
-      bool save(Serializer& out) const;
-      bool load(const Serializer& in);
+      bool save(serializer_t* out) const;
+      bool load(serializer_t* in);
 
       friend bool operator==(const AnalogReadout::Connection& c1, const AnalogReadout::Connection& c2);
     };
@@ -56,8 +56,8 @@ class AnalogReadout : public Serializable
     /**
       Serializable methods (see that class for more information).
     */
-    bool save(Serializer& out) const override;
-    bool load(Serializer& in) override;
+    bool save(serializer_t* out) const override;
+    bool load(serializer_t* in) override;
 
   public:
 

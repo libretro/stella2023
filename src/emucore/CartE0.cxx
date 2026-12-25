@@ -33,9 +33,9 @@ void CartridgeE0::reset()
   // Setup segments to some default banks
   if(randomStartBank())
   {
-    bank(mySystem->randGenerator().next() % 8, 0);
-    bank(mySystem->randGenerator().next() % 8, 1);
-    bank(mySystem->randGenerator().next() % 8, 2);
+    bank(rng_next(mySystem->randGenerator()) % 8, 0);
+    bank(rng_next(mySystem->randGenerator()) % 8, 1);
+    bank(rng_next(mySystem->randGenerator()) % 8, 2);
   }
   else
   {

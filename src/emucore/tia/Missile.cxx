@@ -263,86 +263,70 @@ void Missile::setPosition(uInt8 newPosition)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool Missile::save(Serializer& out) const
+bool Missile::save(serializer_t* out) const
 {
-  try
-  {
-    out.putInt(collision);
-    out.putInt(myCollisionMaskDisabled);
-    out.putInt(myCollisionMaskEnabled);
+  serializer_put_int(out, collision);
+  serializer_put_int(out, myCollisionMaskDisabled);
+  serializer_put_int(out, myCollisionMaskEnabled);
 
-    out.putBool(myIsEnabled);
-    out.putBool(myIsSuppressed);
-    out.putBool(myEnam);
-    out.putByte(myResmp);
+  serializer_put_bool(out, myIsEnabled);
+  serializer_put_bool(out, myIsSuppressed);
+  serializer_put_bool(out, myEnam);
+  serializer_put_byte(out, myResmp);
 
-    out.putByte(myHmmClocks);
-    out.putByte(myCounter);
-    out.putBool(isMoving);
-    out.putByte(myWidth);
-    out.putByte(myEffectiveWidth);
+  serializer_put_byte(out, myHmmClocks);
+  serializer_put_byte(out, myCounter);
+  serializer_put_bool(out, isMoving);
+  serializer_put_byte(out, myWidth);
+  serializer_put_byte(out, myEffectiveWidth);
 
-    out.putBool(myIsVisible);
-    out.putBool(myIsRendering);
-    out.putByte(myRenderCounter);
-    out.putByte(myCopy);
+  serializer_put_bool(out, myIsVisible);
+  serializer_put_bool(out, myIsRendering);
+  serializer_put_byte(out, myRenderCounter);
+  serializer_put_byte(out, myCopy);
 
-    out.putByte(myDecodesOffset);
+  serializer_put_byte(out, myDecodesOffset);
 
-    out.putByte(myColor);
-    out.putByte(myObjectColor);  out.putByte(myDebugColor);
-    out.putBool(myDebugEnabled);
-    out.putBool(myInvertedPhaseClock);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: TIA_Missile::save\n";
-    return false;
-  }
+  serializer_put_byte(out, myColor);
+  serializer_put_byte(out, myObjectColor);  serializer_put_byte(out, myDebugColor);
+  serializer_put_bool(out, myDebugEnabled);
+  serializer_put_bool(out, myInvertedPhaseClock);
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool Missile::load(Serializer& in)
+bool Missile::load(serializer_t* in)
 {
-  try
-  {
-    collision = in.getInt();
-    myCollisionMaskDisabled = in.getInt();
-    myCollisionMaskEnabled = in.getInt();
+  collision = serializer_get_int(in);
+  myCollisionMaskDisabled = serializer_get_int(in);
+  myCollisionMaskEnabled = serializer_get_int(in);
 
-    myIsEnabled = in.getBool();
-    myIsSuppressed = in.getBool();
-    myEnam = in.getBool();
-    myResmp = in.getByte();
+  myIsEnabled = serializer_get_bool(in);
+  myIsSuppressed = serializer_get_bool(in);
+  myEnam = serializer_get_bool(in);
+  myResmp = serializer_get_byte(in);
 
-    myHmmClocks = in.getByte();
-    myCounter = in.getByte();
-    isMoving = in.getBool();
-    myWidth = in.getByte();
-    myEffectiveWidth = in.getByte();
+  myHmmClocks = serializer_get_byte(in);
+  myCounter = serializer_get_byte(in);
+  isMoving = serializer_get_bool(in);
+  myWidth = serializer_get_byte(in);
+  myEffectiveWidth = serializer_get_byte(in);
 
-    myIsVisible = in.getBool();
-    myIsRendering = in.getBool();
-    myRenderCounter = in.getByte();
-    myCopy = in.getByte();
+  myIsVisible = serializer_get_bool(in);
+  myIsRendering = serializer_get_bool(in);
+  myRenderCounter = serializer_get_byte(in);
+  myCopy = serializer_get_byte(in);
 
-    myDecodesOffset = in.getByte();
-    myDecodes = DrawCounterDecodes::get().missileDecodes()[myDecodesOffset];
+  myDecodesOffset = serializer_get_byte(in);
+  myDecodes = DrawCounterDecodes::get().missileDecodes()[myDecodesOffset];
 
-    myColor = in.getByte();
-    myObjectColor = in.getByte();  myDebugColor = in.getByte();
-    myDebugEnabled = in.getBool();
-    myInvertedPhaseClock = in.getBool();
+  myColor = serializer_get_byte(in);
+  myObjectColor = serializer_get_byte(in);  myDebugColor = serializer_get_byte(in);
+  myDebugEnabled = serializer_get_bool(in);
+  myInvertedPhaseClock = serializer_get_bool(in);
 
-    applyColors();
-  }
-  catch(...)
-  {
-    cerr << "ERROR: TIA_Missile::load\n";
-    return false;
-  }
+  applyColors();
 
-  return true;
+  return serializer_ok(in);
 }

@@ -49,35 +49,19 @@ uInt8 LatchedInput::inpt(bool pinState)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool LatchedInput::save(Serializer& out) const
+bool LatchedInput::save(serializer_t* out) const
 {
-  try
-  {
-    out.putBool(myModeLatched);
-    out.putByte(myLatchedValue);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: TIA_LatchedInput::save\n";
-    return false;
-  }
+  serializer_put_bool(out, myModeLatched);
+  serializer_put_byte(out, myLatchedValue);
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool LatchedInput::load(Serializer& in)
+bool LatchedInput::load(serializer_t* in)
 {
-  try
-  {
-    myModeLatched = in.getBool();
-    myLatchedValue = in.getByte();
-  }
-  catch(...)
-  {
-    cerr << "ERROR: TIA_LatchedInput::load\n";
-    return false;
-  }
+  myModeLatched = serializer_get_bool(in);
+  myLatchedValue = serializer_get_byte(in);
 
-  return true;
+  return serializer_ok(in);
 }

@@ -413,98 +413,82 @@ void Player::setPosition(uInt8 newPosition)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool Player::save(Serializer& out) const
+bool Player::save(serializer_t* out) const
 {
-  try
-  {
-    out.putInt(collision);
-    out.putInt(myCollisionMaskDisabled);
-    out.putInt(myCollisionMaskEnabled);
+  serializer_put_int(out, collision);
+  serializer_put_int(out, myCollisionMaskDisabled);
+  serializer_put_int(out, myCollisionMaskEnabled);
 
-    out.putByte(myColor);
-    out.putByte(myObjectColor);  out.putByte(myDebugColor);
-    out.putBool(myDebugEnabled);
+  serializer_put_byte(out, myColor);
+  serializer_put_byte(out, myObjectColor);  serializer_put_byte(out, myDebugColor);
+  serializer_put_bool(out, myDebugEnabled);
 
-    out.putBool(myIsSuppressed);
+  serializer_put_bool(out, myIsSuppressed);
 
-    out.putByte(myHmmClocks);
-    out.putByte(myCounter);
-    out.putBool(isMoving);
+  serializer_put_byte(out, myHmmClocks);
+  serializer_put_byte(out, myCounter);
+  serializer_put_bool(out, isMoving);
 
-    out.putBool(myIsRendering);
-    out.putByte(myRenderCounter);
-    out.putByte(myRenderCounterTripPoint);
-    out.putByte(myCopy);
-    out.putByte(myDivider);
-    out.putByte(myDividerPending);
-    out.putByte(mySampleCounter);
-    out.putByte(myDividerChangeCounter);
+  serializer_put_bool(out, myIsRendering);
+  serializer_put_byte(out, myRenderCounter);
+  serializer_put_byte(out, myRenderCounterTripPoint);
+  serializer_put_byte(out, myCopy);
+  serializer_put_byte(out, myDivider);
+  serializer_put_byte(out, myDividerPending);
+  serializer_put_byte(out, mySampleCounter);
+  serializer_put_byte(out, myDividerChangeCounter);
 
-    out.putByte(myDecodesOffset);
+  serializer_put_byte(out, myDecodesOffset);
 
-    out.putByte(myPatternOld);
-    out.putByte(myPatternNew);
-    out.putByte(myPattern);
+  serializer_put_byte(out, myPatternOld);
+  serializer_put_byte(out, myPatternNew);
+  serializer_put_byte(out, myPattern);
 
-    out.putBool(myIsReflected);
-    out.putBool(myIsDelaying);
-    out.putBool(myInvertedPhaseClock);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: TIA_Player::save\n";
-    return false;
-  }
+  serializer_put_bool(out, myIsReflected);
+  serializer_put_bool(out, myIsDelaying);
+  serializer_put_bool(out, myInvertedPhaseClock);
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool Player::load(Serializer& in)
+bool Player::load(serializer_t* in)
 {
-  try
-  {
-    collision = in.getInt();
-    myCollisionMaskDisabled = in.getInt();
-    myCollisionMaskEnabled = in.getInt();
+  collision = serializer_get_int(in);
+  myCollisionMaskDisabled = serializer_get_int(in);
+  myCollisionMaskEnabled = serializer_get_int(in);
 
-    myColor = in.getByte();
-    myObjectColor = in.getByte();  myDebugColor = in.getByte();
-    myDebugEnabled = in.getBool();
+  myColor = serializer_get_byte(in);
+  myObjectColor = serializer_get_byte(in);  myDebugColor = serializer_get_byte(in);
+  myDebugEnabled = serializer_get_bool(in);
 
-    myIsSuppressed = in.getBool();
+  myIsSuppressed = serializer_get_bool(in);
 
-    myHmmClocks = in.getByte();
-    myCounter = in.getByte();
-    isMoving = in.getBool();
+  myHmmClocks = serializer_get_byte(in);
+  myCounter = serializer_get_byte(in);
+  isMoving = serializer_get_bool(in);
 
-    myIsRendering = in.getBool();
-    myRenderCounter = in.getByte();
-    myRenderCounterTripPoint = in.getByte();
-    myCopy = in.getByte();
-    myDivider = in.getByte();
-    myDividerPending = in.getByte();
-    mySampleCounter = in.getByte();
-    myDividerChangeCounter = in.getByte();
+  myIsRendering = serializer_get_bool(in);
+  myRenderCounter = serializer_get_byte(in);
+  myRenderCounterTripPoint = serializer_get_byte(in);
+  myCopy = serializer_get_byte(in);
+  myDivider = serializer_get_byte(in);
+  myDividerPending = serializer_get_byte(in);
+  mySampleCounter = serializer_get_byte(in);
+  myDividerChangeCounter = serializer_get_byte(in);
 
-    myDecodesOffset = in.getByte();
-    myDecodes = DrawCounterDecodes::get().playerDecodes()[myDecodesOffset];
+  myDecodesOffset = serializer_get_byte(in);
+  myDecodes = DrawCounterDecodes::get().playerDecodes()[myDecodesOffset];
 
-    myPatternOld = in.getByte();
-    myPatternNew = in.getByte();
-    myPattern = in.getByte();
+  myPatternOld = serializer_get_byte(in);
+  myPatternNew = serializer_get_byte(in);
+  myPattern = serializer_get_byte(in);
 
-    myIsReflected = in.getBool();
-    myIsDelaying = in.getBool();
-    myInvertedPhaseClock = in.getBool();
+  myIsReflected = serializer_get_bool(in);
+  myIsDelaying = serializer_get_bool(in);
+  myInvertedPhaseClock = serializer_get_bool(in);
 
-    applyColors();
-  }
-  catch(...)
-  {
-    cerr << "ERROR: TIA_Player::load\n";
-    return false;
-  }
+  applyColors();
 
-  return true;
+  return serializer_ok(in);
 }

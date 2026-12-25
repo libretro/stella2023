@@ -349,79 +349,64 @@ bool CartridgeDPC::patch(uInt16 address, uInt8 value)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeDPC::save(Serializer& out) const
+bool CartridgeDPC::save(serializer_t* out) const
 {
   if(!CartridgeEnhanced::save(out))
     return false;
 
-  try
-  {
-    // The top registers for the data fetchers
-    out.putByteArray(myTops.data(), myTops.size());
+  // The top registers for the data fetchers
+  serializer_put_byte_array(out, myTops.data(), myTops.size());
 
-    // The bottom registers for the data fetchers
-    out.putByteArray(myBottoms.data(), myBottoms.size());
+  // The bottom registers for the data fetchers
+  serializer_put_byte_array(out, myBottoms.data(), myBottoms.size());
 
-    // The counter registers for the data fetchers
-    out.putShortArray(myCounters.data(), myCounters.size());
+  // The counter registers for the data fetchers
+  serializer_put_short_array(out, myCounters.data(), myCounters.size());
 
-    // The flag registers for the data fetchers
-    out.putByteArray(myFlags.data(), myFlags.size());
+  // The flag registers for the data fetchers
+  serializer_put_byte_array(out, myFlags.data(), myFlags.size());
 
-    // The music mode flags for the data fetchers
-    for(const auto& mode: myMusicMode)
-      out.putBool(mode);
+  // The music mode flags for the data fetchers
+  for(const auto& mode: myMusicMode)
+    serializer_put_bool(out, mode);
 
-    // The random number generator register
-    out.putByte(myRandomNumber);
+  // The random number generator register
+  serializer_put_byte(out, myRandomNumber);
 
-    out.putLong(myAudioCycles);
-    out.putDouble(myFractionalClocks);
-  }
-  catch(...)
-  {
-    cerr << "ERROR: CartridgeDPC::save\n";
-    return false;
-  }
+  serializer_put_long(out, myAudioCycles);
+  serializer_put_double(out, myFractionalClocks);
 
-  return true;
+  return serializer_ok(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeDPC::load(Serializer& in)
+bool CartridgeDPC::load(serializer_t* in)
 {
   if(!CartridgeEnhanced::load(in))
     return false;
 
-  try
-  {
-    // The top registers for the data fetchers
-    in.getByteArray(myTops.data(), myTops.size());
+  // The top registers for the data fetchers
+  serializer_get_byte_array(in, myTops.data(), myTops.size());
 
-    // The bottom registers for the data fetchers
-    in.getByteArray(myBottoms.data(), myBottoms.size());
+  // The bottom registers for the data fetchers
+  serializer_get_byte_array(in, myBottoms.data(), myBottoms.size());
 
-    // The counter registers for the data fetchers
-    in.getShortArray(myCounters.data(), myCounters.size());
+  // The counter registers for the data fetchers
+  serializer_get_short_array(in, myCounters.data(), myCounters.size());
 
-    // The flag registers for the data fetchers
-    in.getByteArray(myFlags.data(), myFlags.size());
+  // The flag registers for the data fetchers
+  serializer_get_byte_array(in, myFlags.data(), myFlags.size());
 
-    // The music mode flags for the data fetchers
-    for(auto& mode: myMusicMode)
-      mode = in.getBool();
+  // The music mode flags for the data fetchers
+  for(auto& mode: myMusicMode)
+    mode = serializer_get_bool(in);
 
-    // The random number generator register
-    myRandomNumber = in.getByte();
+  // The random number generator register
+  myRandomNumber = serializer_get_byte(in);
 
-    // Get system cycles and fractional clocks
-    myAudioCycles = in.getLong();
-    myFractionalClocks = in.getDouble();
-  }
-  catch(...)
-  {
-    cerr << "ERROR: CartridgeDPC::load\n";
-    return false;
-  }
-  return true;
+  // Get system cycles and fractional clocks
+  myAudioCycles = serializer_get_long(in);
+  myFractionalClocks = serializer_get_double(in);
+
+  return serializer_ok(in);
 }

@@ -23,7 +23,7 @@
 class OSystem;
 class RewindManager;
 
-#include "Serializer.hxx"
+#include "serializer.h"
 
 /**
   This class provides an interface to all things related to emulation state.
@@ -54,12 +54,6 @@ class StateManager
     */
     Mode mode() const { return myActiveMode; }
 
-#if 0
-    /**
-      Toggle movie recording mode (FIXME - currently disabled)
-    */
-    void toggleRecordMode();
-#endif
 
     /**
       Toggle state rewind recording mode; this uses the RewindManager
@@ -133,7 +127,7 @@ class StateManager
 
       @return  False on any load errors, else true
     */
-    bool loadState(Serializer& in);
+    bool loadState(serializer_t* in);
 
     /**
       Save the current state from the system into the given Serializer.
@@ -143,7 +137,7 @@ class StateManager
 
       @return  False on any save errors, else true
     */
-    bool saveState(Serializer& out);
+    bool saveState(serializer_t* out);
 
     /**
       Resets manager to defaults.
@@ -173,16 +167,16 @@ class StateManager
     // MD5 of the currently active ROM (either in movie or rewind mode)
     string myMD5;
 
-#if 0
-    // Serializer classes used to save/load the eventstream
-    Serializer myMovieWriter;
-    Serializer myMovieReader;
-#endif
 
     // Stored savestates to be later rewound
     unique_ptr<RewindManager> myRewindManager;
 
   private:
+    // The parts of loading and saving a state
+    static bool hasStateHeader(serializer_t* in);
+    bool loadConsole(serializer_t* in);
+    bool saveConsole(serializer_t* out);
+
     // Following constructors and assignment operators not supported
     StateManager() = delete;
     StateManager(const StateManager&) = delete;
