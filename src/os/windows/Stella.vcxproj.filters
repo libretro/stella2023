@@ -510,9 +510,6 @@
     <ClCompile Include="..\..\gui\HighScoresDialog.cxx">
       <Filter>Source Files\gui</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\emucore\CartEnhanced.cxx">
-      <Filter>Source Files\emucore</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\gui\EmulationDialog.cxx">
       <Filter>Source Files\gui</Filter>
     </ClCompile>
@@ -578,9 +575,6 @@
     </ClCompile>
     <ClCompile Include="..\..\common\repository\CompositeKeyValueRepository.cxx">
       <Filter>Source Files\common\repository</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\emucore\CartView.cxx">
-      <Filter>Source Files\emucore</Filter>
     </ClCompile>
     <ClCompile Include="..\..\gui\PlusRomsMenu.cxx">
       <Filter>Source Files\gui</Filter>
@@ -1586,9 +1580,6 @@
     <ClInclude Include="..\..\gui\Stella16x32tFont.hxx">
       <Filter>Header Files\gui</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\emucore\CartEnhanced.hxx">
-      <Filter>Header Files\emucore</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\gui\EmulationDialog.hxx">
       <Filter>Header Files\gui</Filter>
     </ClInclude>
@@ -1674,9 +1665,6 @@
       <Filter>Header Files\common\repository\sqlite</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\OSystemStandalone.hxx">
-      <Filter>Header Files\emucore</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\CartView.hxx">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\gui\PlusRomsMenu.hxx">

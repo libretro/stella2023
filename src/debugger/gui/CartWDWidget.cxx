@@ -15,13 +15,13 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "CartEnhanced.hxx"
+#include "Cart.hxx"
 #include "CartWDWidget.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartridgeWDWidget::CartridgeWDWidget(
       GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
-      int x, int y, int w, int h, CartridgeEnhanced& cart)
+      int x, int y, int w, int h, Cartridge& cart)
   : CartridgeEnhancedWidget(boss, lfont, nfont, x, y, w, h, cart)
 {
   initialize();
@@ -34,7 +34,7 @@ string CartridgeWDWidget::description()
 
   info << "8K + RAM Wickstead Design cartridge, \n"
        << "  eight 1K banks, mapped into four segments\n"
-       << "Hotspots $" << Common::Base::HEX1 << myCart.hotspot() << " - $" << (myCart.hotspot() + 7) << ", "
+       << "Hotspots $" << Common::Base::HEX1 << myCore.type->hotspot << " - $" << (myCore.type->hotspot + 7) << ", "
        << "each hotspot selects a [predefined bank mapping]\n"
        << ramDescription();
 
@@ -48,7 +48,7 @@ string CartridgeWDWidget::hotspotStr(int bank, int segment, bool prefix)
   const uInt8* const banks = cart_wd_segments[bank];
 
   info << "(" << (prefix ? "hotspot " : "")
-       << "$" << Common::Base::HEX1 << (myCart.hotspot() + bank) << ") ["
+       << "$" << Common::Base::HEX1 << (myCore.type->hotspot + bank) << ") ["
        << static_cast<uInt16>(banks[0]) << ", "
        << static_cast<uInt16>(banks[1]) << ", "
        << static_cast<uInt16>(banks[2]) << ", "

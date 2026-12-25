@@ -158,41 +158,13 @@ extern const uint8_t cart_wd_segments[8][4];
 /* The description of a scheme, or NULL if it isn't one of these */
 const cart_enhanced_type_t *cart_enhanced_type(enum bankswitch_type type);
 
-/* 'cart->base' has to be initialised. The image is copied. False if there is
-   no memory */
-bool cart_enhanced_init(cart_enhanced_t *cart, enum bankswitch_type type,
-                        const uint8_t *image, size_t size);
-/* Doesn't free 'cart->base' */
-void cart_enhanced_free(cart_enhanced_t *cart);
+extern const cartridge_ops_t cart_enhanced_ops;
 
-/* Fills in what the system calls */
-void cart_enhanced_device(cart_enhanced_t *cart, system_device_t *device);
-
-void cart_enhanced_install(cart_enhanced_t *cart, system_t *system);
-void cart_enhanced_reset(cart_enhanced_t *cart);
-void cart_enhanced_console_changed(cart_enhanced_t *cart, unsigned timing);
-uint8_t cart_enhanced_peek(cart_enhanced_t *cart, uint16_t address);
-bool cart_enhanced_poke(cart_enhanced_t *cart, uint16_t address, uint8_t value);
-bool cart_enhanced_save(const cart_enhanced_t *cart, serializer_t *out);
-bool cart_enhanced_load(cart_enhanced_t *cart, serializer_t *in);
-
-/* What a frame that is undone doesn't take back by itself */
-void cart_enhanced_save_carried(const cart_enhanced_t *cart, serializer_t *out);
-void cart_enhanced_load_carried(cart_enhanced_t *cart, serializer_t *in);
-
-/* Maps a bank into a segment. Whether that was allowed */
-bool cart_enhanced_bank(cart_enhanced_t *cart, uint16_t bank, uint16_t segment);
-uint16_t cart_enhanced_get_bank(const cart_enhanced_t *cart, uint16_t address);
+/* The bank in a segment, that comes after those of the ROM if it is RAM */
 #define cart_enhanced_segment_bank(cart, segment) \
    ((uint16_t)((cart)->segment_offset[(segment) % (cart)->bank_segments] >> (cart)->bank_shift))
 #define cart_enhanced_bank_count(cart) ((uint16_t)((cart)->size >> (cart)->bank_shift))
 
-bool cart_enhanced_can_execute(const cart_enhanced_t *cart, uint16_t pc);
-/* Whether it could be patched */
-bool cart_enhanced_patch(cart_enhanced_t *cart, uint16_t address, uint8_t value);
-
-/* FA2: 'path' is what the name of the flash file starts with */
-void cart_fa2_set_flash_file(cart_enhanced_t *cart, const char *path);
 enum cart_fa2_flash
 {
    CART_FA2_ERASE = 0,

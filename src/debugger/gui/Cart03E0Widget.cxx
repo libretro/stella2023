@@ -15,13 +15,13 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "CartEnhanced.hxx"
+#include "Cart.hxx"
 #include "Cart03E0Widget.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Cartridge03E0Widget::Cartridge03E0Widget(
   GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
-  int x, int y, int w, int h, CartridgeEnhanced& cart)
+  int x, int y, int w, int h, Cartridge& cart)
   : CartridgeEnhancedWidget(boss, lfont, nfont, x, y, w, h, cart)
 {
   initialize();
@@ -45,11 +45,11 @@ string Cartridge03E0Widget::romDescription()
 
   for(int seg = 0; seg < 4; ++seg)
   {
-    const uInt16 segmentOffset = seg << 10; // myCart.bank_shift;
+    const uInt16 segmentOffset = seg << 10; // myCore.bank_shift;
 
     info << "Segment #" << seg << " accessible @ $"
       << Common::Base::HEX4 << (ADDR_BASE | segmentOffset)
-      << " - $" << (ADDR_BASE | (segmentOffset + /*myCart.bank_size - 1*/ 0x3FF)) << ",\n";
+      << " - $" << (ADDR_BASE | (segmentOffset + /*myCore.bank_size - 1*/ 0x3FF)) << ",\n";
     if (seg < 3)
       info << "  Hotspots " << hotspotStr(0, seg, true) << " - " << hotspotStr(7, seg, true) << "\n";
     else

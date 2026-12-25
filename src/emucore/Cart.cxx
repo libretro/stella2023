@@ -24,16 +24,38 @@
 #ifdef DEBUGGER_SUPPORT
   #include "Debugger.hxx"
   #include "Base.hxx"
+  #include "Cart4A50Widget.hxx"
+  #include "CartARWidget.hxx"
+  #include "CartBUSInfoWidget.hxx"
+  #include "CartBUSWidget.hxx"
+  #include "CartCDFInfoWidget.hxx"
+  #include "CartCDFWidget.hxx"
+  #include "CartCMWidget.hxx"
+  #include "CartCTYWidget.hxx"
+  #include "CartDPCPlusWidget.hxx"
+  #include "CartE7Widget.hxx"
+  #include "CartEnhancedWidget.hxx"
 #endif
 
+#include "cart_mvc.h"
 #include "Cart.hxx"
 
+namespace {
+  cartridge_t* newCore(bankswitch_type type)
+  {
+    cartridge_t* const core = cartridge_new(type);
+    if(!core)
+      throw std::bad_alloc();
+    return core;
+  }
+} // namespace
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Cartridge::Cartridge(const Settings& settings, string_view md5, cartridge_t* core,
-                     bool takeCore)
+Cartridge::Cartridge(const ByteBuffer& image, size_t size, string_view md5,
+                     const Settings& settings, bankswitch_type type,
+                     string_view path)
   : mySettings{settings},
-    myCore{core ? core : &myOwnCore},
-    myTookCore{takeCore}
+    myCore{newCore(type)}
 {
   const uInt32 seed =
     BSPF::stoi<16>(md5.substr(0, 8))  ^ BSPF::stoi<16>(md5.substr(8, 8)) ^
@@ -101,14 +123,21 @@ Cartridge::Cartridge(const Settings& settings, string_view md5, cartridge_t* cor
   };
   cartridge_init(myCore, seed, device(), &config, &host);
   myCore->random_hotspots = mySettings.getBool("dev.settings") && mySettings.getBool("dev.randomhs");
+
+  if(!ops().setup(myCore, image.get(), size) ||
+     (type == BS_MVC &&
+      !cart_mvc_set_path(reinterpret_cast<cart_mvc_t*>(myCore), string{path}.c_str())))
+  {
+    cartridge_delete(myCore);
+    throw std::bad_alloc();
+  }
+  cartridge_device(myCore, device());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Cartridge::~Cartridge()
 {
-  cartridge_free(myCore);
-  if(myTookCore)
-    cartridge_delete(myCore);
+  cartridge_delete(myCore);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -160,22 +189,27 @@ uInt16 Cartridge::bankSize(uInt16 bank) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt8 Cartridge::peekRAM(uInt8& dest, uInt16 address)
+uInt32 Cartridge::internalRamSize() const
 {
-  return cartridge_peek_ram(myCore, &dest, address);
+  size_t size = 0;
+  if(ops().ram)
+    ops().ram(myCore, &size);
+  return static_cast<uInt32>(size);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Cartridge::pokeRAM(uInt8& dest, uInt16 address, uInt8 value)
+uInt8 Cartridge::internalRamGetValue(uInt16 addr) const
 {
-  cartridge_poke_ram(myCore, &dest, address, value);
+  size_t size = 0;
+  const uInt8* const ram = ops().ram ? ops().ram(myCore, &size) : nullptr;
+  return addr < size ? ram[addr] : 0;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Cartridge::createRomAccessArrays(size_t size)
+void Cartridge::install(System& system)
 {
-  if(!cartridge_create_access_arrays(myCore, size))
-    throw std::bad_alloc();
+  mySystem = &system;
+  device()->install(myCore, &system);
 }
 
 #ifdef DEBUGGER_SUPPORT
@@ -253,28 +287,52 @@ uInt16 Cartridge::bankOrigin(uInt16 bank, uInt16 PC) const
   }
   return maxIdx << 13 | 0x1000; //| (offset & 0xfff);
 }
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+CartDebugWidget* Cartridge::debugWidget(
+  GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
+  int x, int y, int w, int h)
+{
+  const cartridge_ops_t* const ops = myCore->ops;
+
+  if(ops == &cart_4a50_ops)
+    return new Cartridge4A50Widget(boss, lfont, nfont, x, y, w, h, *this,
+                                   *reinterpret_cast<cart_4a50_t*>(myCore));
+  if(ops == &cart_ar_ops)
+    return new CartridgeARWidget(boss, lfont, nfont, x, y, w, h, *this,
+                                 *reinterpret_cast<cart_ar_t*>(myCore));
+  if(ops == &cart_bus_ops)
+    return new CartridgeBUSWidget(boss, lfont, nfont, x, y, w, h, *this,
+                                  *reinterpret_cast<cart_bus_t*>(myCore));
+  if(ops == &cart_cdf_ops)
+    return new CartridgeCDFWidget(boss, lfont, nfont, x, y, w, h, *this,
+                                  *reinterpret_cast<cart_cdf_t*>(myCore));
+  if(ops == &cart_cm_ops)
+    return new CartridgeCMWidget(boss, lfont, nfont, x, y, w, h, *this,
+                                 *reinterpret_cast<cart_cm_t*>(myCore));
+  if(ops == &cart_cty_ops)
+    return new CartridgeCTYWidget(boss, lfont, nfont, x, y, w, h, *this,
+                                  *reinterpret_cast<cart_cty_t*>(myCore));
+  if(ops == &cart_dpcp_ops)
+    return new CartridgeDPCPlusWidget(boss, lfont, nfont, x, y, w, h, *this,
+                                      *reinterpret_cast<cart_dpcp_t*>(myCore));
+  if(ops == &cart_e7_ops)
+    return new CartridgeE7Widget(boss, lfont, nfont, x, y, w, h, *this,
+                                 *reinterpret_cast<cart_e7_t*>(myCore));
+  return CartridgeEnhancedWidget::create(boss, lfont, nfont, x, y, w, h, *this);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+CartDebugWidget* Cartridge::infoWidget(
+  GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
+  int x, int y, int w, int h)
+{
+  if(myCore->ops == &cart_bus_ops)
+    return new CartridgeBUSInfoWidget(boss, lfont, nfont, x, y, w, h, *this,
+                                      *reinterpret_cast<cart_bus_t*>(myCore));
+  if(myCore->ops == &cart_cdf_ops)
+    return new CartridgeCDFInfoWidget(boss, lfont, nfont, x, y, w, h, *this,
+                                      *reinterpret_cast<cart_cdf_t*>(myCore));
+  return nullptr;
+}
 #endif
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Cartridge::initializeRAM(uInt8* arr, size_t size, uInt8 val) const
-{
-  cartridge_initialize_ram(myCore, arr, size, val);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt16 Cartridge::initializeStartBank(uInt16 defaultBank)
-{
-  return cartridge_initialize_start_bank(myCore, defaultBank, romBankCount(), randomStartBank());
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool Cartridge::randomInitialRAM() const
-{
-  return cartridge_config_bool(myCore, CARTRIDGE_RANDOM_RAM);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool Cartridge::randomStartBank() const
-{
-  return cartridge_config_bool(myCore, CARTRIDGE_RANDOM_BANK);
-}

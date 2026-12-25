@@ -15,13 +15,13 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "CartEnhanced.hxx"
+#include "Cart.hxx"
 #include "CartUAWidget.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartridgeUAWidget::CartridgeUAWidget(
       GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
-      int x, int y, int w, int h, CartridgeEnhanced& cart, bool swapHotspots)
+      int x, int y, int w, int h, Cartridge& cart, bool swapHotspots)
   : CartridgeEnhancedWidget(boss, lfont, nfont, x, y, w, h, cart),
     mySwappedHotspots{swapHotspots}
 {
@@ -45,7 +45,7 @@ string CartridgeUAWidget::description()
 string CartridgeUAWidget::hotspotStr(int bank, int, bool prefix)
 {
   ostringstream info;
-  const uInt16 hotspot = myCart.hotspot() + (bank ^ (mySwappedHotspots ? 1 : 0)) * myHotspotDelta;
+  const uInt16 hotspot = myCore.type->hotspot + (bank ^ (mySwappedHotspots ? 1 : 0)) * myHotspotDelta;
 
   info << "(" << (prefix ? "hotspot " : "")
        << "$" << Common::Base::HEX1 << hotspot << ", $" << (hotspot | 0x80) << ")";

@@ -39,10 +39,10 @@ class Settings;
 /**
   A cartridge is a device which contains the machine code for a
   game and handles any bankswitching performed by the cartridge.
-  A 'bank' is defined as a 4K block that is visible in the
-  0x1000-0x2000 area (or its mirrors).
 
-  @author  Bradford W. Mott
+  This is how the C++ part of the program sees one. The cartridge itself is
+  the 'cartridge_t' in core(), whatever its kind, and the system calls that
+  directly.
 */
 class Cartridge : public Device
 {
@@ -61,12 +61,18 @@ class Cartridge : public Device
     /**
       Create a new cartridge
 
+      @param image     The ROM image, which is copied
+      @param size      The size of the ROM image
+      @param md5       The md5sum of the ROM image
       @param settings  A reference to the various settings (read-only)
-      @param md5       The md5sum of the cart image
+      @param type      The bankswitch scheme
+      @param path      The file it comes from, for those that go on reading it
     */
-    Cartridge(const Settings& settings, string_view md5, cartridge_t* core = nullptr,
-              bool takeCore = false);
+    Cartridge(const ByteBuffer& image, size_t size, string_view md5,
+              const Settings& settings, bankswitch_type type, string_view path);
     ~Cartridge() override;
+
+    cartridge_t* core() const { return myCore; }
 
     /**
       Set/query some information about this cartridge.
@@ -87,8 +93,12 @@ class Cartridge : public Device
       Saves or loads state that isn't part of what 'save' writes.  A frontend
       that undoes frames has to undo it as well.
     */
-    virtual void saveCarried(serializer_t* out) const { }
-    virtual void loadCarried(serializer_t* in) { }
+    void saveCarried(serializer_t* out) const {
+      if(ops().save_carried) ops().save_carried(myCore, out);
+    }
+    void loadCarried(serializer_t* in) {
+      if(ops().load_carried) ops().load_carried(myCore, in);
+    }
 
     /**
       Lock/unlock bankswitching and other hotspot capabilities. The debugger
@@ -120,28 +130,25 @@ class Cartridge : public Device
 
     /**
       Answer whether the bank has changed since the last time this
-      method was called.  Each cart class is able to override this
-      method to deal with its specific functionality.  In those cases,
-      the derived class is still responsible for calling this base
-      function.
+      method was called.
 
       @return  Whether the bank was changed
     */
-    virtual bool bankChanged();
+    bool bankChanged();
 
     /**
       Query the internal RAM size of the cart.
 
       @return The internal RAM size
     */
-    virtual uInt32 internalRamSize() const { return 0; }
+    uInt32 internalRamSize() const;
 
     /**
       Read a byte from cart internal RAM.
 
       @return The value of the interal RAM byte
     */
-    virtual uInt8 internalRamGetValue(uInt16 addr) const { return 0; }
+    uInt8 internalRamGetValue(uInt16 addr) const;
 
     /**
       Answer whether this is a PlusROM cart.  Note that until the
@@ -154,7 +161,7 @@ class Cartridge : public Device
     /**
       Set the callback for displaying messages
     */
-    virtual void setMessageCallback(const messageCallback& callback)
+    void setMessageCallback(const messageCallback& callback)
     {
       myMsgCallback = callback;
     }
@@ -207,75 +214,78 @@ class Cartridge : public Device
   #endif
 
   public:
-    //////////////////////////////////////////////////////////////////////
-    // The following methods are cart-specific and will usually be
-    // implemented in derived classes.  Carts which don't support
-    // bankswitching (for any reason) do not have to provide an
-    // implementation for bankswitch-related methods.
-    //////////////////////////////////////////////////////////////////////
+    void install(System& system) override;
+    void reset() override { ops().reset(myCore); }
+    void consoleChanged(ConsoleTiming timing) override {
+      device()->console_changed(myCore, static_cast<unsigned>(timing));
+    }
+
+    bool save(serializer_t* out) const override { return ops().save(myCore, out); }
+    bool load(serializer_t* in) override { return ops().load(myCore, in); }
+
+    uInt8 peek(uInt16 address) override { return ops().peek(myCore, address); }
+    bool poke(uInt16 address, uInt8 value) override {
+      return ops().poke(myCore, address, value);
+    }
+
     /**
-      Set the specified bank.  This is used only when the bankswitching
-      scheme defines banks in a standard format (ie, 0 for first bank,
-      1 for second, etc).  Carts which will handle their own bankswitching
-      completely or non-bankswitched carts can ignore this method.
+      Set the specified bank.
 
       @param bank     The bank that should be installed in the system
       @param segment  The segment the bank should be using
 
       @return  true, if bank has changed
     */
-    virtual bool bank(uInt16 bank, uInt16 segment = 0) { return false; }
+    bool bank(uInt16 bank, uInt16 segment = 0) {
+      return ops().bank(myCore, bank, segment);
+    }
 
     /**
       Get the current bank for the provided address. Carts which have only
       one bank (either real or virtual) always report that bank as zero.
 
-      @param address  Query the bank used for this specific address
-                      Derived classes are free to ignore this; it only
-                      makes sense in some situations.
+      @param address  Query the bank used for this specific address, which
+                      only makes sense for some carts
     */
-    virtual uInt16 getBank(uInt16 address = 0) const { return 0; }
+    uInt16 getBank(uInt16 address = 0) const { return ops().get_bank(myCore, address); }
 
     /**
       Get the current bank for a bank segment.
 
       @param segment  The segment to get the bank for
     */
-    virtual uInt16 getSegmentBank(uInt16 segment = 0) const { return getBank(); }
+    uInt16 getSegmentBank(uInt16 segment = 0) const {
+      return ops().segments ? ops().segments->bank(myCore, segment) : getBank();
+    }
 
     /**
       Query the number of ROM 'banks' supported by the cartridge.  Note that
-      this information is cart-specific, where each cart basically defines
-      what a 'bank' is.
-
-      For the normal Atari-manufactured carts, a standard bank is a 4K
-      block that is directly accessible in the 4K address space.  In other
-      cases where ROMs have 2K blocks in some preset area, the bankCount
-      is the number of such blocks.  Finally, in some esoteric schemes,
-      the number of ways that the addressing can change (multiple ROM and
-      RAM segments at multiple access points) is so complicated that the
-      cart will report having only one 'virtual' bank.
+      each scheme basically defines what a 'bank' is.
     */
-    virtual uInt16 romBankCount() const { return 1; }
+    uInt16 romBankCount() const { return ops().bank_count(myCore); }
 
     /**
-      Query the number of RAM 'banks' supported by the cartridge.  Note that
-      this information is cart-specific, where each cart basically defines
-      what a 'bank' is.
+      Query the number of RAM 'banks' supported by the cartridge.
     */
-    virtual uInt16 ramBankCount() const { return 0; }
+    uInt16 ramBankCount() const {
+      return ops().segments ? ops().segments->ram_bank_count(myCore) : 0;
+    }
 
     /**
       Query whether the current PC allows code execution.
 
       @return  true, if code execution is allowed
     */
-    virtual bool canExecute(uInt16 PC) const { return true; }
+    bool canExecute(uInt16 PC) const {
+      return !ops().segments || ops().segments->can_execute(myCore, PC);
+    }
 
     /**
       Get the number of segments supported by the cartridge.
     */
-    virtual uInt16 segmentCount() const { return 1; }
+    uInt16 segmentCount() const {
+      return ops().segments ? ops().segments->count(myCore) : 1;
+    }
 
     /**
       Get the size of a bank.
@@ -283,7 +293,7 @@ class Cartridge : public Device
       @param bank  The bank to get the size for
       @return  The bank's size
     */
-    virtual uInt16 bankSize(uInt16 bank = 0) const;
+    uInt16 bankSize(uInt16 bank = 0) const;
 
     /**
       Patch the cartridge ROM.
@@ -292,7 +302,7 @@ class Cartridge : public Device
       @param value    The value to place into the address
       @return    Success or failure of the patch operation
     */
-    virtual bool patch(uInt16 address, uInt8 value) = 0;
+    bool patch(uInt16 address, uInt8 value) { return ops().patch(myCore, address, value); }
 
     /**
       Access the internal ROM image for this cartridge.
@@ -300,14 +310,14 @@ class Cartridge : public Device
       @param size  Set to the size of the internal ROM image data
       @return  A reference to the internal ROM image data
     */
-    virtual const uInt8* getImage(size_t& size) const = 0;
+    const uInt8* getImage(size_t& size) const { return ops().image(myCore, &size); }
 
     /**
       Get a descriptor for the cart name.
 
       @return The name of the cart
     */
-    virtual string name() const = 0;
+    string name() const { return myCore->name; }
 
     /**
       Informs the cartridge about the name of the nvram file it will
@@ -315,117 +325,38 @@ class Cartridge : public Device
 
       @param path  The full path of the nvram file
     */
-    virtual void setNVRamFile(string_view path) { }
+    void setNVRamFile(string_view path) {
+      if(ops().set_nvram_file) ops().set_nvram_file(myCore, string{path}.c_str());
+    }
 
   #ifdef DEBUGGER_SUPPORT
     /**
       Get optional debugger widget responsible for displaying info about the cart.
       This can be used when the debugWidget runs out of space.
     */
-    virtual CartDebugWidget* infoWidget(GuiObject* boss, const GUI::Font& lfont,
-                                        const GUI::Font& nfont, int x, int y, int w, int h)
-    {
-      return nullptr;
-    }
+    CartDebugWidget* infoWidget(GuiObject* boss, const GUI::Font& lfont,
+                                const GUI::Font& nfont, int x, int y, int w, int h);
 
     /**
       Get debugger widget responsible for accessing the inner workings
-      of the cart.  This will need to be overridden and implemented by
-      each specific cart type, since the bankswitching/inner workings
-      of each cart type can be very different from each other.
+      of the cart.
     */
-    virtual CartDebugWidget* debugWidget(GuiObject* boss, const GUI::Font& lfont,
-                                         const GUI::Font& nfont, int x, int y, int w, int h)
-    {
-      return nullptr;
-    }
+    CartDebugWidget* debugWidget(GuiObject* boss, const GUI::Font& lfont,
+                                 const GUI::Font& nfont, int x, int y, int w, int h);
   #endif
 
-  protected:
-    /**
-      Get a random value to use when a read from the write port happens.
-      Sometimes a RWP means that RAM should be overwritten, sometimes not.
+  private:
+    const cartridge_ops_t& ops() const { return *myCore->ops; }
 
-      Internally, this method also keeps track of illegal accesses.
-
-      @param dest     The location to place the value, when an overwrite should happen
-      @param address  The address of the illegal read
-      @return  The value read, whether it is overwritten or not
-    */
-    uInt8 peekRAM(uInt8& dest, uInt16 address);
-
-    /**
-      Use the given value when writing to RAM.
-
-      Internally, this method also keeps track of legal accesses, and removes
-      them from the illegal list.
-
-      @param dest     The final location (including address) to place the value
-      @param address  The address of the legal write
-      @param value    The value to write to the given address
-    */
-    void pokeRAM(uInt8& dest, uInt16 address, uInt8 value);
-
-    /**
-      Create an array that holds code-access information for every byte
-      of the ROM (indicated by 'size').  Note that this is only used by
-      the debugger, and is unavailable otherwise.
-
-      @param size  The size of the code-access array to create
-    */
-    void createRomAccessArrays(size_t size);
-
-    /**
-      Fill the given RAM array with (possibly random) data.
-
-      @param arr  Pointer to the RAM array
-      @param size The size of the RAM array
-      @param val  If provided, the value to store in the RAM array
-    */
-    void initializeRAM(uInt8* arr, size_t size, uInt8 val = 0) const;
-
-    /**
-      Set the start bank to be used when the cart is reset.  This method
-      will take both randomization and properties settings into account.
-      See the actual method for more information on the logic used.
-
-      NOTE: If this method is used, it *must* be called from the cart reset()
-            method, *not* from the c'tor.
-
-      @param defaultBank  The default bank to use during reset, if
-                          randomization or properties aren't being used
-
-      @return  The bank number that was determined
-    */
-    uInt16 initializeStartBank(uInt16 defaultBank);
-
-    /**
-      Checks if initial RAM randomization is enabled.
-
-      @return  Whether the initial RAM should be randomized
-    */
-    bool randomInitialRAM() const;
-
-    /**
-      Checks if startup bank randomization is enabled.
-
-      @return  Whether the startup bank(s) should be randomized
-    */
-    virtual bool randomStartBank() const;
-
-  protected:
+  private:
     // Settings class for the application
     const Settings& mySettings;
 
+    // The cartridge itself
+    cartridge_t* const myCore;
 
     // Callback to output messages
-    // The state that is in C, of the derived class if it has one
-    cartridge_t* const myCore;
-    const bool myTookCore;  // it came from cartridge_new(), and goes with this
-
     messageCallback myMsgCallback{nullptr};
-
-  private:
 
     // Contains various info about this cartridge
     // This needs to be stored separately from child classes, since
@@ -435,8 +366,6 @@ class Cartridge : public Device
 
     // Used when we want the 'Cartridge.StartBank' ROM property
     StartBankFromPropsFunc myStartBankFromPropsFunc;
-
-    cartridge_t myOwnCore;
 
     // Following constructors and assignment operators not supported
     Cartridge() = delete;

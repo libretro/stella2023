@@ -26,6 +26,7 @@
 #include "cart_cty.h"
 #include "cart_dpcp.h"
 #include "cart_e7.h"
+#include "cart_enhanced.h"
 #include "cart_mvc.h"
 #include "cartridge.h"
 #include "rng.h"
@@ -54,15 +55,6 @@ void cartridge_init(cartridge_t *cart, uint32_t seed, system_device_t *device,
       cart->write_port_values[i] = (uint8_t)rng_next(&rand);
 
    plus_rom_init(&cart->plus_rom, plus_host);
-}
-
-void cartridge_free(cartridge_t *cart)
-{
-   plus_rom_free(&cart->plus_rom);
-   free(cart->rom_access_base);
-   free(cart->rom_access_counter);
-   cart->rom_access_base    = NULL;
-   cart->rom_access_counter = NULL;
 }
 
 bool cartridge_create_access_arrays(cartridge_t *cart, size_t size)
@@ -196,26 +188,33 @@ const cartridge_ops_t *cartridge_ops_for(enum bankswitch_type type)
       case BS_DPCP: return &cart_dpcp_ops;
       case BS_E7:   return &cart_e7_ops;
       case BS_MVC:  return &cart_mvc_ops;
-      default:      return NULL;
+      default:      return cart_enhanced_type(type) ? &cart_enhanced_ops : NULL;
    }
 }
 
-cartridge_t *cartridge_new(const cartridge_ops_t *ops)
+cartridge_t *cartridge_new(enum bankswitch_type type)
 {
-   cartridge_t *cart = (cartridge_t*)calloc(1, ops->struct_size);
+   cartridge_t *cart          = NULL;
+   const cartridge_ops_t *ops = cartridge_ops_for(type);
 
-   if (cart)
+   if (ops && (cart = (cartridge_t*)calloc(1, ops->struct_size)))
    {
-      cart->ops  = ops;
-      cart->name = ops->name;
+      cart->ops    = ops;
+      cart->name   = ops->name;
+      cart->scheme = type;
    }
    return cart;
 }
 
 void cartridge_delete(cartridge_t *cart)
 {
-   if (cart)
-      cart->ops->free(cart);
+   if (!cart)
+      return;
+
+   cart->ops->free(cart);
+   plus_rom_free(&cart->plus_rom);
+   free(cart->rom_access_base);
+   free(cart->rom_access_counter);
    free(cart);
 }
 
@@ -302,4 +301,7 @@ void cartridge_device(cartridge_t *cart, system_device_t *device)
    device->get_access_flags        = has_flags ? device_get_access_flags : NULL;
    device->set_access_flags        = has_flags ? device_set_access_flags : NULL;
    device->increase_access_counter = NULL;
+
+   if (cart->ops->device)
+      cart->ops->device(cart, device);
 }

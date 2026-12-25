@@ -18,7 +18,7 @@
 #ifndef CARTRIDGETVBOY_WIDGET_HXX
 #define CARTRIDGETVBOY_WIDGET_HXX
 
-class CartridgeEnhanced;
+class Cartridge;
 class CheckboxWidget;
 
 #include "CartEnhancedWidget.hxx"
@@ -29,7 +29,7 @@ class CartridgeTVBoyWidget : public CartridgeEnhancedWidget
     CartridgeTVBoyWidget(GuiObject* boss, const GUI::Font& lfont,
                       const GUI::Font& nfont,
                       int x, int y, int w, int h,
-                      CartridgeEnhanced& cart);
+                      Cartridge& cart);
     ~CartridgeTVBoyWidget() override = default;
 
   private:
@@ -39,7 +39,6 @@ class CartridgeTVBoyWidget : public CartridgeEnhancedWidget
 
     void bankSelect(int& ypos) override;
 
-    CartridgeEnhanced& myCartTVBoy;
     CheckboxWidget* myBankLocked{nullptr};
 
     enum {

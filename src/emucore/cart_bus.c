@@ -498,5 +498,6 @@ const cartridge_ops_t cart_bus_ops = {
    "CartridgeBUS", sizeof(cart_bus_t), setup, cart_arm_free, install, reset,
    cart_arm_console_changed, peek, poke, save, load, cart_arm_bank_count, cart_arm_bank,
    cart_arm_get_bank, cart_arm_patch, cart_arm_image, cart_arm_ram, NULL,
-   cart_arm_save_carried, cart_arm_load_carried, NULL
+   cart_arm_save_carried, cart_arm_load_carried, NULL, NULL,
+   NULL
 };

@@ -15,13 +15,13 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "CartEnhanced.hxx"
+#include "Cart.hxx"
 #include "CartFCWidget.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartridgeFCWidget::CartridgeFCWidget(
       GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
-      int x, int y, int w, int h, CartridgeEnhanced& cart)
+      int x, int y, int w, int h, Cartridge& cart)
   : CartridgeEnhancedWidget(boss, lfont, nfont, x, y, w, h, cart)
 {
   initialize();
@@ -31,7 +31,7 @@ CartridgeFCWidget::CartridgeFCWidget(
 string CartridgeFCWidget::description()
 {
   ostringstream info;
-  const uInt16 hotspot = myCart.hotspot() | ADDR_BASE;
+  const uInt16 hotspot = myCore.type->hotspot | ADDR_BASE;
 
   info << "FC cartridge, up to eight 4K banks\n"
        << "Bank selected by hotspots\n"
@@ -47,7 +47,7 @@ string CartridgeFCWidget::description()
 string CartridgeFCWidget::hotspotStr(int bank, int, bool prefix)
 {
   ostringstream info;
-  const uInt16 hotspot = myCart.hotspot() | ADDR_BASE;
+  const uInt16 hotspot = myCore.type->hotspot | ADDR_BASE;
 
   info << "(" << (prefix ? "hotspots " : "")
        << "$" << Common::Base::HEX4 << hotspot << " = " << (bank & 0b11)

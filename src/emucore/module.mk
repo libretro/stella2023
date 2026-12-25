@@ -19,8 +19,6 @@ MODULE_OBJS := \
 	src/emucore/Cart.o \
 	src/emucore/CartCreator.o \
 	src/emucore/controller_type.o \
-	src/emucore/CartEnhanced.o \
-	src/emucore/CartView.o \
 	src/emucore/CompuMate.o \
 	src/emucore/Console.o \
 	src/emucore/Control.o \

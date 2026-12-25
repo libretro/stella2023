@@ -15,7 +15,7 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "CartEnhanced.hxx"
+#include "Cart.hxx"
 #include "Cart3EPlusWidget.hxx"
 #include "EditTextWidget.hxx"
 #include "PopUpWidget.hxx"
@@ -24,9 +24,8 @@
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Cartridge3EPlusWidget::Cartridge3EPlusWidget(
       GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
-      int x, int y, int w, int h, CartridgeEnhanced& cart)
-  : CartridgeEnhancedWidget(boss, lfont, nfont, x, y, w, h, cart),
-    myCart3EP{cart}
+      int x, int y, int w, int h, Cartridge& cart)
+  : CartridgeEnhancedWidget(boss, lfont, nfont, x, y, w, h, cart)
 {
   initialize();
 }
@@ -198,7 +197,7 @@ void Cartridge3EPlusWidget::updateUIState()
 {
   // Set description for each 1K segment state (@ each index)
   // Set contents for actual banks number and type (@ each even index)
-  for(int seg = 0; seg < myCart3EP.bank_segments; ++seg)
+  for(int seg = 0; seg < myCore.bank_segments; ++seg)
   {
     const uInt16 bank = myCart.getSegmentBank(seg);
     const size_t bank_off = static_cast<size_t>(seg) * 2;
@@ -209,12 +208,12 @@ void Cartridge3EPlusWidget::updateUIState()
       const uInt16 ramBank = bank - myCart.romBankCount();
 
       buf << "RAM @ $" << Common::Base::HEX4
-          << (ramBank << myCart3EP.bank_shift) << " (R)";
+          << (ramBank << myCore.bank_shift) << " (R)";
       myBankState[bank_off]->setText(buf.str());
 
       buf.str("");
       buf << "RAM @ $" << Common::Base::HEX4
-        << ((ramBank << myCart3EP.bank_shift) + myCart3EP.bank_size) << " (W)";
+        << ((ramBank << myCore.bank_shift) + myCore.bank_size) << " (W)";
       myBankState[bank_off + 1]->setText(buf.str());
 
       myBankWidgets[seg]->setSelectedIndex(ramBank);
@@ -223,12 +222,12 @@ void Cartridge3EPlusWidget::updateUIState()
     else
     {
       buf << "ROM @ $" << Common::Base::HEX4
-        << ((bank << myCart3EP.bank_shift));
+        << ((bank << myCore.bank_shift));
       myBankState[bank_off]->setText(buf.str());
 
       buf.str("");
       buf << "ROM @ $" << Common::Base::HEX4
-        << ((bank << myCart3EP.bank_shift) + myCart3EP.bank_size);
+        << ((bank << myCore.bank_shift) + myCore.bank_size);
       myBankState[bank_off + 1]->setText(buf.str());
 
       myBankWidgets[seg]->setSelectedIndex(bank);

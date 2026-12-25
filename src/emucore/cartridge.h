@@ -68,6 +68,15 @@ typedef struct cartridge_host
 
 struct cartridge;
 
+/* For those that show several banks at a time, or some of RAM */
+typedef struct cartridge_segments
+{
+   uint16_t (*count)(const struct cartridge *cart);
+   uint16_t (*bank)(const struct cartridge *cart, uint16_t segment);
+   uint16_t (*ram_bank_count)(const struct cartridge *cart);
+   bool (*can_execute)(const struct cartridge *cart, uint16_t pc);
+} cartridge_segments_t;
+
 /* A kind of cartridge. What is NULL has nothing to do, but only where that is
    said. 'struct cartridge' is the first member of its own type. */
 typedef struct cartridge_ops
@@ -105,6 +114,10 @@ typedef struct cartridge_ops
 
    /* What the name of a file kept for it starts with, or NULL */
    void (*set_nvram_file)(struct cartridge *cart, const char *path);
+
+   const cartridge_segments_t *segments;   /* or NULL */
+   /* Has the system call something quicker than the operations, or NULL */
+   void (*device)(struct cartridge *cart, system_device_t *device);
 } cartridge_ops_t;
 
 typedef struct cartridge
@@ -122,6 +135,7 @@ typedef struct cartridge
    plus_rom_t plus_rom;
 
    uint32_t access_size;
+   enum bankswitch_type scheme;
    uint16_t start_bank;
 
    /* Of the current instruction, 0 for none */
@@ -139,12 +153,12 @@ typedef struct cartridge
 
 void cartridge_init(cartridge_t *cart, uint32_t seed, system_device_t *device,
                     const cartridge_host_t *host, const plus_rom_host_t *plus_host);
-void cartridge_free(cartridge_t *cart);
 
 /* The kind for a bankswitch scheme, or NULL if it isn't one of these */
 const cartridge_ops_t *cartridge_ops_for(enum bankswitch_type type);
-/* A zeroed structure for it, to be given to cartridge_init, or NULL */
-cartridge_t *cartridge_new(const cartridge_ops_t *ops);
+/* A zeroed structure for it, to be given to cartridge_init, or NULL also if
+   there is no memory */
+cartridge_t *cartridge_new(enum bankswitch_type type);
 /* Takes it back, with all it has */
 void cartridge_delete(cartridge_t *cart);
 /* Fills in what the system calls */

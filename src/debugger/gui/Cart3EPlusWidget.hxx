@@ -18,7 +18,7 @@
 #ifndef CARTRIDGE3EPLUS_WIDGET_HXX
 #define CARTRIDGE3EPLUS_WIDGET_HXX
 
-class CartridgeEnhanced;
+class Cartridge;
 class ButtonWidget;
 class EditTextWidget;
 class PopUpWidget;
@@ -31,7 +31,7 @@ class Cartridge3EPlusWidget : public CartridgeEnhancedWidget
     Cartridge3EPlusWidget(GuiObject* boss, const GUI::Font& lfont,
                           const GUI::Font& nfont,
                           int x, int y, int w, int h,
-                          CartridgeEnhanced& cart);
+                          Cartridge& cart);
     ~Cartridge3EPlusWidget() override = default;
 
   private:
@@ -50,8 +50,6 @@ class Cartridge3EPlusWidget : public CartridgeEnhancedWidget
     string internalRamDescription() override;
 
   private:
-    CartridgeEnhanced& myCart3EP;
-
     std::array<PopUpWidget*, 4> myBankType{nullptr};
     std::array<ButtonWidget*, 4> myBankCommit{nullptr};
     std::array<EditTextWidget*, 8> myBankState{nullptr};

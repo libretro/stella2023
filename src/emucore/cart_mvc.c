@@ -1087,5 +1087,6 @@ static bool load(cartridge_t *base, serializer_t *in)
 
 const cartridge_ops_t cart_mvc_ops = {
    "CartridgeMVC", sizeof(cart_mvc_t), setup, cart_free, install, reset, console_changed,
-   peek, poke, save, load, bank_count, bank, get_bank, patch, image_of, NULL, NULL, NULL, NULL, NULL
+   peek, poke, save, load, bank_count, bank, get_bank, patch, image_of, NULL, NULL, NULL, NULL, NULL, NULL,
+   NULL
 };

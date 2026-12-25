@@ -36,8 +36,6 @@ SOURCES_CXX := \
 	$(CORE_DIR)/emucore/Booster.cxx \
 	$(CORE_DIR)/emucore/Cart.cxx \
 	$(CORE_DIR)/emucore/CartCreator.cxx \
-	$(CORE_DIR)/emucore/CartEnhanced.cxx \
-	$(CORE_DIR)/emucore/CartView.cxx \
 	$(CORE_DIR)/emucore/CompuMate.cxx \
 	$(CORE_DIR)/emucore/Console.cxx \
 	$(CORE_DIR)/emucore/Control.cxx \

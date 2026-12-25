@@ -17,8 +17,6 @@
 
 #include "bspf.hxx"
 #include "Cart.hxx"
-#include "CartEnhanced.hxx"
-#include "CartView.hxx"
 #include "md5_text.h"
 #include "Settings.hxx"
 
@@ -109,8 +107,7 @@ unique_ptr<Cartridge> CartCreator::create(const FSNode& file,
       break;
 
     case BS_MVC:
-      cartridge = make_unique<CartridgeView>(image, size, md5, settings,
-                                             cartridge_ops_for(type), file.getPath());
+      cartridge = make_unique<Cartridge>(image, size, md5, settings, type, file.getPath());
       break;
 
     default:
@@ -188,14 +185,9 @@ CartCreator::createFromImage(const ByteBuffer& image, size_t size,
                              bankswitch_type type, string_view md5,
                              Settings& settings)
 {
-  // We should know the cart's type by now so let's create it
-  switch(type)
-  {
-    default:
-      if(const cartridge_ops_t* const ops = cartridge_ops_for(type))
-        return make_unique<CartridgeView>(image, size, md5, settings, ops, "");
-      if(cart_enhanced_type(type))
-        return make_unique<CartridgeEnhanced>(image, size, md5, settings, type);
-      return nullptr;  // The remaining types have already been handled
-  }
+  // The multicarts have already been handled
+  if(!cartridge_ops_for(type))
+    throw runtime_error(string{"No support for type '"} + bankswitch_list[type].name + "'");
+
+  return make_unique<Cartridge>(image, size, md5, settings, type, "");
 }

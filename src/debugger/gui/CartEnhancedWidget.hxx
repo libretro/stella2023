@@ -18,7 +18,7 @@
 #ifndef CART_ENHANCED_WIDGET_HXX
 #define CART_ENHANCED_WIDGET_HXX
 
-class CartridgeEnhanced;
+class Cartridge;
 class EditTextWidget;
 class StringListWidget;
 class PopUpWidget;
@@ -29,6 +29,7 @@ namespace GUI {
 
 #include "Variant.hxx"
 #include "CartDebugWidget.hxx"
+#include "cart_enhanced.h"
 
 class CartridgeEnhancedWidget : public CartDebugWidget
 {
@@ -36,7 +37,7 @@ class CartridgeEnhancedWidget : public CartDebugWidget
     CartridgeEnhancedWidget(GuiObject* boss, const GUI::Font& lfont,
                             const GUI::Font& nfont,
                             int x, int y, int w, int h,
-                            CartridgeEnhanced& cart);
+                            Cartridge& cart);
     ~CartridgeEnhancedWidget() override = default;
 
     /**
@@ -45,7 +46,7 @@ class CartridgeEnhancedWidget : public CartDebugWidget
     static CartDebugWidget* create(GuiObject* boss, const GUI::Font& lfont,
                                    const GUI::Font& nfont,
                                    int x, int y, int w, int h,
-                                   CartridgeEnhanced& cart);
+                                   Cartridge& cart);
 
   protected:
     int initialize();
@@ -70,7 +71,7 @@ class CartridgeEnhancedWidget : public CartDebugWidget
 
     virtual string hotspotStr(int bank = 0, int segment = 0, bool prefix = false);
 
-    virtual uInt16 bankSegs(); // { return myCart.bank_segments; }
+    virtual uInt16 bankSegs(); // { return myCore.bank_segments; }
 
     void saveOldState() override;
     void loadConfig() override;
@@ -101,7 +102,8 @@ class CartridgeEnhancedWidget : public CartDebugWidget
     };
     CartState myOldState;
 
-    CartridgeEnhanced& myCart;
+    Cartridge& myCart;
+    cart_enhanced_t& myCore;
 
     // Distance between two hotspots
     int myHotspotDelta{1};

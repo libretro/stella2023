@@ -336,5 +336,6 @@ static bool load(cartridge_t *base, serializer_t *in)
 
 const cartridge_ops_t cart_4a50_ops = {
    "Cartridge4A50", sizeof(cart_4a50_t), setup, cart_free, install, reset, NULL, peek, poke,
-   save, load, bank_count, bank, get_bank, patch, image_of, NULL, access_flags, NULL, NULL, NULL
+   save, load, bank_count, bank, get_bank, patch, image_of, NULL, access_flags, NULL, NULL, NULL, NULL,
+   NULL
 };

@@ -219,21 +219,22 @@ static void prepare(cartridge_t *cart)
    cartridge_init(cart, 1, &device, &host, &plus_host);
 }
 
-static void insert(cart_enhanced_t *cart, enum bankswitch_type type, size_t size)
+static cartridge_t *insert(enum bankswitch_type type, size_t size)
 {
-   prepare(&cart->base);
-   if (!cart_enhanced_init(cart, type, image, size))
+   cartridge_t *cart = cartridge_new(type);
+
+   if (!cart)
       exit(1);
-   cart_enhanced_device(cart, &device);
-   device.install(device.data, &sys);
-   device.reset(device.data);
+   prepare(cart);
+   if (!cart->ops->setup(cart, image, size))
+      exit(1);
+   cartridge_device(cart, &device);
+   device.install(cart, &sys);
+   device.reset(cart);
+   return cart;
 }
 
-static void eject(cart_enhanced_t *cart)
-{
-   cart_enhanced_free(cart);
-   cartridge_free(&cart->base);
-}
+#define device_bank(cart) ((cart)->base.ops->get_bank(&(cart)->base, 0))
 
 /* Every 1K has its number in it */
 static uint8_t rom_number(uint16_t address)
@@ -244,7 +245,7 @@ static uint8_t rom_number(uint16_t address)
 static void test_all(void)
 {
    static uint8_t state[300000];
-   static cart_enhanced_t cart;
+   cart_enhanced_t *cart;
    int type;
 
    for (type = 0; type < BS_NUM_SCHEMES; type++)
@@ -258,7 +259,7 @@ static void test_all(void)
       if (!info)
          continue;
 
-      insert(&cart, (enum bankswitch_type)type, info->size > 3 ? info->size : 8192);
+      cart = (cart_enhanced_t*)insert((enum bankswitch_type)type, info->size > 3 ? info->size : 8192);
 
       for (i = 0; i < 0x2000; i++)
       {
@@ -274,37 +275,16 @@ static void test_all(void)
       serializer_init_write(&s, state, sizeof(state));
       check(device.save(device.data, &s), info->name, "a state can be saved");
       written = serializer_size(&s);
-      memcpy(offsets, cart.segment_offset, sizeof(offsets));
+      memcpy(offsets, cart->segment_offset, sizeof(offsets));
 
       device.reset(device.data);
       serializer_init_read(&s, state, written);
       check(device.load(device.data, &s), info->name, "and loaded");
-      check(!memcmp(offsets, cart.segment_offset, sizeof(offsets)), info->name,
+      check(!memcmp(offsets, cart->segment_offset, sizeof(offsets)), info->name,
             "with the same banks");
 
-      eject(&cart);
+      cartridge_delete(&cart->base);
    }
-}
-
-static cartridge_t *insert_kind(enum bankswitch_type type, size_t size)
-{
-   cartridge_t *cart = cartridge_new(cartridge_ops_for(type));
-
-   if (!cart)
-      exit(1);
-   prepare(cart);
-   if (!cart->ops->setup(cart, image, size))
-      exit(1);
-   cartridge_device(cart, &device);
-   device.install(cart, &sys);
-   device.reset(cart);
-   return cart;
-}
-
-static void eject_kind(cartridge_t *cart)
-{
-   cartridge_free(cart);
-   cartridge_delete(cart);
 }
 
 /* Accesses all over the place, and a state in the middle */
@@ -334,7 +314,7 @@ static void test_kinds(void)
       serializer_t s;
       size_t size;
       size_t size_after;
-      cartridge_t *cart = insert_kind(kinds[n].type, kinds[n].size);
+      cartridge_t *cart = insert(kinds[n].type, kinds[n].size);
       int i;
 
       for (i = 0; i < 100000; i++)
@@ -366,13 +346,13 @@ static void test_kinds(void)
       check(size == size_after && !memcmp(before, after, size), cart->ops->name,
             "after which it is the same");
 
-      eject_kind(cart);
+      cartridge_delete(cart);
    }
 }
 
 static void test_e7(void)
 {
-   cartridge_t *cart = insert_kind(BS_E7, 16384);
+   cartridge_t *cart = insert(BS_E7, 16384);
 
    cpu_read(0x1fe3);
    check(cpu_read(0x1200) == 3 * 2 && cpu_read(0x1a00) == 7 * 2, "E7", "a bank of ROM");
@@ -387,7 +367,7 @@ static void test_e7(void)
    check(cpu_read(0x1910) == 0x5b, "E7", "and keeps them");
    check(cart->ops->patch(cart, 0x1910, 0x5c) && cpu_read(0x1910) == 0x5c, "E7",
          "the debugger can change it through its read port");
-   eject_kind(cart);
+   cartridge_delete(cart);
 }
 
 static void test_cm(void)
@@ -395,7 +375,7 @@ static void test_cm(void)
    cart_cm_t *cart;
    int i;
 
-   cart = (cart_cm_t*)insert_kind(BS_CM, 16384);
+   cart = (cart_cm_t*)insert(BS_CM, 16384);
    cpu_write(0x0280, 0x02);
    check(cpu_read(0x1000) == 8 && cpu_read(0x1800) == 0, "CM", "a bank, with RAM above it");
    check(cart->base.ops->patch(&cart->base, 0xf900, 0x5a) && cpu_read(0x1900) == 0x5a, "CM",
@@ -408,7 +388,7 @@ static void test_cm(void)
    for (i = 0; i < 13; i++)
       cpu_write(0x0280, 0x40);
    check(cart->column == 3, "CM", "the keyboard has ten columns");
-   eject_kind(&cart->base);
+   cartridge_delete(&cart->base);
 }
 
 static void put32(unsigned at, uint32_t value)
@@ -446,7 +426,7 @@ static void test_cdf(void)
    image[0x7201] = 0x03;
    image[0x7210] = 0x4c;           /* JMP $0000 */
 
-   cart = (cart_cdf_t*)insert_kind(BS_CDF, 32768);
+   cart = (cart_cdf_t*)insert(BS_CDF, 32768);
    check(cart->type == CART_CDFJ && cpu_read(0x1100) == 6, "CDF", "the last bank comes first");
    cpu_read(0x1ff5);
    check(cpu_read(0x1100) == 0, "CDF", "another one");
@@ -475,7 +455,7 @@ static void test_cdf(void)
 
    cpu_write(0x1ff3, 0xff);
    check(cart_arm_get32(&cart->arm.ram.bytes[0x1800]) == 0x12345678, "CDF", "the ARM runs");
-   eject_kind(&cart->arm.base);
+   cartridge_delete(&cart->arm.base);
 }
 
 static void test_bus0(void)
@@ -490,7 +470,7 @@ static void test_bus0(void)
    image[0x5d00] = 0x84;           /* STY $1B */
    image[0x5d01] = 0x1b;
 
-   cart = (cart_bus_t*)insert_kind(BS_BUS, 32768);
+   cart = (cart_bus_t*)insert(BS_BUS, 32768);
    check(cart->type == CART_BUS0 && cart->arm.base.ops->bank_count(&cart->arm.base) == 6,
          "BUS", "the first driver, with six banks");
    check(cart->arm.display[1] == 0xf0, "BUS", "that starts with display data");
@@ -521,7 +501,7 @@ static void test_bus0(void)
    check(last_poke == 0xf0, "BUS", "and then the next");
    cpu_write(0x001b, 0xff);
    check(last_poke == 0xff, "BUS", "but only after STY");
-   eject_kind(&cart->arm.base);
+   cartridge_delete(&cart->arm.base);
 }
 
 static void test_dpcp(void)
@@ -538,7 +518,7 @@ static void test_dpcp(void)
    image[0x5e01] = 0x08;
    put_program(0x0c08, 0x40001000, 0xcafe);
 
-   cart = (cart_dpcp_t*)insert_kind(BS_DPCP, 32768);
+   cart = (cart_dpcp_t*)insert(BS_DPCP, 32768);
    cpu_write(0x1050, 0x02);
    cpu_write(0x1068, 0x00);
    check(cpu_read(0x1008) == 0x42 && cpu_read(0x1008) == 0x43, "DPC+", "a fetcher");
@@ -550,14 +530,14 @@ static void test_dpcp(void)
    check(cpu_read(0x1001) == i, "DPC+", "random numbers go back as well");
    cpu_write(0x105a, 0xff);
    check(cart_arm_get32(&cart->arm.ram.bytes[0x1000]) == 0xcafe, "DPC+", "the ARM runs");
-   eject_kind(&cart->arm.base);
+   cartridge_delete(&cart->arm.base);
 
    /* Without the driver */
    image[0] = 0x77;
-   cart  = (cart_dpcp_t*)insert_kind(BS_DPCP, 29 * 1024);
+   cart  = (cart_dpcp_t*)insert(BS_DPCP, 29 * 1024);
    shown = cart->arm.base.ops->image(&cart->arm.base, &size);
    check(size == 29 * 1024 && shown[0] == 0x77, "DPC+", "a smaller image is shown as it is");
-   eject_kind(&cart->arm.base);
+   cartridge_delete(&cart->arm.base);
 }
 
 /* What the ARM can do wrong stays inside of the cartridge */
@@ -574,23 +554,23 @@ static void test_arm_bounds(void)
 
       memset(image, 0, 65536);
       put_program(0x0c08, addresses[i], 0x12345678);
-      cart = insert_kind(BS_DPCP, 32768);
+      cart = insert(BS_DPCP, 32768);
       cpu_write(0x105a, 0xff);
-      eject_kind(cart);
+      cartridge_delete(cart);
 
       /* Reads it instead */
       image[0x0c0c] = 0x01;
       image[0x0c0d] = 0x68;
-      cart = insert_kind(BS_DPCP, 32768);
+      cart = insert(BS_DPCP, 32768);
       cpu_write(0x105a, 0xff);
-      eject_kind(cart);
+      cartridge_delete(cart);
 
       /* And goes there */
       image[0x0c0c] = 0x00;
       image[0x0c0d] = 0x47;
-      cart = insert_kind(BS_DPCP, 32768);
+      cart = insert(BS_DPCP, 32768);
       cpu_write(0x105a, 0xff);
-      eject_kind(cart);
+      cartridge_delete(cart);
    }
 }
 
@@ -618,7 +598,7 @@ static void test_film(void)
    int i;
    FILE *film;
    cart_mvc_t *cart;
-   cartridge_t *base = insert_kind(BS_MVC, 8192);
+   cartridge_t *base = insert(BS_MVC, 8192);
 
    cart = (cart_mvc_t*)base;
    film = fopen(FILM_NAME, "wb");
@@ -658,7 +638,7 @@ static void test_film(void)
    play(cart, 0, 6);
    check(cart->mode == 1, "MVC", "down goes on to the brightness");
 
-   eject_kind(base);
+   cartridge_delete(base);
    remove(FILM_NAME);
 }
 
@@ -679,7 +659,7 @@ static void test_hotspots(void)
       { BS_DF,   131072, 0x1fc0, 32 },
       { BS_BF,   262144, 0x1f80, 64 }
    };
-   static cart_enhanced_t cart;
+   cart_enhanced_t *cart;
    size_t n;
    int i;
 
@@ -687,24 +667,24 @@ static void test_hotspots(void)
    {
       int ok = 1;
 
-      insert(&cart, schemes[n].type, schemes[n].size);
+      cart = (cart_enhanced_t*)insert(schemes[n].type, schemes[n].size);
       for (i = 0; i < schemes[n].count; i++)
       {
          cpu_read(schemes[n].first + i);
-         ok &= cart_enhanced_get_bank(&cart, 0) == i && rom_number(0x0c00) == (uint8_t)(i * 4 + 3);
+         ok &= device_bank(cart) == i && rom_number(0x0c00) == (uint8_t)(i * 4 + 3);
       }
       cpu_read(schemes[n].first - 1);
-      ok &= cart_enhanced_get_bank(&cart, 0) == schemes[n].count - 1;
-      check(ok, cart.type->name, "each hotspot has its bank");
-      eject(&cart);
+      ok &= device_bank(cart) == schemes[n].count - 1;
+      check(ok, cart->type->name, "each hotspot has its bank");
+      cartridge_delete(&cart->base);
    }
 }
 
 static void test_ram(void)
 {
-   static cart_enhanced_t cart;
+   cart_enhanced_t *cart;
 
-   insert(&cart, BS_F8SC, 8192);
+   cart = (cart_enhanced_t*)insert(BS_F8SC, 8192);
    cpu_write(0x1010, 0x5a);
    check(cpu_read(0x1090) == 0x5a, "F8SC", "what goes into the write port comes out of the read port");
    cpu_write(0xf090, 0x11);
@@ -712,13 +692,13 @@ static void test_ram(void)
    cpu_write(0xf210, 0x22);
    cpu_write(0x1810, 0x33);
    check(cpu_read(0x1090) == 0x5a, "F8SC", "a write to the ROM leaves RAM alone");
-   check(cart_enhanced_patch(&cart, 0x1090, 0x44) && cpu_read(0x1090) == 0x44, "F8SC",
+   check(cart->base.ops->patch(&cart->base, 0x1090, 0x44) && cpu_read(0x1090) == 0x44, "F8SC",
          "the debugger can change RAM through its read port");
-   check(cart_enhanced_patch(&cart, 0x1300, 0x45) && cpu_read(0x1300) == 0x45, "F8SC",
+   check(cart->base.ops->patch(&cart->base, 0x1300, 0x45) && cpu_read(0x1300) == 0x45, "F8SC",
          "and the ROM");
-   eject(&cart);
+   cartridge_delete(&cart->base);
 
-   insert(&cart, BS_3E, 8192);
+   cart = (cart_enhanced_t*)insert(BS_3E, 8192);
    cpu_write(0x003e, 0);
    cpu_write(0x1410, 0x5a);
    check(cpu_read(0x1010) == 0x5a, "3E", "a RAM bank keeps what is written");
@@ -728,13 +708,13 @@ static void test_ram(void)
    check(rom_number(0) == 2, "3E", "a ROM bank in its place");
    cpu_write(0xf410, 0x77);
    cpu_write(0xfc10, 0x78);
-   check(cart_enhanced_patch(&cart, 0x1310, 0x79) && cpu_read(0x1310) == 0x79, "3E",
+   check(cart->base.ops->patch(&cart->base, 0x1310, 0x79) && cpu_read(0x1310) == 0x79, "3E",
          "the debugger can change the ROM");
-   check(device.peek(device.data, 0x1610) == cart.image[0x0e10], "3E",
+   check(device.peek(device.data, 0x1610) == cart->image[0x0e10], "3E",
          "the ROM is read, not RAM");
    cpu_write(0x003e, 0);
-   check(cpu_read(0x1010) == 0x5a && cart.ram[0x310] == 0, "3E", "none of that went into RAM");
-   eject(&cart);
+   check(cpu_read(0x1010) == 0x5a && cart->ram[0x310] == 0, "3E", "none of that went into RAM");
+   cartridge_delete(&cart->base);
 }
 
 int main(void)

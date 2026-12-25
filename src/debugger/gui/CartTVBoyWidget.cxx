@@ -15,16 +15,15 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "CartEnhanced.hxx"
+#include "Cart.hxx"
 #include "PopUpWidget.hxx"
 #include "CartTVBoyWidget.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartridgeTVBoyWidget::CartridgeTVBoyWidget(
       GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
-      int x, int y, int w, int h, CartridgeEnhanced& cart)
-  : CartridgeEnhancedWidget(boss, lfont, nfont, x, y, w, h, cart),
-    myCartTVBoy{cart}
+      int x, int y, int w, int h, Cartridge& cart)
+  : CartridgeEnhancedWidget(boss, lfont, nfont, x, y, w, h, cart)
 {
   initialize();
 }
@@ -64,8 +63,8 @@ void CartridgeTVBoyWidget::loadConfig()
 {
   if(myBankWidgets != nullptr)
   {
-    myBankWidgets[0]->setEnabled(!myCartTVBoy.latch);
-    myBankLocked->setState(myCartTVBoy.latch);
+    myBankWidgets[0]->setEnabled(!myCore.latch);
+    myBankLocked->setState(myCore.latch);
   }
   CartridgeEnhancedWidget::loadConfig();
 }
@@ -76,8 +75,8 @@ void CartridgeTVBoyWidget::handleCommand(CommandSender* sender,
 {
   if(cmd == kBankLocked)
   {
-    myCartTVBoy.latch = myBankLocked->getState();
-    myBankWidgets[0]->setEnabled(!myCartTVBoy.latch);
+    myCore.latch = myBankLocked->getState();
+    myBankWidgets[0]->setEnabled(!myCore.latch);
   }
   else
     CartridgeEnhancedWidget::handleCommand(sender, cmd, data, id);

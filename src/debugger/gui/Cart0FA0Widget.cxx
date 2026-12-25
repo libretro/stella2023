@@ -15,13 +15,13 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "CartEnhanced.hxx"
+#include "Cart.hxx"
 #include "Cart0FA0Widget.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Cartridge0FA0Widget::Cartridge0FA0Widget(
       GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
-      int x, int y, int w, int h, CartridgeEnhanced& cart)
+      int x, int y, int w, int h, Cartridge& cart)
   : CartridgeEnhancedWidget(boss, lfont, nfont, x, y, w, h, cart)
 {
   myHotspotDelta = 0x20;
@@ -43,7 +43,7 @@ string Cartridge0FA0Widget::description()
 string Cartridge0FA0Widget::hotspotStr(int bank, int, bool prefix)
 {
   ostringstream info;
-  const uInt16 hotspot = myCart.hotspot() + bank * myHotspotDelta;
+  const uInt16 hotspot = myCore.type->hotspot + bank * myHotspotDelta;
 
   info << "(" << (prefix ? "hotspot " : "")
     << "$" << Common::Base::HEX1 << hotspot

@@ -15,15 +15,14 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "CartEnhanced.hxx"
+#include "Cart.hxx"
 #include "CartFA2Widget.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartridgeFA2Widget::CartridgeFA2Widget(
       GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
-      int x, int y, int w, int h, CartridgeEnhanced& cart)
-  : CartridgeEnhancedWidget(boss, lfont, nfont, x, y, w, h, cart),
-    myCartFA2{cart}
+      int x, int y, int w, int h, Cartridge& cart)
+  : CartridgeEnhancedWidget(boss, lfont, nfont, x, y, w, h, cart)
 {
   int xpos = 2;
   const int ypos = initialize() + 12;
@@ -76,15 +75,15 @@ void CartridgeFA2Widget::handleCommand(CommandSender* sender,
   switch(cmd)
   {
     case kFlashErase:
-      cart_fa2_flash(&myCartFA2, CART_FA2_ERASE);
+      cart_fa2_flash(&myCore, CART_FA2_ERASE);
       break;
 
     case kFlashLoad:
-      cart_fa2_flash(&myCartFA2, CART_FA2_READ);
+      cart_fa2_flash(&myCore, CART_FA2_READ);
       break;
 
     case kFlashSave:
-      cart_fa2_flash(&myCartFA2, CART_FA2_WRITE);
+      cart_fa2_flash(&myCore, CART_FA2_WRITE);
       break;
 
     default:

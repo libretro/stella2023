@@ -1201,8 +1201,6 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug-NoDebugger|x64'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="..\..\emucore\CartCreator.cxx" />
-    <ClCompile Include="..\..\emucore\CartEnhanced.cxx" />
-    <ClCompile Include="..\..\emucore\CartView.cxx" />
     <ClCompile Include="..\..\emucore\CompuMate.cxx" />
     <ClCompile Include="..\..\emucore\EmulationTiming.cxx" />
     <ClCompile Include="..\..\emucore\EmulationWorker.cxx" />
@@ -1680,8 +1678,6 @@
     <ClInclude Include="..\..\emucore\AmigaMouse.hxx" />
     <ClInclude Include="..\..\emucore\AtariMouse.hxx" />
     <ClInclude Include="..\..\emucore\CartCreator.hxx" />
-    <ClInclude Include="..\..\emucore\CartEnhanced.hxx" />
-    <ClInclude Include="..\..\emucore\CartView.hxx" />
     <ClInclude Include="..\..\emucore\CompuMate.hxx" />
     <ClInclude Include="..\..\emucore\ConsoleIO.hxx" />
     <ClInclude Include="..\..\emucore\ConsoleTiming.hxx" />

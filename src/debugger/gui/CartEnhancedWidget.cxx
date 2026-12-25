@@ -20,7 +20,7 @@
 #include "OSystem.hxx"
 #include "Debugger.hxx"
 #include "CartDebug.hxx"
-#include "CartEnhanced.hxx"
+#include "Cart.hxx"
 #include "CartEnhancedWidget.hxx"
 #include "Cart03E0Widget.hxx"
 #include "Cart0840Widget.hxx"
@@ -81,9 +81,10 @@ namespace {
 CartridgeEnhancedWidget::CartridgeEnhancedWidget(GuiObject* boss, const GUI::Font& lfont,
                                        const GUI::Font& nfont,
                                        int x, int y, int w, int h,
-                                       CartridgeEnhanced& cart)
+                                       Cartridge& cart)
   : CartDebugWidget(boss, lfont, nfont, x, y, w, h),
-    myCart{cart}
+    myCart{cart},
+    myCore{*reinterpret_cast<cart_enhanced_t*>(cart.core())}
 {
 }
 
@@ -115,7 +116,7 @@ string CartridgeEnhancedWidget::description()
 {
   ostringstream info;
 
-  if (myCart.ram_size > 0)
+  if (myCore.ram_size > 0)
     info << ramDescription();
   info << romDescription();
 
@@ -134,14 +135,14 @@ string CartridgeEnhancedWidget::ramDescription()
   ostringstream info;
 
   if(myCart.ramBankCount() == 0)
-    info << myCart.ram_size << " bytes RAM @ "
+    info << myCore.ram_size << " bytes RAM @ "
       << "$" << Common::Base::HEX4 << ADDR_BASE << " - "
-      << "$" << (ADDR_BASE | (myCart.ram_size * 2 - 1)) << "\n";
+      << "$" << (ADDR_BASE | (myCore.ram_size * 2 - 1)) << "\n";
 
-  info << "  $" << Common::Base::HEX4 << (ADDR_BASE | myCart.read_offset)
-    << " - $" << (ADDR_BASE | (myCart.read_offset + myCart.ram_mask)) << " (R)"
-    << ", $" << (ADDR_BASE | myCart.write_offset)
-    << " - $" << (ADDR_BASE | (myCart.write_offset + myCart.ram_mask)) << " (W)\n";
+  info << "  $" << Common::Base::HEX4 << (ADDR_BASE | myCore.read_offset)
+    << " - $" << (ADDR_BASE | (myCore.read_offset + myCore.ram_mask)) << " (R)"
+    << ", $" << (ADDR_BASE | myCore.write_offset)
+    << " - $" << (ADDR_BASE | (myCore.write_offset + myCore.ram_mask)) << " (W)\n";
 
   return info.str();
 }
@@ -162,8 +163,8 @@ string CartridgeEnhancedWidget::romDescription()
       const string hash = myCart.romBankCount() > 10 && bank < 10 ? " #" : "#";
 
       info << "Bank " << hash << std::dec << bank << " @ $"
-        << Common::Base::HEX4 << (start + myCart.rom_offset) << " - $" << (start + 0xFFF);
-      if(myCart.hotspot() != 0)
+        << Common::Base::HEX4 << (start + myCore.rom_offset) << " - $" << (start + 0xFFF);
+      if(myCore.type->hotspot != 0)
       {
         const string hs = hotspotStr(bank, 0, true);
         if(hs.length() > 22)
@@ -176,13 +177,13 @@ string CartridgeEnhancedWidget::romDescription()
   }
   else
   {
-    uInt16 start = (image[myCart.size - 3] << 8) | image[myCart.size - 4];
+    uInt16 start = (image[myCore.size - 3] << 8) | image[myCore.size - 4];
     start -= start % std::min(static_cast<int>(size), 0x1000);
-    const uInt16 end = start + static_cast<uInt16>(myCart.size) - 1;
+    const uInt16 end = start + static_cast<uInt16>(myCore.size) - 1;
     // special check for ROMs where the extra RAM is not included in the image (e.g. CV).
     if((start & 0xFFFU) < size)
     {
-      start += myCart.rom_offset;
+      start += myCore.rom_offset;
     }
     info << "ROM accessible @ $"
          << Common::Base::HEX4 << start << " - $"
@@ -206,13 +207,13 @@ void CartridgeEnhancedWidget::plusROMInfo(int& ypos)
 
     new StaticTextWidget(_boss, _font, xpos + _fontWidth * 2, ypos + 1, "Host");
     myPlusROMHostWidget = new EditTextWidget(_boss, _font, xpos + lwidth, ypos - 1,
-      fwidth, myLineHeight, myCart.base.plus_rom.host);
+      fwidth, myLineHeight, myCore.base.plus_rom.host);
     myPlusROMHostWidget->setEditable(false);
     ypos += myLineHeight + 4;
 
     new StaticTextWidget(_boss, _font, xpos + _fontWidth * 2, ypos + 1, "Path");
     myPlusROMPathWidget = new EditTextWidget(_boss, _font, xpos + lwidth, ypos - 1,
-      fwidth, myLineHeight, myCart.base.plus_rom.path);
+      fwidth, myLineHeight, myCore.base.plus_rom.path);
     myPlusROMPathWidget->setEditable(false);
     ypos += myLineHeight + 4;
 
@@ -235,7 +236,7 @@ void CartridgeEnhancedWidget::bankList(uInt16 bankCount, int seg, VariantList& i
 {
   width = 0;
 
-  const bool hasRamBanks = myCart.ram_bank_count > 0;
+  const bool hasRamBanks = myCore.ram_bank_count > 0;
 
   for(int bank = 0; bank < bankCount; ++bank)
   {
@@ -249,7 +250,7 @@ void CartridgeEnhancedWidget::bankList(uInt16 bankCount, int seg, VariantList& i
     else if (hasRamBanks)
       buf << " ROM";
 
-    if(myCart.hotspot() != 0 && myHotspotDelta > 0)
+    if(myCore.type->hotspot != 0 && myHotspotDelta > 0)
       buf << " " << hotspotStr(bank, seg);
     VarList::push_back(items, buf.str());
     width = std::max(width, _font.getStringWidth(buf.str()));
@@ -300,8 +301,8 @@ string CartridgeEnhancedWidget::bankState()
   if(myCart.romBankCount() > 1)
   {
     ostringstream& buf = buffer();
-    const uInt16 hotspot = myCart.hotspot();
-    const bool hasRamBanks = myCart.ram_bank_count > 0;
+    const uInt16 hotspot = myCore.type->hotspot;
+    const bool hasRamBanks = myCore.ram_bank_count > 0;
 
     if(bankSegs() > 1)
     {
@@ -343,7 +344,7 @@ string CartridgeEnhancedWidget::bankState()
 string CartridgeEnhancedWidget::hotspotStr(int bank, int segment, bool prefix)
 {
   ostringstream info;
-  uInt16 hotspot = myCart.hotspot();
+  uInt16 hotspot = myCore.type->hotspot;
 
   if(hotspot & 0x1000)
     hotspot |= ADDR_BASE;
@@ -358,20 +359,20 @@ string CartridgeEnhancedWidget::hotspotStr(int bank, int segment, bool prefix)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt16 CartridgeEnhancedWidget::bankSegs()
 {
-  return myCart.bank_segments;
+  return myCore.bank_segments;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeEnhancedWidget::saveOldState()
 {
   myOldState.internalRam.clear();
-  for(uInt32 i = 0; i < myCart.ram_size; ++i)
-    myOldState.internalRam.push_back(myCart.ram[i]);
+  for(uInt32 i = 0; i < myCore.ram_size; ++i)
+    myOldState.internalRam.push_back(myCore.ram[i]);
 
   if(myCart.isPlusROM())
   {
-    myOldState.send = plusSent(myCart.base.plus_rom);
-    myOldState.receive = plusReceived(myCart.base.plus_rom);
+    myOldState.send = plusSent(myCore.base.plus_rom);
+    myOldState.receive = plusReceived(myCore.base.plus_rom);
   }
 
   myOldState.banks.clear();
@@ -388,14 +389,14 @@ void CartridgeEnhancedWidget::loadConfig()
   if(myCart.isPlusROM())
   {
     ostringstream buf;
-    ByteArray arr = plusSent(myCart.base.plus_rom);
+    ByteArray arr = plusSent(myCore.base.plus_rom);
 
     for(auto i: arr)
       buf << Common::Base::HEX2 << static_cast<int>(i) << " ";
     myPlusROMSendWidget->setText(buf.str(), arr != myOldState.send);
 
     buf.str("");
-    arr = plusReceived(myCart.base.plus_rom);
+    arr = plusReceived(myCore.base.plus_rom);
 
     for(auto i: arr)
       buf << Common::Base::HEX2 << static_cast<int>(i) << " ";
@@ -430,14 +431,14 @@ void CartridgeEnhancedWidget::handleCommand(CommandSender* sender,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt32 CartridgeEnhancedWidget::internalRamSize()
 {
-  return static_cast<uInt32>(myCart.ram_size);
+  return static_cast<uInt32>(myCore.ram_size);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt32 CartridgeEnhancedWidget::internalRamRPort(int start)
 {
   if(myCart.ramBankCount() == 0)
-    return ADDR_BASE + myCart.read_offset + start;
+    return ADDR_BASE + myCore.read_offset + start;
   else
     return start;
 }
@@ -460,21 +461,21 @@ string CartridgeEnhancedWidget::internalRamDescription()
   }
 
   // order RW by addresses
-  if(myCart.read_offset <= myCart.write_offset)
+  if(myCore.read_offset <= myCore.write_offset)
   {
-    desc << indent << "$" << Common::Base::HEX4 << (ADDR_BASE | myCart.read_offset)
-      << " - $" << (ADDR_BASE | (myCart.read_offset + myCart.ram_mask))
+    desc << indent << "$" << Common::Base::HEX4 << (ADDR_BASE | myCore.read_offset)
+      << " - $" << (ADDR_BASE | (myCore.read_offset + myCore.ram_mask))
       << " used for read access\n";
   }
 
-  desc << indent << "$" << Common::Base::HEX4 << (ADDR_BASE | myCart.write_offset)
-    << " - $" << (ADDR_BASE | (myCart.write_offset + myCart.ram_mask))
+  desc << indent << "$" << Common::Base::HEX4 << (ADDR_BASE | myCore.write_offset)
+    << " - $" << (ADDR_BASE | (myCore.write_offset + myCore.ram_mask))
     << " used for write access";
 
-  if(myCart.read_offset > myCart.write_offset)
+  if(myCore.read_offset > myCore.write_offset)
   {
-    desc << indent << "\n$" << Common::Base::HEX4 << (ADDR_BASE | myCart.read_offset)
-      << " - $" << (ADDR_BASE | (myCart.read_offset + myCart.ram_mask))
+    desc << indent << "\n$" << Common::Base::HEX4 << (ADDR_BASE | myCore.read_offset)
+      << " - $" << (ADDR_BASE | (myCore.read_offset + myCore.ram_mask))
       << " used for read access";
   }
 
@@ -495,35 +496,35 @@ const ByteArray& CartridgeEnhancedWidget::internalRamCurrent(int start, int coun
 {
   myRamCurrent.clear();
   for(int i = 0; i < count; i++)
-    myRamCurrent.push_back(myCart.ram[start + i]);
+    myRamCurrent.push_back(myCore.ram[start + i]);
   return myRamCurrent;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeEnhancedWidget::internalRamSetValue(int addr, uInt8 value)
 {
-  myCart.ram[addr] = value;
+  myCore.ram[addr] = value;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 CartridgeEnhancedWidget::internalRamGetValue(int addr)
 {
-  return myCart.ram[addr];
+  return myCore.ram[addr];
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string CartridgeEnhancedWidget::internalRamLabel(int addr)
 {
   const CartDebug& dbg = instance().debugger().cartDebug();
-  return dbg.getLabel(addr + ADDR_BASE + myCart.read_offset, false, -1, true);
+  return dbg.getLabel(addr + ADDR_BASE + myCore.read_offset, false, -1, true);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartDebugWidget* CartridgeEnhancedWidget::create(
   GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
-  int x, int y, int w, int h, CartridgeEnhanced& cart)
+  int x, int y, int w, int h, Cartridge& cart)
 {
-  switch(cart.bankswitchType())
+  switch(cart.core()->scheme)
   {
     case BS_03E0:
       return new Cartridge03E0Widget(boss, lfont, nfont, x, y, w, h, cart);
@@ -595,7 +596,7 @@ CartDebugWidget* CartridgeEnhancedWidget::create(
     case BS_UA:
     case BS_UASW:
       return new CartridgeUAWidget(boss, lfont, nfont, x, y, w, h, cart,
-                                   cart.bankswitchType() == BS_UASW);
+                                   cart.core()->scheme == BS_UASW);
     case BS_WD:
     case BS_WDSW:
       return new CartridgeWDWidget(boss, lfont, nfont, x, y, w, h, cart);

@@ -18,11 +18,12 @@
 #ifndef CARTRIDGEDPC_WIDGET_HXX
 #define CARTRIDGEDPC_WIDGET_HXX
 
-class CartridgeEnhanced;
+class Cartridge;
 class PopUpWidget;
 class DataGridWidget;
 
 #include "CartDebugWidget.hxx"
+#include "cart_enhanced.h"
 
 class CartridgeDPCWidget : public CartDebugWidget
 {
@@ -30,7 +31,7 @@ class CartridgeDPCWidget : public CartDebugWidget
     CartridgeDPCWidget(GuiObject* boss, const GUI::Font& lfont,
                        const GUI::Font& nfont,
                        int x, int y, int w, int h,
-                       CartridgeEnhanced& cart);
+                       Cartridge& cart);
     ~CartridgeDPCWidget() override = default;
 
   private:
@@ -45,7 +46,8 @@ class CartridgeDPCWidget : public CartDebugWidget
       uInt16 bank{0};
     };
 
-    CartridgeEnhanced& myCart;
+    Cartridge& myCart;
+    cart_enhanced_t& myCore;
     PopUpWidget* myBank{nullptr};
 
     DataGridWidget* myTops{nullptr};

@@ -21,7 +21,6 @@
 #include "Booster.hxx"
 #include "Cart.hxx"
 #include "Control.hxx"
-#include "CartView.hxx"
 #include "cart_cm.h"
 #include "Driving.hxx"
 #include "EventHandler.hxx"
@@ -953,7 +952,7 @@ void Console::setControllers(string_view romMd5)
   {
     // The cartridge says which column of the keyboard is read
     auto* const cart = reinterpret_cast<cart_cm_t*>(
-        static_cast<CartridgeView&>(*myCart).core());
+        myCart->core());
     cart->column = 0;
     myCMHandler = make_shared<CompuMate>(*this, myEvent, *mySystem, cart->column);
 

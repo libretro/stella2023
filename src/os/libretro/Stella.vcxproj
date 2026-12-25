@@ -147,8 +147,6 @@
     <ClCompile Include="..\..\common\repository\KeyValueRepositoryPropertyFile.cxx" />
     <ClCompile Include="..\..\common\VideoModeHandler.cxx" />
     <ClCompile Include="..\..\emucore\CartCreator.cxx" />
-    <ClCompile Include="..\..\emucore\CartEnhanced.cxx" />
-    <ClCompile Include="..\..\emucore\CartView.cxx" />
     <ClCompile Include="..\..\emucore\Lightgun.cxx" />
     <ClCompile Include="..\..\emucore\QuadTari.cxx" />
     <ClCompile Include="libretro.cxx" />
@@ -338,8 +336,6 @@
     <ClInclude Include="..\..\emucore\AtariMouse.hxx" />
     <ClInclude Include="..\..\emucore\BSType.hxx" />
     <ClInclude Include="..\..\emucore\CartCreator.hxx" />
-    <ClInclude Include="..\..\emucore\CartEnhanced.hxx" />
-    <ClInclude Include="..\..\emucore\CartView.hxx" />
     <ClInclude Include="..\..\emucore\CompuMate.hxx" />
     <ClInclude Include="..\..\emucore\ControlLowLevel.hxx" />
     <ClInclude Include="..\..\emucore\DispatchResult.hxx" />

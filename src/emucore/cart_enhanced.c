@@ -59,6 +59,9 @@
 /* The first of its eight pages that a hotspot in $0800 - $0FFF is in */
 #define UPPER_PAGE(address) ((((address) & 0x0f00) >> 8) - 8)
 
+static bool select_bank(cart_enhanced_t *cart, uint16_t which, uint16_t segment);
+static uint16_t bank_at(const cart_enhanced_t *cart, uint16_t address);
+
 static bool switch_bank(cart_enhanced_t *cart, uint16_t address, uint8_t value)
 {
    const cart_enhanced_type_t *type = cart->type;
@@ -68,7 +71,7 @@ static bool switch_bank(cart_enhanced_t *cart, uint16_t address, uint8_t value)
 
    if (address >= type->hotspot && address < type->hotspot + type->hotspot_count)
    {
-      cart_enhanced_bank(cart, address - type->hotspot, 0);
+      select_bank(cart, address - type->hotspot, 0);
       return true;
    }
 
@@ -78,7 +81,7 @@ static bool switch_bank(cart_enhanced_t *cart, uint16_t address, uint8_t value)
 static bool is_ram_bank(const cart_enhanced_t *cart, uint16_t address)
 {
    return cart->ram_bank_count > 0
-       && cart_enhanced_get_bank(cart, address) >= cart_enhanced_bank_count(cart);
+       && bank_at(cart, address) >= cart_enhanced_bank_count(cart);
 }
 
 static void keep_upper_pages(cart_enhanced_t *cart)
@@ -147,9 +150,9 @@ static void install(cart_enhanced_t *cart)
    }
 
    /* The startup bank in the first segment, and the last one in the last */
-   cart_enhanced_bank(cart, cart->base.start_bank, 0);
+   select_bank(cart, cart->base.start_bank, 0);
    if (cart->size >= KB(4) && cart->bank_segments > 1)
-      cart_enhanced_bank(cart, cart_enhanced_bank_count(cart) - 1, cart->bank_segments - 1);
+      select_bank(cart, cart_enhanced_bank_count(cart) - 1, cart->bank_segments - 1);
 }
 
 static void reset(cart_enhanced_t *cart)
@@ -159,7 +162,7 @@ static void reset(cart_enhanced_t *cart)
 
    cartridge_initialize_start_bank(&cart->base, cart->type->start_bank,
          cart_enhanced_bank_count(cart), !(cart->type->flags & CART_FIXED_START_BANK));
-   cart_enhanced_bank(cart, cart->base.start_bank, 0);
+   select_bank(cart, cart->base.start_bank, 0);
 
    if (plus_rom_is_valid(&cart->base.plus_rom))
       plus_rom_reset(&cart->base.plus_rom);
@@ -348,7 +351,7 @@ static void reset_e0(cart_enhanced_t *cart)
    const bool random = cartridge_config_bool(&cart->base, CARTRIDGE_RANDOM_BANK);
 
    for (segment = 0; segment < 3; segment++)
-      cart_enhanced_bank(cart, random ? (uint16_t)(rng_next(cart->base.system->rng) % 8)
+      select_bank(cart, random ? (uint16_t)(rng_next(cart->base.system->rng) % 8)
                                       : (uint16_t)(4 + segment), segment);
 
    cart->base.bank_changed = true;
@@ -362,7 +365,7 @@ static bool check_switch_e0(cart_enhanced_t *cart, uint16_t address, uint8_t val
    if (offset < 0x0fe0 || offset > 0x0ff7)
       return false;
 
-   cart_enhanced_bank(cart, offset & 7, (offset - 0x0fe0) >> 3);
+   select_bank(cart, offset & 7, (offset - 0x0fe0) >> 3);
    return true;
 }
 
@@ -386,7 +389,7 @@ static bool check_switch_03e0(cart_enhanced_t *cart, uint16_t address, uint8_t v
    {
       if (!(address & (0x10 << segment)))
       {
-         cart_enhanced_bank(cart, address & 7, segment);
+         select_bank(cart, address & 7, segment);
          switched = true;
       }
    }
@@ -428,7 +431,7 @@ static bool check_switch_0840(cart_enhanced_t *cart, uint16_t address, uint8_t v
    if ((address & 0x1800) != 0x0800)
       return false;
 
-   cart_enhanced_bank(cart, (address & 0x0040) >> 6, 0);
+   select_bank(cart, (address & 0x0040) >> 6, 0);
    return true;
 }
 
@@ -468,7 +471,7 @@ static bool check_switch_mdm(cart_enhanced_t *cart, uint16_t address, uint8_t va
    if ((address & 0x1c00) != 0x0800)
       return false;
 
-   cart_enhanced_bank(cart, address & 0x00ff, 0);
+   select_bank(cart, address & 0x00ff, 0);
    return true;
 }
 
@@ -519,7 +522,7 @@ static bool check_switch_sb(cart_enhanced_t *cart, uint16_t address, uint8_t val
    if ((address & 0x1800) != 0x0800)
       return false;
 
-   cart_enhanced_bank(cart, address & (cart_enhanced_bank_count(cart) - 1), 0);
+   select_bank(cart, address & (cart_enhanced_bank_count(cart) - 1), 0);
    return true;
 }
 
@@ -563,7 +566,7 @@ static void install_0fa0(cart_enhanced_t *cart)
       system_set_page_access(cart->base.system, 0x06c0 | address, &page);
    }
 
-   cart_enhanced_bank(cart, cart->base.start_bank, 0);
+   select_bank(cart, cart->base.start_bank, 0);
 }
 
 static bool check_switch_0fa0(cart_enhanced_t *cart, uint16_t address, uint8_t value)
@@ -572,10 +575,10 @@ static bool check_switch_0fa0(cart_enhanced_t *cart, uint16_t address, uint8_t v
    switch (address & 0x16e0)
    {
       case 0x06a0:
-         cart_enhanced_bank(cart, 0, 0);
+         select_bank(cart, 0, 0);
          return true;
       case 0x06c0:
-         cart_enhanced_bank(cart, 1, 0);
+         select_bank(cart, 1, 0);
          return true;
    }
 
@@ -623,7 +626,7 @@ static void install_ua(cart_enhanced_t *cart)
       system_set_page_access(cart->base.system, 0x0240 | address, &page);
    }
 
-   cart_enhanced_bank(cart, cart->base.start_bank, 0);
+   select_bank(cart, cart->base.start_bank, 0);
 }
 
 static bool check_switch_ua(cart_enhanced_t *cart, uint16_t address, uint8_t value)
@@ -634,10 +637,10 @@ static bool check_switch_ua(cart_enhanced_t *cart, uint16_t address, uint8_t val
    switch (address & 0x1260)
    {
       case 0x0220:
-         cart_enhanced_bank(cart, swapped, 0);
+         select_bank(cart, swapped, 0);
          return true;
       case 0x0240:
-         cart_enhanced_bank(cart, swapped ^ 1, 0);
+         select_bank(cart, swapped ^ 1, 0);
          return true;
    }
 
@@ -681,9 +684,9 @@ static void install_3e(cart_enhanced_t *cart)
 static bool check_switch_3e(cart_enhanced_t *cart, uint16_t address, uint8_t value)
 {
    if (address == 0x003f)
-      cart_enhanced_bank(cart, value, 0);
+      select_bank(cart, value, 0);
    else if (address == 0x003e)
-      cart_enhanced_bank(cart, value + cart_enhanced_bank_count(cart), 0);
+      select_bank(cart, value + cart_enhanced_bank_count(cart), 0);
    else
       return false;
 
@@ -718,17 +721,17 @@ static void reset_3e_plus(cart_enhanced_t *cart)
 
    reset(cart);
    for (segment = 0; segment < 3; segment++)
-      cart_enhanced_bank(cart, rng_next(cart->base.system->rng) % cart_enhanced_bank_count(cart),
+      select_bank(cart, rng_next(cart->base.system->rng) % cart_enhanced_bank_count(cart),
                          segment);
-   cart_enhanced_bank(cart, cart->base.start_bank, 3);
+   select_bank(cart, cart->base.start_bank, 3);
 }
 
 static bool check_switch_3e_plus(cart_enhanced_t *cart, uint16_t address, uint8_t value)
 {
    if (address == 0x003f)
-      cart_enhanced_bank(cart, value & 0x3f, value >> 6);
+      select_bank(cart, value & 0x3f, value >> 6);
    else if (address == 0x003e)
-      cart_enhanced_bank(cart, (value & 0x3f) + cart_enhanced_bank_count(cart), value >> 6);
+      select_bank(cart, (value & 0x3f) + cart_enhanced_bank_count(cart), value >> 6);
    else
       return false;
 
@@ -746,7 +749,7 @@ static bool check_switch_3f(cart_enhanced_t *cart, uint16_t address, uint8_t val
    if (address > 0x003f)
       return false;
 
-   cart_enhanced_bank(cart, value % cart_enhanced_bank_count(cart), 0);
+   select_bank(cart, value % cart_enhanced_bank_count(cart), 0);
    return true;
 }
 
@@ -799,7 +802,7 @@ static bool check_switch_f0(cart_enhanced_t *cart, uint16_t address, uint8_t val
    if (address != 0x1ff0)
       return false;
 
-   cart_enhanced_bank(cart, (cart_enhanced_get_bank(cart, 0) + 1) & 0x0f, 0);
+   select_bank(cart, (bank_at(cart, 0) + 1) & 0x0f, 0);
    return true;
 }
 
@@ -812,23 +815,6 @@ static void setup_fa2(cart_enhanced_t *cart, const uint8_t *image, size_t size)
    {
       cart->size = KB(28);
       memcpy(cart->image, image + KB(1), KB(28));
-   }
-}
-
-void cart_fa2_set_flash_file(cart_enhanced_t *cart, const char *path)
-{
-   static const char suffix[] = "_flash.dat";
-   const size_t len           = strlen(path);
-
-   if (cart->type->ops->save || cart->type->hotspot != 0x1ff5)
-      return;
-
-   free(cart->flash_file);
-   cart->flash_file = (char*)malloc(len + sizeof(suffix));
-   if (cart->flash_file)
-   {
-      memcpy(cart->flash_file, path, len);
-      memcpy(cart->flash_file + len, suffix, sizeof(suffix));
    }
 }
 
@@ -928,7 +914,7 @@ static bool check_switch_fc(cart_enhanced_t *cart, uint16_t address, uint8_t val
    if (address != 0x1ffc)
       return false;
 
-   cart_enhanced_bank(cart, cart->pending_bank, 0);
+   select_bank(cart, cart->pending_bank, 0);
    return true;
 }
 
@@ -976,7 +962,7 @@ static bool check_switch_fe(cart_enhanced_t *cart, uint16_t address, uint8_t val
 {
    if (cart->latch)
    {
-      cart_enhanced_bank(cart, (value >> 5) ^ 7, 0);
+      select_bank(cart, (value >> 5) ^ 7, 0);
       cart->latch = false;
       return true;
    }
@@ -1031,7 +1017,7 @@ static void reset_gl(cart_enhanced_t *cart)
 
    reset(cart);
    for (segment = 0; segment < 4; segment++)
-      cart_enhanced_bank(cart, 0, segment);
+      select_bank(cart, 0, segment);
    cart->base.bank_changed = true;
 
    cart->hotspot_pages[0] = *system_get_page_access(cart->base.system, 0x1fc0);
@@ -1065,7 +1051,7 @@ static bool check_switch_gl(cart_enhanced_t *cart, uint16_t address, uint8_t val
          return false;
    }
 
-   cart_enhanced_bank(cart, address & 0x0f, segment);
+   select_bank(cart, address & 0x0f, segment);
    return true;
 }
 
@@ -1089,7 +1075,7 @@ static bool check_switch_tvboy(cart_enhanced_t *cart, uint16_t address, uint8_t 
    if (address < 0x1800 || address > 0x187f)
       return false;
 
-   cart_enhanced_bank(cart, address & (cart_enhanced_bank_count(cart) - 1), 0);
+   select_bank(cart, address & (cart_enhanced_bank_count(cart) - 1), 0);
    return true;
 }
 
@@ -1221,9 +1207,9 @@ static bool check_switch_x07(cart_enhanced_t *cart, uint16_t address, uint8_t va
 {
    (void)value;
    if ((address & 0x180f) == 0x080d)
-      cart_enhanced_bank(cart, (address & 0xf0) >> 4, 0);
-   else if (!(address & 0x1880) && (cart_enhanced_get_bank(cart, 0) & 0x0e) == 0x0e)
-      cart_enhanced_bank(cart, ((address & 0x40) >> 6) | 0x0e, 0);
+      select_bank(cart, (address & 0xf0) >> 4, 0);
+   else if (!(address & 0x1880) && (bank_at(cart, 0) & 0x0e) == 0x0e)
+      select_bank(cart, ((address & 0x40) >> 6) | 0x0e, 0);
    else
       return false;
 
@@ -1266,7 +1252,7 @@ static void setup_dpc(cart_enhanced_t *cart, const uint8_t *image, size_t size)
    memset(&cart->dpc, 0, sizeof(cart->dpc));
    cart->dpc.display_image = cart->image + KB(8);
    cart->dpc.random_number = 1;
-   cart_enhanced_console_changed(cart, 0);
+   cart->dpc.clock_rate = cartridge_clock_rates[0];
 }
 
 static void install_dpc(cart_enhanced_t *cart)
@@ -1275,7 +1261,7 @@ static void install_dpc(cart_enhanced_t *cart)
 
    cart->rom_offset = 0x80;
    cartridge_create_access_arrays(&cart->base, KB(8));
-   cart_enhanced_bank(cart, cart->base.start_bank, 0);
+   select_bank(cart, cart->base.start_bank, 0);
 
    cartridge_claim_pages(&cart->base, 0x1000, 0x1080, SYSTEM_PAGE_READWRITE);
 }
@@ -1624,44 +1610,25 @@ static size_t rom_size(const cart_enhanced_type_t *type, size_t size)
    return type->size;
 }
 
-bool cart_enhanced_init(cart_enhanced_t *cart, enum bankswitch_type which,
-                        const uint8_t *image, size_t size)
+static bool enhanced_setup(cartridge_t *base, const uint8_t *image, size_t size)
 {
-   const cart_enhanced_type_t *type = cart_enhanced_type(which);
    size_t capacity;
+   cart_enhanced_t *cart            = (cart_enhanced_t*)base;
+   const cart_enhanced_type_t *type = cart_enhanced_type(base->scheme);
 
-   cart->type             = type;
-   cart->image            = NULL;
-   cart->ram              = NULL;
-   cart->initial_ram      = NULL;
-   cart->flash_file       = NULL;
-   cart->initial_ram_size = 0;
-   cart->timeout          = 0;
-   cart->bank_size        = KB(4);
-   cart->bank_mask        = CARTRIDGE_ROM_MASK;
-   cart->bank_segments    = 1;
-   cart->ram_bank_shift   = 0;
-   cart->ram_mask         = 0;
-   cart->rom_offset       = 0;
-   cart->write_offset     = 0;
-   cart->read_offset      = 0;
-   cart->pending_bank     = 0;
-   cart->current_bank     = 0;
-   cart->direct_peek      = true;
-   cart->latch            = false;
-   memset(cart->segment_offset, 0, sizeof(cart->segment_offset));
-   memset(cart->hotspot_pages, 0, sizeof(cart->hotspot_pages));
-
-   if (!type)
-      return false;
-
+   base->name           = type->name;
+   cart->type           = type;
    cart->size           = rom_size(type, size);
    if (cart->size < (size_t)1 << type->bank_shift)
       cart->size        = (size_t)1 << type->bank_shift;
    cart->ram_size       = type->ram_size;
    cart->bank_shift     = type->bank_shift;
+   cart->bank_size      = KB(4);
+   cart->bank_mask      = CARTRIDGE_ROM_MASK;
+   cart->bank_segments  = 1;
    cart->ram_bank_count = type->ram_bank_count;
    cart->ram_write_high = (type->flags & CART_RAM_WRITE_HIGH) != 0;
+   cart->direct_peek    = true;
 
    if (size != cart->size)
    {
@@ -1695,73 +1662,89 @@ bool cart_enhanced_init(cart_enhanced_t *cart, enum bankswitch_type which,
    return true;
 }
 
-void cart_enhanced_free(cart_enhanced_t *cart)
+static void enhanced_free(cartridge_t *base)
 {
+   cart_enhanced_t *cart = (cart_enhanced_t*)base;
+
    free(cart->image);
    free(cart->ram);
    free(cart->initial_ram);
    free(cart->flash_file);
-   cart->image       = NULL;
-   cart->ram         = NULL;
-   cart->initial_ram = NULL;
-   cart->flash_file  = NULL;
 }
 
-void cart_enhanced_install(cart_enhanced_t *cart, system_t *system)
+static void enhanced_install(cartridge_t *base)
 {
-   cart->base.system = system;
+   cart_enhanced_t *cart = (cart_enhanced_t*)base;
+
    if (cart->type->ops->install)
       cart->type->ops->install(cart);
    else
       install(cart);
 }
 
-void cart_enhanced_reset(cart_enhanced_t *cart)
+static void enhanced_reset(cartridge_t *base)
 {
+   cart_enhanced_t *cart = (cart_enhanced_t*)base;
+
    if (cart->type->ops->reset)
       cart->type->ops->reset(cart);
    else
       reset(cart);
 }
 
-void cart_enhanced_console_changed(cart_enhanced_t *cart, unsigned timing)
+static void enhanced_console_changed(cartridge_t *base, unsigned timing)
 {
    if (timing < 3)
-      cart->dpc.clock_rate = cartridge_clock_rates[timing];
+      ((cart_enhanced_t*)base)->dpc.clock_rate = cartridge_clock_rates[timing];
 }
 
-uint8_t cart_enhanced_peek(cart_enhanced_t *cart, uint16_t address)
+static uint8_t enhanced_peek(cartridge_t *base, uint16_t address)
 {
+   cart_enhanced_t *cart = (cart_enhanced_t*)base;
+
    return cart->type->ops->peek ? cart->type->ops->peek(cart, address) : peek(cart, address);
 }
 
-bool cart_enhanced_poke(cart_enhanced_t *cart, uint16_t address, uint8_t value)
+static bool enhanced_poke(cartridge_t *base, uint16_t address, uint8_t value)
 {
+   cart_enhanced_t *cart = (cart_enhanced_t*)base;
+
    return cart->type->ops->poke ? cart->type->ops->poke(cart, address, value)
                                 : poke(cart, address, value);
 }
 
-bool cart_enhanced_bank(cart_enhanced_t *cart, uint16_t which, uint16_t segment)
+static bool select_bank(cart_enhanced_t *cart, uint16_t which, uint16_t segment)
 {
    return cart->type->ops->bank ? cart->type->ops->bank(cart, which, segment)
                                 : bank(cart, which, segment);
 }
 
-uint16_t cart_enhanced_get_bank(const cart_enhanced_t *cart, uint16_t address)
+static uint16_t bank_at(const cart_enhanced_t *cart, uint16_t address)
 {
    if (cart->type->ops == &ops_wd)
       return cart->current_bank;
    return (uint16_t)(cart->segment_offset[SEGMENT_OF(cart, address)] >> cart->bank_shift);
 }
 
-bool cart_enhanced_can_execute(const cart_enhanced_t *cart, uint16_t pc)
+static bool enhanced_bank(cartridge_t *base, uint16_t which, uint16_t segment)
 {
-   return !(pc & 0x1000) || (pc & CARTRIDGE_ROM_MASK) >= cart->rom_offset
-       || !(cart->type->flags & CART_RAM_NO_CODE);
+   return select_bank((cart_enhanced_t*)base, which, segment);
 }
 
-bool cart_enhanced_patch(cart_enhanced_t *cart, uint16_t address, uint8_t value)
+static uint16_t enhanced_get_bank(const cartridge_t *base, uint16_t address)
 {
+   return bank_at((const cart_enhanced_t*)base, address);
+}
+
+static uint16_t enhanced_bank_count(const cartridge_t *base)
+{
+   return cart_enhanced_bank_count((const cart_enhanced_t*)base);
+}
+
+static bool enhanced_patch(cartridge_t *base, uint16_t address, uint8_t value)
+{
+   cart_enhanced_t *cart = (cart_enhanced_t*)base;
+
    /* The registers of the DPC */
    if (cart->type->ops == &ops_dpc
          && (address & CARTRIDGE_ADDRESS_MASK) < CARTRIDGE_ROM_OFFSET + cart->rom_offset)
@@ -1773,20 +1756,28 @@ bool cart_enhanced_patch(cart_enhanced_t *cart, uint16_t address, uint8_t value)
    {
       /* Unlike a write, this also changes RAM through its read port */
       cart->ram[address & cart->ram_mask] = value;
-      system_poke(cart->base.system, address, value, 0);
+      system_poke(base->system, address, value, 0);
    }
    else
       ROM_AT(cart, address) = value;
 
-   return cart->base.bank_changed = true;
+   return base->bank_changed = true;
 }
 
-bool cart_enhanced_save(const cart_enhanced_t *cart, serializer_t *out)
+static const uint8_t *enhanced_image(const cartridge_t *base, size_t *size)
 {
+   *size = ((const cart_enhanced_t*)base)->size;
+   return ((const cart_enhanced_t*)base)->image;
+}
+
+static bool enhanced_save(const cartridge_t *base, serializer_t *out)
+{
+   const cart_enhanced_t *cart = (const cart_enhanced_t*)base;
+
    serializer_put_int_array(out, cart->segment_offset, cart->bank_segments);
    if (cart->ram_size > 0)
       serializer_put_byte_array(out, cart->ram, cart->ram_size);
-   if (plus_rom_is_valid(&cart->base.plus_rom) && !plus_rom_save(&cart->base.plus_rom, out))
+   if (plus_rom_is_valid(&base->plus_rom) && !plus_rom_save(&base->plus_rom, out))
       return false;
    if (cart->type->ops->save)
       cart->type->ops->save(cart, out);
@@ -1794,21 +1785,22 @@ bool cart_enhanced_save(const cart_enhanced_t *cart, serializer_t *out)
    return serializer_ok(out);
 }
 
-bool cart_enhanced_load(cart_enhanced_t *cart, serializer_t *in)
+static bool enhanced_load(cartridge_t *base, serializer_t *in)
 {
    uint16_t i;
+   cart_enhanced_t *cart = (cart_enhanced_t*)base;
 
    serializer_get_int_array(in, cart->segment_offset, cart->bank_segments);
    if (cart->ram_size > 0)
       serializer_get_byte_array(in, cart->ram, cart->ram_size);
-   if (plus_rom_is_valid(&cart->base.plus_rom) && !plus_rom_load(&cart->base.plus_rom, in))
+   if (plus_rom_is_valid(&base->plus_rom) && !plus_rom_load(&base->plus_rom, in))
       return false;
 
    /* A lock on banking counts from here on, the bank has to come back first */
    if (cart->type->ops->bank)
       cart->latch = false;
    for (i = 0; i < cart->bank_segments; i++)
-      cart_enhanced_bank(cart, cart_enhanced_segment_bank(cart, i), i);
+      select_bank(cart, cart_enhanced_segment_bank(cart, i), i);
 
    if (cart->type->ops->load)
       cart->type->ops->load(cart, in);
@@ -1816,64 +1808,90 @@ bool cart_enhanced_load(cart_enhanced_t *cart, serializer_t *in)
    return serializer_ok(in);
 }
 
-void cart_enhanced_save_carried(const cart_enhanced_t *cart, serializer_t *out)
+static void enhanced_save_carried(const cartridge_t *base, serializer_t *out)
 {
+   const cart_enhanced_t *cart = (const cart_enhanced_t*)base;
+
    if (cart->type->ops == &ops_fa2)
       serializer_put_long(out, cart->timeout);
 }
 
-void cart_enhanced_load_carried(cart_enhanced_t *cart, serializer_t *in)
+static void enhanced_load_carried(cartridge_t *base, serializer_t *in)
 {
+   cart_enhanced_t *cart = (cart_enhanced_t*)base;
+
    if (cart->type->ops == &ops_fa2)
       cart->timeout = serializer_get_long(in);
 }
 
+/* The FA2 has flash memory */
+static void enhanced_set_nvram_file(cartridge_t *base, const char *path)
+{
+   static const char suffix[] = "_flash.dat";
+   const size_t len           = strlen(path);
+   cart_enhanced_t *cart      = (cart_enhanced_t*)base;
+
+   if (cart->type->ops != &ops_fa2)
+      return;
+
+   free(cart->flash_file);
+   cart->flash_file = (char*)malloc(len + sizeof(suffix));
+   if (cart->flash_file)
+   {
+      memcpy(cart->flash_file, path, len);
+      memcpy(cart->flash_file + len, suffix, sizeof(suffix));
+   }
+}
+
+static uint16_t segment_count(const cartridge_t *base)
+{
+   return ((const cart_enhanced_t*)base)->bank_segments;
+}
+
+static uint16_t segment_bank(const cartridge_t *base, uint16_t segment)
+{
+   return cart_enhanced_segment_bank((const cart_enhanced_t*)base, segment);
+}
+
+static uint16_t ram_bank_count(const cartridge_t *base)
+{
+   return ((const cart_enhanced_t*)base)->ram_bank_count;
+}
+
+static bool can_execute(const cartridge_t *base, uint16_t pc)
+{
+   const cart_enhanced_t *cart = (const cart_enhanced_t*)base;
+
+   return !(pc & 0x1000) || (pc & CARTRIDGE_ROM_MASK) >= cart->rom_offset
+       || !(cart->type->flags & CART_RAM_NO_CODE);
+}
+
+static const cartridge_segments_t segments = {
+   segment_count, segment_bank, ram_bank_count, can_execute
+};
+
+/* Straight to the scheme */
 static uint8_t device_peek(void *data, uint16_t address)
 {
-   return cart_enhanced_peek((cart_enhanced_t*)data, address);
+   return enhanced_peek((cartridge_t*)data, address);
 }
 
 static bool device_poke(void *data, uint16_t address, uint8_t value)
 {
-   return cart_enhanced_poke((cart_enhanced_t*)data, address, value);
+   return enhanced_poke((cartridge_t*)data, address, value);
 }
 
-static void device_install(void *data, system_t *system)
+static void enhanced_device(cartridge_t *base, system_device_t *device)
 {
-   cart_enhanced_install((cart_enhanced_t*)data, system);
+   (void)base;
+   device->peek = device_peek;
+   device->poke = device_poke;
 }
 
-static void device_reset(void *data)
-{
-   cart_enhanced_reset((cart_enhanced_t*)data);
-}
-
-static void device_console_changed(void *data, unsigned timing)
-{
-   cart_enhanced_console_changed((cart_enhanced_t*)data, timing);
-}
-
-static bool device_save(void *data, serializer_t *out)
-{
-   return cart_enhanced_save((const cart_enhanced_t*)data, out);
-}
-
-static bool device_load(void *data, serializer_t *in)
-{
-   return cart_enhanced_load((cart_enhanced_t*)data, in);
-}
-
-void cart_enhanced_device(cart_enhanced_t *cart, system_device_t *device)
-{
-   device->data                    = cart;
-   device->peek                    = device_peek;
-   device->poke                    = device_poke;
-   device->install                 = device_install;
-   device->reset                   = device_reset;
-   device->console_changed         = device_console_changed;
-   device->save                    = device_save;
-   device->load                    = device_load;
-   device->get_access_flags        = NULL;
-   device->set_access_flags        = NULL;
-   device->increase_access_counter = NULL;
-}
+const cartridge_ops_t cart_enhanced_ops = {
+   "CartridgeEnhanced", sizeof(cart_enhanced_t), enhanced_setup, enhanced_free,
+   enhanced_install, enhanced_reset, enhanced_console_changed, enhanced_peek, enhanced_poke,
+   enhanced_save, enhanced_load, enhanced_bank_count, enhanced_bank, enhanced_get_bank,
+   enhanced_patch, enhanced_image, NULL, NULL, enhanced_save_carried, enhanced_load_carried,
+   enhanced_set_nvram_file, &segments, enhanced_device
+};

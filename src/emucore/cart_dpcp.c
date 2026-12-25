@@ -387,5 +387,6 @@ const cartridge_ops_t cart_dpcp_ops = {
    "CartridgeDPC+", sizeof(cart_dpcp_t), setup, cart_arm_free, cart_arm_install, reset,
    cart_arm_console_changed, peek, poke, save, load, cart_arm_bank_count, cart_arm_bank,
    cart_arm_get_bank, cart_arm_patch, cart_arm_image, cart_arm_ram, NULL, save_carried,
-   load_carried, NULL
+   load_carried, NULL, NULL,
+   NULL
 };
