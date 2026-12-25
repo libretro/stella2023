@@ -16,7 +16,9 @@
 //============================================================================
 
 #include "Audio.hxx"
-#include "AudioQueue.hxx"
+#ifndef __LIB_RETRO__
+  #include "AudioQueue.hxx"
+#endif
 
 #include <cmath>
 
@@ -52,6 +54,7 @@ void Audio::reset()
   myChannel1.reset();
 }
 
+#ifndef __LIB_RETRO__
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Audio::setAudioQueue(const shared_ptr<AudioQueue>& queue)
 {
@@ -60,6 +63,7 @@ void Audio::setAudioQueue(const shared_ptr<AudioQueue>& queue)
   myCurrentFragment = myAudioQueue->enqueue();
   mySampleIndex = 0;
 }
+#endif
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Audio::phase1()
@@ -77,6 +81,18 @@ void Audio::phase1()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Audio::addSample(uInt8 sample0, uInt8 sample1)
 {
+#ifdef __LIB_RETRO__
+  if(mySampleIndex == MAX_FRAMES) return;
+
+  Int16* pair = &myFrame[static_cast<size_t>(2) * mySampleIndex++];
+
+  if(myIsStereo) {
+    pair[0] = myMixingTableIndividual[sample0];
+    pair[1] = myMixingTableIndividual[sample1];
+  }
+  else
+    pair[0] = pair[1] = myMixingTableSum[sample0 + sample1];
+#else
   if(!myAudioQueue) return;
 
   if(myAudioQueue->isStereo()) {
@@ -93,6 +109,7 @@ void Audio::addSample(uInt8 sample0, uInt8 sample1)
     mySampleIndex = 0;
     myCurrentFragment = myAudioQueue->enqueue(myCurrentFragment);
   }
+#endif
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

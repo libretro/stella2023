@@ -19,6 +19,7 @@
 
 #include "Event.hxx"
 #include "Paddles.hxx"
+#include "Serializer.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Paddles::Paddles(Jack jack, const Event& event, const System& system,
@@ -140,6 +141,36 @@ Paddles::Paddles(Jack jack, const Event& event, const System& system,
   setPin(DigitalPin::One, true);
   setPin(DigitalPin::Two, true);
   setPin(DigitalPin::Six, true);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Paddles::saveMotion(Serializer& out) const
+{
+  out.putInt(myCharge[0]);
+  out.putInt(myCharge[1]);
+  out.putInt(myLastCharge[0]);
+  out.putInt(myLastCharge[1]);
+  out.putInt(myLastAxisX);
+  out.putInt(myLastAxisY);
+  out.putInt(myPaddleRepeatA);
+  out.putInt(myPaddleRepeatB);
+  out.putBool(myKeyRepeatA);
+  out.putBool(myKeyRepeatB);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Paddles::loadMotion(Serializer& in)
+{
+  myCharge[0] = in.getInt();
+  myCharge[1] = in.getInt();
+  myLastCharge[0] = in.getInt();
+  myLastCharge[1] = in.getInt();
+  myLastAxisX = in.getInt();
+  myLastAxisY = in.getInt();
+  myPaddleRepeatA = in.getInt();
+  myPaddleRepeatB = in.getInt();
+  myKeyRepeatA = in.getBool();
+  myKeyRepeatB = in.getBool();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

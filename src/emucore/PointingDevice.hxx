@@ -61,6 +61,12 @@ class PointingDevice : public Controller
     void update() override;
 
     /**
+      Saves or loads where the player has moved the controller to.
+    */
+    void saveMotion(Serializer& out) const override;
+    void loadMotion(Serializer& in) override;
+
+    /**
       Answers whether the controller is intrinsically an analog controller.
     */
     bool isAnalog() const override { return true; }

@@ -22,6 +22,7 @@ class System;
 
 #include "bspf.hxx"
 #include "CartARM.hxx"
+#include "Serializer.hxx"
 
 /**
   Cartridge class used for CDF/CDFJ/CDFJ+.
@@ -154,6 +155,12 @@ class CartridgeCDF : public CartridgeARM
       @return  False on any errors, else true
     */
     bool load(Serializer& in) override;
+
+    /**
+      Saves or loads what 'save' leaves out, see the Cartridge class.
+    */
+    void saveCarried(Serializer& out) const override { out.putByte(myFastJumpStream); }
+    void loadCarried(Serializer& in) override { myFastJumpStream = in.getByte(); }
 
     /**
       Get a descriptor for the device name (used in error checking).

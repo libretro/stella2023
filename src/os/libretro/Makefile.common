@@ -9,7 +9,6 @@ SOURCES_CXX := \
 	$(CORE_DIR)/os/libretro/libretro.cxx \
 	$(CORE_DIR)/os/libretro/FSNodeLIBRETRO.cxx \
 	$(CORE_DIR)/os/libretro/StellaLIBRETRO.cxx \
-	$(CORE_DIR)/common/AudioQueue.cxx \
 	$(CORE_DIR)/common/AudioSettings.cxx \
 	$(CORE_DIR)/common/Base.cxx \
 	$(CORE_DIR)/common/Bezel.cxx \
@@ -144,5 +143,4 @@ SOURCES_CXX := \
 SOURCES_C := \
 	$(CORE_DIR)/common/json_text.c \
 	$(LIBRETRO_COMM_DIR)/formats/json/rjson.c \
-	$(LIBRETRO_COMM_DIR)/queues/retro_spsc.c \
 	$(LIBRETRO_COMM_DIR)/string/rstrtod.c

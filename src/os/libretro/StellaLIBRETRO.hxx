@@ -48,12 +48,28 @@ class StellaLIBRETRO
 
     bool create(bool logging);
     void destroy();
-    void reset() { myOSystem->console().system().reset(); }
+    void reset();
 
     void runFrame();
 
-    bool loadState(const void* data, size_t size);
-    bool saveState(void* data, size_t size) const;
+    /**
+      Draws the last frame that has run.
+
+      @param pixels  Memory of the frontend to draw into, or nullptr
+      @param pitch   Pixels from one row to the next of that memory
+    */
+    void renderFrame(uInt32* pixels, uInt32 pitch);
+
+    bool loadState(Serializer& in);
+    bool saveState(Serializer& out) const;
+
+    // What 'saveState' leaves out: whether the CPU has jammed, the last VSYNC,
+    // some details of the cartridge, and where the controllers have been moved to
+    void loadCarried(Serializer& in);
+    void saveCarried(Serializer& out) const;
+
+    // How many bytes 'saveState' stays below its maximum at the moment
+    size_t getStateRoom() const { return myOSystem->console().tia().saveRoom(); }
 
   public:
     const char* getCoreName() const { return "Stella 2023"; }
@@ -73,8 +89,6 @@ class StellaLIBRETRO
     uInt8* lendSaveRAM() { save_ram_lent = true; return save_ram; }
     void   clearSaveRAM() { memset(save_ram, MT24LC256::INITIAL_VALUE, sizeof(save_ram)); }
 
-    size_t getStateSize() const;
-
     bool   getConsoleNTSC() const { return console_timing == ConsoleTiming::ntsc; }
 
     float  getVideoAspectPar() const;
@@ -82,20 +96,21 @@ class StellaLIBRETRO
     bool   getVideoNTSC() const;
     float  getVideoRate() const { return getVideoNTSC() ? 60.0 : 50.0; }
 
-    bool   getVideoReady() const { return video_ready; }
     uInt32 getVideoZoom() const {
       return myOSystem->frameBuffer().tiaSurface().ntscEnabled() ? 2 : 1;
     }
     bool   getVideoResize();
 
-    void*  getVideoBuffer() const;
+    // Where 'renderFrame' has drawn to, and the pixels from one row to the next
+    uInt32* getVideoBuffer() const { return render_surface; }
+    uInt32  getVideoPitch() const { return render_pitch; }
+
     uInt32 getVideoWidth() const {
       return getVideoZoom() == 1 ? myOSystem->console().tia().width() : getVideoWidthMax();
     }
     uInt32 getVideoHeight() const {
       return myOSystem->console().tia().height();
     }
-    constexpr uInt32 getVideoPitch() const { return getVideoWidthMax() * 4; }
 
     constexpr uInt32 getVideoWidthMax() const  { return AtariNTSC::outWidth(160); }
     constexpr uInt32 getVideoHeightMax() const { return 312; }
@@ -118,7 +133,7 @@ class StellaLIBRETRO
     bool   getAudioReady() const { return audio_samples > 0; }
     uInt32 getAudioSize() const  { return audio_samples; }
 
-    Int16* getAudioBuffer() { return audio_buffer.get(); }
+    Int16* getAudioBuffer() { return audio_buffer; }
 
   public:
     void   setROM(const char* path, const void* data, size_t size);
@@ -185,20 +200,18 @@ class StellaLIBRETRO
     string console_format{"AUTO"};
     string right_controller;  // empty: detect from the ROM
 
-    mutable uInt32* render_surface{nullptr};
+    uInt32* render_surface{nullptr};
+    uInt32 render_pitch{0};
     uInt32 render_width{0}, render_height{0};
 
-    bool video_ready{false};
+    bool cpu_jammed{false};
 
-    unique_ptr<Int16[]> audio_buffer;
+    Int16* audio_buffer{nullptr};
     uInt32 audio_samples{0};
 
     uInt8 system_ram[128];
     uInt8 save_ram[MT24LC256::FLASH_SIZE];
     bool save_ram_lent{false};
-
-    // (31440 rate / 50 Hz) * 16-bit stereo * 1.25x padding
-    static constexpr uInt32 audio_buffer_max = (31440 / 50 * 4 * 5) / 4;
 
   private:
     string video_palette{PaletteHandler::SETTING_STANDARD};

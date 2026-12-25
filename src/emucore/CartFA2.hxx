@@ -24,6 +24,7 @@ class System;
 #include "CartFA.hxx"
 #ifdef DEBUGGER_SUPPORT
   #include "CartFA2Widget.hxx"
+#include "Serializer.hxx"
 #endif
 
 /**
@@ -64,6 +65,12 @@ class CartridgeFA2 : public CartridgeFA
     ~CartridgeFA2() override = default;
 
   public:
+    /**
+      Saves or loads what 'save' leaves out, see the Cartridge class.
+    */
+    void saveCarried(Serializer& out) const override { out.putLong(myRamAccessTimeout); }
+    void loadCarried(Serializer& in) override { myRamAccessTimeout = in.getLong(); }
+
     /**
       Get a descriptor for the device name (used in error checking).
 

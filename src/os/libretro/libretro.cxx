@@ -62,6 +62,9 @@ static int32_t dc_block_x_prev_l, dc_block_y_prev_l;
 static int32_t dc_block_x_prev_r, dc_block_y_prev_r;
 #define DC_BLOCK_R 65274
 
+// Where the mouse and the sticks have turned the paddles to
+static int32_t paddle_axis[4];
+
 static void dc_block_reset()
 {
   dc_block_x_prev_l = dc_block_y_prev_l = 0;
@@ -196,13 +199,13 @@ static void draw_crosshair(int16_t x, int16_t y, uint16_t color)
 {
    int i;
    int size       = 3;
-   int width      = stella.getVideoWidthMax();
+   int width      = stella.getVideoPitch();
    int viewport_w = stella.getVideoWidth();
    int viewport_h = stella.getVideoHeight();
    uint8_t zoom   = stella.getVideoZoom();
 
    /* crosshair center position */
-   uint32_t *ptr = (uint32_t *)stella.getVideoBuffer() + (y * width) + x;
+   uint32_t *ptr = stella.getVideoBuffer() + (y * width) + x;
 
    /* default crosshair dimension */
    int x_start = x - size * zoom;
@@ -290,11 +293,8 @@ static void update_input()
 
     case Controller::Type::Paddles:
     {
-      static int32_t paddle_a = 0;
-      static int32_t paddle_b = 0;
-
-      retro_analog_paddle(pad, &paddle_a, &input_bitmask[pad]);
-      EVENT(Event::LeftPaddleAAnalog, paddle_a);
+      retro_analog_paddle(pad, &paddle_axis[0], &input_bitmask[pad]);
+      EVENT(Event::LeftPaddleAAnalog, paddle_axis[0]);
       MASK_EVENT(Event::LeftPaddleAIncrease, pad, RETRO_DEVICE_ID_JOYPAD_LEFT);
       MASK_EVENT(Event::LeftPaddleADecrease, pad, RETRO_DEVICE_ID_JOYPAD_RIGHT);
       MASK_EVENT(Event::LeftPaddleAFire,     pad, RETRO_DEVICE_ID_JOYPAD_B);
@@ -302,8 +302,8 @@ static void update_input()
       pad++;
       GET_BITMASK(pad)
 
-      retro_analog_paddle(pad, &paddle_b, &input_bitmask[pad]);
-      EVENT(Event::LeftPaddleBAnalog, paddle_b);
+      retro_analog_paddle(pad, &paddle_axis[1], &input_bitmask[pad]);
+      EVENT(Event::LeftPaddleBAnalog, paddle_axis[1]);
       MASK_EVENT(Event::LeftPaddleBIncrease, pad, RETRO_DEVICE_ID_JOYPAD_LEFT);
       MASK_EVENT(Event::LeftPaddleBDecrease, pad, RETRO_DEVICE_ID_JOYPAD_RIGHT);
       MASK_EVENT(Event::LeftPaddleBFire,     pad, RETRO_DEVICE_ID_JOYPAD_B);
@@ -337,13 +337,13 @@ static void update_input()
       int32_t mouse_y  = input_state_cb(pad, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_Y);
       int32_t analog_x = input_state_cb(pad, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X);
       int32_t analog_y = input_state_cb(pad, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_Y);
-      float analog_mag = sqrt((analog_x * analog_x) + (analog_y * analog_y));
+      float analog_mag = sqrtf(static_cast<float>(analog_x) * analog_x + static_cast<float>(analog_y) * analog_y);
 
       if (stella_paddle_analog_deadzone && analog_mag <= stella_paddle_analog_deadzone * 0x7fff / 100)
         analog_x = analog_y = 0;
 
-      mouse_x += analog_x / (80000 / stella_paddle_analog_sensitivity);
-      mouse_y += analog_y / (80000 / stella_paddle_analog_sensitivity);
+      mouse_x += analog_x * stella_paddle_analog_sensitivity / 80000;
+      mouse_y += analog_y * stella_paddle_analog_sensitivity / 80000;
 
       if (input_bitmask[pad] & (1 << RETRO_DEVICE_ID_JOYPAD_LEFT))
         mouse_x -= stella_paddle_joypad_sensitivity;
@@ -404,11 +404,8 @@ static void update_input()
 
     case Controller::Type::Paddles:
     {
-      static int32_t paddle_a = 0;
-      static int32_t paddle_b = 0;
-
-      retro_analog_paddle(pad, &paddle_a, &input_bitmask[pad]);
-      EVENT(Event::RightPaddleAAnalog, paddle_a);
+      retro_analog_paddle(pad, &paddle_axis[2], &input_bitmask[pad]);
+      EVENT(Event::RightPaddleAAnalog, paddle_axis[2]);
       MASK_EVENT(Event::RightPaddleAIncrease, pad, RETRO_DEVICE_ID_JOYPAD_LEFT);
       MASK_EVENT(Event::RightPaddleADecrease, pad, RETRO_DEVICE_ID_JOYPAD_RIGHT);
       MASK_EVENT(Event::RightPaddleAFire,     pad, RETRO_DEVICE_ID_JOYPAD_B);
@@ -416,8 +413,8 @@ static void update_input()
       pad++;
       GET_BITMASK(pad)
 
-      retro_analog_paddle(pad, &paddle_b, &input_bitmask[pad]);
-      EVENT(Event::RightPaddleBAnalog, paddle_b);
+      retro_analog_paddle(pad, &paddle_axis[3], &input_bitmask[pad]);
+      EVENT(Event::RightPaddleBAnalog, paddle_axis[3]);
       MASK_EVENT(Event::RightPaddleBIncrease, pad, RETRO_DEVICE_ID_JOYPAD_LEFT);
       MASK_EVENT(Event::RightPaddleBDecrease, pad, RETRO_DEVICE_ID_JOYPAD_RIGHT);
       MASK_EVENT(Event::RightPaddleBFire,     pad, RETRO_DEVICE_ID_JOYPAD_B);
@@ -706,6 +703,7 @@ static bool reset_system()
 
   // reset the DC-blocker so cold-start audio output is reproducible
   dc_block_reset();
+  memset(paddle_axis, 0, sizeof(paddle_axis));
 
   // reset libretro window, apply post-boot settings
   update_variables(false);
@@ -934,6 +932,36 @@ void retro_reset()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+static void render_video()
+{
+  struct retro_framebuffer fb = retro_framebuffer{};
+
+  // Draw right into the memory of the frontend, if it has some.  It takes the
+  // memory back as a whole, so this can't be done for a part of the picture.
+  if(!crop_left && !crop_top)
+  {
+    fb.width        = stella.getVideoWidth();
+    fb.height       = stella.getVideoHeight();
+    fb.access_flags = RETRO_MEMORY_ACCESS_WRITE;
+
+    if(!environ_cb(RETRO_ENVIRONMENT_GET_CURRENT_SOFTWARE_FRAMEBUFFER, &fb) ||
+       fb.format != RETRO_PIXEL_FORMAT_XRGB8888 || (fb.pitch & 3) ||
+       fb.pitch < static_cast<size_t>(stella.getVideoWidth()) * 4)
+      fb.data = NULL;
+  }
+
+  stella.renderFrame(static_cast<uInt32*>(fb.data), static_cast<uInt32>(fb.pitch / 4));
+
+  if(stella_lightgun_crosshair && input_crosshair[0] && input_crosshair[1])
+    draw_crosshair(input_crosshair[0], input_crosshair[1], 0x0000ff);
+
+  video_cb(stella.getVideoBuffer() + crop_left + (crop_top * stella.getVideoPitch()),
+      stella.getVideoWidth() - crop_left,
+      stella.getVideoHeight() - crop_top * 2,
+      static_cast<size_t>(stella.getVideoPitch()) * 4);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void retro_run()
 {
   bool updated = false;
@@ -943,31 +971,36 @@ void retro_run()
 
   if(system_reset)
   {
-    reset_system();
+    if(!reset_system())
+    {
+      // The console is gone, there is nothing left to run
+      environ_cb(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
+      return;
+    }
     update_system_av();
-    return;
   }
+
+  // What the frontend wants to see of this frame; it hides those it is going
+  // to undo
+  int enabled = 0;
+  if(!environ_cb(RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE, &enabled))
+    enabled = 1 | 2;
 
   update_input();
   stella.runFrame();
 
-  if(stella_lightgun_crosshair && input_crosshair[0] && input_crosshair[1])
-    draw_crosshair(input_crosshair[0], input_crosshair[1], 0x0000ff);
-
   if(stella.getVideoResize())
     update_geometry();
 
-  if(stella.getVideoReady())
-    video_cb(reinterpret_cast<uInt32*>(stella.getVideoBuffer()) + crop_left + (crop_top * stella.getVideoWidthMax()),
-        stella.getVideoWidth() - crop_left,
-        stella.getVideoHeight() - crop_top * 2,
-        stella.getVideoPitch());
+  if(enabled & 1)
+    render_video();
 
   if(stella.getAudioReady())
   {
     // Remove the TIA's unipolar DC offset before output.
     dc_block_filter(stella.getAudioBuffer(), stella.getAudioSize());
-    audio_batch_cb(stella.getAudioBuffer(), stella.getAudioSize());
+    if(enabled & 2)
+      audio_batch_cb(stella.getAudioBuffer(), stella.getAudioSize());
   }
 }
 
@@ -983,30 +1016,95 @@ void retro_deinit()
   stella.destroy();
 }
 
+// Follows the state of Stella, with all that carries over from one frame to the
+// next on this side.  States without it are older, and still load.
+#define CARRIED_STATE 0x4C525331  // "LRS1"
+
+static bool save_state(Serializer& out)
+{
+  if(!stella.saveState(out)) return false;
+
+  try
+  {
+    out.putInt(CARRIED_STATE);
+    out.putInt(dc_block_x_prev_l);
+    out.putInt(dc_block_y_prev_l);
+    out.putInt(dc_block_x_prev_r);
+    out.putInt(dc_block_y_prev_r);
+    for(int32_t axis: paddle_axis)
+      out.putInt(axis);
+    stella.saveCarried(out);
+
+    // The frontend asks for the size only once in a while, it must not vary
+    static const uInt8 blank[64] = { 0 };
+    for(size_t room = stella.getStateRoom(); room; )
+    {
+      const size_t part = std::min(room, sizeof(blank));
+      out.putByteArray(blank, part);
+      room -= part;
+    }
+  }
+  catch(...)
+  {
+    return false;
+  }
+  return true;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+static bool load_state(Serializer& in)
+{
+  if(!stella.loadState(in)) return false;
+
+  try
+  {
+    if(in.getInt() != CARRIED_STATE) return true;
+  }
+  catch(...)
+  {
+    return true;
+  }
+
+  try
+  {
+    dc_block_x_prev_l = in.getInt();
+    dc_block_y_prev_l = in.getInt();
+    dc_block_x_prev_r = in.getInt();
+    dc_block_y_prev_r = in.getInt();
+    for(int32_t& axis: paddle_axis)
+      axis = in.getInt();
+    stella.loadCarried(in);
+  }
+  catch(...)
+  {
+    return false;
+  }
+  return true;
+}
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 size_t retro_serialize_size()
 {
-  int runahead = -1;
-  if(environ_cb(RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE, &runahead))
-  {
-    // maximum state size possible
-    if(runahead & 4)
-      return 0x100000;
-  }
+  Serializer state(static_cast<uInt8*>(nullptr), 0);  // only counts
 
-  return stella.getStateSize();
+  return save_state(state) ? state.size() : 0;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool retro_serialize(void *data, size_t size)
 {
-  return stella.saveState(data, size);
+  // Fails when it doesn't fit
+  Serializer state(static_cast<uInt8*>(data), size);
+
+  return data && save_state(state);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool retro_unserialize(const void *data, size_t size)
 {
-  return stella.loadState(data, size);
+  Serializer state(static_cast<const uInt8*>(data), size);
+
+  return data && load_state(state);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

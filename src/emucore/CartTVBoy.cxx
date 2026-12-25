@@ -53,6 +53,13 @@ bool CartridgeTVBoy::bank(uInt16 bank, uInt16)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CartridgeTVBoy::reset()
+{
+  myBankingDisabled = false;
+  CartridgeEnhanced::reset();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeTVBoy::save(Serializer& out) const
 {
   CartridgeEnhanced::save(out);
@@ -72,6 +79,8 @@ bool CartridgeTVBoy::save(Serializer& out) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeTVBoy::load(Serializer& in)
 {
+  // The lock applies from here on, it must not keep the bank from coming back
+  myBankingDisabled = false;
   CartridgeEnhanced::load(in);
   try
   {

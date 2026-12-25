@@ -47,6 +47,19 @@ class DelayQueue : public Serializable
       Serializable methods (see that class for more information).
     */
     bool save(Serializer& out) const override;
+
+    /**
+      How many bytes 'save' stays below its maximum; only what is queued is
+      written.
+    */
+    size_t saveRoom() const
+    {
+      size_t room = static_cast<size_t>(length) * capacity;
+
+      for (uInt32 i = 0; i < length; ++i)
+        room -= myMembers[i].mySize;
+      return 2 * room;
+    }
     bool load(Serializer& in) override;
 
   private:

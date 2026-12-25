@@ -143,7 +143,7 @@ class MediaFactory
     {
     #if defined(SOUND_SUPPORT)
       #if defined(__LIB_RETRO__)
-        return make_unique<SoundLIBRETRO>(osystem, audioSettings);
+        return make_unique<SoundLIBRETRO>(osystem);
       #elif defined(SOUND_SUPPORT) && defined(SDL_SUPPORT)
         return make_unique<SoundSDL2>(osystem, audioSettings);
       #else

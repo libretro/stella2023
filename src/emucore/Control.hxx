@@ -260,6 +260,14 @@ class Controller : public Serializable
     bool load(Serializer& in) override;
 
     /**
+      Saves or loads where the player has moved the controller to.  It decides
+      what 'update' makes of the next events, but isn't part of the state that
+      'save' writes; a frontend that undoes frames has to undo it as well.
+    */
+    virtual void saveMotion(Serializer& out) const { }
+    virtual void loadMotion(Serializer& in) { }
+
+    /**
       Inject a callback to be notified on analog pin updates.
     */
     void setOnAnalogPinUpdateCallback(const onAnalogPinUpdateCallback& callback) {

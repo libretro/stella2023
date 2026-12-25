@@ -72,6 +72,12 @@ class Paddles : public Controller
     void update() override;
 
     /**
+      Saves or loads where the player has moved the controller to.
+    */
+    void saveMotion(Serializer& out) const override;
+    void loadMotion(Serializer& in) override;
+
+    /**
       Returns the name of this controller.
     */
     string name() const override { return "Paddles"; }

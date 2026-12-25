@@ -206,6 +206,12 @@ class AbstractFrameManager : public Serializable
     virtual uInt32 startLine() const { return 0; }
 
     /**
+     * Save or load the cycles of the last VSYNC. They aren't part of the state.
+     */
+    virtual void saveVsync(Serializer& out) const {}
+    virtual void loadVsync(Serializer& in) {}
+
+    /**
      * Set the frame layout. This may be a noop (on the autodetection manager).
      */
     virtual void setLayout(FrameLayout mode) {}

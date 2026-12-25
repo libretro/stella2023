@@ -43,6 +43,19 @@ class FBSurfaceLIBRETRO : public FBSurface
     }
     ~FBSurfaceLIBRETRO() override { }
 
+    /**
+      Draws into memory of the frontend from now on, or into our own again
+      with a nullptr.
+
+      @param pixels  The first pixel
+      @param pitch   Pixels from one row to the next
+    */
+    void lend(uInt32* pixels, uInt32 pitch)
+    {
+      myPixels = pixels ? pixels : myPixelData.get();
+      myPitch  = pixels ? pitch : myWidth;
+    }
+
     // Most of the surface drawing primitives are implemented in FBSurface;
     void fillRect(uInt32 x, uInt32 y, uInt32 w,
                   uInt32 h, ColorId color) override { }

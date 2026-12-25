@@ -59,7 +59,9 @@
 #include "Version.hxx"
 #include "TIAConstants.hxx"
 #include "FrameLayout.hxx"
-#include "AudioQueue.hxx"
+#ifndef __LIB_RETRO__
+  #include "AudioQueue.hxx"
+#endif
 #include "AudioSettings.hxx"
 #include "DevSettingsHandler.hxx"
 #include "frame-manager/FrameManager.hxx"
@@ -263,12 +265,14 @@ Console::~Console()
   myLeftControl->close();
   myRightControl->close();
 
+#ifndef __LIB_RETRO__
   // Close audio to prevent invalid access in the audio callback
   if(myAudioQueue)
   {
     myAudioQueue->closeSink(nullptr);  // TODO: is this needed?
     myAudioQueue.reset();
   }
+#endif
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -766,11 +770,15 @@ void Console::initializeAudio()
       ? 50.0F
       : myOSystem.settings().getFloat("speed"));
 
+#ifdef __LIB_RETRO__
+  myTIA->setAudioStereo(useStereoAudio());
+#else
   createAudioQueue();
   myTIA->setAudioQueue(myAudioQueue);
   myTIA->setAudioRewindMode(myOSystem.state().mode() != StateManager::Mode::Off);
 
   myOSystem.sound().open(myAudioQueue, &myEmulationTiming);
+#endif
 }
 
 /* Original frying research and code by Fred Quimby.
@@ -889,17 +897,23 @@ void Console::setTIAProperties()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool Console::useStereoAudio() const
+{
+  return myOSystem.settings().getBool(AudioSettings::SETTING_STEREO)
+    || myProperties.get(PropType::Cart_Sound) == "STEREO";
+}
+
+#ifndef __LIB_RETRO__
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::createAudioQueue()
 {
-  const bool useStereo = myOSystem.settings().getBool(AudioSettings::SETTING_STEREO)
-    || myProperties.get(PropType::Cart_Sound) == "STEREO";
-
   myAudioQueue = make_shared<AudioQueue>(
     myEmulationTiming.audioFragmentSize(),
     myEmulationTiming.audioQueueCapacity(),
-    useStereo
+    useStereoAudio()
   );
 }
+#endif
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::setControllers(string_view romMd5)

@@ -594,11 +594,6 @@ endif
 
 ifeq ($(STATIC_LINKING), 1)
    # A frontend that links the core statically brings its own copy
-   CPPFLAGS += $(foreach f,init init_mirrored try_init_mirrored free clear grow \
-      grow_into write_avail read_avail write write_pair write_frames read peek \
-      peek_span peek_available write_reserve write_reserve_pair write_begin \
-      write_end read_begin_pair read_begin read_end skip,\
-      -Dretro_spsc_$(f)=$(TARGET_NAME)_spsc_$(f))
    CPPFLAGS += $(foreach f,_rjsonwriter_add_escaped rjson_check_context rjson_decode_string \
       rjson_free rjson_get_context_count rjson_get_context_depth \
       rjson_get_context_type rjson_get_double rjson_get_error rjson_get_int \

@@ -17,9 +17,9 @@
 
 #include "bspf.hxx"
 #include "StellaLIBRETRO.hxx"
-#include "SoundLIBRETRO.hxx"
 #include "FBBackendLIBRETRO.hxx"
 #include "FBSurfaceLIBRETRO.hxx"
+#include "M6502.hxx"
 
 #include "AtariNTSC.hxx"
 #include "AudioSettings.hxx"
@@ -31,7 +31,6 @@
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 StellaLIBRETRO::StellaLIBRETRO()
-  : audio_buffer{make_unique<Int16[]>(audio_buffer_max)}
 {
 }
 
@@ -103,17 +102,22 @@ bool StellaLIBRETRO::create(bool logging)
   console_timing = myOSystem->console().timing();
   phosphor_default = myOSystem->frameBuffer().tiaSurface().phosphorEnabled();
 
-  if(video_phosphor == "never") setVideoPhosphor(1, video_phosphor_blend);
-
   // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-  video_ready = false;
+  cpu_jammed = false;
+
+  // Detecting the frame layout has made some sound already
+  updateAudio();
   audio_samples = 0;
 
   // The first frame writes this back, it must not carry over from other content
   memset(system_ram, 0, sizeof(system_ram));
 
   system_ready = true;
+
+  // Stella has no such setting, it falls back to what the ROM asks for
+  if(video_phosphor == "never") setVideoPhosphor(1, video_phosphor_blend);
+
   return true;
 }
 
@@ -122,13 +126,21 @@ void StellaLIBRETRO::destroy()
 {
   system_ready = false;
 
-  video_ready = false;
+  // Lent by the TIA that goes away here
+  audio_buffer = nullptr;
   audio_samples = 0;
 
-  // Borrowed from the frame buffer that goes away here
-  render_surface = nullptr;
-
   myOSystem.reset();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void StellaLIBRETRO::reset()
+{
+  cpu_jammed = false;
+  myOSystem->console().system().reset();
+
+  // The next frame writes this back, it must not undo the reset
+  memcpy(system_ram, myOSystem->console().system().m6532().getRAM(), 128);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -167,60 +179,89 @@ void StellaLIBRETRO::updateVideo()
 {
   TIA& tia = myOSystem->console().tia();
 
-  while (1)
-  {
-    tia.updateScanline();
+  System& system = myOSystem->console().system();
 
-    if(tia.scanlines() == 0) break;
+  // Run until the TV has a complete frame.  Its first line may start within the
+  // same instruction, so the current line doesn't tell.  No program may take
+  // longer than that, whatever it does.
+  const uInt64 end = system.cycles() + static_cast<uInt64>(76) * 1000;
+
+  tia.clearPendingFrame();
+
+  while (!tia.newFramePending() && system.cycles() < end)
+  {
+    if (!cpu_jammed)
+      cpu_jammed = !system.m6502().execute(1);
+    else
+    {
+      // An invalid instruction stops the CPU for good, but nothing else
+      system.incrementCycles(1);
+      tia.updateEmulation();
+      system.m6532().updateEmulation();
+    }
   }
 
-  video_ready = tia.newFramePending();
+  // Part of the state, so it must not depend on whether the frame is shown
+  tia.renderToFrameBuffer();
+}
 
-  if (video_ready)
-  {
-    FrameBuffer& frame = myOSystem->frameBuffer();
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void StellaLIBRETRO::renderFrame(uInt32* pixels, uInt32 pitch)
+{
+  auto& surface = static_cast<FBSurfaceLIBRETRO&>(
+      myOSystem->frameBuffer().tiaSurface().tiaSurface());
 
-    tia.renderToFrameBuffer();
-    frame.updateInEmulationMode(0);
-  }
+  surface.lend(pixels, pitch);
+  surface.basePtr(render_surface, render_pitch);
+
+  myOSystem->frameBuffer().updateInEmulationMode(0);
+
+  // The frontend takes its memory back
+  surface.lend(nullptr, 0);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void StellaLIBRETRO::updateAudio()
 {
-  static_cast<SoundLIBRETRO&>(myOSystem->sound()).dequeue(audio_buffer.get(), audio_buffer_max, &audio_samples);
+  audio_buffer = myOSystem->console().tia().takeAudioFrame(audio_samples);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool StellaLIBRETRO::loadState(const void* data, size_t size)
+bool StellaLIBRETRO::loadState(Serializer& in)
 {
-  Serializer state(static_cast<const uInt8*>(data), size);
-
-  if(!myOSystem->state().loadState(state))
+  if(!myOSystem->state().loadState(in))
     return false;
+
+  cpu_jammed = false;
 
   memcpy(system_ram, myOSystem->console().system().m6532().getRAM(), 128);
   return true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool StellaLIBRETRO::saveState(void* data, size_t size) const
+bool StellaLIBRETRO::saveState(Serializer& out) const
 {
-  // Fails when it doesn't fit
-  Serializer state(static_cast<uInt8*>(data), size);
-
-  return data && myOSystem->state().saveState(state);
+  return myOSystem->state().saveState(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-size_t StellaLIBRETRO::getStateSize() const
+void StellaLIBRETRO::loadCarried(Serializer& in)
 {
-  Serializer state(static_cast<uInt8*>(nullptr), 0);  // only counts
+  cpu_jammed = in.getBool();
+  myOSystem->console().tia().loadVsync(in);
+  myOSystem->console().cartridge().loadCarried(in);
+  myOSystem->console().leftController().loadMotion(in);
+  myOSystem->console().rightController().loadMotion(in);
+}
 
-  if (!myOSystem->state().saveState(state))
-    return 0;
-
-  return state.size();
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void StellaLIBRETRO::saveCarried(Serializer& out) const
+{
+  out.putBool(cpu_jammed);
+  myOSystem->console().tia().saveVsync(out);
+  myOSystem->console().cartridge().saveCarried(out);
+  myOSystem->console().leftController().saveMotion(out);
+  myOSystem->console().rightController().saveMotion(out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -253,21 +294,6 @@ float StellaLIBRETRO::getVideoAspect() const
 
   // display aspect ratio
   return (width * getVideoAspectPar()) / getVideoHeight();
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void* StellaLIBRETRO::getVideoBuffer() const
-{
-  if (!render_surface)
-  {
-    const FBSurface& surface =
-        myOSystem->frameBuffer().tiaSurface().tiaSurface();
-
-    uInt32 pitch = 0;
-    surface.basePtr(render_surface, pitch);
-  }
-
-  return render_surface;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

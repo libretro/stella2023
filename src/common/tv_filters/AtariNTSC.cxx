@@ -148,10 +148,6 @@ void AtariNTSC::render(const uInt8* atari_in, const uInt32 in_width,
   if(myPool)
     tpool_wait(myPool);
 #endif
-
-  // Copy phosphor values into out buffer
-  if(rgb_in != nullptr)
-    memcpy(rgb_out, rgb_in, static_cast<size_t>(in_height) * out_pitch);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -222,6 +218,7 @@ void AtariNTSC::renderThread(const uInt8* atari_in, const uInt32 in_width,
     ATARI_NTSC_RGB_OUT_8888(5, line_out[5])
     ATARI_NTSC_RGB_OUT_8888(6, line_out[6])
 #endif
+    line_out[5] = 0;  // the last pixel of 'outWidth'
 
     atari_in += in_width;
     rgb_out = static_cast<char*>(rgb_out) + out_pitch;
@@ -236,8 +233,11 @@ void AtariNTSC::renderWithPhosphorThread(const uInt8* atari_in, const uInt32 in_
   // Adapt parameters to thread number
   const uInt32 yStart = in_height * threadNum / numThreads;
   const uInt32 yEnd = in_height * (threadNum + 1) / numThreads;
-  uInt32 bufofs = AtariNTSC::outWidth(in_width) * yStart;
-  const uInt32* out = static_cast<uInt32*>(rgb_out);
+  const uInt32 width = outWidth(in_width);
+  rgb_in += static_cast<size_t>(width) * yStart;
+  // The filtered row stays here; 'rgb_out' may be slow to read from.  The last
+  // pixels of a row are never written, and stay black.
+  std::array<uInt32, outWidth(TIAConstants::frameBufferWidth)> line{0};
   atari_in += static_cast<size_t>(in_width) * yStart;
   rgb_out = static_cast<char*>(rgb_out) + static_cast<size_t>(out_pitch) * yStart;
 
@@ -247,7 +247,7 @@ void AtariNTSC::renderWithPhosphorThread(const uInt8* atari_in, const uInt32 in_
   {
     const uInt8* line_in = atari_in;
     ATARI_NTSC_BEGIN_ROW(NTSC_black, line_in[0]);
-    auto* restrict line_out = static_cast<uInt32*>(rgb_out);
+    auto* restrict line_out = line.data();
     ++line_in;
 
     // shift right by 2 pixel
@@ -299,47 +299,13 @@ void AtariNTSC::renderWithPhosphorThread(const uInt8* atari_in, const uInt32 in_
     ATARI_NTSC_RGB_OUT_8888(6, line_out[6])
 #endif
 
-    // Do phosphor mode (blend the resulting frames)
-    // Note: The unrolled code assumed that AtariNTSC::outWidth(kTIAW) == outPitch == 565
-    // Now this got changed to 568 so the final 5 calculations got removed.
-    for (uInt32 x = AtariNTSC::outWidth(in_width) / 8; x; --x)
-    {
-      // Store back into displayed frame buffer (for next frame)
-      rgb_in[bufofs] = PhosphorHandler::getPixel(out[bufofs], rgb_in[bufofs]);
-      ++bufofs;
-      rgb_in[bufofs] = PhosphorHandler::getPixel(out[bufofs], rgb_in[bufofs]);
-      ++bufofs;
-      rgb_in[bufofs] = PhosphorHandler::getPixel(out[bufofs], rgb_in[bufofs]);
-      ++bufofs;
-      rgb_in[bufofs] = PhosphorHandler::getPixel(out[bufofs], rgb_in[bufofs]);
-      ++bufofs;
-      rgb_in[bufofs] = PhosphorHandler::getPixel(out[bufofs], rgb_in[bufofs]);
-      ++bufofs;
-      rgb_in[bufofs] = PhosphorHandler::getPixel(out[bufofs], rgb_in[bufofs]);
-      ++bufofs;
-      rgb_in[bufofs] = PhosphorHandler::getPixel(out[bufofs], rgb_in[bufofs]);
-      ++bufofs;
-      rgb_in[bufofs] = PhosphorHandler::getPixel(out[bufofs], rgb_in[bufofs]);
-      ++bufofs;
-    }
-    // finish final 565 % 8 = 5 pixels
-    /*rgb_in[bufofs] = PhosphorHandler::getPixel(out[bufofs], rgb_in[bufofs]);
-    ++bufofs;
-    rgb_in[bufofs] = PhosphorHandler::getPixel(out[bufofs], rgb_in[bufofs]);
-    ++bufofs;
-    rgb_in[bufofs] = PhosphorHandler::getPixel(out[bufofs], rgb_in[bufofs]);
-    ++bufofs;
-    rgb_in[bufofs] = PhosphorHandler::getPixel(out[bufofs], rgb_in[bufofs]);
-    ++bufofs;
-    rgb_in[bufofs] = PhosphorHandler::getPixel(out[bufofs], rgb_in[bufofs]);
-    ++bufofs;*/
-#if 0
-    rgb_in[bufofs] = PhosphorHandler::getPixel(out[bufofs], rgb_in[bufofs]);
-    ++bufofs;
-    rgb_in[bufofs] = PhosphorHandler::getPixel(out[bufofs], rgb_in[bufofs]);
-    ++bufofs;
-#endif
+    // Do phosphor mode (blend the resulting frames), and store the result
+    // for the next frame as well
+    auto* restrict out = static_cast<uInt32*>(rgb_out);
+    for(uInt32 x = 0; x < width; ++x)
+      out[x] = rgb_in[x] = PhosphorHandler::getPixel(line[x], rgb_in[x]);
 
+    rgb_in += width;
     atari_in += in_width;
     rgb_out = static_cast<char*>(rgb_out) + out_pitch;
   }

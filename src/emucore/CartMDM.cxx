@@ -103,6 +103,13 @@ bool CartridgeMDM::bank(uInt16 bank, uInt16)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CartridgeMDM::reset()
+{
+  myBankingDisabled = false;
+  CartridgeEnhanced::reset();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeMDM::save(Serializer& out) const
 {
   CartridgeEnhanced::save(out);
@@ -122,6 +129,8 @@ bool CartridgeMDM::save(Serializer& out) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeMDM::load(Serializer& in)
 {
+  // The lock applies from here on, it must not keep the bank from coming back
+  myBankingDisabled = false;
   CartridgeEnhanced::load(in);
   try
   {

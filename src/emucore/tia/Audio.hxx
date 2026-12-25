@@ -31,7 +31,28 @@ class Audio : public Serializable
 
     void reset();
 
+  #ifdef __LIB_RETRO__
+    /**
+      The core has no audio queue.  The samples are written as stereo pairs,
+      and lent to the frontend after each frame.
+    */
+    void setStereo(bool stereo) { myIsStereo = stereo; }
+
+    /**
+      Lends the samples generated since the last call, until the next frame
+      is emulated.
+
+      @param frames  The number of stereo pairs
+    */
+    Int16* takeFrame(uInt32& frames)
+    {
+      frames = mySampleIndex;
+      mySampleIndex = 0;
+      return myFrame.data();
+    }
+  #else
     void setAudioQueue(const shared_ptr<AudioQueue>& queue);
+  #endif
 
     /**
       Enable/disable pushing audio samples. These are required for TimeMachine
@@ -61,7 +82,16 @@ class Audio : public Serializable
     void addSample(uInt8 sample0, uInt8 sample1);
 
   private:
+  #ifdef __LIB_RETRO__
+    // Two samples per scanline; a frame never gets near this many lines
+    static constexpr uInt32 MAX_FRAMES = 2 * 1024;
+
+    std::array<Int16, static_cast<size_t>(2) * MAX_FRAMES> myFrame;
+    bool myIsStereo{false};
+  #else
     shared_ptr<AudioQueue> myAudioQueue;
+    Int16* myCurrentFragment{nullptr};
+  #endif
 
     uInt8 myCounter{0};
 
@@ -71,7 +101,6 @@ class Audio : public Serializable
     std::array<Int16, 0x1e + 1> myMixingTableSum;
     std::array<Int16, 0x0f + 1> myMixingTableIndividual;
 
-    Int16* myCurrentFragment{nullptr};
     uInt32 mySampleIndex{0};
   #ifdef GUI_SUPPORT
     bool myRewindMode{false};

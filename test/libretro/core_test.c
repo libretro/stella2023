@@ -54,7 +54,8 @@ typedef struct
 } core_t;
 
 static core_t core;
-static unsigned char rom[ROM_SIZE];
+static unsigned char rom[4 * ROM_SIZE];
+static unsigned rom_size = ROM_SIZE;
 static unsigned rom_pc;
 static const char *opt_right   = "auto";
 static const char *opt_console = "auto";
@@ -64,7 +65,17 @@ static unsigned video_frames;
 static unsigned long video_sum;
 static unsigned long audio_sum;
 static unsigned long audio_frames;
+static unsigned video_calls;
 static int failures;
+static const unsigned char *input_signature; /* 9 bytes to plug a controller in */
+static int input_frame;                      /* what is pressed depends on it */
+static int option_analog;
+static const char *opt_phosphor;
+static const char *opt_filter;
+static int av_enable = -1;                   /* -1: the frontend doesn't tell */
+static unsigned *lent_pixels;                /* memory the core may draw into */
+static size_t lent_pitch;
+static int lent_used;
 
 static void check(int ok, const char *what)
 {
@@ -103,7 +114,27 @@ static bool RETRO_CALLCONV environment(unsigned cmd, void *data)
                var->value = opt_right;
             else if (!strcmp(var->key, "stella_console"))
                var->value = opt_console;
+            else if (!strcmp(var->key, "stella_phosphor"))
+               var->value = opt_phosphor;
+            else if (!strcmp(var->key, "stella_filter"))
+               var->value = opt_filter;
             return var->value != NULL;
+         }
+      case RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE:
+         if (av_enable < 0)
+            return false;
+         *(int*)data = av_enable;
+         return true;
+      case RETRO_ENVIRONMENT_GET_CURRENT_SOFTWARE_FRAMEBUFFER:
+         {
+            struct retro_framebuffer *fb = (struct retro_framebuffer*)data;
+            if (!lent_pixels || fb->width * 4 > lent_pitch || fb->height > 320)
+               return false;
+            fb->data         = lent_pixels;
+            fb->pitch        = lent_pitch;
+            fb->format       = RETRO_PIXEL_FORMAT_XRGB8888;
+            fb->memory_flags = 0;
+            return true;
          }
       default:
          break;
@@ -118,8 +149,11 @@ static void RETRO_CALLCONV video(const void *data, unsigned width,
    const unsigned char *row = (const unsigned char*)data;
    unsigned x;
 
+   video_calls++;
    if (!row)
       return;
+   if (lent_pixels && data == lent_pixels && pitch == lent_pitch)
+      lent_used++;
    while (height--)
    {
       for (x = 0; x < width * 4; x++)
@@ -146,13 +180,22 @@ static size_t RETRO_CALLCONV audio_batch(const int16_t *data, size_t frames)
 
 static void RETRO_CALLCONV input_poll(void) { }
 
+/* Left for a while, then right; a mouse and a stick that do the same */
 static int16_t RETRO_CALLCONV input_state(unsigned port, unsigned device,
       unsigned index, unsigned id)
 {
-   (void)port;
-   (void)device;
+   int left = (input_frame / 8) & 1;
+
    (void)index;
-   (void)id;
+   if (!input_signature || port)
+      return 0;
+   if (device == RETRO_DEVICE_JOYPAD && !option_analog)
+      return (id == RETRO_DEVICE_ID_JOYPAD_LEFT && left)
+         ||  (id == RETRO_DEVICE_ID_JOYPAD_RIGHT && !left && (input_frame & 32));
+   if (device == RETRO_DEVICE_MOUSE && id <= RETRO_DEVICE_ID_MOUSE_Y && !option_analog)
+      return left ? -3 : 5;
+   if (device == RETRO_DEVICE_ANALOG && id == RETRO_DEVICE_ID_ANALOG_X && option_analog)
+      return left ? -0x5000 : 0x7000;
    return 0;
 }
 
@@ -320,6 +363,42 @@ static void build_rom(unsigned addr, unsigned value, int with_signature,
    op2(0xa9, 0x04);
    op2(0x85, 0x15);                        /* AUDC0      */
 
+   if (input_signature)
+   {
+      /* Count the lines until INPT0 is charged in $81, add up SWCHA in $83 */
+      loop = rom_pc;
+      op2(0xa9, 0x82);
+      op2(0x85, 0x01);                     /* VBLANK, dump paddles */
+      op2(0x85, 0x00);                     /* VSYNC on   */
+      op2(0x85, 0x02);
+      op2(0x85, 0x02);
+      op2(0x85, 0x02);
+      op2(0xa9, 0x00);
+      op2(0x85, 0x00);                     /* VSYNC off  */
+      op2(0x85, 0x81);
+      op2(0x85, 0x01);
+      op2(0xa2, 0x00);
+      bit = rom_pc;
+      op2(0x85, 0x02);
+      op2(0xa5, 0x08);                     /* lda INPT0  */
+      op2(0x30, 0x02);                     /* bmi +2     */
+      op2(0xe6, 0x81);                     /* inc $81    */
+      op3(0xad, SWCHA);
+      op1(0x18);
+      op2(0x65, 0x83);
+      op2(0x85, 0x83);
+      op2(0x85, 0x15);                     /* AUDC0      */
+      op1(0xca);
+      branch(0xd0, bit);
+      op2(0x85, 0x02);
+      op2(0x85, 0x02);
+      op2(0x85, 0x02);
+      op2(0xa5, 0x81);
+      op2(0x85, 0x09);                     /* COLUBK     */
+      op3(0x4c, 0xf000 + loop);
+      memcpy(rom + 0x900, input_signature, 9);
+   }
+
    /* Frames of 262 lines and extra_lines more */
    loop = rom_pc;
    op2(0xa9, 0x02);
@@ -357,7 +436,7 @@ static unsigned char *load(void)
    memset(&info, 0, sizeof(info));
    info.path = "core_test.a26";
    info.data = rom;
-   info.size = sizeof(rom);
+   info.size = rom_size;
    if (!core.load_game(&info))
    {
       check(0, "content loads");
@@ -421,6 +500,8 @@ static void run_playback_tests(void)
 {
    unsigned long frames, video, sound;
    int threads = thread_count();
+   int uneven  = 0;
+   int i;
 
    opt_right = "auto";
    build_rom(0x0123, 0x5a, 0, 0);
@@ -440,13 +521,17 @@ static void run_playback_tests(void)
          "the same content plays out the same way again");
    core.unload_game();
 
-   /* Two samples a line, and less than one half frame may still be queued */
+   /* Two samples a line, and none are left for the next frame */
    build_rom(0x0123, 0x5a, 0, 6);
    load();
-   audio_frames = 0;
-   run_frames(300);
-   check(audio_frames + 262 >= frames + 300 * 6 * 2,
-         "all audio of longer frames is delivered");
+   run_frames(10);
+   for (i = 0; i < 300; i++)
+   {
+      audio_frames = 0;
+      core.run();
+      uneven += audio_frames != 268 * 2;
+   }
+   check(!uneven, "longer frames come with all of their audio");
    core.unload_game();
 }
 
@@ -583,6 +668,351 @@ static void run_state_tests(void)
    transfer_frames = 0;
 }
 
+/* What a frame shows, plays and leaves in RAM */
+struct output
+{
+   unsigned long video, sound, frames, ram;
+};
+
+static struct output run_output(void)
+{
+   struct output o;
+   const unsigned char *ram;
+   int i;
+
+   video_frames = 0;
+   audio_frames = video_sum = audio_sum = 0;
+   core.run();
+   input_frame++;
+   ram      = (const unsigned char*)core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+   o.video  = video_sum;
+   o.sound  = audio_sum;
+   o.frames = audio_frames;
+   for (o.ram = 0, i = 0; i < 128; i++)
+      o.ram = o.ram * 31 + ram[i];
+   return o;
+}
+
+/* Run-ahead: each frame is followed by one that is undone */
+static void run_ahead_test(const unsigned char *signature, int analog,
+      int extra_lines, int hidden, const char *what)
+{
+   enum { COUNT = 200 };
+   static struct output plain[COUNT];
+   unsigned char *state;
+   char msg[96];
+   size_t size;
+   int bad_picture = 0, bad_sound = 0, bad_ram = 0, moved = 0, uneven = 0;
+   int shown = 0;
+   int i;
+
+   input_signature = signature;
+   option_analog   = analog;
+   opt_right       = "auto";
+   opt_phosphor    = hidden ? "on" : NULL;
+   build_rom(0x0123, 0x5a, 0, extra_lines);
+
+   load();
+   input_frame = 0;
+   for (i = 0; i < COUNT; i++)
+   {
+      plain[i] = run_output();
+      if (i > 10 && plain[i].ram != plain[i - 1].ram)
+         moved++;
+      if (i > 10 && plain[i].frames != (unsigned long)(262 + extra_lines) * 2)
+         uneven++;
+   }
+   core.unload_game();
+
+   load();
+   input_frame = 0;
+   size  = core.serialize_size();
+   state = (unsigned char*)malloc(size);
+   for (i = 0; i < COUNT; i++)
+   {
+      struct output o = run_output();
+      bad_picture += o.video != plain[i].video;
+      bad_sound   += o.sound != plain[i].sound || o.frames != plain[i].frames;
+      bad_ram     += o.ram   != plain[i].ram;
+      core.serialize(state, size);
+      video_calls = 0;
+      av_enable   = hidden ? 0 : -1;
+      core.run();
+      av_enable   = -1;
+      shown      += video_calls;
+      core.unserialize(state, size);
+   }
+   core.unload_game();
+   free(state);
+   input_signature = NULL;
+   opt_phosphor    = NULL;
+
+   if (hidden)
+      check(!shown, "frames the frontend hides are not drawn");
+   sprintf(msg, "%s: inputs reach the program", what);
+   check(moved > 20, msg);
+   sprintf(msg, "%s: each frame has its own sound (%d off)", what, uneven);
+   check(!uneven, msg);
+   sprintf(msg, "%s: undone frames leave no trace (picture %d, sound %d, RAM %d)",
+         what, bad_picture, bad_sound, bad_ram);
+   check(!bad_picture && !bad_sound && !bad_ram, msg);
+}
+
+/* A program that clears $80 and goes on with the loop at $f000, in each bank */
+static void finish_program(void)
+{
+   unsigned bank;
+   for (bank = 0; bank < rom_size; bank += ROM_SIZE)
+   {
+      rom_pc = bank + 0xf00;
+      op2(0xa9, 0x00);
+      op2(0x85, 0x80);
+      op3(0x4c, 0xf000);
+      rom[bank + 0xffc] = 0x00;
+      rom[bank + 0xffd] = 0xff;
+   }
+}
+
+/* One frame that shows $80 as its color, then falls through */
+static void op_frame(void)
+{
+   unsigned loop;
+
+   op2(0xa9, 0x02);
+   op2(0x85, 0x00);                        /* VSYNC on   */
+   op2(0x85, 0x02);
+   op2(0x85, 0x02);
+   op2(0x85, 0x02);
+   op2(0xa9, 0x00);
+   op2(0x85, 0x00);                        /* VSYNC off  */
+   op2(0x85, 0x01);
+   op2(0xa2, 0x00);
+   loop = rom_pc;
+   op2(0x85, 0x02);
+   op1(0xca);
+   branch(0xd0, loop);
+   op2(0x85, 0x02);
+   op2(0x85, 0x02);
+   op2(0x85, 0x02);
+}
+
+static void run_program_state_tests(void)
+{
+   static struct output o[60];
+   static unsigned char state[65536];
+   unsigned char ram[128];
+   size_t size;
+   unsigned skip;
+   int i, k, bad;
+
+   /* HMOVE takes a while to have an effect, so writes to it are pending most
+    * of the time; without a VSYNC frames end anywhere */
+   memset(rom, 0xea, sizeof(rom));
+   rom_pc = 0;
+   for (i = 0; i < 20; i++)
+      op2(0x85, 0x2a);
+   op2(0xe6, 0x80);
+   op3(0x4c, 0xf000);
+   finish_program();
+   load();
+   size = core.serialize_size();
+   for (i = 0, bad = 0; i < 100; i++)
+   {
+      core.run();
+      bad += core.serialize_size() != size || !core.serialize(state, size)
+         || !core.unserialize(state, size);
+   }
+   sprintf((char*)state, "states have one size while writes are pending (%d of 100 differ)", bad);
+   check(!bad, (char*)state);
+   core.unload_game();
+
+   /* Shows some frames, then selects the second bank, which locks the banks */
+   rom_size = 4 * ROM_SIZE;
+   memset(rom, 0xea, sizeof(rom));
+   for (k = 0; k < 4; k++)
+   {
+      rom_pc = k * ROM_SIZE;
+      op2(0xa9, k ? 0x46 : 0x9a);
+      op2(0x85, 0x09);                     /* COLUBK     */
+      op_frame();
+      op2(0xe6, 0x80);
+      op2(0xa5, 0x80);
+      op2(0xc9, 0x1e);
+      skip = rom_pc;
+      op2(0x90, 0x00);                     /* bcc loop   */
+      op3(0xad, 0x0881);
+      rom[skip + 1] = (unsigned char)(rom_pc - (skip + 2));
+      op3(0x4c, 0xf000);
+      memcpy(rom + k * ROM_SIZE + 0x800, "MDMC", 4);
+   }
+   finish_program();
+   load();
+   size = core.serialize_size();
+   for (i = 0; i < 60; i++)
+   {
+      if (i == 20)
+         core.serialize(state, size);
+      o[i] = run_output();
+   }
+   check(o[59].video != o[20].video, "the program changes banks");
+   core.unserialize(state, size);
+   for (i = 20, bad = 0; i < 60; i++)
+      bad += run_output().video != o[i].video;
+   check(!bad, "a state brings back the bank it was saved with");
+   memcpy(ram, core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM), sizeof(ram));
+   core.reset();
+   check(memcmp(ram, core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM), sizeof(ram)) != 0,
+         "a reset is not undone by the RAM of before");
+   run_frames(5);
+   check(run_output().video == o[20].video, "a reset goes back to the first bank");
+   core.unload_game();
+   rom_size = ROM_SIZE;
+
+   /* Ends VSYNC with the stack, and the line within the same instruction */
+   for (k = 28, bad = 0; k < 38; k++)
+   {
+      unsigned loop;
+
+      memset(rom, 0xea, sizeof(rom));
+      rom_pc = 0;
+      op2(0xa9, 0x02);
+      op2(0x85, 0x00);                     /* VSYNC on   */
+      op2(0x85, 0x02);
+      op2(0x85, 0x02);
+      op3(0x4c, 0xf07e - k - 5);
+      rom_pc = 0x7e - k - 5;
+      op2(0x85, 0x02);
+      op2(0xa2, 0x01);
+      op1(0x9a);                           /* txs        */
+      rom_pc = 0x7e;                       /* k nops     */
+      op3(0x20, 0xf081);                   /* jsr, writes $80 to VSYNC */
+      op2(0xa9, 0x00);
+      op2(0x85, 0x00);
+      op2(0x85, 0x01);
+      op2(0xa2, 0x00);
+      loop = rom_pc;
+      op2(0x85, 0x02);
+      op1(0xca);
+      branch(0xd0, loop);
+      op3(0x4c, 0xf000);
+      finish_program();
+      load();
+      run_frames(10);
+      for (i = 0; i < 10; i++)
+         bad += run_output().frames > 700;
+      core.unload_game();
+   }
+   check(!bad, "one frame is run at a time, however it ends");
+
+   /* Shows some frames, then runs into an instruction that stops the CPU */
+   memset(rom, 0xea, sizeof(rom));
+   rom_pc = 0;
+   op2(0xa9, 0x9a);
+   op2(0x85, 0x09);
+   op_frame();
+   op2(0xe6, 0x80);
+   op2(0xa5, 0x80);
+   op2(0xc9, 0x14);
+   op2(0x90, 0x02);
+   op1(0x02);
+   op1(0x02);
+   op3(0x4c, 0xf000);
+   finish_program();
+   load();
+   size = core.serialize_size();
+   run_frames(40);
+   video_calls = 0;
+   for (i = 0, bad = 0; i < 40; i++)
+   {
+      if (i == 20)
+         core.serialize(state, size);
+      o[i] = run_output();
+      bad += o[i].frames < 500;
+   }
+   check(video_calls == 40 && !bad, "frames and sound go on when the CPU stops");
+   core.unserialize(state, size);
+   for (i = 20, bad = 0; i < 40; i++)
+      bad += run_output().video != o[i].video;
+   check(!bad && ram0() == 0x14, "a stopped CPU stays that way with states");
+   core.unload_game();
+}
+
+static void run_ahead_tests(void)
+{
+   static const unsigned char paddles[9]  = { 0xa5, 0x08, 0x10 };
+   static const unsigned char trakball[9] = {
+      0x24, 0x0c, 0x10, 0x00, 0x07, 0x87, 0x07, 0x88, 0x01
+   };
+
+   run_ahead_test(paddles,  0, 0, 0, "paddle buttons");
+   run_ahead_test(paddles,  1, 0, 0, "paddle stick");
+   run_ahead_test(trakball, 0, 0, 0, "trakball");
+   run_ahead_test(paddles,  1, 0, 1, "phosphor");
+}
+
+static void run_video_tests(void)
+{
+   static const char *const filters[2] = { "disabled", "composite" };
+   static unsigned pixels[600 * 320];
+   static struct output plain[40];
+   static const unsigned char paddles[9] = { 0xa5, 0x08, 0x10 };
+   int i, k, differ;
+
+   option_analog = 1;
+   for (k = 0; k < 4; k++)
+   {
+      char msg[96];
+
+      input_signature = paddles;
+      opt_filter      = filters[k & 1];
+      opt_phosphor    = (k & 2) ? "on" : "off";
+      build_rom(0x0123, 0x5a, 0, 0);
+      load();
+      input_frame = 0;
+      for (i = 0; i < 40; i++)
+         plain[i] = run_output();
+      core.unload_game();
+
+      lent_pixels = pixels;
+      lent_pitch  = 600 * sizeof(pixels[0]);
+      lent_used   = 0;
+      differ      = 0;
+      load();
+      input_frame = 0;
+      for (i = 0; i < 40; i++)
+      {
+         /* Other memory each time, with nothing useful in it */
+         memset(pixels, 0xa5 + i, sizeof(pixels));
+         differ += run_output().video != plain[i].video;
+      }
+      core.unload_game();
+      lent_pixels = NULL;
+      sprintf(msg, "%s, phosphor %s: drawn into memory of the frontend (%d of 40, %d differ)",
+            opt_filter, opt_phosphor, lent_used, differ);
+      check(lent_used == 40 && !differ, msg);
+   }
+   opt_filter      = NULL;
+   opt_phosphor    = NULL;
+   input_signature = NULL;
+
+   load();
+   video_calls = 0;
+   for (i = 0; i < 30; i++)
+   {
+      if (i == 10 || i == 20)
+      {
+         opt_console = i == 10 ? "pal" : "auto";
+         opt_updated = true;
+      }
+      core.run();
+   }
+   sprintf((char*)pixels, "a frame is shown each time, also when the console changes (%u of 30)",
+         video_calls);
+   check(video_calls == 30, (char*)pixels);
+   opt_console = "auto";
+   core.unload_game();
+}
+
 static void *symbol(void *lib, const char *name)
 {
    void *sym;
@@ -654,6 +1084,9 @@ int main(int argc, char **argv)
    core.init();
    run_tests();
    run_state_tests();
+   run_ahead_tests();
+   run_program_state_tests();
+   run_video_tests();
    run_playback_tests();
    core.deinit();
 

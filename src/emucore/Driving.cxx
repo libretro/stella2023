@@ -16,6 +16,7 @@
 //============================================================================
 
 #include "Driving.hxx"
+#include "Serializer.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Driving::Driving(Jack jack, const Event& event, const System& system, bool altmap)
@@ -61,6 +62,28 @@ Driving::Driving(Jack jack, const Event& event, const System& system, bool altma
   // Digital pins 3 and 4 are not connected
   setPin(DigitalPin::Three, true);
   setPin(DigitalPin::Four, true);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Driving::saveMotion(Serializer& out) const
+{
+  out.putInt(myCounter);
+  out.putInt(myCounterHires);
+  out.putInt(myLastCCWEvent);
+  out.putInt(myLastCWEvent);
+  out.putInt(myGrayIndex);
+  out.putInt(myLastYaxis);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Driving::loadMotion(Serializer& in)
+{
+  myCounter = in.getInt();
+  myCounterHires = in.getInt();
+  myLastCCWEvent = in.getInt();
+  myLastCWEvent = in.getInt();
+  myGrayIndex = in.getInt();
+  myLastYaxis = in.getInt();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

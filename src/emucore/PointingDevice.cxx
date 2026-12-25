@@ -23,6 +23,7 @@
 #include "TIA.hxx"
 
 #include "PointingDevice.hxx"
+#include "Serializer.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 PointingDevice::PointingDevice(Jack jack, const Event& event,
@@ -72,6 +73,40 @@ uInt8 PointingDevice::read()
   setPin(DigitalPin::Four,  portA & 0b1000);
 
   return portA;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void PointingDevice::saveMotion(Serializer& out) const
+{
+  out.putInt(myTrackBallLinesH);
+  out.putInt(myTrackBallLinesV);
+  out.putInt(myScanCountH);
+  out.putInt(myScanCountV);
+  out.putInt(myFirstScanOffsetH);
+  out.putInt(myFirstScanOffsetV);
+  out.putBool(myTrackBallLeft);
+  out.putBool(myTrackBallDown);
+  out.putByte(myCountH);
+  out.putByte(myCountV);
+  out.putDouble(myHCounterRemainder);
+  out.putDouble(myVCounterRemainder);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void PointingDevice::loadMotion(Serializer& in)
+{
+  myTrackBallLinesH = in.getInt();
+  myTrackBallLinesV = in.getInt();
+  myScanCountH = in.getInt();
+  myScanCountV = in.getInt();
+  myFirstScanOffsetH = in.getInt();
+  myFirstScanOffsetV = in.getInt();
+  myTrackBallLeft = in.getBool();
+  myTrackBallDown = in.getBool();
+  myCountH = in.getByte();
+  myCountV = in.getByte();
+  myHCounterRemainder = static_cast<float>(in.getDouble());
+  myVCounterRemainder = static_cast<float>(in.getDouble());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

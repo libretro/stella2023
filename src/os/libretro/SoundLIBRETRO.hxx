@@ -20,21 +20,8 @@
 #ifndef SOUND_LIBRETRO_HXX
 #define SOUND_LIBRETRO_HXX
 
-#include <sstream>
-#include <cassert>
-#include <cmath>
-
 #include "bspf.hxx"
-#include "Logger.hxx"
-#include "FrameBuffer.hxx"
-#include "Settings.hxx"
-#include "System.hxx"
-#include "OSystem.hxx"
-#include "Console.hxx"
 #include "Sound.hxx"
-#include "AudioQueue.hxx"
-#include "EmulationTiming.hxx"
-#include "AudioSettings.hxx"
 
 /**
   This class implements the sound API for LIBRETRO.
@@ -45,74 +32,16 @@ class SoundLIBRETRO : public Sound
 {
   public:
     /**
-      Create a new sound object.  The init method must be invoked before
-      using the object.
+      Create a new sound object.
     */
-    SoundLIBRETRO(OSystem& osystem, AudioSettings& audioSettings)
-      : Sound(osystem),
-        myAudioSettings{audioSettings}
-    {
-    }
+    explicit SoundLIBRETRO(OSystem& osystem) : Sound(osystem) { }
     ~SoundLIBRETRO() override = default;
 
   public:
     /**
-      Initializes the sound device.  This must be called before any
-      calls are made to derived methods.
+      Nothing to open: the core lends the samples of the TIA to the frontend.
     */
-    void open(shared_ptr<AudioQueue> audioQueue,
-              EmulationTiming* emulationTiming) override
-    {
-      myEmulationTiming = emulationTiming;
-
-      audioQueue->ignoreOverflows(!myAudioSettings.enabled());
-
-      myAudioQueue = audioQueue;
-      myUnderrun = true;
-      myCurrentFragment = nullptr;
-
-      myIsInitializedFlag = true;
-    }
-
-    /**
-      Empties the playback buffer.
-
-      @param stream   Output audio buffer
-      @param size     Size of the output buffer (in 16 bit words)
-      @param samples  Number of audio samples read
-    */
-    void dequeue(Int16* stream, uInt32 size, uInt32* samples)
-    {
-      uInt32 outIndex = 0;
-
-      // Everything the frame has generated goes out with it
-      while (outIndex + 2 * myAudioQueue->fragmentSize() <= size)
-      {
-        Int16* nextFragment = myAudioQueue->dequeue(myCurrentFragment);
-
-        if (!nextFragment)
-          break;
-
-        myCurrentFragment = nextFragment;
-
-        for (uInt32 i = 0; i < myAudioQueue->fragmentSize(); ++i)
-        {
-          Int16 sampleL, sampleR;
-
-          if (myAudioQueue->isStereo())
-          {
-            sampleL = static_cast<Int16>(myCurrentFragment[2*i + 0]);
-            sampleR = static_cast<Int16>(myCurrentFragment[2*i + 1]);
-          }
-          else
-            sampleL = sampleR = static_cast<Int16>(myCurrentFragment[i]);
-
-          stream[outIndex++] = sampleL;
-          stream[outIndex++] = sampleR;
-        }
-      }
-      *samples = outIndex / 2;
-    }
+    void open(shared_ptr<AudioQueue>, EmulationTiming*) override { }
 
   protected:
     //////////////////////////////////////////////////////////////////////
@@ -126,21 +55,8 @@ class SoundLIBRETRO : public Sound
     void adjustVolume(int direction = +1) override { }
     void mute(bool state) override { }
     void toggleMute() override { }
-    bool pause(bool state) override { return !myIsInitializedFlag; }
+    bool pause(bool state) override { return false; }
     string about() const override { return ""; }
-
-  private:
-    // Indicates if the sound device was successfully initialized
-    bool myIsInitializedFlag{false};
-
-    shared_ptr<AudioQueue> myAudioQueue;
-
-    EmulationTiming* myEmulationTiming{nullptr};
-
-    Int16* myCurrentFragment{nullptr};
-    bool myUnderrun{false};
-
-    AudioSettings& myAudioSettings;
 
   private:
     // Following constructors and assignment operators not supported

@@ -79,6 +79,18 @@ class FrameManager: public AbstractFrameManager {
 
     uInt32 startLine() const override { return myYStart; }
 
+    void saveVsync(Serializer& out) const override
+    {
+      out.putLong(myVsyncStart);
+      out.putLong(myVsyncEnd);
+    }
+
+    void loadVsync(Serializer& in) override
+    {
+      myVsyncStart = in.getLong();
+      myVsyncEnd = in.getLong();
+    }
+
     void setLayout(FrameLayout mode) override { layout(mode); }
 
     void onSetVsync(uInt64 cycles) override;

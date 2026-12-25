@@ -21,7 +21,9 @@
 #include "Control.hxx"
 #include "DelayQueueIteratorImpl.hxx"
 #include "TIAConstants.hxx"
-#include "AudioQueue.hxx"
+#ifndef __LIB_RETRO__
+  #include "AudioQueue.hxx"
+#endif
 #include "DispatchResult.hxx"
 #include "PhosphorHandler.hxx"
 #include "Base.hxx"
@@ -109,11 +111,13 @@ void TIA::setFrameManager(AbstractFrameManager* frameManager, bool layoutDetecto
   myFrameManager->setJitterRecovery(myJitterRecovery);
 }
 
+#ifndef __LIB_RETRO__
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIA::setAudioQueue(const shared_ptr<AudioQueue>& queue)
 {
   myAudio.setAudioQueue(queue);
 }
+#endif
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIA::setAudioRewindMode(bool enable)
@@ -1026,7 +1030,9 @@ void TIA::renderToFrameBuffer()
 
   myFramesSinceLastRender = 0;
 
+#ifndef __LIB_RETRO__
   myFramebuffer = myFrontBuffer;
+#endif
 
   myFrameBufferScanlines = myFrontBufferScanlines;
 }

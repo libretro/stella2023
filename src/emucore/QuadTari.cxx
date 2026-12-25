@@ -162,6 +162,20 @@ void QuadTari::write(DigitalPin pin, bool value)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void QuadTari::saveMotion(Serializer& out) const
+{
+  myFirstController->saveMotion(out);
+  mySecondController->saveMotion(out);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void QuadTari::loadMotion(Serializer& in)
+{
+  myFirstController->loadMotion(in);
+  mySecondController->loadMotion(in);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void QuadTari::update()
 {
   myFirstController->update();

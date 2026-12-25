@@ -169,10 +169,6 @@
     <ClCompile Include="..\..\common\json_text.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
-    <ClCompile Include="..\..\..\libretro-common\queues\retro_spsc.c">
-      <CompileAs>CompileAsC</CompileAs>
-    </ClCompile>
-    <ClCompile Include="..\..\common\AudioQueue.cxx" />
     <ClCompile Include="..\..\common\AudioSettings.cxx" />
     <ClCompile Include="..\..\common\Base.cxx" />
     <ClCompile Include="..\..\common\DevSettingsHandler.cxx" />
@@ -284,7 +280,6 @@
     <ClCompile Include="..\..\emucore\Thumbulator.cxx" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\..\common\AudioQueue.hxx" />
     <ClInclude Include="..\..\common\AudioSettings.hxx" />
     <ClInclude Include="..\..\common\Base.hxx" />
     <ClInclude Include="..\..\common\bspf.hxx" />

@@ -421,9 +421,16 @@ class Console : public Serializable, public ConsoleIO
     string formatFromFilename() const;
 
     /**
+      Answers whether each audio channel gets its own side
+     */
+    bool useStereoAudio() const;
+
+  #ifndef __LIB_RETRO__
+    /**
       Create the audio queue
      */
     void createAudioQueue();
+  #endif
 
     /**
       Selects the left or right controller depending on ROM properties
@@ -463,8 +470,10 @@ class Console : public Serializable, public ConsoleIO
     // The frame manager instance that is used during emulation
     unique_ptr<AbstractFrameManager> myFrameManager;
 
+  #ifndef __LIB_RETRO__
     // The audio fragment queue that connects TIA and audio driver
     shared_ptr<AudioQueue> myAudioQueue;
+  #endif
 
     // Pointer to the Cartridge (the debugger needs it)
     unique_ptr<Cartridge> myCart;

@@ -127,11 +127,30 @@ class TIA : public Device
      */
     void setFrameManager(AbstractFrameManager* frameManager, bool layoutDetector = false);
 
+  #ifdef __LIB_RETRO__
+    /**
+      How many bytes 'save' stays below its maximum.
+    */
+    size_t saveRoom() const { return myDelayQueue.saveRoom(); }
+
+    /**
+      Saves or loads when the TV has last seen a VSYNC, which 'save' leaves out.
+    */
+    void saveVsync(Serializer& out) const { myFrameManager->saveVsync(out); }
+    void loadVsync(Serializer& in) { myFrameManager->loadVsync(in); }
+
+    /**
+      The samples of a frame, see the Audio class.
+    */
+    void setAudioStereo(bool stereo) { myAudio.setStereo(stereo); }
+    Int16* takeAudioFrame(uInt32& frames) { return myAudio.takeFrame(frames); }
+  #else
     /**
       Set the audio queue. This needs to be dynamic as the queue is created after
       the timing has been determined.
     */
     void setAudioQueue(const shared_ptr<AudioQueue>& audioQueue);
+  #endif
 
     /**
       Enable/disable pushing audio samples. These are required for TimeMachine
@@ -250,7 +269,12 @@ class TIA : public Device
     /**
       Returns a pointer to the internal frame buffer.
     */
+  #ifdef __LIB_RETRO__
+    // Nothing is emulated while the core renders, there's no need for a copy
+    uInt8* frameBuffer() { return myFrontBuffer.data(); }
+  #else
     uInt8* frameBuffer() { return myFramebuffer.data(); }
+  #endif
 
     void clearFrameBuffer();
 

@@ -31,14 +31,20 @@ JitterEmulation::JitterEmulation()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void JitterEmulation::reset()
 {
-  setSensitivity(mySensitivity);
+  myLastFrameScanlines = myLastFrameVsyncCycles = myUnstableCount = myJitter = 0;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void JitterEmulation::setSensitivity(Int32 sensitivity)
 {
-  myLastFrameScanlines = myLastFrameVsyncCycles = myUnstableCount = myJitter = 0;
-  mySensitivity = BSPF::clamp(sensitivity, MIN_SENSITIVITY, MAX_SENSITIVITY);
+  sensitivity = BSPF::clamp(sensitivity, MIN_SENSITIVITY, MAX_SENSITIVITY);
+
+  // Loading a state applies the settings again, which must not undo it
+  if(sensitivity == mySensitivity)
+    return;
+
+  reset();
+  mySensitivity = sensitivity;
 
   const float factor = pow(static_cast<float>(mySensitivity - MIN_SENSITIVITY) / (MAX_SENSITIVITY - MIN_SENSITIVITY), 1.5);
 

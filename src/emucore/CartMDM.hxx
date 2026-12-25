@@ -83,6 +83,11 @@ class CartridgeMDM : public CartridgeEnhanced
     bool bank(uInt16 bank, uInt16 segment = 0) override;
 
     /**
+      Reset device to its power-on state, which unlocks the banks again.
+    */
+    void reset() override;
+
+    /**
       Save the current state of this cart to the given Serializer.
 
       @param out  The Serializer object to use
