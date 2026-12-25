@@ -219,7 +219,8 @@ static uint8_t peek(cart_enhanced_t *cart, uint16_t address)
             &cart->ram[RAM_BANK_OFFSET(cart, address) + (address & cart->ram_mask)], address);
 
    offset = address & CARTRIDGE_ROM_MASK;
-   if (offset >= cart->write_offset && offset < cart->write_offset + cart->ram_size)
+   if (offset < cart->rom_offset && offset >= cart->write_offset
+         && offset < cart->write_offset + cart->ram_size)
       return cartridge_peek_ram(&cart->base, &cart->ram[offset - cart->write_offset], address);
 
    return ROM_AT(cart, address);
@@ -227,7 +228,10 @@ static uint8_t peek(cart_enhanced_t *cart, uint16_t address)
 
 static bool poke(cart_enhanced_t *cart, uint16_t address, uint8_t value)
 {
-   uint8_t ignored = 0;
+   uint8_t *ram;
+   bool write_port;
+   uint8_t ignored       = 0;
+   const uint16_t offset = address & CARTRIDGE_ROM_MASK;
 
    if (plus_rom_is_valid(&cart->base.plus_rom)
          && plus_rom_poke_hotspot(&cart->base.plus_rom, address, value))
@@ -236,23 +240,23 @@ static bool poke(cart_enhanced_t *cart, uint16_t address, uint8_t value)
    if (switch_bank(cart, address & CARTRIDGE_ADDRESS_MASK, value))
       return false;
 
-   if (cart->ram_size == 0)
-      return false;
-
    if (is_ram_bank(cart, address))
    {
-      if (((address & (cart->bank_size >> 1)) != 0) == cart->ram_write_high
-            || cart->bank_shift == cart->ram_bank_shift)
-      {
-         cartridge_poke_ram(&cart->base,
-               &cart->ram[RAM_BANK_OFFSET(cart, address) + (address & cart->ram_mask)],
-               address, value);
-         return true;
-      }
+      ram        = cart->ram + RAM_BANK_OFFSET(cart, address);
+      write_port = cart->bank_shift == cart->ram_bank_shift
+                || ((address & (cart->bank_size >> 1)) != 0) == cart->ram_write_high;
    }
-   else if (((address & cart->ram_size) != 0) == cart->ram_write_high)
+   else if (cart->ram_size > 0 && offset < cart->rom_offset)
    {
-      cartridge_poke_ram(&cart->base, &cart->ram[address & cart->ram_mask], address, value);
+      ram        = cart->ram;
+      write_port = offset >= cart->write_offset && offset < cart->write_offset + cart->ram_size;
+   }
+   else
+      return false;  /* ROM */
+
+   if (write_port)
+   {
+      cartridge_poke_ram(&cart->base, &ram[address & cart->ram_mask], address, value);
       return true;
    }
 
@@ -1798,7 +1802,7 @@ bool cart_enhanced_patch(cart_enhanced_t *cart, uint16_t address, uint8_t value)
 
    if (is_ram_bank(cart, address))
       cart->ram[RAM_BANK_OFFSET(cart, address) + (address & cart->ram_mask)] = value;
-   else if ((size_t)(address & cart->bank_mask) < cart->ram_size * 2)
+   else if (cart->ram_size > 0 && (address & CARTRIDGE_ROM_MASK) < cart->rom_offset)
    {
       /* Unlike a write, this also changes RAM through its read port */
       cart->ram[address & cart->ram_mask] = value;
