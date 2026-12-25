@@ -314,6 +314,13 @@ bool image_loader_ready(enum image_type_enum type,
 image_loader_t *image_loader_new(enum image_type_enum type,
       const image_texture_request_t *req);
 
+/* For callers with a shared allocation: supply naturally aligned storage
+ * of at least image_loader_size() bytes, valid until image_loader_free().
+ * The loader releases its resources but leaves this storage to the caller. */
+size_t image_loader_size(void);
+image_loader_t *image_loader_init_inplace(void *storage, size_t size,
+      enum image_type_enum type, const image_texture_request_t *req);
+
 /* The file's bytes: @buf of @len bytes once fully read, of which
  * @avail are resident now (@len for a whole file). The buffer is the
  * caller's and stays where it is until the loader is freed. False
@@ -490,6 +497,15 @@ bool image_texture_load_buffer_sink_ex(struct data_transfer *keep,
       enum image_type_enum type, const void *buf, size_t len,
       const image_texture_request_t *req,
       bool (*should_abort)(void *ud), void *ud,
+      unsigned cap, const struct image_row_sink *sink);
+
+struct rpng_pool;
+bool image_texture_load_buffer_sink_pooled(struct rpng_pool *pool,
+      struct data_transfer *keep,
+      bool *kept, struct texture_image *out_img,
+      enum image_type_enum type, const void *ptr, size_t len,
+      const image_texture_request_t *req,
+      bool (*should_abort)(void *ud), void *abort_ud, int *png_probe,
       unsigned cap, const struct image_row_sink *sink);
 
 /* As above, also returning the PNG animation verdict from the decoded bytes. */

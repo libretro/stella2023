@@ -105,6 +105,21 @@ int   rinflate_use_output_history(void *stream, uint32_t size);
  * The final binding may be shorter. Returns zero if unavailable. */
 int   rinflate_use_output_ring(void *stream, uint32_t size);
 
+/* Before decoding, offer the first 32 KiB of the unused output
+ * binding as history storage until reset or free. On success bind
+ * a separate output before calling rinflate_process. */
+int   rinflate_borrow_window(void *stream);
+
+/* Start a ring after previously committed output. Bind its first
+ * slice with set_out, then extend through size before each wrap.
+ * Existing history remains readable during the first fill. The same
+ * address, minimum size and lifetime rules as use_output_ring apply. */
+int   rinflate_finish_in_ring(void *stream, uint32_t size);
+
+/* After filling the last binding, save the trailing history before
+ * reusing the ring. Bind a new output with set_out before resuming. */
+int   rinflate_release_ring(void *stream);
+
 void  rinflate_set_out(void *stream, uint8_t *out, size_t out_size);
 
 /* After set_out, keep this buffer intact and bound until full or END.
@@ -206,6 +221,10 @@ int   rinflate64_process(void *stream, const uint8_t *in, size_t in_len,
       size_t *wrote);
 
 /* -------- compression (deflate) -------- */
+
+/* Allocate a compressor and caller storage together. Call rdeflate_reset
+ * before first use. rdeflate_free releases both. */
+void *rdeflate_alloc_with_tail(size_t bytes, void **tail);
 
 /* level: 0 (store) .. 9 (maximum). */
 void *rdeflate_new(int level, int window_bits);

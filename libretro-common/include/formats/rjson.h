@@ -101,8 +101,8 @@ rjson_t *rjson_open_buffer(const void *buffer, size_t len);
 rjson_t *rjson_open_string(const char *string, size_t len);
 
 /* Parses @buffer in place, copying none of it. It stays lent to the
- * parser until rjson_free, which writes into it (string terminators),
- * so it is the caller's to discard afterwards, not to parse again. */
+ * parser until rjson_free. String escapes are decoded in place and
+ * terminators overwrite delimiters, so discard the input afterwards. */
 rjson_t *rjson_open_lent(void *buffer, size_t len);
 rjson_t *rjson_open_user(rjson_io_t io, void *user_data, int io_block_size);
 
@@ -127,6 +127,12 @@ enum rjson_type rjson_next(rjson_t *json);
  * Can only be used when the current element is RJSON_STRING or RJSON_NUMBER.
  * The returned pointer is only valid until the parsing continues. */
 const char *rjson_get_string(rjson_t *json, size_t *length);
+
+/* For RJSON_STRING from rjson_open_lent only. Return writable, unescaped
+ * text in the consumed input. It remains valid through later tokens and
+ * rjson_free until the caller reuses the buffer. Do not request source
+ * context while retaining these strings, as it restores delimiters. */
+char *rjson_get_lent_string(rjson_t *json, size_t *length);
 
 /* Returns the current number (or string) converted to double or int */
 double rjson_get_double(rjson_t *json);
@@ -283,6 +289,12 @@ void rjsonwriter_rawf(rjsonwriter_t *writer, const char *fmt, ...);
  * Special and control characters are automatically escaped.
  * If NULL is passed an empty string will be written (not JSON null). */
 void rjsonwriter_add_string(rjsonwriter_t *writer, const char *value);
+/* Escape len bytes without quotes or a terminator. Return the number of
+ * bytes written, or (size_t)-1 if capacity is insufficient. A NULL dst
+ * measures the output subject to the same limit. Buffers must not overlap. */
+size_t rjson_escape_string_into(char *dst, size_t capacity,
+      const char *src, size_t len);
+
 /* Write escaped string contents without the enclosing quotes. */
 void rjsonwriter_raw_string_len(rjsonwriter_t *writer, const char *value, int len);
 void rjsonwriter_add_string_len(rjsonwriter_t *writer, const char *value, int len);

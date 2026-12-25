@@ -599,6 +599,7 @@ ifeq ($(STATIC_LINKING), 1)
       rjson_get_context_type rjson_get_double rjson_get_error rjson_get_int \
       rjson_get_source_column rjson_get_source_context_buf \
       rjson_get_source_context_len rjson_get_source_line rjson_get_string \
+      rjson_escape_string_into rjson_get_lent_string \
       rjson_next rjson_open_buffer rjson_open_lent rjson_open_string \
       rjson_open_user rjson_parse rjson_parse_quick rjson_read_span \
       rjson_read_span_validated rjson_set_error rjson_set_max_depth \

@@ -44,21 +44,27 @@ struct deflate_trans_stream
 
 static void *deflate_trans_stream_new(void)
 {
-   struct deflate_trans_stream *st = (struct deflate_trans_stream*)
-      calloc(1, sizeof(*st));
-   if (!st)
+   struct deflate_trans_stream *st;
+   void *tail;
+   void *codec = rdeflate_alloc_with_tail(sizeof(*st), &tail);
+   if (!codec)
       return NULL;
+   st = (struct deflate_trans_stream*)tail;
+   st->idle = codec;
    st->window_bits = 15;   /* zlib-wrapped by default                     */
    st->level       = 9;
    st->is_inflate  = 0;
    return (void*)st;
 }
 
-static void *inflate_trans_stream_new(void)
+static void *inflate_trans_stream_alloc(size_t extra)
 {
    struct deflate_trans_stream *st;
    void *tail;
-   void *codec = rinflate_alloc_with_tail(sizeof(*st), &tail);
+   void *codec;
+   if (extra > (size_t)-1 - sizeof(*st))
+      return NULL;
+   codec = rinflate_alloc_with_tail(sizeof(*st) + extra, &tail);
    if (!codec)
       return NULL;
    /* The first buffer activates the codec with the requested wrapper.
@@ -69,6 +75,22 @@ static void *inflate_trans_stream_new(void)
    st->window_bits = 15;
    st->is_inflate  = 1;
    return (void*)st;
+}
+
+static void *inflate_trans_stream_new(void)
+{
+   return inflate_trans_stream_alloc(0);
+}
+
+void *trans_stream_inflate_with_tail(size_t bytes, void **tail)
+{
+   struct deflate_trans_stream *st;
+   if (!tail || bytes > (size_t)-1 - 15)
+      return NULL;
+   st = (struct deflate_trans_stream*)inflate_trans_stream_alloc(bytes + 15);
+   if (st)
+      *tail = (void*)(((uintptr_t)(st + 1) + 15) & ~(uintptr_t)15);
+   return st;
 }
 
 static void deflate_trans_stream_free(void *data)
@@ -83,7 +105,6 @@ static void deflate_trans_stream_free(void *data)
       return;
    }
    rdeflate_free(st->stream ? st->stream : st->idle);
-   free(st);
 }
 
 static bool deflate_define(void *data, const char *prop, uint32_t val)
@@ -119,6 +140,12 @@ static bool inflate_define(void *data, const char *prop, uint32_t val)
       rinflate_extend_out(st->stream, val);
       return true;
    }
+   if (strcmp(prop, "borrow_window") == 0)
+      return rinflate_borrow_window(st->stream) != 0;
+   if (strcmp(prop, "release_ring") == 0)
+      return rinflate_release_ring(st->stream) != 0;
+   if (strcmp(prop, "finish_in_ring") == 0)
+      return rinflate_finish_in_ring(st->stream, val) != 0;
    if (strcmp(prop, "defer_window") == 0)
       return rinflate_defer_window_until(st->stream, val) != 0;
    if (strcmp(prop, "output_history") == 0)
@@ -132,17 +159,12 @@ static bool inflate_define(void *data, const char *prop, uint32_t val)
  * first. A caller may change window_bits between frames. */
 static void deflate_prepare(struct deflate_trans_stream *st)
 {
-   if (st->idle)
-   {
-      st->stream = st->idle;
-      st->idle = NULL;
-      if (st->is_inflate)
-         rinflate_reset(st->stream, st->window_bits);
-      else
-         rdeflate_reset(st->stream, st->level, st->window_bits);
-   }
+   st->stream = st->idle;
+   st->idle = NULL;
+   if (st->is_inflate)
+      rinflate_reset(st->stream, st->window_bits);
    else
-      st->stream = rdeflate_new(st->level, st->window_bits);
+      rdeflate_reset(st->stream, st->level, st->window_bits);
 }
 
 static void deflate_set_in(void *data, const uint8_t *in, uint32_t in_size)
