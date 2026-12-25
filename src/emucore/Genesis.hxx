@@ -38,7 +38,7 @@ class Genesis : public Joystick
       @param event  The event object to use for events
       @param system The system using this controller
     */
-    Genesis(Jack jack, const Event& event, const System& system);
+    Genesis(controller_jack jack, const Event& event, const System& system);
     ~Genesis() override = default;
 
   public:

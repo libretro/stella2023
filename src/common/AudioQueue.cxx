@@ -16,7 +16,7 @@
 //============================================================================
 
 #include "AudioQueue.hxx"
-#include "Logger.hxx"
+#include "logger.h"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 AudioQueue::AudioQueue(uInt32 fragmentSize, uInt32 capacity, bool isStereo)
@@ -43,8 +43,8 @@ AudioQueue::~AudioQueue()
   retro_spsc_free(&myRing);
 
   if(myOverflows)
-    Logger::info("audio buffer overflow, fragments dropped: " +
-                 std::to_string(myOverflows));
+    logger_info(("audio buffer overflow, fragments dropped: " +
+                 std::to_string(myOverflows)).c_str());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

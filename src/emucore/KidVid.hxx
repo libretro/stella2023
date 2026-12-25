@@ -48,7 +48,7 @@ class KidVid : public Controller
       @param romMd5    The md5 of the ROM using this controller
       @param callback  Called to pass messages back to the parent controller
     */
-    KidVid(Jack jack, const Event& event, const OSystem& osystem,
+    KidVid(controller_jack jack, const Event& event, const OSystem& osystem,
            const System& system, string_view romMd5,
            const onMessageCallbackForced& callback);
     ~KidVid() override = default;

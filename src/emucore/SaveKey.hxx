@@ -45,7 +45,7 @@ class SaveKey : public Controller
       @param eepromfile The file containing the EEPROM data
       @param callback   Called to pass messages back to the parent controller
     */
-    SaveKey(Jack jack, const Event& event, const System& system,
+    SaveKey(controller_jack jack, const Event& event, const System& system,
             const FSNode& eepromfile, const onMessageCallback& callback);
     ~SaveKey() override;
 
@@ -54,9 +54,9 @@ class SaveKey : public Controller
       Delegating constructor currently used by both this class and classes
       that inherit from SaveKey (currently, AtariVox)
     */
-    SaveKey(Jack jack, const Event& event, const System& system,
+    SaveKey(controller_jack jack, const Event& event, const System& system,
             const FSNode& eepromfile,
-            const onMessageCallback& callback, Type type);
+            const onMessageCallback& callback, controller_type type);
 
   public:
     using Controller::read;

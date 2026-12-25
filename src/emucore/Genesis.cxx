@@ -18,10 +18,10 @@
 #include "Genesis.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Genesis::Genesis(Jack jack, const Event& event, const System& system)
-  : Joystick(jack, event, system, Controller::Type::Genesis)
+Genesis::Genesis(controller_jack jack, const Event& event, const System& system)
+  : Joystick(jack, event, system, CONTROLLER_GENESIS)
 {
-  if(myJack == Jack::Left)
+  if(myJack == CONTROLLER_JACK_LEFT)
     myButtonCEvent = Event::LeftJoystickFire5;
   else
     myButtonCEvent = Event::RightJoystickFire5;

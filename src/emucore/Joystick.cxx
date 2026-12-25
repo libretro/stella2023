@@ -18,17 +18,17 @@
 #include "Joystick.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Joystick::Joystick(Jack jack, const Event& event, const System& system, bool altmap)
-  : Joystick(jack, event, system, Controller::Type::Joystick, altmap)
+Joystick::Joystick(controller_jack jack, const Event& event, const System& system, bool altmap)
+  : Joystick(jack, event, system, CONTROLLER_JOYSTICK, altmap)
 {
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Joystick::Joystick(Jack jack, const Event& event, const System& system,
-                   Controller::Type type, bool altmap)
+Joystick::Joystick(controller_jack jack, const Event& event, const System& system,
+                   controller_type type, bool altmap)
   : Controller(jack, event, system, type)
 {
-  if(myJack == Jack::Left)
+  if(myJack == CONTROLLER_JACK_LEFT)
   {
     if(!altmap)
     {
@@ -142,14 +142,14 @@ void Joystick::updateMouseAxes()
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool Joystick::setMouseControl(
-    Controller::Type xtype, int xid, Controller::Type ytype, int yid)
+    controller_type xtype, int xid, controller_type ytype, int yid)
 {
   // Currently, the joystick takes full control of the mouse, using both
   // axes for its two degrees of movement
   if(xtype == myType && ytype == myType && xid == yid)
   {
-    myControlID = ((myJack == Jack::Left && xid == 0) ||
-                   (myJack == Jack::Right && xid == 1)
+    myControlID = ((myJack == CONTROLLER_JACK_LEFT && xid == 0) ||
+                   (myJack == CONTROLLER_JACK_RIGHT && xid == 1)
                   ) ? xid : -1;
   }
   else

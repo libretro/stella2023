@@ -18,7 +18,7 @@ MODULE_OBJS := \
 	src/common/JPGLibrary.o \
 	src/common/json_text.o \
 	src/common/KeyMap.o \
-	src/common/Logger.o \
+	src/common/logger.o \
 	src/common/main.o \
 	src/common/MouseControl.o \
 	src/common/PaletteHandler.o \

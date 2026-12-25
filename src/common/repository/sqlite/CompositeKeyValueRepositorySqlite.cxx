@@ -16,7 +16,7 @@
 //============================================================================
 
 #include "CompositeKeyValueRepositorySqlite.hxx"
-#include "Logger.hxx"
+#include "logger.h"
 #include "SqliteError.hxx"
 #include "bspf.hxx"
 
@@ -57,7 +57,7 @@ bool CompositeKeyValueRepositorySqlite::has(string_view key)
 
     return rowCount > 0;
   } catch (const SqliteError& err) {
-    Logger::error(err.what());
+    logger_error(err.what());
 
     return false;
   }
@@ -75,7 +75,7 @@ void CompositeKeyValueRepositorySqlite::remove(string_view key)
     myStmtDelete->reset();
   }
   catch (const SqliteError& err) {
-    Logger::error(err.what());
+    logger_error(err.what());
   }
 }
 

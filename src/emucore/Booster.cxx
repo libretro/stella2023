@@ -18,10 +18,10 @@
 #include "Booster.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-BoosterGrip::BoosterGrip(Jack jack, const Event& event, const System& system)
-  : Joystick(jack, event, system, Controller::Type::BoosterGrip)
+BoosterGrip::BoosterGrip(controller_jack jack, const Event& event, const System& system)
+  : Joystick(jack, event, system, CONTROLLER_BOOSTER_GRIP)
 {
-  if(myJack == Jack::Left)
+  if(myJack == CONTROLLER_JACK_LEFT)
   {
     myBoosterEvent = Event::LeftJoystickFire5;
     myTriggerEvent = Event::LeftJoystickFire9;

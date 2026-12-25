@@ -16,7 +16,6 @@ SOURCES_CXX := \
 	$(CORE_DIR)/common/FSNodeZIP.cxx \
 	$(CORE_DIR)/common/JoyMap.cxx \
 	$(CORE_DIR)/common/KeyMap.cxx \
-	$(CORE_DIR)/common/Logger.cxx \
 	$(CORE_DIR)/common/MouseControl.cxx \
 	$(CORE_DIR)/common/PaletteHandler.cxx \
 	$(CORE_DIR)/common/PhosphorHandler.cxx \
@@ -34,11 +33,9 @@ SOURCES_CXX := \
 	$(CORE_DIR)/common/repository/KeyValueRepositoryJsonFile.cxx \
 	$(CORE_DIR)/common/repository/KeyValueRepositoryPropertyFile.cxx \
 	$(CORE_DIR)/emucore/AtariVox.cxx \
-	$(CORE_DIR)/emucore/Bankswitch.cxx \
 	$(CORE_DIR)/emucore/Booster.cxx \
 	$(CORE_DIR)/emucore/Cart.cxx \
 	$(CORE_DIR)/emucore/CartCreator.cxx \
-	$(CORE_DIR)/emucore/CartDetector.cxx \
 	$(CORE_DIR)/emucore/CartEnhanced.cxx \
 	$(CORE_DIR)/emucore/Cart03E0.cxx \
 	$(CORE_DIR)/emucore/Cart0840.cxx \
@@ -90,7 +87,6 @@ SOURCES_CXX := \
 	$(CORE_DIR)/emucore/CompuMate.cxx \
 	$(CORE_DIR)/emucore/Console.cxx \
 	$(CORE_DIR)/emucore/Control.cxx \
-	$(CORE_DIR)/emucore/ControllerDetector.cxx \
 	$(CORE_DIR)/emucore/Driving.cxx \
 	$(CORE_DIR)/emucore/EmulationTiming.cxx \
 	$(CORE_DIR)/emucore/EventHandler.cxx \
@@ -126,6 +122,10 @@ SOURCES_C := \
 	$(CORE_DIR)/emucore/m6502.c \
 	$(CORE_DIR)/emucore/m6532.c \
 	$(CORE_DIR)/emucore/md5_text.c \
+	$(CORE_DIR)/common/logger.c \
+	$(CORE_DIR)/emucore/bankswitch.c \
+	$(CORE_DIR)/emucore/controller_type.c \
+	$(CORE_DIR)/emucore/rom_detect.c \
 	$(CORE_DIR)/emucore/plus_rom.c \
 	$(CORE_DIR)/emucore/serializer.c \
 	$(CORE_DIR)/emucore/system.c \

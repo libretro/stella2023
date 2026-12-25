@@ -447,8 +447,8 @@ class Console : public Serializable, public ConsoleIO
     /**
       Selects the left or right controller depending on ROM properties
     */
-    unique_ptr<Controller> getControllerPort(const Controller::Type type,
-                                             const Controller::Jack port,
+    unique_ptr<Controller> getControllerPort(const controller_type type,
+                                             const controller_jack port,
                                              string_view romMd5);
 
     void toggleTIABit(enum tia_bit bit, string_view bitname,

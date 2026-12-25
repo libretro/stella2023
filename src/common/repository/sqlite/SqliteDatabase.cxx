@@ -17,7 +17,7 @@
 
 #include "FSNode.hxx"
 #include "SqliteDatabase.hxx"
-#include "Logger.hxx"
+#include "logger.h"
 #include "SqliteError.hxx"
 #include "SqliteStatement.hxx"
 
@@ -48,7 +48,7 @@ void SqliteDatabase::initialize()
       dbInitialized = sqlite3_exec(myHandle, "PRAGMA schema_version", nullptr, nullptr, nullptr) == SQLITE_OK;
 
     if (!dbInitialized && tries == 1) {
-      Logger::info("sqlite DB " + myDatabaseFile + " seems to be corrupt, removing and retrying...");
+      logger_info(("sqlite DB " + myDatabaseFile + " seems to be corrupt, removing and retrying...").c_str());
 
       std::ignore = remove(myDatabaseFile.c_str());
       if (myHandle) sqlite3_close_v2(myHandle);
@@ -77,11 +77,11 @@ void SqliteDatabase::initialize()
       break;
 
     case SQLITE_MISUSE:
-      Logger::error("failed to checkpoint WAL on " + myDatabaseFile + " - WAL probably unavailable");
+      logger_error(("failed to checkpoint WAL on " + myDatabaseFile + " - WAL probably unavailable").c_str());
       break;
 
     default:
-      Logger::error("failed to checkpoint WAL on " + myDatabaseFile + " : " + sqlite3_errmsg(myHandle));
+      logger_error(("failed to checkpoint WAL on " + myDatabaseFile + " : " + sqlite3_errmsg(myHandle)).c_str());
       break;
   }
 }

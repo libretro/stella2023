@@ -47,7 +47,7 @@ class AtariVox : public SaveKey
       @param eepromfile The file containing the EEPROM data
       @param callback   Called to pass messages back to the parent controller
     */
-    AtariVox(Jack jack, const Event& event, const System& system,
+    AtariVox(controller_jack jack, const Event& event, const System& system,
              const string& portname, const FSNode& eepromfile,
              const onMessageCallback& callback);
     ~AtariVox() override;

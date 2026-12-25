@@ -18,7 +18,7 @@
 #include <cmath>
 
 #include "bspf.hxx"
-#include "Logger.hxx"
+#include "logger.h"
 
 #include "Console.hxx"
 #include "OSystem.hxx"
@@ -41,7 +41,7 @@ FBBackendSDL2::FBBackendSDL2(OSystem& osystem)
     buf << "ERROR: Couldn't initialize SDL: " << SDL_GetError();
     throw runtime_error(buf.str());
   }
-  Logger::debug("FBBackendSDL2::FBBackendSDL2 SDL_Init()");
+  logger_debug("FBBackendSDL2::FBBackendSDL2 SDL_Init()");
 
   // We need a pixel format for palette value calculations
   // It's done this way (vs directly accessing a FBSurfaceSDL2 object)
@@ -107,7 +107,7 @@ void FBBackendSDL2::queryHardware(vector<Common::Size>& fullscreenRes,
 
       if(lastRes != res.str())
       {
-        Logger::debug(s.str());
+        logger_debug(s.str().c_str());
         s.str("");
         lastRes = res.str();
         s << "  " << lastRes << ": ";
@@ -118,7 +118,7 @@ void FBBackendSDL2::queryHardware(vector<Common::Size>& fullscreenRes,
       else
         s << "  ";
     }
-    Logger::debug(s.str());
+    logger_debug(s.str().c_str());
   }
 
   // Now get the maximum windowed desktop resolution
@@ -311,7 +311,7 @@ bool FBBackendSDL2::setVideoMode(const VideoModeHandler::Mode& mode,
     if(myWindow == nullptr)
     {
       const string msg = "ERROR: Unable to open SDL window: " + string(SDL_GetError());
-      Logger::error(msg);
+      logger_error(msg.c_str());
       return false;
     }
 
@@ -324,7 +324,7 @@ bool FBBackendSDL2::setVideoMode(const VideoModeHandler::Mode& mode,
     // Switch to mode for adapted refresh rate
     if(SDL_SetWindowDisplayMode(myWindow, &adaptedSdlMode) != 0)
     {
-      Logger::error("ERROR: Display refresh rate change failed");
+      logger_error("ERROR: Display refresh rate change failed");
     }
     else
     {
@@ -332,7 +332,7 @@ bool FBBackendSDL2::setVideoMode(const VideoModeHandler::Mode& mode,
 
       msg << "Display refresh rate changed to "
           << adaptedSdlMode.refresh_rate << " Hz " << "(" << adaptedSdlMode.w << "x" << adaptedSdlMode.h << ")";
-      Logger::info(msg.str());
+      logger_info(msg.str().c_str());
 
       SDL_DisplayMode setSdlMode;
       SDL_GetWindowDisplayMode(myWindow, &setSdlMode);
@@ -354,7 +354,7 @@ bool FBBackendSDL2::adaptRefreshRate(Int32 displayIndex,
 
   if(SDL_GetCurrentDisplayMode(displayIndex, &sdlMode) != 0)
   {
-    Logger::error("ERROR: Display mode could not be retrieved");
+    logger_error("ERROR: Display mode could not be retrieved");
     return false;
   }
 
@@ -379,7 +379,7 @@ bool FBBackendSDL2::adaptRefreshRate(Int32 displayIndex,
     sdlMode.refresh_rate = wantedRefreshRate * m;
     if(SDL_GetClosestDisplayMode(displayIndex, &sdlMode, &closestSdlMode) == nullptr)
     {
-      Logger::error("ERROR: Closest display mode could not be retrieved");
+      logger_error("ERROR: Closest display mode could not be retrieved");
       return adapt;
     }
     factor = std::min(
@@ -443,8 +443,8 @@ bool FBBackendSDL2::createRenderer()
 
     if(myRenderer == nullptr)
     {
-      Logger::error("ERROR: Unable to create SDL renderer: " +
-                    string{SDL_GetError()});
+      logger_error(("ERROR: Unable to create SDL renderer: " +
+                    string{SDL_GetError()}).c_str());
       return false;
     }
   }
@@ -531,7 +531,7 @@ int FBBackendSDL2::refreshRate() const
     return sdlMode.refresh_rate;
 
   if(myWindow != nullptr)
-    Logger::error("Could not retrieve current display mode");
+    logger_error("Could not retrieve current display mode");
 
   return 0;
 }
@@ -598,7 +598,7 @@ void FBBackendSDL2::detectFeatures()
   myRenderTargetSupport = detectRenderTargetSupport();
 
   if(myRenderer && !myRenderTargetSupport)
-    Logger::info("Render targets are not supported --- QIS not available");
+    logger_info("Render targets are not supported --- QIS not available");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

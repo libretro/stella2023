@@ -21,7 +21,7 @@
 #include <sstream>
 
 #include "KeyValueRepository.hxx"
-#include "Logger.hxx"
+#include "logger.h"
 #include "FSNode.hxx"
 #include "bspf.hxx"
 
@@ -62,7 +62,7 @@ KVRMap KeyValueRepositoryFile<T>::load()
     return T::load(in);
   }
   catch (const runtime_error& err) {
-    Logger::error(err.what());
+    logger_error(err.what());
 
     return KVRMap();
   }
@@ -86,7 +86,7 @@ bool KeyValueRepositoryFile<T>::save(const KVRMap& values)
     return true;
   }
   catch (const runtime_error& err) {
-    Logger::error(err.what());
+    logger_error(err.what());
 
     return false;
   }

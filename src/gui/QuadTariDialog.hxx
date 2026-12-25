@@ -45,7 +45,7 @@ class QuadTariDialog: public Dialog
 
     void loadControllerProperties(const Properties& props);
     void defineController(const Properties& props, PropType key,
-      Controller::Jack jack, PopUpWidget* popup, StaticTextWidget* label, bool first = true);
+      controller_jack jack, PopUpWidget* popup, StaticTextWidget* label, bool first = true);
 
   private:
     StaticTextWidget* myLeftPortLabel{nullptr};

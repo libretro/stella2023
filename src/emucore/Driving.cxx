@@ -19,10 +19,10 @@
 #include "serializer.h"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Driving::Driving(Jack jack, const Event& event, const System& system, bool altmap)
-  : Controller(jack, event, system, Controller::Type::Driving)
+Driving::Driving(controller_jack jack, const Event& event, const System& system, bool altmap)
+  : Controller(jack, event, system, CONTROLLER_DRIVING)
 {
-  if(myJack == Jack::Left)
+  if(myJack == CONTROLLER_JACK_LEFT)
   {
     if(!altmap)
     {
@@ -239,14 +239,14 @@ void Driving::updateStelladaptorAxes()
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool Driving::setMouseControl(
-    Controller::Type xtype, int xid, Controller::Type ytype, int yid)
+    controller_type xtype, int xid, controller_type ytype, int yid)
 {
   // When the mouse emulates a single driving controller, only the X-axis is
   // used, and both mouse buttons map to the same 'fire' event
-  if(xtype == Controller::Type::Driving && ytype == Controller::Type::Driving && xid == yid)
+  if(xtype == CONTROLLER_DRIVING && ytype == CONTROLLER_DRIVING && xid == yid)
   {
-    myControlID = ((myJack == Jack::Left && xid == 0) ||
-                   (myJack == Jack::Right && xid == 1)
+    myControlID = ((myJack == CONTROLLER_JACK_LEFT && xid == 0) ||
+                   (myJack == CONTROLLER_JACK_RIGHT && xid == 1)
                   ) ? xid : -1;
     myControlIDX = myControlIDY = -1;
   }
@@ -255,15 +255,15 @@ bool Driving::setMouseControl(
     // Otherwise, each axis can be mapped to a separate driving controller,
     // and the buttons map to separate (corresponding) controllers
     myControlID = -1;
-    if(myJack == Jack::Left)
+    if(myJack == CONTROLLER_JACK_LEFT)
     {
-      myControlIDX = (xtype == Controller::Type::Driving && xid == 0) ? 0 : -1;
-      myControlIDY = (ytype == Controller::Type::Driving && yid == 0) ? 0 : -1;
+      myControlIDX = (xtype == CONTROLLER_DRIVING && xid == 0) ? 0 : -1;
+      myControlIDY = (ytype == CONTROLLER_DRIVING && yid == 0) ? 0 : -1;
     }
     else  // myJack == Right
     {
-      myControlIDX = (xtype == Controller::Type::Driving && xid == 1) ? 1 : -1;
-      myControlIDY = (ytype == Controller::Type::Driving && yid == 1) ? 1 : -1;
+      myControlIDX = (xtype == CONTROLLER_DRIVING && xid == 1) ? 1 : -1;
+      myControlIDY = (ytype == CONTROLLER_DRIVING && yid == 1) ? 1 : -1;
     }
   }
 

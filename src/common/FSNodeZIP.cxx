@@ -20,7 +20,7 @@
 #include <set>
 
 #include "bspf.hxx"
-#include "Bankswitch.hxx"
+#include "bankswitch.h"
 #include "FSNodeFactory.hxx"
 #include "FSNodeZIP.hxx"
 
@@ -70,7 +70,7 @@ FSNodeZIP::FSNodeZIP(string_view p)
   if(pos+5 < p.length())  // if something comes after '.zip'
   {
     _virtualPath = p.substr(pos+5);
-    _isFile = Bankswitch::isValidRomName(_virtualPath);
+    _isFile = bankswitch_rom_extension(_virtualPath.c_str()) != nullptr;
     _isDirectory = !_isFile;
   }
   else if(_numFiles == 1)
@@ -79,7 +79,7 @@ FSNodeZIP::FSNodeZIP(string_view p)
     while(myZipHandler->hasNext() && !found)
     {
       const auto [name, size] = myZipHandler->next();
-      if(Bankswitch::isValidRomName(name))
+      if(bankswitch_rom_extension(string{name}.c_str()))
       {
         _virtualPath = name;
         _size = size;

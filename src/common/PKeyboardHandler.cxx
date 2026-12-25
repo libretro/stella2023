@@ -97,7 +97,7 @@ void PhysicalKeyboardHandler::loadSerializedMappings(
     myKeyMap.loadMapping(mapping, mode);
   else
   {
-    Logger::info("converting legacy keyboard mappings");
+    logger_info("converting legacy keyboard mappings");
 
     myKeyMap.loadLegacyMapping(serializedMapping, mode);
   }
@@ -228,13 +228,13 @@ void PhysicalKeyboardHandler::setDefaultMapping(Event::Type event, EventMode mod
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void PhysicalKeyboardHandler::defineControllerMappings(
-    const Controller::Type type, Controller::Jack port, const Properties& properties,
-    Controller::Type qtType1, Controller::Type qtType2)
+    const controller_type type, controller_jack port, const Properties& properties,
+    controller_type qtType1, controller_type qtType2)
 {
   // Determine controller events to use
-  if(type == Controller::Type::QuadTari)
+  if(type == CONTROLLER_QUAD_TARI)
   {
-    if(port == Controller::Jack::Left)
+    if(port == CONTROLLER_JACK_LEFT)
     {
       myLeftMode = getMode(qtType1);
       myLeft2ndMode = getMode(qtType2);
@@ -249,7 +249,7 @@ void PhysicalKeyboardHandler::defineControllerMappings(
   {
     const EventMode mode = getMode(type);
 
-    if(port == Controller::Jack::Left)
+    if(port == CONTROLLER_JACK_LEFT)
       myLeftMode = mode;
     else
       myRightMode = mode;
@@ -263,29 +263,29 @@ EventMode PhysicalKeyboardHandler::getMode(const Properties& properties,
   const string& propName = properties.get(propType);
 
   if(!propName.empty())
-    return getMode(Controller::getType(propName));
+    return getMode(controller_type_from_prop(string{propName}.c_str()));
 
   return EventMode::kJoystickMode;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-EventMode PhysicalKeyboardHandler::getMode(const Controller::Type type)
+EventMode PhysicalKeyboardHandler::getMode(const controller_type type)
 {
   switch(type)
   {
-    case Controller::Type::Keyboard:
-    case Controller::Type::KidVid:
+    case CONTROLLER_KEYBOARD:
+    case CONTROLLER_KID_VID:
       return EventMode::kKeyboardMode;
 
-    case Controller::Type::Paddles:
-    case Controller::Type::PaddlesIAxDr:
-    case Controller::Type::PaddlesIAxis:
+    case CONTROLLER_PADDLES:
+    case CONTROLLER_PADDLES_IAXDR:
+    case CONTROLLER_PADDLES_IAXIS:
       return EventMode::kPaddlesMode;
 
-    case Controller::Type::CompuMate:
+    case CONTROLLER_COMPUMATE:
       return EventMode::kCompuMateMode;
 
-    case Controller::Type::Driving:
+    case CONTROLLER_DRIVING:
       return EventMode::kDrivingMode;
 
     default:
@@ -555,7 +555,7 @@ void PhysicalKeyboardHandler::handleEvent(StellaKey key, StellaMod mod,
 
   // special handling for CompuMate in emulation modes
   if ((estate == EventHandlerState::EMULATION || estate == EventHandlerState::PAUSE) &&
-      myOSystem.console().leftController().type() == Controller::Type::CompuMate)
+      myOSystem.console().leftController().type() == CONTROLLER_COMPUMATE)
   {
     const Event::Type event = myKeyMap.get(EventMode::kCompuMateMode, key, mod);
 

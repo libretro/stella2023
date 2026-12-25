@@ -17,7 +17,7 @@
 
 #include "FSNode.hxx"
 #include "Settings.hxx"
-#include "Logger.hxx"
+#include "logger.h"
 #include "System.hxx"
 #ifdef DEBUGGER_SUPPORT
   #include "Debugger.hxx"
@@ -64,7 +64,7 @@ Cartridge::Cartridge(const Settings& settings, string_view md5)
       cart->myMsgCallback(text);
   };
   host.error = [] (void*, const char* text) {
-    Logger::error(text);
+    logger_error(text);
   };
   plus_rom_init(&myPlusROM, &host);
 }

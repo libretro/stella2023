@@ -17,7 +17,7 @@
 
 #include "FBSurfaceSDL2.hxx"
 
-#include "Logger.hxx"
+#include "logger.h"
 #include "ThreadDebugging.hxx"
 #include "sdl_blitter/BlitterFactory.hxx"
 
@@ -218,7 +218,7 @@ void FBSurfaceSDL2::resize(uInt32 width, uInt32 height)
   // NOTE: Currently, a resize changes a 'static' surface to 'streaming'
   //       No code currently does this, but we should at least check for it
   if(myIsStatic)
-    Logger::error("Resizing static texture!");
+    logger_error("Resizing static texture!");
 
   createSurface(width, height, nullptr);
 }

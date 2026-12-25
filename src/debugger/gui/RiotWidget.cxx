@@ -559,34 +559,34 @@ RiotWidget::addControlWidget(GuiObject* boss, const GUI::Font& font,
 {
   switch(controller.type())
   {
-    case Controller::Type::AmigaMouse:
+    case CONTROLLER_AMIGA_MOUSE:
       return new AmigaMouseWidget(boss, font, x, y, controller);
-    case Controller::Type::AtariMouse:
+    case CONTROLLER_ATARI_MOUSE:
       return new AtariMouseWidget(boss, font, x, y, controller);
-    case Controller::Type::AtariVox:
+    case CONTROLLER_ATARIVOX:
       return new AtariVoxWidget(boss, font, x, y, controller);
-    case Controller::Type::BoosterGrip:
+    case CONTROLLER_BOOSTER_GRIP:
       return new BoosterWidget(boss, font, x, y, controller);
-    case Controller::Type::Driving:
+    case CONTROLLER_DRIVING:
       return new DrivingWidget(boss, font, x, y, controller);
-    case Controller::Type::Genesis:
+    case CONTROLLER_GENESIS:
       return new GenesisWidget(boss, font, x, y, controller);
-    case Controller::Type::Joy2BPlus:
+    case CONTROLLER_JOY_2B_PLUS:
       return new Joy2BPlusWidget(boss, font, x, y, controller);
-    case Controller::Type::Joystick:
+    case CONTROLLER_JOYSTICK:
       return new JoystickWidget(boss, font, x, y, controller);
-    case Controller::Type::Keyboard:
+    case CONTROLLER_KEYBOARD:
       return new KeyboardWidget(boss, font, x, y, controller);
-//    case Controller::Type::KidVid:      // TODO - implement this
-//    case Controller::Type::MindLink:    // TODO - implement this
-//    case Controller::Type::Lightgun:    // TODO - implement this
-    case Controller::Type::QuadTari:
+//    case CONTROLLER_KID_VID:      // TODO - implement this
+//    case CONTROLLER_MINDLINK:    // TODO - implement this
+//    case CONTROLLER_LIGHTGUN:    // TODO - implement this
+    case CONTROLLER_QUAD_TARI:
       return new QuadTariWidget(boss, font, x, y, controller);
-    case Controller::Type::Paddles:
+    case CONTROLLER_PADDLES:
       return new PaddleWidget(boss, font, x, y, controller);
-    case Controller::Type::SaveKey:
+    case CONTROLLER_SAVE_KEY:
       return new SaveKeyWidget(boss, font, x, y, controller);
-    case Controller::Type::TrakBall:
+    case CONTROLLER_TRAK_BALL:
       return new TrakBallWidget(boss, font, x, y, controller);
     default:
       return new NullControlWidget(boss, font, x, y, controller);

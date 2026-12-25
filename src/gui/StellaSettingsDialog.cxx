@@ -20,7 +20,7 @@
 #include "EventHandler.hxx"
 #include "Launcher.hxx"
 #include "PropsSet.hxx"
-#include "ControllerDetector.hxx"
+#include "rom_detect.h"
 #include "NTSCFilter.hxx"
 #include "PopUpWidget.hxx"
 #include "MessageBox.hxx"
@@ -531,30 +531,30 @@ void StellaSettingsDialog::updateControllerStates()
     autoDetect = node.exists() && !node.isDirectory() && (image = instance().openROM(node, md5, size)) != nullptr;
   }
   string label;
-  Controller::Type type = Controller::getType(myLeftPort->getSelectedTag().toString());
+  controller_type type = controller_type_from_prop(myLeftPort->getSelectedTag().toString().c_str());
 
-  if(type == Controller::Type::Unknown)
+  if(type == CONTROLLER_UNKNOWN)
   {
     if(instance().hasConsole())
       label = (instance().console().leftController().name()) + " detected";
     else if(autoDetect)
-      label = ControllerDetector::detectName(image, size, type,
-                                             Controller::Jack::Left,
-                                             instance().settings()) + " detected";
+      label = string{controller_list[rom_detect_controller(
+          image.get(), size, type, CONTROLLER_JACK_LEFT,
+          instance().settings().getBool("rominfo"), false)].name} + " detected";
   }
   myLeftPortDetected->setLabel(label);
 
   label = "";
-  type = Controller::getType(myRightPort->getSelectedTag().toString());
+  type = controller_type_from_prop(myRightPort->getSelectedTag().toString().c_str());
 
-  if(type == Controller::Type::Unknown)
+  if(type == CONTROLLER_UNKNOWN)
   {
     if(instance().hasConsole())
       label = (instance().console().rightController().name()) + " detected";
     else if(autoDetect)
-      label = ControllerDetector::detectName(image, size, type,
-                                             Controller::Jack::Right,
-                                             instance().settings()) + " detected";
+      label = string{controller_list[rom_detect_controller(
+          image.get(), size, type, CONTROLLER_JACK_RIGHT,
+          instance().settings().getBool("rominfo"), false)].name} + " detected";
   }
   myRightPortDetected->setLabel(label);
 

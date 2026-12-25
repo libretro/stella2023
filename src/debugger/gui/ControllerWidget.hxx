@@ -49,7 +49,7 @@ class ControllerWidget : public Widget, public CommandSender, public ControllerL
     {
       const bool swappedPorts =
         instance().console().properties().get(PropType::Console_SwapPorts) == "YES";
-      return (controller().jack() == Controller::Jack::Left) ^ swappedPorts;
+      return (controller().jack() == CONTROLLER_JACK_LEFT) ^ swappedPorts;
     }
 
     string getHeader()

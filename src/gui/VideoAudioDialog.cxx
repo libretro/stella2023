@@ -876,7 +876,7 @@ void VideoAudioDialog::saveConfig()
 
   settings.setValue("tia.vsizeadjust", newAdjust);
 
-  Logger::debug("Saving palette settings...");
+  logger_debug("Saving palette settings...");
   instance().frameBuffer().tiaSurface().paletteHandler().saveConfig(settings);
 
   // Autodetection
@@ -896,7 +896,7 @@ void VideoAudioDialog::saveConfig()
   ntscAdj.bleed = myTVBleed->getValue();
   NTSCFilter::setCustomAdjustables(ntscAdj);
 
-  Logger::debug("Saving TV effects options ...");
+  logger_debug("Saving TV effects options ...");
   NTSCFilter::saveConfig(settings);
 
   // TV phosphor mode & blend

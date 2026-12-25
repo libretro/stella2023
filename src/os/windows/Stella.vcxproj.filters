@@ -264,6 +264,18 @@
     <ClCompile Include="..\..\emucore\serializer.c">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\common\logger.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\bankswitch.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\controller_type.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\rom_detect.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\emucore\plus_rom.c">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
@@ -507,9 +519,6 @@
     <ClCompile Include="..\..\emucore\CartCDF.cxx">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\emucore\CartDetector.cxx">
-      <Filter>Source Files\emucore</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\gui\ColorWidget.cxx">
       <Filter>Source Files\gui</Filter>
     </ClCompile>
@@ -548,12 +557,6 @@
     </ClCompile>
     <ClCompile Include="..\..\common\audio\HighPass.cxx">
       <Filter>Source Files\common\audio</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\emucore\Bankswitch.cxx">
-      <Filter>Source Files\emucore</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\emucore\ControllerDetector.cxx">
-      <Filter>Source Files\emucore</Filter>
     </ClCompile>
     <ClCompile Include="..\..\emucore\ProfilingRunner.cxx">
       <Filter>Source Files\emucore</Filter>
@@ -1140,9 +1143,6 @@
     <ClCompile Include="..\..\common\KeyMap.cxx">
       <Filter>Source Files\common</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\common\Logger.cxx">
-      <Filter>Source Files\common</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\common\main.cxx">
       <Filter>Source Files\common</Filter>
     </ClCompile>
@@ -1353,6 +1353,18 @@
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\serializer.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\logger.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\emucore\bankswitch.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\emucore\controller_type.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\emucore\rom_detect.h">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\plus_rom.h">
@@ -1652,9 +1664,6 @@
     <ClInclude Include="..\..\emucore\CartCDF.hxx">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\emucore\CartDetector.hxx">
-      <Filter>Header Files\emucore</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\gui\ColorWidget.hxx">
       <Filter>Header Files\gui</Filter>
     </ClInclude>
@@ -1708,12 +1717,6 @@
     </ClInclude>
     <ClInclude Include="..\..\common\audio\HighPass.hxx">
       <Filter>Header Files\common\audio</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\Bankswitch.hxx">
-      <Filter>Header Files\emucore</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\ControllerDetector.hxx">
-      <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\ProfilingRunner.hxx">
       <Filter>Header Files\emucore</Filter>
@@ -2259,9 +2262,6 @@
       <Filter>Header Files\common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\LinkedObjectPool.hxx">
-      <Filter>Header Files\common</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\common\Logger.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\MediaFactory.hxx">

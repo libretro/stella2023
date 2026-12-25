@@ -26,9 +26,9 @@
 // | Detect light | INPT4 bit 7 | INPT5 bit 7 | DP:6
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Lightgun::Lightgun(Jack jack, const Event& event, const System& system,
+Lightgun::Lightgun(controller_jack jack, const Event& event, const System& system,
                    string_view romMd5, const FrameBuffer& frameBuffer)
-  : Controller(jack, event, system, Controller::Type::Lightgun),
+  : Controller(jack, event, system, CONTROLLER_LIGHTGUN),
     myFrameBuffer{frameBuffer}
 {
   // Right now, there are only three games and a test ROM that use the light gun

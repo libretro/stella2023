@@ -230,10 +230,10 @@ class EventHandler
     /**
       Enable controller specific keyboard event mappings.
     */
-    void defineKeyControllerMappings(const Controller::Type type, Controller::Jack port,
+    void defineKeyControllerMappings(const controller_type type, controller_jack port,
                                      const Properties& properties,
-                                     Controller::Type qtType1 = Controller::Type::Unknown,
-                                     Controller::Type qtType2 = Controller::Type::Unknown) {
+                                     controller_type qtType1 = CONTROLLER_UNKNOWN,
+                                     controller_type qtType2 = CONTROLLER_UNKNOWN) {
       myPKeyHandler->defineControllerMappings(type, port, properties, qtType1, qtType2);
     }
 
@@ -284,10 +284,10 @@ class EventHandler
     /**
       Enable controller specific keyboard event mappings.
     */
-    void defineJoyControllerMappings(const Controller::Type type, Controller::Jack port,
+    void defineJoyControllerMappings(const controller_type type, controller_jack port,
                                      const Properties& properties,
-                                     Controller::Type qtType1 = Controller::Type::Unknown,
-                                     Controller::Type qtType2 = Controller::Type::Unknown) {
+                                     controller_type qtType1 = CONTROLLER_UNKNOWN,
+                                     controller_type qtType2 = CONTROLLER_UNKNOWN) {
       myPJoyHandler->defineControllerMappings(type, port, properties, qtType1, qtType2);
     }
 

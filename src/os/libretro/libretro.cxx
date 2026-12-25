@@ -11,6 +11,7 @@
 #define snprintf _snprintf
 #endif
 
+#include "logger.h"
 #include "libretro.h"
 
 #include "StellaLIBRETRO.hxx"
@@ -106,35 +107,28 @@ static void dc_block_filter(Int16* buf, uInt32 frames)
 
 static unsigned input_devices[4];
 static int32_t input_crosshair[2];
-static Controller::Type input_type[2];
+static controller_type input_type[2];
 
-void libretro_logger(int log_level, const char *source)
+extern "C" void libretro_logger(int level, const char *message)
 {
-  retro_log_level log_mode = RETRO_LOG_INFO;
-  size_t size  = strlen(source);
-  char *string = (char*)malloc(size + 1);
-  char *token;
+   enum retro_log_level mode = RETRO_LOG_INFO;
 
-  if (!string)
-     return;
+   if (level == LOGGER_DEBUG)
+      mode = RETRO_LOG_DEBUG;
+   else if (level == LOGGER_ERROR)
+      mode = RETRO_LOG_ERROR;
 
-  strcpy(string, source);
-  token = strtok(string, "\n");
+   /* One call a line, without the empty ones */
+   while (*message)
+   {
+      const int len = (int)strcspn(message, "\n");
 
-  switch (log_level)
-  {
-    case 2: log_mode = RETRO_LOG_DEBUG; break;
-    case 0: log_mode = RETRO_LOG_ERROR; break;
-  }
-
-  while (token != NULL)
-  {
-    log_cb(log_mode, "%s\n", token);
-    token = strtok(NULL, "\n");
-  }
-
-  free(string);
-  string = NULL;
+      if (len)
+         log_cb(mode, "%.*s\n", len, message);
+      message += len;
+      if (*message)
+         message++;
+   }
 }
 
 // TODO input:
@@ -264,14 +258,14 @@ static void update_input()
   GET_BITMASK(pad)
   switch(input_type[0])
   {
-    case Controller::Type::Joy2BPlus:
-    case Controller::Type::BoosterGrip:
+    case CONTROLLER_JOY_2B_PLUS:
+    case CONTROLLER_BOOSTER_GRIP:
       MASK_EVENT(Event::LeftJoystickFire9, pad, RETRO_DEVICE_ID_JOYPAD_Y);
       [[fallthrough]];
-    case Controller::Type::Genesis:
+    case CONTROLLER_GENESIS:
       MASK_EVENT(Event::LeftJoystickFire5, pad, RETRO_DEVICE_ID_JOYPAD_A);
       [[fallthrough]];
-    case Controller::Type::Joystick:
+    case CONTROLLER_JOYSTICK:
       MASK_EVENT(Event::LeftJoystickLeft,  pad, RETRO_DEVICE_ID_JOYPAD_LEFT);
       MASK_EVENT(Event::LeftJoystickRight, pad, RETRO_DEVICE_ID_JOYPAD_RIGHT);
       MASK_EVENT(Event::LeftJoystickUp,    pad, RETRO_DEVICE_ID_JOYPAD_UP);
@@ -279,7 +273,7 @@ static void update_input()
       MASK_EVENT(Event::LeftJoystickFire,  pad, RETRO_DEVICE_ID_JOYPAD_B);
       break;
 
-    case Controller::Type::Driving:
+    case CONTROLLER_DRIVING:
     {
       int32_t wheel = 0;
 
@@ -291,7 +285,7 @@ static void update_input()
       break;
     }
 
-    case Controller::Type::Paddles:
+    case CONTROLLER_PADDLES:
     {
       retro_analog_paddle(pad, &paddle_axis[0], &input_bitmask[pad]);
       EVENT(Event::LeftPaddleAAnalog, paddle_axis[0]);
@@ -310,7 +304,7 @@ static void update_input()
       break;
     }
 
-    case Controller::Type::Lightgun:
+    case CONTROLLER_LIGHTGUN:
     {
       // scale from -0x8000..0x7fff to image rect
       const Common::Rect& rect = stella.getImageRect();
@@ -327,9 +321,9 @@ static void update_input()
       break;
     }
 
-    case Controller::Type::AmigaMouse:
-    case Controller::Type::AtariMouse:
-    case Controller::Type::TrakBall:
+    case CONTROLLER_AMIGA_MOUSE:
+    case CONTROLLER_ATARI_MOUSE:
+    case CONTROLLER_TRAK_BALL:
     {
       bool mouse_l     = input_state_cb(pad, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_LEFT);
       bool mouse_r     = input_state_cb(pad, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_RIGHT);
@@ -375,14 +369,14 @@ static void update_input()
 
   switch(input_type[1])
   {
-    case Controller::Type::Joy2BPlus:
-    case Controller::Type::BoosterGrip:
+    case CONTROLLER_JOY_2B_PLUS:
+    case CONTROLLER_BOOSTER_GRIP:
       MASK_EVENT(Event::RightJoystickFire9, pad, RETRO_DEVICE_ID_JOYPAD_Y);
       [[fallthrough]];
-    case Controller::Type::Genesis:
+    case CONTROLLER_GENESIS:
       MASK_EVENT(Event::RightJoystickFire5, pad, RETRO_DEVICE_ID_JOYPAD_A);
       [[fallthrough]];
-    case Controller::Type::Joystick:
+    case CONTROLLER_JOYSTICK:
       MASK_EVENT(Event::RightJoystickLeft,  pad, RETRO_DEVICE_ID_JOYPAD_LEFT);
       MASK_EVENT(Event::RightJoystickRight, pad, RETRO_DEVICE_ID_JOYPAD_RIGHT);
       MASK_EVENT(Event::RightJoystickUp,    pad, RETRO_DEVICE_ID_JOYPAD_UP);
@@ -390,7 +384,7 @@ static void update_input()
       MASK_EVENT(Event::RightJoystickFire,  pad, RETRO_DEVICE_ID_JOYPAD_B);
       break;
 
-    case Controller::Type::Driving:
+    case CONTROLLER_DRIVING:
     {
       int32_t wheel = 0;
 
@@ -402,7 +396,7 @@ static void update_input()
       break;
     }
 
-    case Controller::Type::Paddles:
+    case CONTROLLER_PADDLES:
     {
       retro_analog_paddle(pad, &paddle_axis[2], &input_bitmask[pad]);
       EVENT(Event::RightPaddleAAnalog, paddle_axis[2]);

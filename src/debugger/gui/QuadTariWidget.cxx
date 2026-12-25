@@ -54,24 +54,24 @@ void QuadTariWidget::addController(GuiObject* boss, int x, int y,
   x += second ? _fontWidth * 10 : 0;
   switch(controller.type())
   {
-    case Controller::Type::Joystick:
+    case CONTROLLER_JOYSTICK:
       x += _fontWidth * 2;
       widget = new JoystickWidget(boss, _font, x, y, controller, true);
       break;
 
-    case Controller::Type::Driving:
+    case CONTROLLER_DRIVING:
       widget = new DrivingWidget(boss, _font, x, y, controller, true);
       break;
 
-    case Controller::Type::Paddles:
+    case CONTROLLER_PADDLES:
       widget = new PaddleWidget(boss, _font, x, y, controller, true, second);
       break;
 
-    case Controller::Type::AtariVox:
+    case CONTROLLER_ATARIVOX:
       widget = new AtariVoxWidget(boss, _font, x, y, controller, true);
       break;
 
-    case Controller::Type::SaveKey:
+    case CONTROLLER_SAVE_KEY:
       widget = new SaveKeyWidget(boss, _font, x, y, controller, true);
       break;
 

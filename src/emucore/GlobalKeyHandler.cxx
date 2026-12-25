@@ -166,11 +166,11 @@ GlobalKeyHandler::Group GlobalKeyHandler::getGroup() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool GlobalKeyHandler::isJoystick(const Controller& controller)
 {
-  return controller.type() == Controller::Type::Joystick
-    || controller.type() == Controller::Type::BoosterGrip
-    || controller.type() == Controller::Type::Genesis
-    || controller.type() == Controller::Type::Joy2BPlus
-    || (controller.type() == Controller::Type::QuadTari
+  return controller.type() == CONTROLLER_JOYSTICK
+    || controller.type() == CONTROLLER_BOOSTER_GRIP
+    || controller.type() == CONTROLLER_GENESIS
+    || controller.type() == CONTROLLER_JOY_2B_PLUS
+    || (controller.type() == CONTROLLER_QUAD_TARI
       && (isJoystick(static_cast<const QuadTari*>(&controller)->firstController())
       || isJoystick(static_cast<const QuadTari*>(&controller)->secondController())));
 }
@@ -178,10 +178,10 @@ bool GlobalKeyHandler::isJoystick(const Controller& controller)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool GlobalKeyHandler::isPaddle(const Controller& controller)
 {
-  return controller.type() == Controller::Type::Paddles
-    || controller.type() == Controller::Type::PaddlesIAxDr
-    || controller.type() == Controller::Type::PaddlesIAxis
-    || (controller.type() == Controller::Type::QuadTari
+  return controller.type() == CONTROLLER_PADDLES
+    || controller.type() == CONTROLLER_PADDLES_IAXDR
+    || controller.type() == CONTROLLER_PADDLES_IAXIS
+    || (controller.type() == CONTROLLER_QUAD_TARI
       && (isPaddle(static_cast<const QuadTari*>(&controller)->firstController())
       || isPaddle(static_cast<const QuadTari*>(&controller)->secondController())));
 }
@@ -189,9 +189,9 @@ bool GlobalKeyHandler::isPaddle(const Controller& controller)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool GlobalKeyHandler::isTrackball(const Controller& controller)
 {
-  return controller.type() == Controller::Type::AmigaMouse
-    || controller.type() == Controller::Type::AtariMouse
-    || controller.type() == Controller::Type::TrakBall;
+  return controller.type() == CONTROLLER_AMIGA_MOUSE
+    || controller.type() == CONTROLLER_ATARI_MOUSE
+    || controller.type() == CONTROLLER_TRAK_BALL;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -242,8 +242,8 @@ bool GlobalKeyHandler::skipInputSetting() const
   const bool trackball = isTrackball(myOSystem.console().leftController())
     || isTrackball(myOSystem.console().rightController());
   const bool driving =
-    myOSystem.console().leftController().type() == Controller::Type::Driving
-    || myOSystem.console().rightController().type() == Controller::Type::Driving;
+    myOSystem.console().leftController().type() == CONTROLLER_DRIVING
+    || myOSystem.console().rightController().type() == CONTROLLER_DRIVING;
   const bool useMouse =
     BSPF::equalsIgnoreCase("always", myOSystem.settings().getString("usemouse"))
     || (BSPF::equalsIgnoreCase("analog", myOSystem.settings().getString("usemouse"))

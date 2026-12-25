@@ -42,7 +42,7 @@ class Lightgun : public Controller
       @param frameBuffer The frame buffer
 
     */
-    Lightgun(Jack jack, const Event& event, const System& system,
+    Lightgun(controller_jack jack, const Event& event, const System& system,
              string_view romMd5, const FrameBuffer& frameBuffer);
     ~Lightgun() override = default;
 

@@ -25,7 +25,7 @@
 #include "Props.hxx"
 #include "PropsSet.hxx"
 #include "Launcher.hxx"
-#include "ControllerDetector.hxx"
+#include "rom_detect.h"
 #include "QuadTari.hxx"
 #include "QuadTariDialog.hxx"
 
@@ -138,23 +138,23 @@ void QuadTariDialog::loadControllerProperties(const Properties& props)
 
   if(myLeftPortLabel->isEnabled())
   {
-    defineController(props, PropType::Controller_Left1, Controller::Jack::Left,
+    defineController(props, PropType::Controller_Left1, CONTROLLER_JACK_LEFT,
       myLeft1Port, myLeft1PortDetected);
-    defineController(props, PropType::Controller_Left2, Controller::Jack::Left,
+    defineController(props, PropType::Controller_Left2, CONTROLLER_JACK_LEFT,
       myLeft2Port, myLeft2PortDetected, false);
   }
 
   if(myRightPortLabel->isEnabled())
   {
-    defineController(props, PropType::Controller_Right1, Controller::Jack::Right,
+    defineController(props, PropType::Controller_Right1, CONTROLLER_JACK_RIGHT,
       myRight1Port, myRight1PortDetected);
-    defineController(props, PropType::Controller_Right2, Controller::Jack::Right,
+    defineController(props, PropType::Controller_Right2, CONTROLLER_JACK_RIGHT,
       myRight2Port, myRight2PortDetected, false);
   }
 }
 
 void QuadTariDialog::defineController(const Properties& props, PropType key,
-  Controller::Jack jack, PopUpWidget* popupWidget, StaticTextWidget* labelWidget, bool first)
+  controller_jack jack, PopUpWidget* popupWidget, StaticTextWidget* labelWidget, bool first)
 {
   bool autoDetect = false;
   ByteBuffer image;
@@ -173,13 +173,13 @@ void QuadTariDialog::defineController(const Properties& props, PropType key,
       && (image = instance().openROM(node, md5, size)) != nullptr;
   }
   string label;
-  Controller::Type type = Controller::getType(popupWidget->getSelectedTag().toString());
+  controller_type type = controller_type_from_prop(popupWidget->getSelectedTag().toString().c_str());
 
-  if(type == Controller::Type::Unknown)
+  if(type == CONTROLLER_UNKNOWN)
   {
     if(instance().hasConsole())
     {
-      Controller& controller = (jack == Controller::Jack::Left
+      Controller& controller = (jack == CONTROLLER_JACK_LEFT
         ? instance().console().leftController()
         : instance().console().rightController());
 
@@ -195,8 +195,9 @@ void QuadTariDialog::defineController(const Properties& props, PropType key,
         label = "nothing detected";
     }
     else if(autoDetect)
-      label = ControllerDetector::detectName(
-        image, size, type, jack, instance().settings(), true) + " detected";
+      label = string{controller_list[rom_detect_controller(
+          image.get(), size, type, jack,
+          instance().settings().getBool("rominfo"), true)].name} + " detected";
   }
   labelWidget->setLabel(label);
 }

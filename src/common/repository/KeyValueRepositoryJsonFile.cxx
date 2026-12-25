@@ -16,7 +16,7 @@
 //============================================================================
 
 #include "repository/KeyValueRepositoryJsonFile.hxx"
-#include "Logger.hxx"
+#include "logger.h"
 #include "jsonDefinitions.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -39,12 +39,12 @@ KVRMap KeyValueRepositoryJsonFile::fromJson(string_view text)
 
   if(!json_read(text.data(), text.size(), &root))
   {
-    Logger::error("KeyValueRepositoryJsonFile: error during deserialization");
+    logger_error("KeyValueRepositoryJsonFile: error during deserialization");
     return map;
   }
   if(root.type != RJSON_OBJECT)
   {
-    Logger::error("KeyValueRepositoryJsonFile: not an object");
+    logger_error("KeyValueRepositoryJsonFile: not an object");
     return map;
   }
 

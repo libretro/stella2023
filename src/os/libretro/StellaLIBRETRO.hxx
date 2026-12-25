@@ -154,26 +154,26 @@ class StellaLIBRETRO
              myOSystem->eventHandler().handleEvent(type, state);
     }
 
-    Controller::Type getLeftControllerType() const {
+    controller_type getLeftControllerType() const {
       return myOSystem->console().leftController().type();
     }
-    Controller::Type getRightControllerType() const {
+    controller_type getRightControllerType() const {
       return myOSystem->console().rightController().type();
     }
 
     void setPaddleJoypadSensitivity(int sensitivity)
     {
-      if(getLeftControllerType() == Controller::Type::Paddles)
+      if(getLeftControllerType() == CONTROLLER_PADDLES)
         static_cast<Paddles&>(myOSystem->console().leftController()).setDigitalSensitivity(sensitivity);
-      if(getRightControllerType() == Controller::Type::Paddles)
+      if(getRightControllerType() == CONTROLLER_PADDLES)
         static_cast<Paddles&>(myOSystem->console().rightController()).setDigitalSensitivity(sensitivity);
     }
 
     void setPaddleAnalogSensitivity(int sensitivity)
     {
-      if(getLeftControllerType() == Controller::Type::Paddles)
+      if(getLeftControllerType() == CONTROLLER_PADDLES)
         static_cast<Paddles&>(myOSystem->console().leftController()).setAnalogSensitivity(sensitivity);
-      if(getRightControllerType() == Controller::Type::Paddles)
+      if(getRightControllerType() == CONTROLLER_PADDLES)
         static_cast<Paddles&>(myOSystem->console().rightController()).setAnalogSensitivity(sensitivity);
     }
 

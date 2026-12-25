@@ -47,7 +47,7 @@ class MindLink : public Controller
       @param event  The event object to use for events
       @param system The system using this controller
     */
-    MindLink(Jack jack, const Event& event, const System& system);
+    MindLink(controller_jack jack, const Event& event, const System& system);
     ~MindLink() override = default;
 
   public:
@@ -105,7 +105,7 @@ class MindLink : public Controller
       @return  Whether the controller supports using the mouse
     */
     bool setMouseControl(
-      Controller::Type xtype, int xid, Controller::Type ytype, int yid) override;
+      controller_type xtype, int xid, controller_type ytype, int yid) override;
 
   private:
     void nextMindlinkBit();

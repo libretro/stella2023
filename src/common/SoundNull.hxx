@@ -23,7 +23,7 @@ class AudioQueue;
 class EmulationTiming;
 
 #include "bspf.hxx"
-#include "Logger.hxx"
+#include "logger.h"
 #include "Sound.hxx"
 
 /**
@@ -41,7 +41,7 @@ class SoundNull : public Sound
     */
     explicit SoundNull(OSystem& osystem) : Sound(osystem)
     {
-      Logger::info("Sound disabled.\n");
+      logger_info("Sound disabled.\n");
     }
     ~SoundNull() override = default;
 

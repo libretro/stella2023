@@ -20,8 +20,8 @@
 #include "serializer.h"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-MindLink::MindLink(Jack jack, const Event& event, const System& system)
-  : Controller(jack, event, system, Controller::Type::MindLink)
+MindLink::MindLink(controller_jack jack, const Event& event, const System& system)
+  : Controller(jack, event, system, CONTROLLER_MINDLINK)
 {
 }
 
@@ -81,7 +81,7 @@ void MindLink::nextMindlinkBit()
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool MindLink::setMouseControl(
-    Controller::Type xtype, int xid, Controller::Type ytype, int yid)
+    controller_type xtype, int xid, controller_type ytype, int yid)
 {
   // Currently, the mindlink takes full control of the mouse, but only ever
   // uses the x-axis, and both mouse buttons for the single mindlink button

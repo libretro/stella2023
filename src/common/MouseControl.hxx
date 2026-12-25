@@ -81,13 +81,13 @@ class MouseControl
     Controller& myRightController;
 
     struct MouseMode {
-      Controller::Type xtype{Controller::Type::Joystick}, ytype{Controller::Type::Joystick};
+      controller_type xtype{CONTROLLER_JOYSTICK}, ytype{CONTROLLER_JOYSTICK};
       int xid{-1}, yid{-1};
       string message;
 
       explicit MouseMode(string_view msg = "") : message{msg} { }
-      MouseMode(Controller::Type xt, int xi,
-                Controller::Type yt, int yi,
+      MouseMode(controller_type xt, int xi,
+                controller_type yt, int yi,
                 string_view msg)
         : xtype{xt}, ytype{yt}, xid{xi}, yid{yi}, message{msg}  { }
 

@@ -20,9 +20,9 @@
 #include "FBSurface.hxx"
 #include "Font.hxx"
 #include "OSystem.hxx"
-#include "ControllerDetector.hxx"
-#include "Bankswitch.hxx"
-#include "CartDetector.hxx"
+#include "plus_rom.h"
+#include "rom_detect.h"
+#include "bankswitch.h"
 #include "Props.hxx"
 #include "PropsSet.hxx"
 #include "RomInfoWidget.hxx"
@@ -52,7 +52,7 @@ void RomInfoWidget::setProperties(const FSNode& node,
   else
   {
     cerr << "RomInfoWidget::setProperties: else!\n";
-    Logger::debug("RomInfoWidget::setProperties: else!");
+    logger_debug("RomInfoWidget::setProperties: else!");
   }
 #endif
 }
@@ -69,7 +69,7 @@ void RomInfoWidget::clearProperties()
   else
   {
     cerr << "RomInfoWidget::clearProperties: else!\n";
-    Logger::debug("RomInfoWidget::clearProperties: else!");
+    logger_debug("RomInfoWidget::clearProperties: else!");
   }
 #endif
   myUrl.clear();
@@ -114,8 +114,8 @@ void RomInfoWidget::parseProperties(const FSNode& node, bool full)
     // Load the image for controller and bankswitch type auto detection
     string left = myProperties.get(PropType::Controller_Left);
     string right = myProperties.get(PropType::Controller_Right);
-    const Controller::Type leftType = Controller::getType(left);
-    const Controller::Type rightType = Controller::getType(right);
+    const controller_type leftType = controller_type_from_prop(left.c_str());
+    const controller_type rightType = controller_type_from_prop(right.c_str());
     string bsDetected = myProperties.get(PropType::Cart_Type);
     bool isPlusCart = false;
     size_t size = 0;
@@ -127,17 +127,17 @@ void RomInfoWidget::parseProperties(const FSNode& node, bool full)
       if(node.exists() && !node.isDirectory() &&
         (image = instance().openROM(node, md5, size)) != nullptr)
       {
-        Logger::debug(myProperties.get(PropType::Cart_Name) + ":");
-        left = ControllerDetector::detectName(image, size, leftType,
-          !swappedPorts ? Controller::Jack::Left : Controller::Jack::Right,
-            instance().settings());
-        right = ControllerDetector::detectName(image, size, rightType,
-          !swappedPorts ? Controller::Jack::Right : Controller::Jack::Left,
-            instance().settings());
+        logger_debug((myProperties.get(PropType::Cart_Name) + ":").c_str());
+        left = string{controller_list[rom_detect_controller(
+          image.get(), size, leftType, !swappedPorts ? CONTROLLER_JACK_LEFT : CONTROLLER_JACK_RIGHT,
+          instance().settings().getBool("rominfo"), false)].name};
+        right = string{controller_list[rom_detect_controller(
+          image.get(), size, rightType, !swappedPorts ? CONTROLLER_JACK_RIGHT : CONTROLLER_JACK_LEFT,
+          instance().settings().getBool("rominfo"), false)].name};
         if(bsDetected == "AUTO")
-          bsDetected = Bankswitch::typeToName(CartDetector::autodetectType(image, size));
+          bsDetected = bankswitch_list[rom_detect_bankswitch(image.get(), size)].name;
 
-        isPlusCart = CartDetector::isProbablyPlusROM(image, size);
+        isPlusCart = plus_rom_is_probable(image.get(), size);
       }
     }
     catch(const runtime_error&)
@@ -162,7 +162,7 @@ void RomInfoWidget::parseProperties(const FSNode& node, bool full)
         else
           buf << (std::round(size / static_cast<float>(1_KB))) << "K";
       }
-      myRomInfo.push_back("Type: " + Bankswitch::typeToDesc(Bankswitch::nameToType(bsDetected))
+      myRomInfo.push_back(string{"Type: "} + bankswitch_list[bankswitch_from_name(bsDetected.c_str())].desc
                           + (isPlusCart ? " - PlusROM" : "")
                           + buf.str());
     }

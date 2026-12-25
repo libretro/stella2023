@@ -57,7 +57,7 @@ void RomImageWidget::setProperties(const FSNode& node,
   else
   {
     cerr << "RomImageWidget::setProperties: else!\n";
-    Logger::debug("RomImageWidget::setProperties: else!");
+    logger_debug("RomImageWidget::setProperties: else!");
   }
 #endif
 }
@@ -76,7 +76,7 @@ void RomImageWidget::clearProperties()
   else
   {
     cerr << "RomImageWidget::clearProperties: else!\n";
-    Logger::debug("RomImageWidget::clearProperties: else!");
+    logger_debug("RomImageWidget::clearProperties: else!");
   }
 #endif
 }

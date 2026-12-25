@@ -46,7 +46,7 @@ class QuadTari : public Controller
       @param system     The system using this controller
       @param properties The properties to use for the current ROM
     */
-    QuadTari(Jack jack, const OSystem& osystem, const System& system,
+    QuadTari(controller_jack jack, const OSystem& osystem, const System& system,
       const Properties& properties, Cartridge& cart);
     ~QuadTari() override = default;
 
@@ -139,7 +139,7 @@ class QuadTari : public Controller
       @return  Whether the controller supports using the mouse
     */
     bool setMouseControl(
-      Controller::Type xtype, int xid, Controller::Type ytype, int yid) override;
+      controller_type xtype, int xid, controller_type ytype, int yid) override;
 
   private:
     // Comes before the state of the pins when those of the attached
@@ -150,7 +150,7 @@ class QuadTari : public Controller
     // determine which controller is active
     bool isFirst() const;
 
-    unique_ptr<Controller> addController(const Controller::Type type, bool second);
+    unique_ptr<Controller> addController(const controller_type type, bool second);
 
     const OSystem& myOSystem;
     const Properties& myProperties;

@@ -25,7 +25,7 @@
 #include "Settings.hxx"
 #include "EventHandler.hxx"
 #include "PJoystickHandler.hxx"
-#include "Logger.hxx"
+#include "logger.h"
 #include "jsonDefinitions.hxx"
 
 #ifdef GUI_SUPPORT
@@ -40,7 +40,7 @@ PhysicalJoystickHandler::PhysicalJoystickHandler(
     myEvent{event}
 {
   if(myOSystem.settings().getInt("event_ver") != Event::VERSION) {
-    Logger::info("event version mismatch; dropping previous joystick mappings");
+    logger_info("event version mismatch; dropping previous joystick mappings");
 
     return;
   }
@@ -51,7 +51,7 @@ PhysicalJoystickHandler::PhysicalJoystickHandler(
 
   if(!json_read(serializedMapping.data(), serializedMapping.size(), &mappings))
   {
-    Logger::info("converting legacy joystick mappings");
+    logger_info("converting legacy joystick mappings");
 
     converted = convertLegacyMapping(serializedMapping);
     serializedMapping = converted;
@@ -67,7 +67,7 @@ PhysicalJoystickHandler::PhysicalJoystickHandler(
     string name;
     if(!json_find(&mapping, "name", &value) || !jsonGet(value, name))
     {
-      Logger::error("ignoring bad joystick mapping");
+      logger_error("ignoring bad joystick mapping");
       continue;
     }
 
@@ -191,7 +191,7 @@ void PhysicalJoystickHandler::addToDatabase(const PhysicalJoystickPtr& stick)
   ostringstream buf;
   buf << "Added joystick " << stick->ID << ":\n"
     << "  " << stick->about() << '\n';
-  Logger::info(buf.str());
+  logger_info(buf.str().c_str());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -212,7 +212,7 @@ bool PhysicalJoystickHandler::remove(int id)
       ostringstream buf;
       buf << "Removed joystick " << mySticks[id]->ID << ":\n"
           << "  " << mySticks[id]->about() << '\n';
-      Logger::info(buf.str());
+      logger_info(buf.str().c_str());
 
       // Remove joystick, but remember mapping
       JsonText text;
@@ -282,7 +282,7 @@ bool PhysicalJoystickHandler::mapStelladaptors(string_view saport, int ID)
       ostringstream buf;
       buf << "Erased joystick " << _stick->ID << ":\n"
         << "  " << _stick->about() << '\n';
-      Logger::info(buf.str());
+      logger_info(buf.str().c_str());
 
       _stick->name.erase(pos);
       erased = true;
@@ -519,13 +519,13 @@ void PhysicalJoystickHandler::setDefaultMapping(Event::Type event, EventMode mod
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void PhysicalJoystickHandler::defineControllerMappings(
-  const Controller::Type type, Controller::Jack port, const Properties& properties,
-  Controller::Type qtType1, Controller::Type qtType2)
+  const controller_type type, controller_jack port, const Properties& properties,
+  controller_type qtType1, controller_type qtType2)
 {
   // Determine controller events to use
-  if(type == Controller::Type::QuadTari)
+  if(type == CONTROLLER_QUAD_TARI)
   {
-    if(port == Controller::Jack::Left)
+    if(port == CONTROLLER_JACK_LEFT)
     {
       myLeftMode = getMode(qtType1);
       myLeft2ndMode = getMode(qtType2);
@@ -540,7 +540,7 @@ void PhysicalJoystickHandler::defineControllerMappings(
   {
     const EventMode mode = getMode(type);
 
-    if(port == Controller::Jack::Left)
+    if(port == CONTROLLER_JACK_LEFT)
       myLeftMode = mode;
     else
       myRightMode = mode;
@@ -554,29 +554,29 @@ EventMode PhysicalJoystickHandler::getMode(const Properties& properties,
   const string& propName = properties.get(propType);
 
   if(!propName.empty())
-    return getMode(Controller::getType(propName));
+    return getMode(controller_type_from_prop(string{propName}.c_str()));
 
   return EventMode::kJoystickMode;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-EventMode PhysicalJoystickHandler::getMode(const Controller::Type type)
+EventMode PhysicalJoystickHandler::getMode(const controller_type type)
 {
   switch(type)
   {
-    case Controller::Type::Keyboard:
-    case Controller::Type::KidVid:
+    case CONTROLLER_KEYBOARD:
+    case CONTROLLER_KID_VID:
       return EventMode::kKeyboardMode;
 
-    case Controller::Type::Paddles:
-    case Controller::Type::PaddlesIAxDr:
-    case Controller::Type::PaddlesIAxis:
+    case CONTROLLER_PADDLES:
+    case CONTROLLER_PADDLES_IAXDR:
+    case CONTROLLER_PADDLES_IAXIS:
       return EventMode::kPaddlesMode;
 
-    case Controller::Type::CompuMate:
+    case CONTROLLER_COMPUMATE:
       return EventMode::kCompuMateMode;
 
-    case Controller::Type::Driving:
+    case CONTROLLER_DRIVING:
       return EventMode::kDrivingMode;
 
     default:
@@ -938,7 +938,7 @@ void PhysicalJoystickHandler::handleAxisEvent(int stick, int axis, int value)
       case PhysicalJoystick::Type::LEFT_STELLADAPTOR:
       case PhysicalJoystick::Type::LEFT_2600DAPTOR:
         if(myOSystem.hasConsole()
-           && myOSystem.console().leftController().type() == Controller::Type::Driving)
+           && myOSystem.console().leftController().type() == CONTROLLER_DRIVING)
         {
           if(axis < NUM_SA_AXIS)
             myEvent.set(SA_Axis[0][axis], value);
@@ -950,7 +950,7 @@ void PhysicalJoystickHandler::handleAxisEvent(int stick, int axis, int value)
       case PhysicalJoystick::Type::RIGHT_STELLADAPTOR:
       case PhysicalJoystick::Type::RIGHT_2600DAPTOR:
         if(myOSystem.hasConsole()
-           && myOSystem.console().rightController().type() == Controller::Type::Driving)
+           && myOSystem.console().rightController().type() == CONTROLLER_DRIVING)
         {
           if(axis < NUM_SA_AXIS)
             myEvent.set(SA_Axis[1][axis], value);

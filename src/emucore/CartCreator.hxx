@@ -21,7 +21,7 @@
 class Cartridge;
 class Settings;
 
-#include "Bankswitch.hxx"
+#include "bankswitch.h"
 #include "bspf.hxx"
 
 /**
@@ -65,7 +65,7 @@ class CartCreator
     */
     static unique_ptr<Cartridge>
       createFromMultiCart(const ByteBuffer& image, size_t& size,
-        uInt32 numRoms, string& md5, Bankswitch::Type& type, string& id,
+        uInt32 numRoms, string& md5, bankswitch_type& type, string& id,
         Settings& settings);
 
     /**
@@ -80,7 +80,7 @@ class CartCreator
       @return  Pointer to the new cartridge object allocated on the heap
     */
     static unique_ptr<Cartridge>
-      createFromImage(const ByteBuffer& image, size_t size, Bankswitch::Type type,
+      createFromImage(const ByteBuffer& image, size_t size, bankswitch_type type,
                       string_view md5, Settings& settings);
 
   private:

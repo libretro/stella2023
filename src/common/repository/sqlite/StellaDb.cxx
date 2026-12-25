@@ -15,7 +15,7 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "Logger.hxx"
+#include "logger.h"
 #include "SqliteError.hxx"
 #include "repository/KeyValueRepositoryNoop.hxx"
 #include "repository/CompositeKeyValueRepositoryNoop.hxx"
@@ -72,7 +72,7 @@ void StellaDb::initialize()
     }
   }
   catch (const SqliteError& err) {
-    Logger::error("sqlite DB " + databaseFileName() + " failed to initialize: " + err.what());
+    logger_error(("sqlite DB " + databaseFileName() + " failed to initialize: " + err.what()).c_str());
 
     mySettingsRepository = make_unique<KeyValueRepositoryNoop>();
     myPropertyRepository = make_unique<CompositeKeyValueRepositoryNoop>();
@@ -113,7 +113,7 @@ void StellaDb::initializeDb()
 void StellaDb::importOldSettings()
 {
   #ifdef BSPF_MACOS
-    Logger::info("importing old settings");
+    logger_info("importing old settings");
 
     mySettingsRepository->save(SettingsRepositoryMACOS().load());
   #else
@@ -139,7 +139,7 @@ void StellaDb::importOldSettings()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void StellaDb::importStellarc(const FSNode& node)
 {
-  Logger::info("importing old settings from " + node.getPath());
+  logger_info(("importing old settings from " + node.getPath()).c_str());
 
   mySettingsRepository->save(KeyValueRepositoryConfigfile(node).load());
 }
@@ -147,7 +147,7 @@ void StellaDb::importStellarc(const FSNode& node)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void StellaDb::importOldStellaDb(const FSNode& node)
 {
-  Logger::info("importing old settings from " + node.getPath());
+  logger_info(("importing old settings from " + node.getPath()).c_str());
 
   try {
     SqliteStatement(
@@ -161,14 +161,14 @@ void StellaDb::importOldStellaDb(const FSNode& node)
     myDb->exec("DETACH DATABASE `old_db`");
   }
   catch (const SqliteError& err) {
-    Logger::error(err.what());
+    logger_error(err.what());
   }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void StellaDb::importOldPropset(const FSNode& node)
 {
-  Logger::info("importing old game properties from " + node.getPath());
+  logger_info(("importing old game properties from " + node.getPath()).c_str());
 
   stringstream in;
 
@@ -176,12 +176,12 @@ void StellaDb::importOldPropset(const FSNode& node)
     node.read(in);
   }
   catch (const runtime_error& err) {
-    Logger::error(err.what());
+    logger_error(err.what());
 
     return;
   }
   catch (...) {
-    Logger::error("import failed");
+    logger_error("import failed");
 
     return;
   }

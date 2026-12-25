@@ -21,7 +21,7 @@
 #include "System.hxx"
 #include "TIA.hxx"
 #include "FrameBuffer.hxx"
-#include "ControllerDetector.hxx"
+#include "rom_detect.h"
 #include "Cart.hxx"
 #include "AtariVox.hxx"
 #include "Driving.hxx"
@@ -32,17 +32,17 @@
 #include "QuadTari.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-QuadTari::QuadTari(Jack jack, const OSystem& osystem, const System& system,
+QuadTari::QuadTari(controller_jack jack, const OSystem& osystem, const System& system,
                    const Properties& properties, Cartridge& cart)
   : Controller(jack, osystem.eventHandler().event(), system,
-               Controller::Type::QuadTari),
+               CONTROLLER_QUAD_TARI),
     myOSystem{osystem},
     myProperties{properties}
 {
-  Controller::Type firstType, secondType;
+  controller_type firstType, secondType;
   string first, second;
 
-  if(jack == Controller::Jack::Left)
+  if(jack == CONTROLLER_JACK_LEFT)
   {
     first = properties.get(PropType::Controller_Left1);
     second = properties.get(PropType::Controller_Left2);
@@ -52,8 +52,8 @@ QuadTari::QuadTari(Jack jack, const OSystem& osystem, const System& system,
     first = properties.get(PropType::Controller_Right1);
     second = properties.get(PropType::Controller_Right2);
   }
-  firstType = Controller::getType(first);
-  secondType = Controller::getType(second);
+  firstType = controller_type_from_prop(first.c_str());
+  secondType = controller_type_from_prop(second.c_str());
 
   // Autodetect QuadTari controllers:
   // This will detect the same controller for 1st and 2nd controller
@@ -62,15 +62,15 @@ QuadTari::QuadTari(Jack jack, const OSystem& osystem, const System& system,
 
   if(image != nullptr && size != 0)
   {
-    if(firstType == Controller::Type::Unknown || secondType == Controller::Type::Unknown)
+    if(firstType == CONTROLLER_UNKNOWN || secondType == CONTROLLER_UNKNOWN)
     {
-      Controller::Type autodetected = Controller::Type::Unknown;
-      autodetected = ControllerDetector::detectType(image, size, autodetected,
-        jack, myOSystem.settings(), true);
+      controller_type autodetected = CONTROLLER_UNKNOWN;
+      autodetected = rom_detect_controller(image.get(), size, autodetected,
+          jack, myOSystem.settings().getBool("rominfo"), true);
 
-      if(firstType == Controller::Type::Unknown)
+      if(firstType == CONTROLLER_UNKNOWN)
         firstType = autodetected;
-      if(secondType == Controller::Type::Unknown)
+      if(secondType == CONTROLLER_UNKNOWN)
         secondType = autodetected;
     }
   }
@@ -84,7 +84,7 @@ QuadTari::QuadTari(Jack jack, const OSystem& osystem, const System& system,
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-unique_ptr<Controller> QuadTari::addController(const Controller::Type type, bool second)
+unique_ptr<Controller> QuadTari::addController(const controller_type type, bool second)
 {
   FSNode nvramfile = myOSystem.nvramDir();
   const Controller::onMessageCallback callback = [&os = myOSystem]
@@ -96,7 +96,7 @@ unique_ptr<Controller> QuadTari::addController(const Controller::Type type, bool
 
   switch(type)
   {
-    case Controller::Type::Paddles:
+    case CONTROLLER_PADDLES:
     {
       // Check if we should swap the paddles plugged into a jack
       const bool swapPaddles = myProperties.get(PropType::Controller_SwapPaddles) == "YES";
@@ -104,17 +104,17 @@ unique_ptr<Controller> QuadTari::addController(const Controller::Type type, bool
       return make_unique<Paddles>(myJack, myEvent, mySystem, swapPaddles,
                                   false, false, second);
     }
-    case Controller::Type::Driving:
+    case CONTROLLER_DRIVING:
       return make_unique<Driving>(myJack, myEvent, mySystem, second);
 
-    case Controller::Type::AtariVox:
+    case CONTROLLER_ATARIVOX:
     {
       nvramfile /= "atarivox_eeprom.dat";
       return make_unique<AtariVox>(myJack, myEvent, mySystem,
                                    myOSystem.settings().getString("avoxport"),
                                    nvramfile, callback); // no alternative mapping here
     }
-    case Controller::Type::SaveKey:
+    case CONTROLLER_SAVE_KEY:
     {
       nvramfile /= "savekey_eeprom.dat";
       return make_unique<SaveKey>(myJack, myEvent, mySystem,
@@ -233,10 +233,10 @@ bool QuadTari::isAnalog() const
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool QuadTari::setMouseControl(
-    Controller::Type xtype, int xid, Controller::Type ytype, int yid)
+    controller_type xtype, int xid, controller_type ytype, int yid)
 {
   // Use mouse for first controller only
-  if(xtype == Controller::Type::QuadTari && ytype == Controller::Type::QuadTari)
+  if(xtype == CONTROLLER_QUAD_TARI && ytype == CONTROLLER_QUAD_TARI)
     return myFirstController->setMouseControl(myFirstController->type(), xid,
                                               myFirstController->type(), yid);
   else

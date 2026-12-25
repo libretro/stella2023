@@ -15,7 +15,7 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "Bankswitch.hxx"
+#include "bankswitch.h"
 #include "Console.hxx"
 #include "Cart.hxx"
 #include "MouseControl.hxx"
@@ -24,8 +24,7 @@
 #include "RadioButtonWidget.hxx"
 #include "Launcher.hxx"
 #include "OSystem.hxx"
-#include "CartDetector.hxx"
-#include "ControllerDetector.hxx"
+#include "rom_detect.h"
 #include "Paddles.hxx"
 #include "PopUpWidget.hxx"
 #include "PropsSet.hxx"
@@ -768,7 +767,7 @@ void GameInfoDialog::loadEmulationProperties(const Properties& props)
       // try to load the image for auto detection
       if(myGameFile.exists() && !myGameFile.isDirectory() && (image = instance().openROM(myGameFile, md5, size)) != nullptr)
       {
-        bsDetected = Bankswitch::typeToDesc(CartDetector::autodetectType(image, size)) + " detected";
+        bsDetected = string{bankswitch_list[rom_detect_bankswitch(image.get(), size)].desc} + " detected";
       }
     }
   }
@@ -1174,7 +1173,7 @@ void GameInfoDialog::setDefaults()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void GameInfoDialog::updateMultiCart()
 {
-  const std::array<string, static_cast<size_t>(Bankswitch::Type::NumMulti)> MultiCart
+  const std::array<string, static_cast<size_t>(BS_NUM_MULTI)> MultiCart
     = { "2IN1", "4IN1", "8IN1", "16IN1", "32IN1", "64IN1", "128IN1" };
   const string& selected = myBSType->getSelectedTag().toString();
   const string& detected = myTypeDetected->getLabel();
@@ -1223,12 +1222,12 @@ void GameInfoDialog::updateBSTypes()
   VariantList items;
 
   // Bankswitching type
-  for(uInt32 i = 0; i < static_cast<uInt32>(Bankswitch::Type::NumSchemes); ++i)
+  for(uInt32 i = 0; i < static_cast<uInt32>(BS_NUM_SCHEMES); ++i)
     if(!myBSFilter->getState() ||
-      ((Bankswitch::Sizes[i].minSize == Bankswitch::any_KB || myGameFile.getSize() >= Bankswitch::Sizes[i].minSize) &&
-       (Bankswitch::Sizes[i].maxSize == Bankswitch::any_KB || myGameFile.getSize() <= Bankswitch::Sizes[i].maxSize)))
+      ((bankswitch_list[i].min_size == BANKSWITCH_ANY_SIZE || myGameFile.getSize() >= bankswitch_list[i].min_size) &&
+       (bankswitch_list[i].max_size == BANKSWITCH_ANY_SIZE || myGameFile.getSize() <= bankswitch_list[i].max_size)))
     {
-      VarList::push_back(items, Bankswitch::BSList[i].desc, Bankswitch::BSList[i].name);
+      VarList::push_back(items, bankswitch_list[i].desc, bankswitch_list[i].name);
     }
   myBSType->addItems(items);
 }
@@ -1250,9 +1249,9 @@ void GameInfoDialog::updateControllerStates()
     autoDetect = node.exists() && !node.isDirectory() && (image = instance().openROM(node, md5, size)) != nullptr;
   }
   string label;
-  Controller::Type type = Controller::getType(myLeftPort->getSelectedTag().toString());
+  controller_type type = controller_type_from_prop(myLeftPort->getSelectedTag().toString().c_str());
 
-  if(type == Controller::Type::Unknown)
+  if(type == CONTROLLER_UNKNOWN)
   {
     if(instance().hasConsole())
     {
@@ -1262,16 +1261,16 @@ void GameInfoDialog::updateControllerStates()
         label = "QuadTari detected"; // remove plugged-in controller names
     }
     else if(autoDetect)
-      label = ControllerDetector::detectName(image, size, type,
-                                             !swapPorts ? Controller::Jack::Left : Controller::Jack::Right,
-                                             instance().settings()) + " detected";
+      label = string{controller_list[rom_detect_controller(
+          image.get(), size, type, !swapPorts ? CONTROLLER_JACK_LEFT : CONTROLLER_JACK_RIGHT,
+          instance().settings().getBool("rominfo"), false)].name} + " detected";
   }
   myLeftPortDetected->setLabel(label);
 
   label = "";
-  type = Controller::getType(myRightPort->getSelectedTag().toString());
+  type = controller_type_from_prop(myRightPort->getSelectedTag().toString().c_str());
 
-  if(type == Controller::Type::Unknown)
+  if(type == CONTROLLER_UNKNOWN)
   {
     if(instance().hasConsole())
     {
@@ -1281,9 +1280,9 @@ void GameInfoDialog::updateControllerStates()
         label = "QuadTari detected"; // remove plugged-in controller names
     }
     else if(autoDetect)
-      label = ControllerDetector::detectName(image, size, type,
-                                             !swapPorts ? Controller::Jack::Right : Controller::Jack::Left,
-                                             instance().settings()) + " detected";
+      label = string{controller_list[rom_detect_controller(
+          image.get(), size, type, !swapPorts ? CONTROLLER_JACK_RIGHT : CONTROLLER_JACK_LEFT,
+          instance().settings().getBool("rominfo"), false)].name} + " detected";
   }
   myRightPortDetected->setLabel(label);
 
@@ -1307,10 +1306,10 @@ void GameInfoDialog::updateControllerStates()
     // we only enable the button if we have a valid previous and new controller.
     const bool enableBtnForLeft =
       (contrLeft == "AUTO" || contrLeft == "SAVEKEY" || contrLeft == "ATARIVOX") &&
-      (lport.type() == Controller::Type::SaveKey || lport.type() == Controller::Type::AtariVox);
+      (lport.type() == CONTROLLER_SAVE_KEY || lport.type() == CONTROLLER_ATARIVOX);
     const bool enableBtnForRight =
       (contrRight == "AUTO" || contrRight == "SAVEKEY" || contrRight == "ATARIVOX") &&
-      (rport.type() == Controller::Type::SaveKey || rport.type() == Controller::Type::AtariVox);
+      (rport.type() == CONTROLLER_SAVE_KEY || rport.type() == CONTROLLER_ATARIVOX);
     enableEEEraseButton = enableBtnForLeft || enableBtnForRight;
   }
 
@@ -1355,15 +1354,15 @@ void GameInfoDialog::eraseEEPROM()
   Controller& lport = instance().console().leftController();
   Controller& rport = instance().console().rightController();
 
-  if(lport.type() == Controller::Type::SaveKey ||
-     lport.type() == Controller::Type::AtariVox)
+  if(lport.type() == CONTROLLER_SAVE_KEY ||
+     lport.type() == CONTROLLER_ATARIVOX)
   {
     auto& skey = static_cast<SaveKey&>(lport);
     skey.eraseCurrent();
   }
 
-  if(rport.type() == Controller::Type::SaveKey ||
-     rport.type() == Controller::Type::AtariVox)
+  if(rport.type() == CONTROLLER_SAVE_KEY ||
+     rport.type() == CONTROLLER_ATARIVOX)
   {
     auto& skey = static_cast<SaveKey&>(rport);
     skey.eraseCurrent();

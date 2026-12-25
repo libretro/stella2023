@@ -21,7 +21,7 @@
 
 #include <encodings/deflate.h>
 
-#include "Bankswitch.hxx"
+#include "bankswitch.h"
 #include "ZipHandler.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -67,7 +67,7 @@ uInt16 ZipHandler::romFiles() const
   for(uInt32 i = 0; i < entries; ++i)
   {
     const rzip_entry_t* const entry = rzip_archive_metadata(myZip, i);
-    if(entry && entry->size > 0 && Bankswitch::isValidRomName(entry->name))
+    if(entry && entry->size > 0 && bankswitch_rom_extension(entry->name))
       ++count;
   }
   return count;

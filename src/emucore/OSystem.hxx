@@ -58,7 +58,7 @@ class AudioSettings;
   #include "FpsMeter.hxx"
 #endif
 #include "Settings.hxx"
-#include "Logger.hxx"
+#include "logger.h"
 #include "bspf.hxx"
 #include "repository/KeyValueRepository.hxx"
 #include "repository/CompositeKeyValueRepository.hxx"

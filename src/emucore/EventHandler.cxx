@@ -17,7 +17,7 @@
 
 #include <sstream>
 
-#include "Logger.hxx"
+#include "logger.h"
 
 #include "Base.hxx"
 #include "Console.hxx"
@@ -2018,7 +2018,7 @@ void EventHandler::setComboMap()
 
     if(!json_read(serializedMapping.data(), serializedMapping.size(), &mapping))
     {
-      Logger::info("converting legacy combo mapping");
+      logger_info("converting legacy combo mapping");
       loadLegacyComboMapping(string{serializedMapping});
     }
     else
@@ -2048,7 +2048,7 @@ void EventHandler::setComboMap()
         }
         if(!valid)
         {
-          Logger::error("ignoring bad combo mapping");
+          logger_error("ignoring bad combo mapping");
           ERASE_ALL();
           break;
         }

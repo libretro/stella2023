@@ -462,7 +462,7 @@ void Debugger::log(string_view triggerMsg)
         msg << "B/";
     }
     msg << "Addr Code     Disasm";
-    Logger::log(msg.str());
+    logger_always(msg.str().c_str());
     myFirstLog = false;
   }
 
@@ -516,7 +516,7 @@ void Debugger::log(string_view triggerMsg)
       break;
     }
   }
-  Logger::log(msg.str());
+  logger_always(msg.str().c_str());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

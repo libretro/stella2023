@@ -38,7 +38,7 @@ class Joy2BPlus : public Joystick
       @param event  The event object to use for events
       @param system The system using this controller
     */
-    Joy2BPlus(Jack jack, const Event& event, const System& system);
+    Joy2BPlus(controller_jack jack, const Event& event, const System& system);
     ~Joy2BPlus() override = default;
 
   public:

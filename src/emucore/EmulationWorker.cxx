@@ -18,7 +18,7 @@
 #include "EmulationWorker.hxx"
 #include "DispatchResult.hxx"
 #include "TIA.hxx"
-#include "Logger.hxx"
+#include "logger.h"
 
 #include <rthreads/rthreads.h>
 
@@ -177,7 +177,7 @@ void EmulationWorker::emulate(int run)
        waitForStop(run, static_cast<Int64>(cycles * 1000000 / myCyclesPerSecond)))
       return;
 
-    Logger::debug("Frame dropped!");
+    logger_debug("Frame dropped!");
   }
 }
 

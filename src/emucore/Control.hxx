@@ -27,6 +27,7 @@ class System;
 
 #include "bspf.hxx"
 #include "Serializable.hxx"
+#include "controller_type.h"
 #include "tia_input.h"
 
 /**
@@ -79,11 +80,6 @@ class Controller : public Serializable
     static constexpr int MAX_MOUSE_SENSE = 20;
 
     /**
-      Enumeration of the controller jacks
-    */
-    enum class Jack { Left = 0, Right = 1, Left2 = 2, Right2 = 3 };
-
-    /**
       Enumeration of the digital pins of a controller port
     */
     enum class DigitalPin { One, Two, Three, Four, Six };
@@ -92,19 +88,6 @@ class Controller : public Serializable
       Enumeration of the analog pins of a controller port
     */
     enum class AnalogPin { Five, Nine };
-
-    /**
-      Enumeration of the controller types
-    */
-    enum class Type
-    {
-      Unknown,
-      AmigaMouse, AtariMouse, AtariVox, BoosterGrip, CompuMate,
-      Driving, Genesis, Joystick, Keyboard, KidVid, MindLink,
-      Paddles, PaddlesIAxis, PaddlesIAxDr, SaveKey, TrakBall,
-      Lightgun, QuadTari, Joy2BPlus,
-      LastType
-    };
 
     /**
       Callback type for analog pin updates
@@ -126,19 +109,19 @@ class Controller : public Serializable
       @param system The system using this controller
       @param type   The type for this controller
     */
-    Controller(Jack jack, const Event& event, const System& system,
-               Type type);
+    Controller(controller_jack jack, const Event& event, const System& system,
+               controller_type type);
     ~Controller() override = default;
 
     /**
       Returns the jack that this controller is plugged into.
     */
-    Jack jack() const { return myJack; }
+    controller_jack jack() const { return myJack; }
 
     /**
       Returns the type of this controller.
     */
-    Type type() const { return myType; }
+    controller_type type() const { return myType; }
 
     /**
       Read the entire state of all digital pins for this controller.
@@ -231,7 +214,7 @@ class Controller : public Serializable
       @return  Whether the controller supports using the mouse
     */
     virtual bool setMouseControl(
-      Controller::Type xtype, int xid, Controller::Type ytype, int yid)
+      controller_type xtype, int xid, controller_type ytype, int yid)
     { return false; }
 
     /**
@@ -239,7 +222,7 @@ class Controller : public Serializable
     */
     virtual string about(bool swappedPorts) const
     {
-      return name() + " in " + (((myJack == Jack::Left) ^ swappedPorts) ?
+      return name() + " in " + (((myJack == CONTROLLER_JACK_LEFT) ^ swappedPorts) ?
           "left port" : "right port");
     }
 
@@ -273,21 +256,6 @@ class Controller : public Serializable
     void setOnAnalogPinUpdateCallback(const onAnalogPinUpdateCallback& callback) {
       myOnAnalogPinUpdateCallback = callback;
     }
-
-    /**
-      Returns the display name of the given controller type
-    */
-    static string getName(const Type type);
-
-    /**
-      Returns the property name of the given controller type
-    */
-    static string getPropName(const Type type);
-
-    /**
-      Returns the controller type of the given property name
-    */
-    static Type getType(string_view propName);
 
     /**
       Sets the dead zone amount for real analog joysticks.
@@ -412,7 +380,7 @@ class Controller : public Serializable
 
   protected:
     /// Specifies which jack the controller is plugged in
-    const Jack myJack;
+    const controller_jack myJack;
 
     /// Reference to the event object this controller uses
     const Event& myEvent;
@@ -421,7 +389,7 @@ class Controller : public Serializable
     const System& mySystem;
 
     /// Specifies which type of controller this is (defined by child classes)
-    const Type myType{Type::Unknown};
+    const controller_type myType{CONTROLLER_UNKNOWN};
 
     /// The callback that is dispatched whenver an analog pin has changed
     onAnalogPinUpdateCallback myOnAnalogPinUpdateCallback{nullptr};

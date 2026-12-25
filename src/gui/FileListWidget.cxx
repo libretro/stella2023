@@ -20,7 +20,7 @@
 #include "TimerManager.hxx"
 #include "ProgressDialog.hxx"
 #include "FBSurface.hxx"
-#include "Bankswitch.hxx"
+#include "bankswitch.h"
 
 #include "FileListWidget.hxx"
 
@@ -166,7 +166,7 @@ FileListWidget::IconType FileListWidget::getIconType(string_view path) const
       ? IconType::zip : IconType::directory;
   }
   else
-    return node.isFile() && Bankswitch::isValidRomName(node)
+    return node.isFile() && bankswitch_rom_extension(node.getPath().c_str())
       ? IconType::rom : IconType::unknown;
 }
 

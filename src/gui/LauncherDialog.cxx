@@ -16,7 +16,7 @@
 //============================================================================
 
 #include "bspf.hxx"
-#include "Bankswitch.hxx"
+#include "bankswitch.h"
 #include "BrowserDialog.hxx"
 #include "ContextMenu.hxx"
 #include "DialogContainer.hxx"
@@ -419,7 +419,7 @@ const string& LauncherDialog::selectedRom() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 const string& LauncherDialog::selectedRomMD5()
 {
-  if(currentNode().isDirectory() || !Bankswitch::isValidRomName(currentNode()))
+  if(currentNode().isDirectory() || !bankswitch_rom_extension(currentNode().getPath().c_str()))
     return EmptyString;
 
   // Attempt to conserve memory
@@ -587,9 +587,8 @@ void LauncherDialog::applyFiltering()
       if(!node.isDirectory())
       {
         // Only show valid ROMs
-        string ext;
-        if(!Bankswitch::isValidRomName(node, ext) ||
-           BSPF::compareIgnoreCase(ext, "zip") == 0) // exclude ZIPs without any valid ROMs
+        const char* const ext = bankswitch_rom_extension(node.getPath().c_str());
+        if(!ext || BSPF::compareIgnoreCase(ext, "zip") == 0) // exclude ZIPs without any valid ROMs
           return false;
 
         // Skip over files that don't match the pattern in the 'pattern' textbox
@@ -1032,7 +1031,7 @@ void LauncherDialog::handleCommand(CommandSender* sender, int cmd,
       break;
 
     case ListWidget::kLongButtonPressCmd:
-      if(!currentNode().isDirectory() && Bankswitch::isValidRomName(currentNode()))
+      if(!currentNode().isDirectory() && bankswitch_rom_extension(currentNode().getPath().c_str()))
         openContextMenu();
       myEventHandled = true;
       break;
@@ -1186,12 +1185,12 @@ void LauncherDialog::openContextMenu(int x, int y)
         items.emplace_back("Remove from most popular", "Ctrl+X", "remove");
     }
     if((currentNode().isDirectory() && currentNode().getName() != "..")
-      || Bankswitch::isValidRomName(currentNode()))
+      || bankswitch_rom_extension(currentNode().getPath().c_str()))
       items.emplace_back(myList->isUserFavorite(myList->selected().getPath())
         ? "Remove from favorites"
         : "Add to favorites", "Ctrl+F", "favorite");
   }
-  if(!currentNode().isDirectory() && Bankswitch::isValidRomName(currentNode()))
+  if(!currentNode().isDirectory() && bankswitch_rom_extension(currentNode().getPath().c_str()))
   {
     items.emplace_back("Game properties" + ELLIPSIS, "Ctrl+G", "properties");
     items.emplace_back("Power-on options" + ELLIPSIS, "Ctrl+P", "override");
@@ -1284,7 +1283,7 @@ void LauncherDialog::openSettings()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void LauncherDialog::openGameProperties()
 {
-  if(!currentNode().isDirectory() && Bankswitch::isValidRomName(currentNode()))
+  if(!currentNode().isDirectory() && bankswitch_rom_extension(currentNode().getPath().c_str()))
   {
     // Create game properties dialog
     myDialog = make_unique<GameInfoDialog>(instance(), parent(),
@@ -1296,7 +1295,7 @@ void LauncherDialog::openGameProperties()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void LauncherDialog::openGlobalProps()
 {
-  if(!currentNode().isDirectory() && Bankswitch::isValidRomName(currentNode()))
+  if(!currentNode().isDirectory() && bankswitch_rom_extension(currentNode().getPath().c_str()))
   {
     // Create global props dialog, which is used to temporarily override
     // ROM properties

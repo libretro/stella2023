@@ -15,7 +15,7 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "Bankswitch.hxx"
+#include "bankswitch.h"
 #include "FavoritesManager.hxx"
 #include "OSystem.hxx"
 #include "ProgressDialog.hxx"
@@ -196,7 +196,7 @@ bool LauncherFileListWidget::isUserFavorite(string_view path) const
 void LauncherFileListWidget::toggleUserFavorite()
 {
   if(instance().settings().getBool("favorites")
-    && (selected().isDirectory() || Bankswitch::isValidRomName(selected())))
+    && (selected().isDirectory() || bankswitch_rom_extension(selected().getPath().c_str())))
   {
     myFavorites->toggleUser(selected().getPath());
     userFavor(selected().getPath());

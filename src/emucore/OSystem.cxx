@@ -16,7 +16,7 @@
 //============================================================================
 
 #include "bspf.hxx"
-#include "Logger.hxx"
+#include "logger.h"
 
 #include "MediaFactory.hxx"
 #include "Sound.hxx"
@@ -42,7 +42,7 @@
 #include "md5_text.h"
 #include "Cart.hxx"
 #include "CartCreator.hxx"
-#include "CartDetector.hxx"
+#include "rom_detect.h"
 #include "FrameBuffer.hxx"
 #include "TIASurface.hxx"
 #include "tia_constants.h"
@@ -109,7 +109,7 @@ OSystem::OSystem()
 
   myPropSet = make_unique<PropertiesSet>();
 
-  Logger::instance().setLogParameters(Logger::Level::MAX, false);
+  logger_set_parameters(LOGGER_MAX, false);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -145,7 +145,7 @@ bool OSystem::initialize(const Settings::Options& options)
       << myCheatFile.getShortPath() << "'\n"
       << "Palette file:       '"
       << myPaletteFile.getShortPath() << "'\n";
-  Logger::info(buf.str());
+  logger_info(buf.str().c_str());
 
   // NOTE: The framebuffer MUST be created before any other object!!!
   // Get relevant information about the video hardware
@@ -158,7 +158,7 @@ bool OSystem::initialize(const Settings::Options& options)
   }
   catch(const runtime_error& e)
   {
-    Logger::error(e.what());
+    logger_error(e.what());
     return false;
   }
 
@@ -248,9 +248,9 @@ void OSystem::loadConfig(const Settings::Options& options)
   if(!myUserDir.isDirectory())
     myUserDir.makeDir();
 
-  Logger::instance().setLogParameters(mySettings->getInt("loglevel"),
+  logger_set_parameters(mySettings->getInt("loglevel"),
                                       mySettings->getBool("logtoconsole"));
-  Logger::debug("Loading config options ...");
+  logger_debug("Loading config options ...");
 
   // Get updated paths for all configuration files
   setConfigPaths();
@@ -265,7 +265,7 @@ void OSystem::saveConfig()
 
   if(mySettings)
   {
-    Logger::debug("Saving config options ...");
+    logger_debug("Saving config options ...");
     mySettings->save();
   }
 }
@@ -425,7 +425,7 @@ FBInitStatus OSystem::createFrameBuffer()
 
     case EventHandlerState::NONE:  // Should never happen
     default:
-      Logger::error("ERROR: Unknown emulation state in createFrameBuffer()");
+      logger_error("ERROR: Unknown emulation state in createFrameBuffer()");
       break;
   }
   return fbstatus;
@@ -475,7 +475,7 @@ string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom
   catch(const runtime_error& e)
   {
     buf << "ERROR: " << e.what();
-    Logger::error(buf.str());
+    logger_error(buf.str().c_str());
     return buf.str();
   }
 
@@ -493,7 +493,7 @@ string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom
     myEventHandler->setMouseControllerMode(mySettings->getString("usemouse"));
     if(createFrameBuffer() != FBInitStatus::Success)  // Takes care of initializeVideo()
     {
-      Logger::error("ERROR: Couldn't create framebuffer for console");
+      logger_error("ERROR: Couldn't create framebuffer for console");
       myEventHandler->reset(EventHandlerState::LAUNCHER);
       return "ERROR: Couldn't create framebuffer for console";
     }
@@ -522,7 +522,7 @@ string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom
     if(propsFile.exists())
       buf << "  PRO file: " << propsFile.getShortPath() << '\n';
     buf << '\n' << getROMInfo(*myConsole);
-    Logger::info(buf.str());
+    logger_info(buf.str().c_str());
 
     myFrameBuffer->setCursorState();
 
@@ -583,7 +583,7 @@ string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom
       if(id == EmptyString)
         id = settings().getString("plusroms.fixedid");
 
-      Logger::info("PlusROM Nick: " + settings().getString("plusroms.nick") + ", ID: " + id);
+      logger_info(("PlusROM Nick: " + settings().getString("plusroms.nick") + ", ID: " + id).c_str());
     }
   }
 
@@ -626,7 +626,7 @@ bool OSystem::createLauncher(string_view startdir)
     status = true;
   }
   else
-    Logger::error("ERROR: Couldn't create launcher");
+    logger_error("ERROR: Couldn't create launcher");
 #endif
 
   myLauncherUsed = myLauncherUsed || status;
@@ -838,14 +838,14 @@ ByteBuffer OSystem::openROM(const FSNode& rom, size_t& size,
                             bool showErrorMessage)
 {
   // First check if this is a valid ROM filename
-  const bool isValidROM = rom.isFile() && Bankswitch::isValidRomName(rom);
+  const bool isValidROM = rom.isFile() && bankswitch_rom_extension(rom.getPath().c_str());
   if(!isValidROM && showErrorMessage)
     throw runtime_error("Unrecognized ROM file type");
 
   // Next check for a proper file size
   // Streaming ROMs read only a portion of the file
   // Otherwise the size to read is 0 (meaning read the entire file)
-  const size_t sizeToRead = CartDetector::isProbablyMVC(rom);
+  const size_t sizeToRead = rom_detect_streamed(rom.getPath().c_str());
   const bool isStreaming = sizeToRead > 0;
 
   // Make sure we only read up to the maximum supported cart size

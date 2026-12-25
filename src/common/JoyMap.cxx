@@ -16,7 +16,7 @@
 //============================================================================
 
 #include "JoyMap.hxx"
-#include "Logger.hxx"
+#include "logger.h"
 #include "jsonDefinitions.hxx"
 
 namespace {
@@ -293,7 +293,7 @@ int JoyMap::loadMapping(const rjson_span& eventMappings, const EventMode mode)
 
     if(!valid)
     {
-      Logger::error("ignoring invalid joystick event");
+      logger_error("ignoring invalid joystick event");
       continue;
     }
     add(event, mode, button, axis, axisDirection, hat, hatDirection);

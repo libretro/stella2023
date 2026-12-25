@@ -46,53 +46,53 @@ MouseControl::MouseControl(Console& console, string_view mode)
     const auto yaxis = static_cast<MouseControl::Type>
         (static_cast<int>(m_mode[1]) - '0');
     ostringstream msg;
-    Controller::Type xtype = Controller::Type::Joystick, ytype = Controller::Type::Joystick;
+    controller_type xtype = CONTROLLER_JOYSTICK, ytype = CONTROLLER_JOYSTICK;
     int xid = -1, yid = -1;
 
     const auto MControlToController = [&msg](MouseControl::Type axis,
-                                             Controller::Type& type, int& id) {
+                                             controller_type& type, int& id) {
       switch(axis)
       {
         case MouseControl::Type::NoControl:
           msg << "not used";
           break;
         case MouseControl::Type::LeftPaddleA:
-          type = Controller::Type::Paddles;
+          type = CONTROLLER_PADDLES;
           id = 0;
           msg << "Left Paddle A";
           break;
         case MouseControl::Type::LeftPaddleB:
-          type = Controller::Type::Paddles;
+          type = CONTROLLER_PADDLES;
           id = 1;
           msg << "Left Paddle B";
           break;
         case MouseControl::Type::RightPaddleA:
-          type = Controller::Type::Paddles;
+          type = CONTROLLER_PADDLES;
           id = 2;
           msg << "Right Paddle A";
           break;
         case MouseControl::Type::RightPaddleB:
-          type = Controller::Type::Paddles;
+          type = CONTROLLER_PADDLES;
           id = 3;
           msg << "Right Paddle B";
           break;
         case MouseControl::Type::LeftDriving:
-          type = Controller::Type::Driving;
+          type = CONTROLLER_DRIVING;
           id = 0;
           msg << "Left Driving";
           break;
         case MouseControl::Type::RightDriving:
-          type = Controller::Type::Driving;
+          type = CONTROLLER_DRIVING;
           id = 1;
           msg << "Right Driving";
           break;
         case MouseControl::Type::LeftMindLink:
-          type = Controller::Type::MindLink;
+          type = CONTROLLER_MINDLINK;
           id = 0;
           msg << "Left MindLink";
           break;
         case MouseControl::Type::RightMindLink:
-          type = Controller::Type::MindLink;
+          type = CONTROLLER_MINDLINK;
           id = 1;
           msg << "Right MindLink";
           break;
@@ -160,7 +160,7 @@ void MouseControl::addLeftControllerModes(bool noswap)
 {
   if(controllerSupportsMouse(myLeftController))
   {
-    if(myLeftController.type() == Controller::Type::Paddles)
+    if(myLeftController.type() == CONTROLLER_PADDLES)
     {
       if(noswap)  addPaddleModes(0, 1, 0, 1);
       else        addPaddleModes(2, 3, 0, 1);
@@ -169,7 +169,7 @@ void MouseControl::addLeftControllerModes(bool noswap)
     {
       ostringstream msg;
       msg << "Mouse is left " << myLeftController.name() << " controller";
-      const Controller::Type type = myLeftController.type();
+      const controller_type type = myLeftController.type();
       const int id = noswap ? 0 : 1;
       myModeList.emplace_back(type, id, type, id, msg.str());
     }
@@ -181,7 +181,7 @@ void MouseControl::addRightControllerModes(bool noswap)
 {
   if(controllerSupportsMouse(myRightController))
   {
-    if(myRightController.type() == Controller::Type::Paddles)
+    if(myRightController.type() == CONTROLLER_PADDLES)
     {
       if(noswap)  addPaddleModes(2, 3, 2, 3);
       else        addPaddleModes(0, 1, 2, 3);
@@ -190,7 +190,7 @@ void MouseControl::addRightControllerModes(bool noswap)
     {
       ostringstream msg;
       msg << "Mouse is right " << myRightController.name() << " controller";
-      const Controller::Type type = myRightController.type();
+      const controller_type type = myRightController.type();
       const int id = noswap ? 1 : 0;
       myModeList.emplace_back(type, id, type, id, msg.str());
     }
@@ -200,7 +200,7 @@ void MouseControl::addRightControllerModes(bool noswap)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void MouseControl::addPaddleModes(int lport, int rport, int lname, int rname)
 {
-  const Controller::Type type = Controller::Type::Paddles;
+  const controller_type type = CONTROLLER_PADDLES;
   ostringstream msg;
   msg << "Mouse is Paddle " << lname << " controller";
   const MouseMode mode0(type, lport, type, lport, msg.str());
@@ -228,5 +228,5 @@ bool MouseControl::controllerSupportsMouse(Controller& controller)
   // We can pass in dummy values here, since the controllers will be
   // initialized by a call to next() once the system is up and running
   return controller.setMouseControl(
-      Controller::Type::Joystick, -1, Controller::Type::Joystick, -1);
+      CONTROLLER_JOYSTICK, -1, CONTROLLER_JOYSTICK, -1);
 }

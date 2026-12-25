@@ -16,7 +16,7 @@
 //============================================================================
 
 #include "bspf.hxx"
-#include "Logger.hxx"
+#include "logger.h"
 
 #include "Console.hxx"
 #include "EventHandler.hxx"
@@ -361,13 +361,13 @@ FBInitStatus FrameBuffer::createDisplay(string_view title, BufferType type,
   // Print initial usage message, but only print it later if the status has changed
   if(myInitializedCount == 1)
   {
-    Logger::info(myBackend->about());
+    logger_info(myBackend->about().c_str());
   }
   else
   {
     const string post_about = myBackend->about();
     if(post_about != pre_about)
-      Logger::info(post_about);
+      logger_info(post_about.c_str());
   }
 
   return status;
@@ -1371,7 +1371,7 @@ FBInitStatus FrameBuffer::applyVideoMode()
     myPendingRender = true;
   }
   else
-    Logger::error("ERROR: Couldn't initialize video subsystem");
+    logger_error("ERROR: Couldn't initialize video subsystem");
 
   // Restore sound settings
   myOSystem.sound().pause(oldPauseState);
@@ -1409,8 +1409,8 @@ void FrameBuffer::setCursorState()
   const bool emulation =
       myOSystem.eventHandler().state() == EventHandlerState::EMULATION;
   const bool usesLightgun = emulation && myOSystem.hasConsole() ?
-    myOSystem.console().leftController().type() == Controller::Type::Lightgun ||
-    myOSystem.console().rightController().type() == Controller::Type::Lightgun : false;
+    myOSystem.console().leftController().type() == CONTROLLER_LIGHTGUN ||
+    myOSystem.console().rightController().type() == CONTROLLER_LIGHTGUN : false;
   // Show/hide cursor in UI/emulation mode based on 'cursor' setting
   int cursor = myOSystem.settings().getInt("cursor");
 
@@ -1451,8 +1451,8 @@ bool FrameBuffer::grabMouseAllowed()
     (myOSystem.console().leftController().isAnalog() ||
      myOSystem.console().rightController().isAnalog()) : false;
   const bool usesLightgun = emulation && myOSystem.hasConsole() ?
-    myOSystem.console().leftController().type() == Controller::Type::Lightgun ||
-    myOSystem.console().rightController().type() == Controller::Type::Lightgun : false;
+    myOSystem.console().leftController().type() == CONTROLLER_LIGHTGUN ||
+    myOSystem.console().rightController().type() == CONTROLLER_LIGHTGUN : false;
   const bool alwaysUseMouse = BSPF::equalsIgnoreCase("always", myOSystem.settings().getString("usemouse"));
 
   // Disable grab while cursor is shown in emulation

@@ -88,10 +88,10 @@ class PhysicalJoystickHandler
     void setDefaultMapping(Event::Type event, EventMode mode);
 
     /** define mappings for current controllers */
-    void defineControllerMappings(const Controller::Type type, Controller::Jack port,
+    void defineControllerMappings(const controller_type type, controller_jack port,
                                   const Properties& properties,
-                                  Controller::Type qtType1 = Controller::Type::Unknown,
-                                  Controller::Type qtType2 = Controller::Type::Unknown);
+                                  controller_type qtType1 = CONTROLLER_UNKNOWN,
+                                  controller_type qtType2 = CONTROLLER_UNKNOWN);
     /** enable mappings for emulation mode */
     void enableEmulationMappings();
 
@@ -194,7 +194,7 @@ class PhysicalJoystickHandler
     /** return event mode for given property */
     static EventMode getMode(const Properties& properties, const PropType propType);
     /** return event mode for given controller type */
-    static EventMode getMode(const Controller::Type type);
+    static EventMode getMode(const controller_type type);
 
     /** returns the event's controller mode */
     static EventMode getEventMode(const Event::Type event, const EventMode mode);

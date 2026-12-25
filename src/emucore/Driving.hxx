@@ -38,7 +38,7 @@ class Driving : public Controller
       @param system  The system using this controller
       @param altmap  If true, use alternative mapping
     */
-    Driving(Jack jack, const Event& event, const System& system, bool altmap = false);
+    Driving(controller_jack jack, const Event& event, const System& system, bool altmap = false);
     ~Driving() override = default;
 
   public:
@@ -85,7 +85,7 @@ class Driving : public Controller
       @return  Whether the controller supports using the mouse
     */
     bool setMouseControl(
-      Controller::Type xtype, int xid, Controller::Type ytype, int yid) override;
+      controller_type xtype, int xid, controller_type ytype, int yid) override;
 
     /**
       Sets the sensitivity for digital emulation of driving controlle movement

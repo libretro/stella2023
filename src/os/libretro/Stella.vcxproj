@@ -139,7 +139,6 @@
   <ItemGroup>
     <ClCompile Include="..\..\common\JoyMap.cxx" />
     <ClCompile Include="..\..\common\KeyMap.cxx" />
-    <ClCompile Include="..\..\common\Logger.cxx" />
     <ClCompile Include="..\..\common\PaletteHandler.cxx" />
     <ClCompile Include="..\..\common\PhosphorHandler.cxx" />
     <ClCompile Include="..\..\common\repository\CompositeKeyValueRepository.cxx" />
@@ -207,6 +206,18 @@
     <ClCompile Include="..\..\emucore\plus_rom.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
+    <ClCompile Include="..\..\common\logger.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\bankswitch.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\controller_type.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\rom_detect.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
     <ClCompile Include="..\..\common\json_text.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
@@ -222,7 +233,6 @@
     <ClCompile Include="..\..\common\repository\KeyValueRepositoryConfigfile.cxx" />
     <ClCompile Include="..\..\common\tv_filters\AtariNTSC.cxx" />
     <ClCompile Include="..\..\common\tv_filters\NTSCFilter.cxx" />
-    <ClCompile Include="..\..\emucore\Bankswitch.cxx" />
     <ClCompile Include="..\..\emucore\Cart3EPlus.cxx" />
     <ClCompile Include="..\..\emucore\Cart4KSC.cxx" />
     <ClCompile Include="..\..\emucore\CartBF.cxx" />
@@ -231,14 +241,12 @@
     <ClCompile Include="..\..\emucore\CartCDF.cxx" />
     <ClCompile Include="..\..\emucore\CartCM.cxx" />
     <ClCompile Include="..\..\emucore\CartCTY.cxx" />
-    <ClCompile Include="..\..\emucore\CartDetector.cxx" />
     <ClCompile Include="..\..\emucore\CartDF.cxx" />
     <ClCompile Include="..\..\emucore\CartDFSC.cxx" />
     <ClCompile Include="..\..\emucore\CartFA2.cxx" />
     <ClCompile Include="..\..\emucore\CartMDM.cxx" />
     <ClCompile Include="..\..\emucore\CartWD.cxx" />
     <ClCompile Include="..\..\emucore\CompuMate.cxx" />
-    <ClCompile Include="..\..\emucore\ControllerDetector.cxx" />
     <ClCompile Include="..\..\emucore\EmulationTiming.cxx" />
     <ClCompile Include="..\..\emucore\FBSurface.cxx" />
     <ClCompile Include="..\..\emucore\MindLink.cxx" />
@@ -309,7 +317,6 @@
     <ClInclude Include="..\..\common\FSNodeFactory.hxx" />
     <ClInclude Include="..\..\common\KeyMap.hxx" />
     <ClInclude Include="..\..\common\LinkedObjectPool.hxx" />
-    <ClInclude Include="..\..\common\Logger.hxx" />
     <ClInclude Include="..\..\common\MediaFactory.hxx" />
     <ClInclude Include="..\..\common\MouseControl.hxx" />
     <ClInclude Include="..\..\common\PaletteHandler.hxx" />
@@ -339,7 +346,6 @@
     <ClInclude Include="..\..\common\VideoModeHandler.hxx" />
     <ClInclude Include="..\..\emucore\AmigaMouse.hxx" />
     <ClInclude Include="..\..\emucore\AtariMouse.hxx" />
-    <ClInclude Include="..\..\emucore\Bankswitch.hxx" />
     <ClInclude Include="..\..\emucore\BSType.hxx" />
     <ClInclude Include="..\..\emucore\Cart3EPlus.hxx" />
     <ClInclude Include="..\..\emucore\Cart3EX.hxx" />
@@ -352,7 +358,6 @@
     <ClInclude Include="..\..\emucore\CartCM.hxx" />
     <ClInclude Include="..\..\emucore\CartCreator.hxx" />
     <ClInclude Include="..\..\emucore\CartCTY.hxx" />
-    <ClInclude Include="..\..\emucore\CartDetector.hxx" />
     <ClInclude Include="..\..\emucore\CartDF.hxx" />
     <ClInclude Include="..\..\emucore\CartDFSC.hxx" />
     <ClInclude Include="..\..\emucore\CartEnhanced.hxx" />
@@ -363,7 +368,6 @@
     <ClInclude Include="..\..\emucore\CartTVBoy.hxx" />
     <ClInclude Include="..\..\emucore\CartWD.hxx" />
     <ClInclude Include="..\..\emucore\CompuMate.hxx" />
-    <ClInclude Include="..\..\emucore\ControllerDetector.hxx" />
     <ClInclude Include="..\..\emucore\ControlLowLevel.hxx" />
     <ClInclude Include="..\..\emucore\DispatchResult.hxx" />
     <ClInclude Include="..\..\emucore\EmulationTiming.hxx" />
@@ -437,6 +441,10 @@
     <ClInclude Include="..\..\emucore\SaveKey.hxx" />
     <ClInclude Include="..\..\emucore\Serializable.hxx" />
     <ClInclude Include="..\..\emucore\serializer.h" />
+    <ClInclude Include="..\..\common\logger.h" />
+    <ClInclude Include="..\..\emucore\bankswitch.h" />
+    <ClInclude Include="..\..\emucore\controller_type.h" />
+    <ClInclude Include="..\..\emucore\rom_detect.h" />
     <ClInclude Include="..\..\emucore\plus_rom.h" />
     <ClInclude Include="..\..\emucore\thumbulator.h" />
     <ClInclude Include="..\..\emucore\system.h" />

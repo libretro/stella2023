@@ -37,7 +37,7 @@ class Joystick : public Controller
       @param system  The system using this controller
       @param altmap  If true, use alternative mapping
     */
-    Joystick(Jack jack, const Event& event, const System& system,
+    Joystick(controller_jack jack, const Event& event, const System& system,
              bool altmap = false);
 
     ~Joystick() override = default;
@@ -51,8 +51,8 @@ class Joystick : public Controller
       @param system  The system using this controller
       @param type    The controller type
     */
-    Joystick(Jack jack, const Event& event, const System& system,
-             Controller::Type type, bool altmap = false);
+    Joystick(controller_jack jack, const Event& event, const System& system,
+             controller_type type, bool altmap = false);
 
   public:
     /**
@@ -83,7 +83,7 @@ class Joystick : public Controller
       @return  Whether the controller supports using the mouse
     */
     bool setMouseControl(
-      Controller::Type xtype, int xid, Controller::Type ytype, int yid) override;
+      controller_type xtype, int xid, controller_type ytype, int yid) override;
 
   protected:
     /**

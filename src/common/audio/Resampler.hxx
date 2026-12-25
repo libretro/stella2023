@@ -21,7 +21,7 @@
 #include <functional>
 
 #include "bspf.hxx"
-#include "Logger.hxx"
+#include "logger.h"
 
 class Resampler {
   public:
@@ -61,7 +61,7 @@ class Resampler {
     virtual ~Resampler()
     {
       if(myUnderruns)
-        Logger::info("audio buffer underruns: " + std::to_string(myUnderruns));
+        logger_info(("audio buffer underruns: " + std::to_string(myUnderruns)).c_str());
     }
 
   protected:

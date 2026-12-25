@@ -83,9 +83,9 @@ class CompuMate
           @param event    The event object to use for events
           @param system   The system using this controller
         */
-        CMControl(class CompuMate& handler, Controller::Jack jack, const Event& event,
+        CMControl(class CompuMate& handler, controller_jack jack, const Event& event,
                   const System& system)
-          : Controller(jack, event, system, Controller::Type::CompuMate),
+          : Controller(jack, event, system, CONTROLLER_COMPUMATE),
             myHandler{handler} { }
         ~CMControl() override = default;
 
@@ -96,7 +96,7 @@ class CompuMate
           happen at the same cycle and is redundant.
         */
         void controlWrite(uInt8) override {
-          if(myJack == Controller::Jack::Left) myHandler.update();
+          if(myJack == CONTROLLER_JACK_LEFT) myHandler.update();
         }
 
         /**

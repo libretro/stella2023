@@ -16,7 +16,7 @@
 //============================================================================
 
 #include "AbstractKeyValueRepositorySqlite.hxx"
-#include "Logger.hxx"
+#include "logger.h"
 #include "SqliteError.hxx"
 #include "SqliteTransaction.hxx"
 
@@ -34,7 +34,7 @@ KVRMap AbstractKeyValueRepositorySqlite::load()
     stmt.reset();
   }
   catch (const SqliteError& err) {
-    Logger::error(err.what());
+    logger_error(err.what());
   }
 
   return values;
@@ -54,7 +54,7 @@ bool AbstractKeyValueRepositorySqlite::has(string_view key)
     return result;
   }
   catch (const SqliteError& err) {
-    Logger::error(err.what());
+    logger_error(err.what());
 
     return false;
   }
@@ -74,7 +74,7 @@ bool AbstractKeyValueRepositorySqlite::get(string_view key, Variant& value)
     return true;
   }
   catch (const SqliteError& err) {
-    Logger::error(err.what());
+    logger_error(err.what());
 
     return false;
   }
@@ -98,7 +98,7 @@ bool AbstractKeyValueRepositorySqlite::save(const KVRMap& values)
     return true;
   }
   catch (const SqliteError& err) {
-    Logger::error(err.what());
+    logger_error(err.what());
 
     return false;
   }
@@ -116,7 +116,7 @@ bool AbstractKeyValueRepositorySqlite::save(string_view key, const Variant& valu
     return true;
   }
   catch (const SqliteError& err) {
-    Logger::error(err.what());
+    logger_error(err.what());
 
     return false;
   }
@@ -132,6 +132,6 @@ void AbstractKeyValueRepositorySqlite::remove(string_view key)
     stmt.reset();
   }
   catch (const SqliteError& err) {
-    Logger::error(err.what());
+    logger_error(err.what());
   }
 }

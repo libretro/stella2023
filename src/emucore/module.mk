@@ -2,12 +2,12 @@ MODULE := src/emucore
 
 MODULE_OBJS := \
 	src/emucore/AtariVox.o \
-		src/emucore/Bankswitch.o \
+		src/emucore/bankswitch.o \
 	src/emucore/Booster.o \
 	src/emucore/Cart.o \
 	src/emucore/CartARM.o \
 	src/emucore/CartCreator.o \
-	src/emucore/CartDetector.o \
+	src/emucore/controller_type.o \
 	src/emucore/CartEnhanced.o \
 	src/emucore/Cart03E0.o \
 	src/emucore/Cart0840.o \
@@ -58,7 +58,7 @@ MODULE_OBJS := \
 	src/emucore/CompuMate.o \
 	src/emucore/Console.o \
 	src/emucore/Control.o \
-	src/emucore/ControllerDetector.o \
+	src/emucore/rom_detect.o \
 	src/emucore/Driving.o \
 	src/emucore/EventHandler.o \
 	src/emucore/EmulationTiming.o \

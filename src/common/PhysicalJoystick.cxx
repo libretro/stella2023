@@ -18,7 +18,7 @@
 #include "bspf.hxx"
 #include "PhysicalJoystick.hxx"
 #include "jsonDefinitions.hxx"
-#include "Logger.hxx"
+#include "logger.h"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void PhysicalJoystick::initialize(int index, string_view desc,
@@ -93,8 +93,8 @@ bool PhysicalJoystick::setMap(const rjson_span& map)
   {
     string stickName;
     const bool named = json_find(&map, "name", &value) && jsonGet(value, stickName);
-    Logger::error("invalid controller mappings found for " +
-      (named ? "stick " + stickName : "unknown stick"));
+    logger_error(("invalid controller mappings found for " +
+      (named ? "stick " + stickName : "unknown stick")).c_str());
 
     return false;
   }

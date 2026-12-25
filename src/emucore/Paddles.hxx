@@ -43,7 +43,7 @@ class Paddles : public Controller
                         causes movement (lesser axis values cause paddle
                         resistance to decrease instead of increase)
     */
-    Paddles(Jack jack, const Event& event, const System& system,
+    Paddles(controller_jack jack, const Event& event, const System& system,
             bool swappaddle, bool swapaxis, bool swapdir, bool altmap = false);
     ~Paddles() override = default;
 
@@ -103,8 +103,8 @@ class Paddles : public Controller
 
       @return  Whether the controller supports using the mouse
     */
-    bool setMouseControl(Controller::Type xtype, int xid,
-                         Controller::Type ytype, int yid) override;
+    bool setMouseControl(controller_type xtype, int xid,
+                         controller_type ytype, int yid) override;
 
     /**
       Sets the x-center for analog paddles.

@@ -34,8 +34,8 @@ class PointingDevice : public Controller
   friend class PointingDeviceWidget;
 
   public:
-    PointingDevice(Jack jack, const Event& event,
-                   const System& system, Controller::Type type,
+    PointingDevice(controller_jack jack, const Event& event,
+                   const System& system, controller_type type,
                    float sensitivity);
     ~PointingDevice() override = default;
 
@@ -87,8 +87,8 @@ class PointingDevice : public Controller
 
       @return  Whether the controller supports using the mouse
     */
-    bool setMouseControl(Controller::Type xtype, int xid,
-                         Controller::Type ytype, int yid) override;
+    bool setMouseControl(controller_type xtype, int xid,
+                         controller_type ytype, int yid) override;
 
     /**
       Sets the sensitivity for analog emulation of trackball movement

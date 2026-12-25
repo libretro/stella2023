@@ -26,8 +26,8 @@
 #include "serializer.h"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-PointingDevice::PointingDevice(Jack jack, const Event& event,
-                               const System& system, Controller::Type type,
+PointingDevice::PointingDevice(controller_jack jack, const Event& event,
+                               const System& system, controller_type type,
                                float sensitivity)
   : Controller(jack, event, system, type),
     mySensitivity{sensitivity}
@@ -131,7 +131,7 @@ void PointingDevice::update()
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool PointingDevice::setMouseControl(
-    Controller::Type xtype, int xid, Controller::Type ytype, int yid)
+    controller_type xtype, int xid, controller_type ytype, int yid)
 {
   // Currently, the various trakball controllers take full control of the
   // mouse, and use both mouse buttons for the single fire button

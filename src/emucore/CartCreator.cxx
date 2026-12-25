@@ -66,7 +66,8 @@
 #include "md5_text.h"
 #include "Settings.hxx"
 
-#include "CartDetector.hxx"
+#include "FSNode.hxx"
+#include "rom_detect.h"
 #include "CartCreator.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -75,7 +76,7 @@ unique_ptr<Cartridge> CartCreator::create(const FSNode& file,
     string_view dtype, Settings& settings)
 {
   unique_ptr<Cartridge> cartridge;
-  Bankswitch::Type type = Bankswitch::nameToType(dtype),
+  bankswitch_type type = bankswitch_from_name(string{dtype}.c_str()),
          detectedType = type;
   string id;
 
@@ -84,74 +85,74 @@ unique_ptr<Cartridge> CartCreator::create(const FSNode& file,
 
   // First inspect the file extension itself
   // If a valid type is found, it will override the one passed into this method
-  const Bankswitch::Type typeByName = Bankswitch::typeFromExtension(file);
-  if(typeByName != Bankswitch::Type::_AUTO)
+  const bankswitch_type typeByName = bankswitch_from_extension(file.getPath().c_str());
+  if(typeByName != BS_AUTO)
     type = detectedType = typeByName;
 
   // See if we should try to auto-detect the cartridge type
   // If we ask for extended info, always do an autodetect
-  if(type == Bankswitch::Type::_AUTO || settings.getBool("rominfo"))
+  if(type == BS_AUTO || settings.getBool("rominfo"))
   {
-    detectedType = CartDetector::autodetectType(image, size);
-    if(type != Bankswitch::Type::_AUTO && type != detectedType)
+    detectedType = rom_detect_bankswitch(image.get(), size);
+    if(type != BS_AUTO && type != detectedType)
       cerr << "Auto-detection not consistent: "
-           << Bankswitch::typeToName(type) << ", "
-           << Bankswitch::typeToName(detectedType) << '\n';
+           << bankswitch_list[type].name << ", "
+           << bankswitch_list[detectedType].name << '\n';
 
     type = detectedType;
-    buf << Bankswitch::typeToName(type) << "*";
+    buf << bankswitch_list[type].name << "*";
   }
   else
-    buf << Bankswitch::typeToName(type);
+    buf << bankswitch_list[type].name;
 
   // Check for multicart first; if found, get the correct part of the image
   bool validMultiSize = true;
   int numMultiRoms = 0;
   switch(type)
   {
-    case Bankswitch::Type::_2IN1:
+    case BS_2IN1:
       numMultiRoms = 2;
       // Make sure we have a valid sized image
       validMultiSize = (size == 2 * 2_KB || size == 2 * 4_KB || size == 2 * 8_KB || size == 2 * 16_KB || size == 2 * 32_KB);
       break;
 
-    case Bankswitch::Type::_4IN1:
+    case BS_4IN1:
       numMultiRoms = 4;
       // Make sure we have a valid sized image
       validMultiSize = (size == 4 * 2_KB || size == 4 * 4_KB || size == 4 * 8_KB || size == 4 * 16_KB);
       break;
 
-    case Bankswitch::Type::_8IN1:
+    case BS_8IN1:
       numMultiRoms = 8;
       // Make sure we have a valid sized image
       validMultiSize = (size == 8 * 2_KB || size == 8 * 4_KB || size == 8 * 8_KB);
       break;
 
-    case Bankswitch::Type::_16IN1:
+    case BS_16IN1:
       numMultiRoms = 16;
       // Make sure we have a valid sized image
       validMultiSize = (size == 16 * 2_KB || size == 16 * 4_KB || size == 16 * 8_KB);
       break;
 
-    case Bankswitch::Type::_32IN1:
+    case BS_32IN1:
       numMultiRoms = 32;
       // Make sure we have a valid sized image
       validMultiSize = (size == 32 * 2_KB || size == 32 * 4_KB);
       break;
 
-    case Bankswitch::Type::_64IN1:
+    case BS_64IN1:
       numMultiRoms = 64;
       // Make sure we have a valid sized image
       validMultiSize = (size == 64 * 2_KB || size == 64 * 4_KB);
       break;
 
-    case Bankswitch::Type::_128IN1:
+    case BS_128IN1:
       numMultiRoms = 128;
       // Make sure we have a valid sized image
       validMultiSize = (size == 128 * 2_KB || size == 128 * 4_KB);
       break;
 
-    case Bankswitch::Type::_MVC:
+    case BS_MVC:
       cartridge = make_unique<CartridgeMVC>(file.getPath(), size, md5, settings);
       break;
 
@@ -165,7 +166,7 @@ unique_ptr<Cartridge> CartCreator::create(const FSNode& file,
     if(validMultiSize)
       cartridge = createFromMultiCart(image, size, numMultiRoms, md5, detectedType, id, settings);
     else
-      throw runtime_error("Invalid cart size for type '" + Bankswitch::typeToName(type) + "'");
+      throw runtime_error(string{"Invalid cart size for type '"} + bankswitch_list[type].name + "'");
 
     //type = detectedType;
     buf << id;
@@ -175,11 +176,11 @@ unique_ptr<Cartridge> CartCreator::create(const FSNode& file,
     buf << " (" << size << "B";
   else
     buf << " (" << (size/1_KB) << "K";
-  if(numMultiRoms && detectedType != Bankswitch::Type::_2K && detectedType != Bankswitch::Type::_4K)
-    buf << " " << Bankswitch::typeToName(detectedType);
+  if(numMultiRoms && detectedType != BS_2K && detectedType != BS_4K)
+    buf << " " << bankswitch_list[detectedType].name;
   buf << ") ";
 
-  cartridge->setAbout(buf.str(), Bankswitch::typeToName(type), id);
+  cartridge->setAbout(buf.str(), bankswitch_list[type].name, id);
 
   return cartridge;
 }
@@ -187,7 +188,7 @@ unique_ptr<Cartridge> CartCreator::create(const FSNode& file,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 unique_ptr<Cartridge>
 CartCreator::createFromMultiCart(const ByteBuffer& image, size_t& size,
-    uInt32 numRoms, string& md5, Bankswitch::Type& type, string& id, Settings& settings)
+    uInt32 numRoms, string& md5, bankswitch_type& type, string& id, Settings& settings)
 {
   // Get a piece of the larger image
   uInt32 i = settings.getInt("romloadcount");
@@ -213,13 +214,13 @@ CartCreator::createFromMultiCart(const ByteBuffer& image, size_t& size,
 
   // TODO: allow using ROM properties instead of autodetect only
   if(size <= 2_KB)
-    type = Bankswitch::Type::_2K;
+    type = BS_2K;
   else if(size == 4_KB)
-    type = Bankswitch::Type::_4K;
+    type = BS_4K;
   else if(size == 8_KB || size == 16_KB || size == 32_KB || size == 64_KB || size == 128_KB)
-    type = CartDetector::autodetectType(slice, size);
+    type = rom_detect_bankswitch(slice.get(), size);
   else  /* default */
-    type = Bankswitch::Type::_4K;
+    type = BS_4K;
 
   return createFromImage(slice, size, type, md5, settings);
 }
@@ -227,104 +228,104 @@ CartCreator::createFromMultiCart(const ByteBuffer& image, size_t& size,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 unique_ptr<Cartridge>
 CartCreator::createFromImage(const ByteBuffer& image, size_t size,
-                             Bankswitch::Type type, string_view md5,
+                             bankswitch_type type, string_view md5,
                              Settings& settings)
 {
   // We should know the cart's type by now so let's create it
   switch(type)
   {
-    case Bankswitch::Type::_03E0:
+    case BS_03E0:
       return make_unique<Cartridge03E0>(image, size, md5, settings);
-    case Bankswitch::Type::_0840:
+    case BS_0840:
       return make_unique<Cartridge0840>(image, size, md5, settings);
-    case Bankswitch::Type::_0FA0:
+    case BS_0FA0:
       return make_unique<Cartridge0FA0>(image, size, md5, settings);
-    case Bankswitch::Type::_2K:
+    case BS_2K:
       return make_unique<Cartridge2K>(image, size, md5, settings);
-    case Bankswitch::Type::_3E:
+    case BS_3E:
       return make_unique<Cartridge3E>(image, size, md5, settings);
-    case Bankswitch::Type::_3EX:
+    case BS_3EX:
       return make_unique<Cartridge3EX>(image, size, md5, settings);
-    case Bankswitch::Type::_3EP:
+    case BS_3EP:
       return make_unique<Cartridge3EPlus>(image, size, md5, settings);
-    case Bankswitch::Type::_3F:
+    case BS_3F:
       return make_unique<Cartridge3F>(image, size, md5, settings);
-    case Bankswitch::Type::_4A50:
+    case BS_4A50:
       return make_unique<Cartridge4A50>(image, size, md5, settings);
-    case Bankswitch::Type::_4K:
+    case BS_4K:
       return make_unique<Cartridge4K>(image, size, md5, settings);
-    case Bankswitch::Type::_4KSC:
+    case BS_4KSC:
       return make_unique<Cartridge4KSC>(image, size, md5, settings);
-    case Bankswitch::Type::_AR:
+    case BS_AR:
       return make_unique<CartridgeAR>(image, size, md5, settings);
-    case Bankswitch::Type::_BF:
+    case BS_BF:
       return make_unique<CartridgeBF>(image, size, md5, settings);
-    case Bankswitch::Type::_BFSC:
+    case BS_BFSC:
       return make_unique<CartridgeBFSC>(image, size, md5, settings);
-    case Bankswitch::Type::_BUS:
+    case BS_BUS:
       return make_unique<CartridgeBUS>(image, size, md5, settings);
-    case Bankswitch::Type::_CDF:
+    case BS_CDF:
       return make_unique<CartridgeCDF>(image, size, md5, settings);
-    case Bankswitch::Type::_CM:
+    case BS_CM:
       return make_unique<CartridgeCM>(image, size, md5, settings);
-    case Bankswitch::Type::_CTY:
+    case BS_CTY:
       return make_unique<CartridgeCTY>(image, size, md5, settings);
-    case Bankswitch::Type::_CV:
+    case BS_CV:
       return make_unique<CartridgeCV>(image, size, md5, settings);
-    case Bankswitch::Type::_DF:
+    case BS_DF:
       return make_unique<CartridgeDF>(image, size, md5, settings);
-    case Bankswitch::Type::_DFSC:
+    case BS_DFSC:
       return make_unique<CartridgeDFSC>(image, size, md5, settings);
-    case Bankswitch::Type::_DPC:
+    case BS_DPC:
       return make_unique<CartridgeDPC>(image, size, md5, settings);
-    case Bankswitch::Type::_DPCP:
+    case BS_DPCP:
       return make_unique<CartridgeDPCPlus>(image, size, md5, settings);
-    case Bankswitch::Type::_E0:
+    case BS_E0:
       return make_unique<CartridgeE0>(image, size, md5, settings);
-    case Bankswitch::Type::_E7:
+    case BS_E7:
       return make_unique<CartridgeE7>(image, size, md5, settings);
-    case Bankswitch::Type::_EF:
+    case BS_EF:
       return make_unique<CartridgeEF>(image, size, md5, settings);
-    case Bankswitch::Type::_EFSC:
+    case BS_EFSC:
       return make_unique<CartridgeEFSC>(image, size, md5, settings);
-    case Bankswitch::Type::_F0:
+    case BS_F0:
       return make_unique<CartridgeF0>(image, size, md5, settings);
-    case Bankswitch::Type::_F4:
+    case BS_F4:
       return make_unique<CartridgeF4>(image, size, md5, settings);
-    case Bankswitch::Type::_F4SC:
+    case BS_F4SC:
       return make_unique<CartridgeF4SC>(image, size, md5, settings);
-    case Bankswitch::Type::_F6:
+    case BS_F6:
       return make_unique<CartridgeF6>(image, size, md5, settings);
-    case Bankswitch::Type::_F6SC:
+    case BS_F6SC:
       return make_unique<CartridgeF6SC>(image, size, md5, settings);
-    case Bankswitch::Type::_F8:
+    case BS_F8:
       return make_unique<CartridgeF8>(image, size, md5, settings);
-    case Bankswitch::Type::_F8SC:
+    case BS_F8SC:
       return make_unique<CartridgeF8SC>(image, size, md5, settings);
-    case Bankswitch::Type::_FA:
+    case BS_FA:
       return make_unique<CartridgeFA>(image, size, md5, settings);
-    case Bankswitch::Type::_FA2:
+    case BS_FA2:
       return make_unique<CartridgeFA2>(image, size, md5, settings);
-    case Bankswitch::Type::_FC:
+    case BS_FC:
       return make_unique<CartridgeFC>(image, size, md5, settings);
-    case Bankswitch::Type::_FE:
+    case BS_FE:
       return make_unique<CartridgeFE>(image, size, md5, settings, size);
-    case Bankswitch::Type::_GL:
+    case BS_GL:
       return make_unique<CartridgeGL>(image, size, md5, settings);
-    case Bankswitch::Type::_MDM:
+    case BS_MDM:
       return make_unique<CartridgeMDM>(image, size, md5, settings);
-    case Bankswitch::Type::_UA:
+    case BS_UA:
       return make_unique<CartridgeUA>(image, size, md5, settings);
-    case Bankswitch::Type::_UASW:
+    case BS_UASW:
       return make_unique<CartridgeUA>(image, size, md5, settings, true);
-    case Bankswitch::Type::_SB:
+    case BS_SB:
       return make_unique<CartridgeSB>(image, size, md5, settings);
-    case Bankswitch::Type::_TVBOY:
+    case BS_TVBOY:
       return make_unique<CartridgeTVBoy>(image, size, md5, settings);
-    case Bankswitch::Type::_WD:
-    case Bankswitch::Type::_WDSW:
+    case BS_WD:
+    case BS_WDSW:
       return make_unique<CartridgeWD>(image, size, md5, settings);
-    case Bankswitch::Type::_X07:
+    case BS_X07:
       return make_unique<CartridgeX07>(image, size, md5, settings);
     default:
       return nullptr;  // The remaining types have already been handled

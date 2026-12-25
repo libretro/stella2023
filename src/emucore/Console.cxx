@@ -24,7 +24,7 @@
 #include "CartCM.hxx"
 #include "Driving.hxx"
 #include "EventHandler.hxx"
-#include "ControllerDetector.hxx"
+#include "rom_detect.h"
 #include "Joystick.hxx"
 #include "Keyboard.hxx"
 #include "KidVid.hxx"
@@ -158,8 +158,8 @@ Console::Console(OSystem& osystem, unique_ptr<Cartridge>& cart,
   // For now, we just add dummy joystick controllers, since autodetection
   // runs the emulation for a while, and this may interfere with 'smart'
   // controllers such as the AVox and SaveKey
-  myLeftControl  = make_unique<Joystick>(Controller::Jack::Left, myEvent, *mySystem);
-  myRightControl = make_unique<Joystick>(Controller::Jack::Right, myEvent, *mySystem);
+  myLeftControl  = make_unique<Joystick>(CONTROLLER_JACK_LEFT, myEvent, *mySystem);
+  myRightControl = make_unique<Joystick>(CONTROLLER_JACK_RIGHT, myEvent, *mySystem);
 
   // Let the cart know how to query for the 'Cartridge.StartBank' property
   myCart->setStartBankFromPropsFunc([this]() {
@@ -356,12 +356,12 @@ void Console::autodetectFrameLayout(bool reset)
 
     case FRAME_LAYOUT_PAL60:
       myDisplayFormat = "PAL60";
-      Logger::debug("TV format changed from NTSC to PAL-60");
+      logger_debug("TV format changed from NTSC to PAL-60");
       break;
 
     case FRAME_LAYOUT_NTSC50:
       myDisplayFormat = "NTSC50";
-      Logger::debug("TV format changed from PAL to NTSC-50");
+      logger_debug("TV format changed from PAL to NTSC-50");
       break;
 
     default:
@@ -962,17 +962,17 @@ void Console::setControllers(string_view romMd5)
     myLeftControl  = std::move(myCMHandler->leftController());
     myRightControl = std::move(myCMHandler->rightController());
     myOSystem.eventHandler().defineKeyControllerMappings(
-        Controller::Type::CompuMate, Controller::Jack::Left, myProperties);
+        CONTROLLER_COMPUMATE, CONTROLLER_JACK_LEFT, myProperties);
     myOSystem.eventHandler().defineJoyControllerMappings(
-        Controller::Type::CompuMate, Controller::Jack::Left, myProperties);
+        CONTROLLER_COMPUMATE, CONTROLLER_JACK_LEFT, myProperties);
   }
   else
   {
     // Setup the controllers based on properties
-    Controller::Type leftType =
-        Controller::getType(myProperties.get(PropType::Controller_Left));
-    Controller::Type rightType =
-        Controller::getType(myProperties.get(PropType::Controller_Right));
+    controller_type leftType =
+        controller_type_from_prop(myProperties.get(PropType::Controller_Left).c_str());
+    controller_type rightType =
+        controller_type_from_prop(myProperties.get(PropType::Controller_Right).c_str());
     size_t size = 0;
     const ByteBuffer& image = myCart->getImage(size);
     const bool swappedPorts =
@@ -981,16 +981,16 @@ void Console::setControllers(string_view romMd5)
     // Try to detect controllers
     if(image != nullptr && size != 0)
     {
-      Logger::debug(myProperties.get(PropType::Cart_Name) + ":");
-      leftType = ControllerDetector::detectType(image, size, leftType,
-          !swappedPorts ? Controller::Jack::Left : Controller::Jack::Right, myOSystem.settings());
-      rightType = ControllerDetector::detectType(image, size, rightType,
-          !swappedPorts ? Controller::Jack::Right : Controller::Jack::Left, myOSystem.settings());
+      logger_debug((myProperties.get(PropType::Cart_Name) + ":").c_str());
+      leftType = rom_detect_controller(image.get(), size, leftType,
+          !swappedPorts ? CONTROLLER_JACK_LEFT : CONTROLLER_JACK_RIGHT, myOSystem.settings().getBool("rominfo"), false);
+      rightType = rom_detect_controller(image.get(), size, rightType,
+          !swappedPorts ? CONTROLLER_JACK_RIGHT : CONTROLLER_JACK_LEFT, myOSystem.settings().getBool("rominfo"), false);
     }
 
     unique_ptr<Controller>
-      leftC = getControllerPort(leftType, Controller::Jack::Left, romMd5),
-      rightC = getControllerPort(rightType, Controller::Jack::Right, romMd5);
+      leftC = getControllerPort(leftType, CONTROLLER_JACK_LEFT, romMd5),
+      rightC = getControllerPort(rightType, CONTROLLER_JACK_RIGHT, romMd5);
 
     // Swap the ports if necessary
     if(!swappedPorts)
@@ -1017,44 +1017,44 @@ void Console::setControllers(string_view romMd5)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::changeLeftController(int direction)
 {
-  int type = static_cast<int>(Controller::getType(myProperties.get(PropType::Controller_Left)));
+  int type = static_cast<int>(controller_type_from_prop(myProperties.get(PropType::Controller_Left).c_str()));
   if(!type)
-    type = static_cast<int>(Controller::getType(leftController().name()));
+    type = static_cast<int>(controller_type_from_prop(leftController().name().c_str()));
   type = BSPF::clampw(type + direction,
-                      1, static_cast<int>(Controller::Type::LastType) - 1);
+                      1, static_cast<int>(CONTROLLER_LAST) - 1);
 
-  myProperties.set(PropType::Controller_Left, Controller::getPropName(Controller::Type{type}));
+  myProperties.set(PropType::Controller_Left, controller_list[type].prop_name);
   setControllers(myProperties.get(PropType::Cart_MD5));
 
   ostringstream msg;
-  msg << "Left controller " << Controller::getName(Controller::Type{type});
+  msg << "Left controller " << controller_list[type].name;
   myOSystem.frameBuffer().showTextMessage(msg.str());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::changeRightController(int direction)
 {
-  int type = static_cast<int>(Controller::getType(myProperties.get(PropType::Controller_Right)));
+  int type = static_cast<int>(controller_type_from_prop(myProperties.get(PropType::Controller_Right).c_str()));
   if(!type)
-    type = static_cast<int>(Controller::getType(rightController().name()));
+    type = static_cast<int>(controller_type_from_prop(rightController().name().c_str()));
   type = BSPF::clampw(type + direction,
-                      1, static_cast<int>(Controller::Type::LastType) - 1);
+                      1, static_cast<int>(CONTROLLER_LAST) - 1);
 
-  myProperties.set(PropType::Controller_Right, Controller::getPropName(Controller::Type{type}));
+  myProperties.set(PropType::Controller_Right, controller_list[type].prop_name);
   setControllers(myProperties.get(PropType::Cart_MD5));
 
   ostringstream msg;
-  msg << "Right controller " << Controller::getName(Controller::Type{type});
+  msg << "Right controller " << controller_list[type].name;
   myOSystem.frameBuffer().showTextMessage(msg.str());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 unique_ptr<Controller> Console::getControllerPort(
-    const Controller::Type type, const Controller::Jack port, string_view romMd5)
+    const controller_type type, const controller_jack port, string_view romMd5)
 {
   unique_ptr<Controller> controller;
 
-  if(type != Controller::Type::QuadTari)
+  if(type != CONTROLLER_QUAD_TARI)
   {
     myOSystem.eventHandler().defineKeyControllerMappings(type, port, myProperties);
     myOSystem.eventHandler().defineJoyControllerMappings(type, port, myProperties);
@@ -1062,29 +1062,29 @@ unique_ptr<Controller> Console::getControllerPort(
 
   switch(type)
   {
-    case Controller::Type::BoosterGrip:
+    case CONTROLLER_BOOSTER_GRIP:
       controller = make_unique<BoosterGrip>(port, myEvent, *mySystem);
       break;
 
-    case Controller::Type::Driving:
+    case CONTROLLER_DRIVING:
       controller = make_unique<Driving>(port, myEvent, *mySystem);
       break;
 
-    case Controller::Type::Keyboard:
+    case CONTROLLER_KEYBOARD:
       controller = make_unique<Keyboard>(port, myEvent, *mySystem);
       break;
 
-    case Controller::Type::Paddles:
-    case Controller::Type::PaddlesIAxis:
-    case Controller::Type::PaddlesIAxDr:
+    case CONTROLLER_PADDLES:
+    case CONTROLLER_PADDLES_IAXIS:
+    case CONTROLLER_PADDLES_IAXDR:
     {
       // Also check if we should swap the paddles plugged into a jack
       const bool swapPaddles =
         myProperties.get(PropType::Controller_SwapPaddles) == "YES";
       bool swapAxis = false, swapDir = false;
-      if(type == Controller::Type::PaddlesIAxis)
+      if(type == CONTROLLER_PADDLES_IAXIS)
         swapAxis = true;
-      else if(type == Controller::Type::PaddlesIAxDr)
+      else if(type == CONTROLLER_PADDLES_IAXDR)
         swapAxis = swapDir = true;
 
       Paddles::setAnalogXCenter(BSPF::stoi(myProperties.get(PropType::Controller_PaddlesXCenter)));
@@ -1095,19 +1095,19 @@ unique_ptr<Controller> Console::getControllerPort(
                                         swapPaddles, swapAxis, swapDir);
       break;
     }
-    case Controller::Type::AmigaMouse:
+    case CONTROLLER_AMIGA_MOUSE:
       controller = make_unique<AmigaMouse>(port, myEvent, *mySystem);
       break;
 
-    case Controller::Type::AtariMouse:
+    case CONTROLLER_ATARI_MOUSE:
       controller = make_unique<AtariMouse>(port, myEvent, *mySystem);
       break;
 
-    case Controller::Type::TrakBall:
+    case CONTROLLER_TRAK_BALL:
       controller = make_unique<TrakBall>(port, myEvent, *mySystem);
       break;
 
-    case Controller::Type::AtariVox:
+    case CONTROLLER_ATARIVOX:
     {
       FSNode nvramfile = myOSystem.nvramDir();
       nvramfile /= "atarivox_eeprom.dat";
@@ -1122,7 +1122,7 @@ unique_ptr<Controller> Console::getControllerPort(
           myOSystem.settings().getString("avoxport"), nvramfile, callback);
       break;
     }
-    case Controller::Type::SaveKey:
+    case CONTROLLER_SAVE_KEY:
     {
       FSNode nvramfile = myOSystem.nvramDir();
       nvramfile /= "savekey_eeprom.dat";
@@ -1136,11 +1136,11 @@ unique_ptr<Controller> Console::getControllerPort(
       controller = make_unique<SaveKey>(port, myEvent, *mySystem, nvramfile, callback);
       break;
     }
-    case Controller::Type::Genesis:
+    case CONTROLLER_GENESIS:
       controller = make_unique<Genesis>(port, myEvent, *mySystem);
       break;
 
-    case Controller::Type::KidVid:
+    case CONTROLLER_KID_VID:
     {
       const Controller::onMessageCallbackForced callback = [&os = myOSystem]
       (string_view msg, bool force) {
@@ -1153,16 +1153,16 @@ unique_ptr<Controller> Console::getControllerPort(
       break;
     }
 
-    case Controller::Type::MindLink:
+    case CONTROLLER_MINDLINK:
       controller = make_unique<MindLink>(port, myEvent, *mySystem);
       break;
 
-    case Controller::Type::Lightgun:
+    case CONTROLLER_LIGHTGUN:
       controller = make_unique<Lightgun>
         (port, myEvent, *mySystem, romMd5, myOSystem.frameBuffer());
       break;
 
-    case Controller::Type::QuadTari:
+    case CONTROLLER_QUAD_TARI:
     {
       unique_ptr<QuadTari> quadTari = make_unique<QuadTari>(port, myOSystem, *mySystem, myProperties, *myCart);
 
@@ -1173,7 +1173,7 @@ unique_ptr<Controller> Console::getControllerPort(
       controller = std::move(quadTari);
       break;
     }
-    case Controller::Type::Joy2BPlus:
+    case CONTROLLER_JOY_2B_PLUS:
       controller = make_unique<Joy2BPlus>(port, myEvent, *mySystem);
       break;
 

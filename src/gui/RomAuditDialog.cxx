@@ -17,7 +17,7 @@
 
 #include "bspf.hxx"
 #include "Launcher.hxx"
-#include "Bankswitch.hxx"
+#include "bankswitch.h"
 #include "BrowserDialog.hxx"
 #include "DialogContainer.hxx"
 #include "EditTextWidget.hxx"
@@ -129,9 +129,9 @@ void RomAuditDialog::auditRoms()
   uInt32 renamed = 0, notfound = 0;
   for(uInt32 idx = 0; idx < files.size() && !progress.isCancelled(); ++idx)
   {
-    string extension;
-    if(files[idx].isFile() &&
-       Bankswitch::isValidRomName(files[idx], extension))
+    const char* const extension = files[idx].isFile()
+      ? bankswitch_rom_extension(files[idx].getPath().c_str()) : nullptr;
+    if(extension)
     {
       bool renameSucceeded = false;
 

@@ -671,7 +671,10 @@ ifeq ($(STATIC_LINKING), 1)
       thumbulator_free thumbulator_new thumbulator_run \
       thumbulator_set_chip_type thumbulator_set_console_timing \
       plus_rom_free plus_rom_init plus_rom_initialize plus_rom_is_probable \
-      plus_rom_load plus_rom_peek_hotspot plus_rom_poke_hotspot plus_rom_reset plus_rom_save,\
+      plus_rom_load plus_rom_peek_hotspot plus_rom_poke_hotspot plus_rom_reset plus_rom_save \
+      bankswitch_from_extension bankswitch_from_name bankswitch_list bankswitch_rom_extension \
+      controller_list controller_type_from_prop libretro_logger logger_log \
+      logger_set_parameters rom_detect_bankswitch rom_detect_controller rom_detect_streamed,\
       -D$(f)=$(TARGET_NAME)_$(f))
 endif
 

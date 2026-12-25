@@ -16,7 +16,7 @@
 //============================================================================
 
 #include "bspf.hxx"
-#include "Logger.hxx"
+#include "logger.h"
 #include "MediaFactory.hxx"
 #include "Console.hxx"
 #include "EventHandler.hxx"
@@ -223,7 +223,7 @@ int main(int ac, char* av[])
   const auto Cleanup = [&theOSystem]() {
     if(theOSystem)
     {
-      Logger::debug("Cleanup from main");
+      logger_debug("Cleanup from main");
       theOSystem->saveConfig();
       theOSystem.reset();     // Force delete of object
     }
@@ -246,10 +246,10 @@ int main(int ac, char* av[])
 
   // Create the full OSystem after the settings, since settings are
   // probably needed for defaults
-  Logger::log("Creating the OSystem ...");
+  logger_always("Creating the OSystem ...");
   if(!theOSystem->initialize(globalOpts))
   {
-    Logger::error("ERROR: Couldn't create OSystem");
+    logger_error("ERROR: Couldn't create OSystem");
     return Cleanup();
   }
 
@@ -260,7 +260,7 @@ int main(int ac, char* av[])
   if(localOpts["listrominfo"].toBool())
   {
     attachConsole();
-    Logger::debug("Showing output from 'listrominfo' ...");
+    logger_debug("Showing output from 'listrominfo' ...");
     theOSystem->propSet().print();
     freeConsole();
     return Cleanup();
@@ -268,16 +268,16 @@ int main(int ac, char* av[])
   else if(localOpts["rominfo"].toBool())
   {
     attachConsole();
-    Logger::debug("Showing output from 'rominfo' ...");
+    logger_debug("Showing output from 'rominfo' ...");
     const FSNode romnode(romfile);
-    Logger::error(theOSystem->getROMInfo(romnode));
+    logger_error(theOSystem->getROMInfo(romnode).c_str());
     freeConsole();
     return Cleanup();
   }
   else if(localOpts["help"].toBool())
   {
     attachConsole();
-    Logger::debug("Displaying usage");
+    logger_debug("Displaying usage");
     Settings::usage();
     freeConsole();
     return Cleanup();
@@ -293,12 +293,12 @@ int main(int ac, char* av[])
   const FSNode romnode(romfile);
   if(romfile.empty() || romnode.isDirectory())
   {
-    Logger::debug("Attempting to use ROM launcher ...");
+    logger_debug("Attempting to use ROM launcher ...");
     const bool launcherOpened = !romfile.empty() ?
       theOSystem->createLauncher(romnode.getPath()) : theOSystem->createLauncher();
     if(!launcherOpened)
     {
-      Logger::debug("Launcher could not be started, showing usage");
+      logger_debug("Launcher could not be started, showing usage");
       Settings::usage();
       return Cleanup();
     }
@@ -324,7 +324,7 @@ int main(int ac, char* av[])
     }
     catch(const runtime_error& e)
     {
-      Logger::error(e.what());
+      logger_error(e.what());
       return Cleanup();
     }
 
@@ -341,9 +341,9 @@ int main(int ac, char* av[])
   }
 
   // Start the main loop, and don't exit until the user issues a QUIT command
-  Logger::debug("Starting main loop ...");
+  logger_debug("Starting main loop ...");
   theOSystem->mainLoop();
-  Logger::debug("Finished main loop ...");
+  logger_debug("Finished main loop ...");
 
   // Cleanup time ...
   return Cleanup();

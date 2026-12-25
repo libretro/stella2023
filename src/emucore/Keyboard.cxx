@@ -19,10 +19,10 @@
 #include "Keyboard.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Keyboard::Keyboard(Jack jack, const Event& event, const System& system)
-  : Controller(jack, event, system, Controller::Type::Keyboard)
+Keyboard::Keyboard(controller_jack jack, const Event& event, const System& system)
+  : Controller(jack, event, system, CONTROLLER_KEYBOARD)
 {
-  if(myJack == Jack::Left)
+  if(myJack == CONTROLLER_JACK_LEFT)
   {
     myOneEvent   = Event::LeftKeyboard1;
     myTwoEvent   = Event::LeftKeyboard2;

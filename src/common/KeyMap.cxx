@@ -16,7 +16,7 @@
 //============================================================================
 
 #include "KeyMap.hxx"
-#include "Logger.hxx"
+#include "logger.h"
 #include "jsonDefinitions.hxx"
 
 namespace {
@@ -306,7 +306,7 @@ int KeyMap::loadMapping(const rjson_span& mappings, const EventMode mode)
         continue;
       }
     }
-    Logger::error("ignoring bad keyboard mapping");
+    logger_error("ignoring bad keyboard mapping");
   }
 
   return i;

@@ -21,8 +21,8 @@
 #include "Control.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Controller::Controller(Jack jack, const Event& event, const System& system,
-                       Type type)
+Controller::Controller(controller_jack jack, const Event& event, const System& system,
+                       controller_type type)
   : myJack{jack},
     myEvent{event},
     mySystem{system},
@@ -87,52 +87,6 @@ bool Controller::load(serializer_t* in)
   myAnalogPinValue[static_cast<uInt8>(AnalogPin::Nine)] = analog_connection_load(in);
 
   return serializer_ok(in);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-string Controller::getName(const Type type)
-{
-  static constexpr std::array<string_view,
-    static_cast<int>(Controller::Type::LastType)> NAMES =
-  {
-    "Unknown",
-    "Amiga mouse", "Atari mouse", "AtariVox", "Booster Grip", "CompuMate",
-    "Driving", "Sega Genesis", "Joystick", "Keyboard", "Kid Vid", "MindLink",
-    "Paddles", "Paddles_IAxis", "Paddles_IAxDr", "SaveKey", "Trak-Ball",
-    "Light Gun", "QuadTari", "Joy 2B+"
-  };
-
-  return string{NAMES[static_cast<int>(type)]};
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-string Controller::getPropName(const Type type)
-{
-  static constexpr std::array<string_view,
-    static_cast<int>(Controller::Type::LastType)> PROP_NAMES =
-  {
-    "AUTO",
-    "AMIGAMOUSE", "ATARIMOUSE", "ATARIVOX", "BOOSTERGRIP", "COMPUMATE",
-    "DRIVING", "GENESIS", "JOYSTICK", "KEYBOARD", "KIDVID", "MINDLINK",
-    "PADDLES", "PADDLES_IAXIS", "PADDLES_IAXDR", "SAVEKEY", "TRAKBALL",
-    "LIGHTGUN", "QUADTARI", "JOY_2B+"
-  };
-
-  return string{PROP_NAMES[static_cast<int>(type)]};
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Controller::Type Controller::getType(string_view propName)
-{
-  for(int i = 0; i < static_cast<int>(Type::LastType); ++i)
-    if (BSPF::equalsIgnoreCase(propName, getPropName(Type{i})))
-      return Type{i};
-
-  // special case
-  if(BSPF::equalsIgnoreCase(propName, "KEYPAD"))
-    return Type::Keyboard;
-
-  return Type::Unknown;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

@@ -30,8 +30,8 @@ class TrakBall : public PointingDevice
       @param event  The event object to use for events
       @param system The system using this controller
     */
-    TrakBall(Jack jack, const Event& event, const System& system)
-      : PointingDevice(jack, event, system, Controller::Type::TrakBall,
+    TrakBall(controller_jack jack, const Event& event, const System& system)
+      : PointingDevice(jack, event, system, CONTROLLER_TRAK_BALL,
         trackballSensitivity) { }
     ~TrakBall() override = default;
 

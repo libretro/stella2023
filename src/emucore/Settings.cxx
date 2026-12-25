@@ -18,7 +18,7 @@
 #include "bspf.hxx"
 #include "OSystem.hxx"
 #include "Version.hxx"
-#include "Logger.hxx"
+#include "logger.h"
 #include "AudioSettings.hxx"
 #include "TIASurface.hxx"
 #include "PaletteHandler.hxx"
@@ -214,7 +214,7 @@ Settings::Settings()
   setPermanent("autopause", false);
 
   // Misc options
-  setPermanent("loglevel", static_cast<int>(Logger::Level::INFO));
+  setPermanent("loglevel", LOGGER_INFO);
   setPermanent("logtoconsole", "0");
   setPermanent("avoxport", "");
   setPermanent("fastscbios", "true");
@@ -495,8 +495,8 @@ void Settings::validate()
   if(i < 0) setValue("romviewer", "0");
 
   i = getInt("loglevel");
-  if(i < static_cast<int>(Logger::Level::MIN) || i > static_cast<int>(Logger::Level::MAX))
-    setValue("loglevel", static_cast<int>(Logger::Level::INFO));
+  if(i < LOGGER_MIN || i > LOGGER_MAX)
+    setValue("loglevel", LOGGER_INFO);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

@@ -429,8 +429,8 @@ void InputDialog::loadConfig()
     const Controller& rport = instance().console().rightController();
 
     myEraseEEPROMButton->setEnabled(
-        lport.type() == Controller::Type::SaveKey || lport.type() == Controller::Type::AtariVox ||
-        rport.type() == Controller::Type::SaveKey || rport.type() == Controller::Type::AtariVox);
+        lport.type() == CONTROLLER_SAVE_KEY || lport.type() == CONTROLLER_ATARIVOX ||
+        rport.type() == CONTROLLER_SAVE_KEY || rport.type() == CONTROLLER_ATARIVOX);
   }
   else
     myEraseEEPROMButton->setEnabled(false);
@@ -692,13 +692,13 @@ void InputDialog::eraseEEPROM()
   Controller& lport = instance().console().leftController();
   Controller& rport = instance().console().rightController();
 
-  if(lport.type() == Controller::Type::SaveKey || lport.type() == Controller::Type::AtariVox)
+  if(lport.type() == CONTROLLER_SAVE_KEY || lport.type() == CONTROLLER_ATARIVOX)
   {
     auto& skey = static_cast<SaveKey&>(lport);
     skey.eraseCurrent();
   }
 
-  if(rport.type() == Controller::Type::SaveKey || rport.type() == Controller::Type::AtariVox)
+  if(rport.type() == CONTROLLER_SAVE_KEY || rport.type() == CONTROLLER_ATARIVOX)
   {
     auto& skey = static_cast<SaveKey&>(rport);
     skey.eraseCurrent();

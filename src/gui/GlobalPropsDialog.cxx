@@ -16,7 +16,7 @@
 //============================================================================
 
 #include "bspf.hxx"
-#include "Bankswitch.hxx"
+#include "bankswitch.h"
 #include "Dialog.hxx"
 #include "OSystem.hxx"
 #include "FrameBuffer.hxx"
@@ -53,8 +53,8 @@ GlobalPropsDialog::GlobalPropsDialog(GuiObject* boss, const GUI::Font& font)
 
   // Bankswitch type
   new StaticTextWidget(this, font, xpos, ypos+1, "Bankswitch type");
-  for(uInt32 i = 0; i < static_cast<uInt32>(Bankswitch::Type::NumSchemes); ++i)
-    VarList::push_back(items, Bankswitch::BSList[i].desc, Bankswitch::BSList[i].name);
+  for(uInt32 i = 0; i < static_cast<uInt32>(BS_NUM_SCHEMES); ++i)
+    VarList::push_back(items, bankswitch_list[i].desc, bankswitch_list[i].name);
   myBSType = new PopUpWidget(this, font, xpos+lwidth, ypos,
                              pwidth, lineHeight, items, "");
   wid.push_back(myBSType);

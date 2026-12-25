@@ -22,9 +22,9 @@
 #include "serializer.h"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Paddles::Paddles(Jack jack, const Event& event, const System& system,
+Paddles::Paddles(controller_jack jack, const Event& event, const System& system,
                  bool swappaddle, bool swapaxis, bool swapdir, bool altmap)
-  : Controller(jack, event, system, Controller::Type::Paddles)
+  : Controller(jack, event, system, CONTROLLER_PADDLES)
 {
   // We must start with a physical valid resistance (e.g. 0);
   // see commit 38b452e1a047a0dca38c5bcce7c271d40f76736e for more information
@@ -46,7 +46,7 @@ Paddles::Paddles(Jack jack, const Event& event, const System& system,
   // a given port; this will speed up processing in update()
 
   // Consider whether this is the left or right port
-  if(myJack == Jack::Left)
+  if(myJack == CONTROLLER_JACK_LEFT)
   {
     if(!altmap)
     {
@@ -473,15 +473,15 @@ void Paddles::updateDigitalAxesB()
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool Paddles::setMouseControl(
-    Controller::Type xtype, int xid, Controller::Type ytype, int yid)
+    controller_type xtype, int xid, controller_type ytype, int yid)
 {
   // In 'automatic' mode, both axes on the mouse map to a single paddle,
   // and the paddle axis and direction settings are taken into account
   // This overrides any other mode
-  if(xtype == Controller::Type::Paddles && ytype == Controller::Type::Paddles && xid == yid)
+  if(xtype == CONTROLLER_PADDLES && ytype == CONTROLLER_PADDLES && xid == yid)
   {
-    myMPaddleID = ((myJack == Jack::Left && (xid == 0 || xid == 1)) ||
-                   (myJack == Jack::Right && (xid == 2 || xid == 3))
+    myMPaddleID = ((myJack == CONTROLLER_JACK_LEFT && (xid == 0 || xid == 1)) ||
+                   (myJack == CONTROLLER_JACK_RIGHT && (xid == 2 || xid == 3))
                   ) ? xid & 0x01 : -1;
     myMPaddleIDX = myMPaddleIDY = -1;
   }
@@ -490,18 +490,18 @@ bool Paddles::setMouseControl(
     // The following is somewhat complex, but we need to pre-process as much
     // as possible, so that ::update() can run quickly
     myMPaddleID = -1;
-    if(myJack == Jack::Left)
+    if(myJack == CONTROLLER_JACK_LEFT)
     {
-      if(xtype == Controller::Type::Paddles)
+      if(xtype == CONTROLLER_PADDLES)
         myMPaddleIDX = (xid == 0 || xid == 1) ? xid & 0x01 : -1;
-      if(ytype == Controller::Type::Paddles)
+      if(ytype == CONTROLLER_PADDLES)
         myMPaddleIDY = (yid == 0 || yid == 1) ? yid & 0x01 : -1;
     }
-    else if(myJack == Jack::Right)
+    else if(myJack == CONTROLLER_JACK_RIGHT)
     {
-      if(xtype == Controller::Type::Paddles)
+      if(xtype == CONTROLLER_PADDLES)
         myMPaddleIDX = (xid == 2 || xid == 3) ? xid & 0x01 : -1;
-      if(ytype == Controller::Type::Paddles)
+      if(ytype == CONTROLLER_PADDLES)
         myMPaddleIDY = (yid == 2 || yid == 3) ? yid & 0x01 : -1;
     }
   }

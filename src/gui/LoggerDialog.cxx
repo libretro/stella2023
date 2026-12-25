@@ -28,7 +28,7 @@
 #include "StringParser.hxx"
 #include "Widget.hxx"
 #include "Font.hxx"
-#include "Logger.hxx"
+#include "logger.h"
 #include "LoggerDialog.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -61,9 +61,9 @@ LoggerDialog::LoggerDialog(OSystem& osystem, DialogContainer& parent,
 
   // Level of logging (how much info to print)
   VariantList items;
-  VarList::push_back(items, "None", static_cast<int>(Logger::Level::ERR));
-  VarList::push_back(items, "Basic", static_cast<int>(Logger::Level::INFO));
-  VarList::push_back(items, "Verbose", static_cast<int>(Logger::Level::DEBUG));
+  VarList::push_back(items, "None", LOGGER_ERROR);
+  VarList::push_back(items, "Basic", LOGGER_INFO);
+  VarList::push_back(items, "Verbose", LOGGER_DEBUG);
   myLogLevel =
     new PopUpWidget(this, font, xpos, ypos, font.getStringWidth("Verbose"),
                     lineHeight, items, "Log level ",
@@ -90,13 +90,13 @@ LoggerDialog::LoggerDialog(OSystem& osystem, DialogContainer& parent,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void LoggerDialog::loadConfig()
 {
-  const StringParser parser(Logger::instance().logMessages());
+  const StringParser parser(logger_messages());
   myLogInfo->setList(parser.stringList());
   myLogInfo->setSelected(0);
   myLogInfo->scrollToEnd();
 
   myLogLevel->setSelected(instance().settings().getString("loglevel"),
-    static_cast<int>(Logger::Level::INFO));
+    LOGGER_INFO);
   myLogToConsole->setState(instance().settings().getBool("logtoconsole"));
 }
 
@@ -109,7 +109,7 @@ void LoggerDialog::saveConfig()
   instance().settings().setValue("loglevel", loglevel);
   instance().settings().setValue("logtoconsole", logtoconsole);
 
-  Logger::instance().setLogParameters(loglevel, logtoconsole);
+  logger_set_parameters(loglevel, logtoconsole);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -118,7 +118,7 @@ void LoggerDialog::saveLogFile(const FSNode& node)
   try
   {
     stringstream out;
-    out << Logger::instance().logMessages();
+    out << logger_messages();
     node.write(out);
     instance().frameBuffer().showTextMessage("System log saved");
   }

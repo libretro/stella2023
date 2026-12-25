@@ -18,10 +18,10 @@
 #include "Joy2BPlus.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Joy2BPlus::Joy2BPlus(Jack jack, const Event& event, const System& system)
-  : Joystick(jack, event, system, Controller::Type::Joy2BPlus)
+Joy2BPlus::Joy2BPlus(controller_jack jack, const Event& event, const System& system)
+  : Joystick(jack, event, system, CONTROLLER_JOY_2B_PLUS)
 {
-  if(myJack == Jack::Left)
+  if(myJack == CONTROLLER_JACK_LEFT)
   {
     myButtonCEvent = Event::LeftJoystickFire5;
     myButton3Event = Event::LeftJoystickFire9;

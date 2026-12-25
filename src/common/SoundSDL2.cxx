@@ -20,7 +20,7 @@
 #include <cmath>
 
 #include "SDL_lib.hxx"
-#include "Logger.hxx"
+#include "logger.h"
 #include "FrameBuffer.hxx"
 #include "OSystem.hxx"
 #include "Console.hxx"
@@ -40,7 +40,7 @@ SoundSDL2::SoundSDL2(OSystem& osystem, AudioSettings& audioSettings)
 {
   ASSERT_MAIN_THREAD;
 
-  Logger::debug("SoundSDL2::SoundSDL2 started ...");
+  logger_debug("SoundSDL2::SoundSDL2 started ...");
 
   if(SDL_InitSubSystem(SDL_INIT_AUDIO) < 0)
   {
@@ -48,7 +48,7 @@ SoundSDL2::SoundSDL2(OSystem& osystem, AudioSettings& audioSettings)
 
     buf << "WARNING: Failed to initialize SDL audio system! \n"
         << "         " << SDL_GetError() << '\n';
-    Logger::error(buf.str());
+    logger_error(buf.str().c_str());
     return;
   }
 
@@ -58,7 +58,7 @@ SoundSDL2::SoundSDL2(OSystem& osystem, AudioSettings& audioSettings)
   if(!openDevice())
     return;
 
-  Logger::debug("SoundSDL2::SoundSDL2 initialized");
+  logger_debug("SoundSDL2::SoundSDL2 initialized");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -83,7 +83,7 @@ void SoundSDL2::queryHardware(VariantList& devices)
   // log the available audio devices
   ostringstream s;
   s << "Supported audio devices (" << numDevices << "):";
-  Logger::debug(s.str());
+  logger_debug(s.str().c_str());
 
   VarList::push_back(devices, "Default", 0);
   for(int i = 0; i < numDevices; ++i)
@@ -91,7 +91,7 @@ void SoundSDL2::queryHardware(VariantList& devices)
     ostringstream ss;
 
     ss << "  " << i + 1 << ": " << SDL_GetAudioDeviceName(i, 0);
-    Logger::debug(ss.str());
+    logger_debug(ss.str().c_str());
 
     VarList::push_back(devices, SDL_GetAudioDeviceName(i, 0), i + 1);
   }
@@ -128,7 +128,7 @@ bool SoundSDL2::openDevice()
 
     buf << "WARNING: Couldn't open SDL audio device! \n"
         << "         " << SDL_GetError() << '\n';
-    Logger::error(buf.str());
+    logger_error(buf.str().c_str());
 
     return myIsInitializedFlag = false;
   }
@@ -161,12 +161,12 @@ void SoundSDL2::open(shared_ptr<AudioQueue> audioQueue,
   myEmulationTiming = emulationTiming;
   myWavHandler.setSpeed(262 * 60 * 2. / myEmulationTiming->audioSampleRate());
 
-  Logger::debug("SoundSDL2::open started ...");
+  logger_debug("SoundSDL2::open started ...");
 
   audioQueue->ignoreOverflows(!myAudioSettings.enabled());
   if(!myAudioSettings.enabled())
   {
-    Logger::info("Sound disabled\n");
+    logger_info("Sound disabled\n");
     return;
   }
 
@@ -182,12 +182,12 @@ void SoundSDL2::open(shared_ptr<AudioQueue> audioQueue,
   // Show some info
   myAboutString = about();
   if(myAboutString != pre_about)
-    Logger::info(myAboutString);
+    logger_info(myAboutString.c_str());
 
   // And start the SDL sound subsystem ...
   pause(false);
 
-  Logger::debug("SoundSDL2::open finished");
+  logger_debug("SoundSDL2::open finished");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

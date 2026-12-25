@@ -28,8 +28,8 @@ CompuMate::CompuMate(const Console& console, const Event& event,
 {
   // These controller pointers will be retrieved by the Console, which will
   // also take ownership of them
-  myLeftController  = make_unique<CMControl>(*this, Controller::Jack::Left, event, system);
-  myRightController = make_unique<CMControl>(*this, Controller::Jack::Right, event, system);
+  myLeftController  = make_unique<CMControl>(*this, CONTROLLER_JACK_LEFT, event, system);
+  myRightController = make_unique<CMControl>(*this, CONTROLLER_JACK_RIGHT, event, system);
 
   myLeftController->setPin(Controller::AnalogPin::Nine, analog_connect_to_ground(0));
   myLeftController->setPin(Controller::AnalogPin::Five, analog_connect_to_vcc(0));

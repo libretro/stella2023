@@ -25,11 +25,11 @@
 #include "KidVid.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-KidVid::KidVid(Jack jack, const Event& event, const OSystem& osystem,
+KidVid::KidVid(controller_jack jack, const Event& event, const OSystem& osystem,
                const System& system, string_view romMd5,
                const onMessageCallbackForced& callback)
-  : Controller(jack, event, system, Controller::Type::KidVid),
-    myEnabled{myJack == Jack::Right},
+  : Controller(jack, event, system, CONTROLLER_KID_VID),
+    myEnabled{myJack == CONTROLLER_JACK_RIGHT},
     myOSystem{osystem},
     myCallback{callback}
 {

@@ -37,7 +37,7 @@ class BoosterGrip : public Joystick
       @param event  The event object to use for events
       @param system The system using this controller
     */
-    BoosterGrip(Jack jack, const Event& event, const System& system);
+    BoosterGrip(controller_jack jack, const Event& event, const System& system);
     ~BoosterGrip() override = default;
 
   public:
