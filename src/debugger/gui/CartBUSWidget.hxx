@@ -18,12 +18,13 @@
 #ifndef CARTRIDGEBUS_WIDGET_HXX
 #define CARTRIDGEBUS_WIDGET_HXX
 
-class CartridgeBUS;
+class Cartridge;
 class PopUpWidget;
 class CheckboxWidget;
 class DataGridWidget;
 
 #include "CartARMWidget.hxx"
+#include "cart_bus.h"
 
 class CartridgeBUSWidget : public CartridgeARMWidget
 {
@@ -31,7 +32,7 @@ class CartridgeBUSWidget : public CartridgeARMWidget
     CartridgeBUSWidget(GuiObject* boss, const GUI::Font& lfont,
                        const GUI::Font& nfont,
                        int x, int y, int w, int h,
-                       CartridgeBUS& cart);
+                       Cartridge& cart, cart_bus_t& core);
     ~CartridgeBUSWidget() override = default;
 
   private:
@@ -50,7 +51,8 @@ class CartridgeBUSWidget : public CartridgeARMWidget
       ByteArray internalram;
     };
 
-    CartridgeBUS& myCart;
+    Cartridge& myCart;
+    cart_bus_t& myCore;
     PopUpWidget* myBank{nullptr};
     int myDatastreamCount;
 

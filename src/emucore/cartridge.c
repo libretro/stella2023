@@ -20,8 +20,11 @@
 
 #include "cart_4a50.h"
 #include "cart_ar.h"
+#include "cart_bus.h"
+#include "cart_cdf.h"
 #include "cart_cm.h"
 #include "cart_cty.h"
+#include "cart_dpcp.h"
 #include "cart_e7.h"
 #include "cart_mvc.h"
 #include "cartridge.h"
@@ -186,8 +189,11 @@ const cartridge_ops_t *cartridge_ops_for(enum bankswitch_type type)
    {
       case BS_4A50: return &cart_4a50_ops;
       case BS_AR:   return &cart_ar_ops;
+      case BS_BUS:  return &cart_bus_ops;
+      case BS_CDF:  return &cart_cdf_ops;
       case BS_CM:   return &cart_cm_ops;
       case BS_CTY:  return &cart_cty_ops;
+      case BS_DPCP: return &cart_dpcp_ops;
       case BS_E7:   return &cart_e7_ops;
       case BS_MVC:  return &cart_mvc_ops;
       default:      return NULL;
@@ -199,7 +205,10 @@ cartridge_t *cartridge_new(const cartridge_ops_t *ops)
    cartridge_t *cart = (cartridge_t*)calloc(1, ops->struct_size);
 
    if (cart)
-      cart->ops = ops;
+   {
+      cart->ops  = ops;
+      cart->name = ops->name;
+   }
    return cart;
 }
 

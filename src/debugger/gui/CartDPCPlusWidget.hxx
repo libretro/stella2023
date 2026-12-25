@@ -18,12 +18,13 @@
 #ifndef CARTRIDGEDPCPLUS_WIDGET_HXX
 #define CARTRIDGEDPCPLUS_WIDGET_HXX
 
-class CartridgeDPCPlus;
+class Cartridge;
 class PopUpWidget;
 class CheckboxWidget;
 class DataGridWidget;
 
 #include "CartARMWidget.hxx"
+#include "cart_dpcp.h"
 
 class CartridgeDPCPlusWidget : public CartridgeARMWidget
 {
@@ -31,7 +32,7 @@ class CartridgeDPCPlusWidget : public CartridgeARMWidget
     CartridgeDPCPlusWidget(GuiObject* boss, const GUI::Font& lfont,
                            const GUI::Font& nfont,
                            int x, int y, int w, int h,
-                           CartridgeDPCPlus& cart);
+                           Cartridge& cart, cart_dpcp_t& core);
     ~CartridgeDPCPlusWidget() override = default;
 
   private:
@@ -50,7 +51,8 @@ class CartridgeDPCPlusWidget : public CartridgeARMWidget
       uInt16 bank{0};
     };
 
-    CartridgeDPCPlus& myCart;
+    Cartridge& myCart;
+    cart_dpcp_t& myCore;
     PopUpWidget* myBank{nullptr};
 
     DataGridWidget* myTops{nullptr};

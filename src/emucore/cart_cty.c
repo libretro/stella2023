@@ -501,6 +501,6 @@ static void load_carried(cartridge_t *base, serializer_t *in)
 
 const cartridge_ops_t cart_cty_ops = {
    "CartridgeCTY", sizeof(cart_cty_t), setup, cart_free, install, reset, console_changed,
-   peek, poke, save, load, bank_count, bank, get_bank, patch, image_of, NULL, save_carried,
+   peek, poke, save, load, bank_count, bank, get_bank, patch, image_of, NULL, NULL, save_carried,
    load_carried, set_nvram_file
 };

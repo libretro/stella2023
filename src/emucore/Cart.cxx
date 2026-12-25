@@ -15,6 +15,8 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
+#include <cmath>
+
 #include "FSNode.hxx"
 #include "Settings.hxx"
 #include "logger.h"
@@ -57,6 +59,18 @@ Cartridge::Cartridge(const Settings& settings, string_view md5, cartridge_t* cor
         return s.getInt("audio.dpc_pitch");
       case CARTRIDGE_FAST_SC_BIOS:
         return s.getBool("fastscbios") ? 1 : 0;
+      case CARTRIDGE_DEV_SETTINGS:
+        return dev ? 1 : 0;
+      case CARTRIDGE_ARM_TRAP_FATAL:
+        return s.getBool("dev.thumb.trapfatal") ? 1 : 0;
+      case CARTRIDGE_ARM_CYCLE_FACTOR:
+        return static_cast<int>(std::lround(s.getFloat("dev.thumb.cyclefactor") * 1000000.));
+      case CARTRIDGE_ARM_INC_CYCLES:
+        return s.getBool("dev.thumb.inccycles") ? 1 : 0;
+      case CARTRIDGE_ARM_CHIP:
+        return s.getInt("dev.thumb.chiptype");
+      case CARTRIDGE_ARM_MAM_MODE:
+        return s.getInt("dev.thumb.mammode");
     }
     return 0;
   };

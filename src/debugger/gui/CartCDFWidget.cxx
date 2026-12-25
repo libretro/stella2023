@@ -15,6 +15,7 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
+#include "Cart.hxx"
 #include "DataGridWidget.hxx"
 #include "PopUpWidget.hxx"
 #include "CartCDFWidget.hxx"
@@ -22,9 +23,10 @@
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartridgeCDFWidget::CartridgeCDFWidget(
     GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
-    int x, int y, int w, int h, CartridgeCDF& cart)
-  : CartridgeARMWidget(boss, lfont, nfont, x, y, w, h, cart),
-    myCart{cart}
+    int x, int y, int w, int h, Cartridge& cart, cart_cdf_t& core)
+  : CartridgeARMWidget(boss, lfont, nfont, x, y, w, h, core.arm),
+    myCart{cart},
+    myCore{core}
 {
   constexpr int VBORDER = 8,
                 HBORDER = 2,
@@ -232,7 +234,7 @@ void CartridgeCDFWidget::saveOldState()
   myOldState.samplepointer.clear();
 
   if (isCDFJplus())
-    myOldState.fastfetchoffset.push_back(myCart.myRAM[myCart.myFastFetcherOffset]);
+    myOldState.fastfetchoffset.push_back(myCore.arm.ram.bytes[myCore.fetch_offset]);
 
   for(uInt32 i = 0; i < static_cast<uInt32>((isCDFJ() || isCDFJplus()) ? 35 : 34); ++i)
   {
@@ -246,24 +248,24 @@ void CartridgeCDFWidget::saveOldState()
     // I = Increment
     // F = Fractional
 
-    myOldState.datastreampointers.push_back(myCart.getDatastreamPointer(i)>>(isCDFJplus() ? 8 : 12));
-    myOldState.datastreamincrements.push_back(myCart.getDatastreamIncrement(i));
+    myOldState.datastreampointers.push_back(cart_cdf_pointer(&myCore, i)>>(isCDFJplus() ? 8 : 12));
+    myOldState.datastreamincrements.push_back(cart_cdf_increment(&myCore, i));
   }
 
   for(uInt32 i = 0; i < 3; ++i)
-    myOldState.mcounters.push_back(myCart.myMusicCounters[i]);
+    myOldState.mcounters.push_back(myCore.arm.music_counters[i]);
 
   for(uInt32 i = 0; i < 3; ++i)
   {
-    myOldState.mfreqs.push_back(myCart.myMusicFrequencies[i]);
-    myOldState.mwaves.push_back(myCart.getWaveform(i) >> 5);
-    myOldState.mwavesizes.push_back(myCart.getWaveformSize((i)));
+    myOldState.mfreqs.push_back(myCore.arm.music_frequencies[i]);
+    myOldState.mwaves.push_back(cart_cdf_waveform(&myCore, i) >> 5);
+    myOldState.mwavesizes.push_back(myCore.arm.waveform_sizes[i]);
   }
 
   for(uInt32 i = 0; i < internalRamSize(); ++i)
-    myOldState.internalram.push_back(myCart.myRAM[i]);
+    myOldState.internalram.push_back(myCore.arm.ram.bytes[i]);
 
-  myOldState.samplepointer.push_back(myCart.getSample());
+  myOldState.samplepointer.push_back(cart_cdf_sample(&myCore));
 
   CartridgeARMWidget::saveOldState();
 }
@@ -282,8 +284,8 @@ void CartridgeCDFWidget::loadConfig()
   if (isCDFJplus())
   {
     alist.clear();  vlist.clear();  changed.clear();
-    alist.push_back(0);  vlist.push_back(myCart.myRAM[myCart.myFastFetcherOffset]);
-    changed.push_back((myCart.myRAM[myCart.myFastFetcherOffset]) !=
+    alist.push_back(0);  vlist.push_back(myCore.arm.ram.bytes[myCore.fetch_offset]);
+    changed.push_back((myCore.arm.ram.bytes[myCore.fetch_offset]) !=
       static_cast<uInt32>(myOldState.fastfetchoffset[0]));
     myFastFetcherOffset->setList(alist, vlist, changed);
   }
@@ -302,7 +304,7 @@ void CartridgeCDFWidget::loadConfig()
     // I = Increment
     // F = Fractional
 
-    const Int32 pointervalue = myCart.getDatastreamPointer(i) >> ds_shift;
+    const Int32 pointervalue = cart_cdf_pointer(&myCore, i) >> ds_shift;
     alist.push_back(0);  vlist.push_back(pointervalue);
     changed.push_back(pointervalue != myOldState.datastreampointers[i]);
   }
@@ -311,21 +313,21 @@ void CartridgeCDFWidget::loadConfig()
   alist.clear();  vlist.clear();  changed.clear();
   for(int i = 32; i < 34; ++i)
   {
-    const Int32 pointervalue = myCart.getDatastreamPointer(i) >> ds_shift;
+    const Int32 pointervalue = cart_cdf_pointer(&myCore, i) >> ds_shift;
     alist.push_back(0);  vlist.push_back(pointervalue);
     changed.push_back(pointervalue != myOldState.datastreampointers[i]);
   }
 
   alist.clear();  vlist.clear();  changed.clear();
   alist.push_back(0);
-  vlist.push_back(myCart.getDatastreamPointer(0x20) >> ds_shift);
-  changed.push_back(static_cast<Int32>(myCart.getDatastreamPointer(0x20)) != myOldState.datastreampointers[0x20]);
+  vlist.push_back(cart_cdf_pointer(&myCore, 0x20) >> ds_shift);
+  changed.push_back(static_cast<Int32>(cart_cdf_pointer(&myCore, 0x20)) != myOldState.datastreampointers[0x20]);
   myCommandStreamPointer->setList(alist, vlist, changed);
 
   alist.clear();  vlist.clear();  changed.clear();
   for(int i = 0; i < ((isCDFJ() || isCDFJplus()) ? 2 : 1); ++i)
   {
-    const Int32 pointervalue = myCart.getDatastreamPointer(0x21 + i) >> ds_shift;
+    const Int32 pointervalue = cart_cdf_pointer(&myCore, 0x21 + i) >> ds_shift;
     alist.push_back(0);  vlist.push_back(pointervalue);
     changed.push_back(pointervalue != myOldState.datastreampointers[0x21 + i]);
   }
@@ -334,7 +336,7 @@ void CartridgeCDFWidget::loadConfig()
   alist.clear();  vlist.clear();  changed.clear();
   for(int i = 0; i < 32; ++i)
   {
-    const Int32 incrementvalue = myCart.getDatastreamIncrement(i);
+    const Int32 incrementvalue = cart_cdf_increment(&myCore, i);
     alist.push_back(0);  vlist.push_back(incrementvalue);
     changed.push_back(incrementvalue != myOldState.datastreamincrements[i]);
   }
@@ -342,14 +344,14 @@ void CartridgeCDFWidget::loadConfig()
 
   alist.clear();  vlist.clear();  changed.clear();
   alist.push_back(0);
-  vlist.push_back(myCart.getDatastreamIncrement(0x20));
-  changed.push_back(static_cast<Int32>(myCart.getDatastreamIncrement(0x20)) != myOldState.datastreamincrements[0x20]);
+  vlist.push_back(cart_cdf_increment(&myCore, 0x20));
+  changed.push_back(static_cast<Int32>(cart_cdf_increment(&myCore, 0x20)) != myOldState.datastreamincrements[0x20]);
   myCommandStreamIncrement->setList(alist, vlist, changed);
 
   alist.clear();  vlist.clear();  changed.clear();
   for(int i = 0; i < ((isCDFJ() || isCDFJplus()) ? 2 : 1); ++i)
   {
-    const Int32 pointervalue = myCart.getDatastreamIncrement(0x21 + i) >> ds_shift;
+    const Int32 pointervalue = cart_cdf_increment(&myCore, 0x21 + i) >> ds_shift;
     alist.push_back(0);  vlist.push_back(pointervalue);
     changed.push_back(pointervalue != myOldState.datastreamincrements[0x21 + i]);
   }
@@ -358,8 +360,8 @@ void CartridgeCDFWidget::loadConfig()
   alist.clear();  vlist.clear();  changed.clear();
   for(int i = 0; i < 3; ++i)
   {
-    alist.push_back(0);  vlist.push_back(myCart.myMusicCounters[i]);
-    changed.push_back(myCart.myMusicCounters[i] !=
+    alist.push_back(0);  vlist.push_back(myCore.arm.music_counters[i]);
+    changed.push_back(myCore.arm.music_counters[i] !=
       static_cast<uInt32>(myOldState.mcounters[i]));
   }
   myMusicCounters->setList(alist, vlist, changed);
@@ -367,8 +369,8 @@ void CartridgeCDFWidget::loadConfig()
   alist.clear();  vlist.clear();  changed.clear();
   for(int i = 0; i < 3; ++i)
   {
-    alist.push_back(0);  vlist.push_back(myCart.myMusicFrequencies[i]);
-    changed.push_back(myCart.myMusicFrequencies[i] !=
+    alist.push_back(0);  vlist.push_back(myCore.arm.music_frequencies[i]);
+    changed.push_back(myCore.arm.music_frequencies[i] !=
       static_cast<uInt32>(myOldState.mfreqs[i]));
   }
   myMusicFrequencies->setList(alist, vlist, changed);
@@ -376,8 +378,8 @@ void CartridgeCDFWidget::loadConfig()
   alist.clear();  vlist.clear();  changed.clear();
   for(int i = 0; i < 3; ++i)
   {
-    alist.push_back(0);  vlist.push_back(myCart.getWaveform(i) >> 5);
-    changed.push_back((myCart.getWaveform(i) >> 5) !=
+    alist.push_back(0);  vlist.push_back(cart_cdf_waveform(&myCore, i) >> 5);
+    changed.push_back((cart_cdf_waveform(&myCore, i) >> 5) !=
       static_cast<uInt32>(myOldState.mwaves[i]));
   }
   myMusicWaveforms->setList(alist, vlist, changed);
@@ -385,22 +387,22 @@ void CartridgeCDFWidget::loadConfig()
   alist.clear();  vlist.clear();  changed.clear();
   for(int i = 0; i < 3; ++i)
   {
-    alist.push_back(0);  vlist.push_back(myCart.getWaveformSize(i));
-    changed.push_back((myCart.getWaveformSize(i)) !=
+    alist.push_back(0);  vlist.push_back(myCore.arm.waveform_sizes[i]);
+    changed.push_back((myCore.arm.waveform_sizes[i]) !=
       static_cast<uInt32>(myOldState.mwavesizes[i]));
   }
   myMusicWaveformSizes->setList(alist, vlist, changed);
 
   alist.clear();  vlist.clear();  changed.clear();
-  alist.push_back(0);  vlist.push_back(myCart.getSample());
-  changed.push_back((myCart.getSample()) !=
+  alist.push_back(0);  vlist.push_back(cart_cdf_sample(&myCore));
+  changed.push_back((cart_cdf_sample(&myCore)) !=
     static_cast<uInt32>(myOldState.samplepointer[0]));
   mySamplePointer->setList(alist, vlist, changed);
 
-  myFastFetch->setState((myCart.myMode & 0x0f) == 0);
-  myDigitalSample->setState((myCart.myMode & 0xf0) == 0);
+  myFastFetch->setState((myCore.mode & 0x0f) == 0);
+  myDigitalSample->setState((myCore.mode & 0xf0) == 0);
 
-  if ((myCart.myMode & 0xf0) == 0)
+  if ((myCore.mode & 0xf0) == 0)
   {
     myMusicWaveforms->setCrossed(true);
     myMusicWaveformSizes->setCrossed(true);
@@ -450,7 +452,7 @@ string CartridgeCDFWidget::bankState()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt32 CartridgeCDFWidget::internalRamSize()
 {
-  return myCart.ramSize();
+  return isCDFJplus() ? CART_ARM_RAM_SIZE : 8_KB;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -496,37 +498,37 @@ const ByteArray& CartridgeCDFWidget::internalRamCurrent(int start, int count)
 {
   myRamCurrent.clear();
   for(int i = 0; i < count; i++)
-    myRamCurrent.push_back(myCart.myRAM[start + i]);
+    myRamCurrent.push_back(myCore.arm.ram.bytes[start + i]);
   return myRamCurrent;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeCDFWidget::internalRamSetValue(int addr, uInt8 value)
 {
-  myCart.myRAM[addr] = value;
+  myCore.arm.ram.bytes[addr] = value;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 CartridgeCDFWidget::internalRamGetValue(int addr)
 {
-  return myCart.myRAM[addr];
+  return myCore.arm.ram.bytes[addr];
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-string CartridgeCDFWidget::describeCDFVersion(CartridgeCDF::CDFSubtype subtype)
+string CartridgeCDFWidget::describeCDFVersion(int subtype)
 {
   switch(subtype)
   {
-    case CartridgeCDF::CDFSubtype::CDF0:
+    case CART_CDF0:
       return "CDF (v0)";
 
-    case CartridgeCDF::CDFSubtype::CDF1:
+    case CART_CDF1:
       return "CDF (v1)";
 
-    case CartridgeCDF::CDFSubtype::CDFJ:
+    case CART_CDFJ:
       return "CDFJ";
 
-    case CartridgeCDF::CDFSubtype::CDFJplus:
+    case CART_CDFJ_PLUS:
       return "CDFJ+";
 
     default:
@@ -537,11 +539,11 @@ string CartridgeCDFWidget::describeCDFVersion(CartridgeCDF::CDFSubtype subtype)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeCDFWidget::isCDFJ() const
 {
-  return myCart.myCDFSubtype == CartridgeCDF::CDFSubtype::CDFJ;
+  return myCore.type == CART_CDFJ;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeCDFWidget::isCDFJplus() const
 {
-  return myCart.isCDFJplus();
+  return myCore.type == CART_CDFJ_PLUS;
 }

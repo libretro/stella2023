@@ -687,7 +687,14 @@ ifeq ($(STATIC_LINKING), 1)
       cart_4a50_map cart_4a50_ops cart_ar_ops cart_cm_ops cart_cty_ops \
       cart_e7_bank_ram cart_e7_ops cart_mvc_ops cart_mvc_set_path \
       cartridge_claim_pages cartridge_clock_rates cartridge_delete \
-      cartridge_device cartridge_new cartridge_ops_for cartridge_page_init,\
+      cartridge_device cartridge_new cartridge_ops_for cartridge_page_init \
+      cart_arm_bank cart_arm_bank_count cart_arm_call \
+      cart_arm_console_changed cart_arm_free cart_arm_get_bank \
+      cart_arm_image cart_arm_initial_state cart_arm_install cart_arm_load \
+      cart_arm_load_carried cart_arm_mix cart_arm_patch cart_arm_ram \
+      cart_arm_reset cart_arm_save cart_arm_save_carried cart_arm_set_image \
+      cart_arm_start cart_arm_update_music cart_bus_ops cart_bus_waveform \
+      cart_cdf_ops cart_cdf_waveform cart_dpcp_ops,\
       -D$(f)=$(TARGET_NAME)_$(f))
 endif
 

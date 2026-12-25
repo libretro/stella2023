@@ -15,7 +15,7 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "CartDPCPlus.hxx"
+#include "Cart.hxx"
 #include "DataGridWidget.hxx"
 #include "PopUpWidget.hxx"
 #include "CartDPCPlusWidget.hxx"
@@ -23,11 +23,12 @@
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartridgeDPCPlusWidget::CartridgeDPCPlusWidget(
       GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
-      int x, int y, int w, int h, CartridgeDPCPlus& cart)
-  : CartridgeARMWidget(boss, lfont, nfont, x, y, w, h, cart),
-    myCart{cart}
+      int x, int y, int w, int h, Cartridge& cart, cart_dpcp_t& core)
+  : CartridgeARMWidget(boss, lfont, nfont, x, y, w, h, core.arm),
+    myCart{cart},
+    myCore{core}
 {
-  const size_t size = cart.mySize;
+  const size_t size = core.arm.shown_size;
 
   ostringstream info;
   info << "Extended DPC cartridge, six 4K banks, 4K display bank, 1K frequency table, "
@@ -36,13 +37,13 @@ CartridgeDPCPlusWidget::CartridgeDPCPlusWidget(
        << "  $F000 - $F03F (R), $F040 - $F07F (W)\n"
        << "Banks accessible at hotspots $FFF6 to $FFFB\n"
        << "Startup bank = " << cart.startBank() << "\n"
-       << "Ver = " << cart.myDriverMD5;
+       << "Ver = " << core.driver_md5;
 
 #if 0
   // Eventually, we should query this from the debugger/disassembler
   for(uInt32 i = 0, offset = 0xFFC, spot = 0xFF6; i < 6; ++i, offset += 0x1000)
   {
-    uInt16 start = (cart.myImage[offset+1] << 8) | cart.myImage[offset];
+    uInt16 start = (core.arm.image[offset+1] << 8) | core.arm.image[offset];
     start -= start % 0x1000;
     info << "Bank " << i << " @ $" << HEX4 << (start + 0x80) << " - "
          << "$" << (start + 0xFFF) << " (hotspot = $" << (spot+i) << ")\n";
@@ -199,24 +200,24 @@ void CartridgeDPCPlusWidget::saveOldState()
 
   for(uInt32 i = 0; i < 8; ++i)
   {
-    myOldState.tops.push_back(myCart.myTops[i]);
-    myOldState.bottoms.push_back(myCart.myBottoms[i]);
-    myOldState.counters.push_back(myCart.myCounters[i]);
-    myOldState.fraccounters.push_back(myCart.myFractionalCounters[i]);
-    myOldState.fracinc.push_back(myCart.myFractionalIncrements[i]);
-    myOldState.param.push_back(myCart.myParameter[i]);
+    myOldState.tops.push_back(myCore.tops[i]);
+    myOldState.bottoms.push_back(myCore.bottoms[i]);
+    myOldState.counters.push_back(myCore.counters[i]);
+    myOldState.fraccounters.push_back(myCore.fractional_counters[i]);
+    myOldState.fracinc.push_back(myCore.fractional_increments[i]);
+    myOldState.param.push_back(myCore.parameters[i]);
   }
   for(uInt32 i = 0; i < 3; ++i)
   {
-    myOldState.mcounters.push_back(myCart.myMusicCounters[i]);
-    myOldState.mfreqs.push_back(myCart.myMusicFrequencies[i]);
-    myOldState.mwaves.push_back(myCart.myMusicWaveforms[i]);
+    myOldState.mcounters.push_back(myCore.arm.music_counters[i]);
+    myOldState.mfreqs.push_back(myCore.arm.music_frequencies[i]);
+    myOldState.mwaves.push_back(myCore.music_waveforms[i]);
   }
 
-  myOldState.random = myCart.myRandomNumber;
+  myOldState.random = myCore.random;
 
   for(uInt32 i = 0; i < internalRamSize(); ++i)
-    myOldState.internalram.push_back(myCart.myDisplayImage[i]);
+    myOldState.internalram.push_back(myCore.arm.display[i]);
 
   myOldState.bank = myCart.getBank();
 
@@ -236,32 +237,32 @@ void CartridgeDPCPlusWidget::loadConfig()
   alist.clear();  vlist.clear();  changed.clear();
   for(int i = 0; i < 8; ++i)
   {
-    alist.push_back(0);  vlist.push_back(myCart.myTops[i]);
-    changed.push_back(myCart.myTops[i] != myOldState.tops[i]);
+    alist.push_back(0);  vlist.push_back(myCore.tops[i]);
+    changed.push_back(myCore.tops[i] != myOldState.tops[i]);
   }
   myTops->setList(alist, vlist, changed);
 
   alist.clear();  vlist.clear();  changed.clear();
   for(int i = 0; i < 8; ++i)
   {
-    alist.push_back(0);  vlist.push_back(myCart.myBottoms[i]);
-    changed.push_back(myCart.myBottoms[i] != myOldState.bottoms[i]);
+    alist.push_back(0);  vlist.push_back(myCore.bottoms[i]);
+    changed.push_back(myCore.bottoms[i] != myOldState.bottoms[i]);
   }
   myBottoms->setList(alist, vlist, changed);
 
   alist.clear();  vlist.clear();  changed.clear();
   for(int i = 0; i < 8; ++i)
   {
-    alist.push_back(0);  vlist.push_back(myCart.myCounters[i]);
-    changed.push_back(myCart.myCounters[i] != myOldState.counters[i]);
+    alist.push_back(0);  vlist.push_back(myCore.counters[i]);
+    changed.push_back(myCore.counters[i] != myOldState.counters[i]);
   }
   myCounters->setList(alist, vlist, changed);
 
   alist.clear();  vlist.clear();  changed.clear();
   for(int i = 0; i < 8; ++i)
   {
-    alist.push_back(0);  vlist.push_back(myCart.myFractionalCounters[i]);
-    changed.push_back(myCart.myFractionalCounters[i] !=
+    alist.push_back(0);  vlist.push_back(myCore.fractional_counters[i]);
+    changed.push_back(myCore.fractional_counters[i] !=
       static_cast<uInt32>(myOldState.fraccounters[i]));
   }
   myFracCounters->setList(alist, vlist, changed);
@@ -269,24 +270,24 @@ void CartridgeDPCPlusWidget::loadConfig()
   alist.clear();  vlist.clear();  changed.clear();
   for(int i = 0; i < 8; ++i)
   {
-    alist.push_back(0);  vlist.push_back(myCart.myFractionalIncrements[i]);
-    changed.push_back(myCart.myFractionalIncrements[i] != myOldState.fracinc[i]);
+    alist.push_back(0);  vlist.push_back(myCore.fractional_increments[i]);
+    changed.push_back(myCore.fractional_increments[i] != myOldState.fracinc[i]);
   }
   myFracIncrements->setList(alist, vlist, changed);
 
   alist.clear();  vlist.clear();  changed.clear();
   for(int i = 0; i < 8; ++i)
   {
-    alist.push_back(0);  vlist.push_back(myCart.myParameter[i]);
-    changed.push_back(myCart.myParameter[i] != myOldState.param[i]);
+    alist.push_back(0);  vlist.push_back(myCore.parameters[i]);
+    changed.push_back(myCore.parameters[i] != myOldState.param[i]);
   }
   myParameter->setList(alist, vlist, changed);
 
   alist.clear();  vlist.clear();  changed.clear();
   for(int i = 0; i < 3; ++i)
   {
-    alist.push_back(0);  vlist.push_back(myCart.myMusicCounters[i]);
-    changed.push_back(myCart.myMusicCounters[i] !=
+    alist.push_back(0);  vlist.push_back(myCore.arm.music_counters[i]);
+    changed.push_back(myCore.arm.music_counters[i] !=
       static_cast<uInt32>(myOldState.mcounters[i]));
   }
   myMusicCounters->setList(alist, vlist, changed);
@@ -294,8 +295,8 @@ void CartridgeDPCPlusWidget::loadConfig()
   alist.clear();  vlist.clear();  changed.clear();
   for(int i = 0; i < 3; ++i)
   {
-    alist.push_back(0);  vlist.push_back(myCart.myMusicFrequencies[i]);
-    changed.push_back(myCart.myMusicFrequencies[i] !=
+    alist.push_back(0);  vlist.push_back(myCore.arm.music_frequencies[i]);
+    changed.push_back(myCore.arm.music_frequencies[i] !=
       static_cast<uInt32>(myOldState.mfreqs[i]));
   }
   myMusicFrequencies->setList(alist, vlist, changed);
@@ -303,16 +304,16 @@ void CartridgeDPCPlusWidget::loadConfig()
   alist.clear();  vlist.clear();  changed.clear();
   for(int i = 0; i < 3; ++i)
   {
-    alist.push_back(0);  vlist.push_back(myCart.myMusicWaveforms[i]);
-    changed.push_back(myCart.myMusicWaveforms[i] != myOldState.mwaves[i]);
+    alist.push_back(0);  vlist.push_back(myCore.music_waveforms[i]);
+    changed.push_back(myCore.music_waveforms[i] != myOldState.mwaves[i]);
   }
   myMusicWaveforms->setList(alist, vlist, changed);
 
-  myRandom->setList(0, myCart.myRandomNumber,
-      myCart.myRandomNumber != myOldState.random);
+  myRandom->setList(0, myCore.random,
+      myCore.random != myOldState.random);
 
-  myFastFetch->setState(myCart.myFastFetch);
-  myIMLDA->setState(myCart.myLDAimmediate);
+  myFastFetch->setState(myCore.fast_fetch);
+  myIMLDA->setState(myCore.lda_immediate);
 
   CartridgeARMWidget::loadConfig();
 }
@@ -386,18 +387,18 @@ const ByteArray& CartridgeDPCPlusWidget::internalRamCurrent(int start, int count
 {
   myRamCurrent.clear();
   for(int i = 0; i < count; i++)
-    myRamCurrent.push_back(myCart.myDisplayImage[start + i]);
+    myRamCurrent.push_back(myCore.arm.display[start + i]);
   return myRamCurrent;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeDPCPlusWidget::internalRamSetValue(int addr, uInt8 value)
 {
-  myCart.myDisplayImage[addr] = value;
+  myCore.arm.display[addr] = value;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 CartridgeDPCPlusWidget::internalRamGetValue(int addr)
 {
-  return myCart.myDisplayImage[addr];
+  return myCore.arm.display[addr];
 }

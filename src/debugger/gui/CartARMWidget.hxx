@@ -18,7 +18,7 @@
 #ifndef CARTRIDGE_ARM_WIDGET_HXX
 #define CARTRIDGE_ARM_WIDGET_HXX
 
-#include "CartARM.hxx"
+#include "cart_arm.h"
 #include "CartDebugWidget.hxx"
 
 class CheckboxWidget;
@@ -37,7 +37,7 @@ class CartridgeARMWidget : public CartDebugWidget
     CartridgeARMWidget(GuiObject* boss, const GUI::Font& lfont,
                        const GUI::Font& nfont,
                        int x, int y, int w, int h,
-                       CartridgeARM& cart);
+                       cart_arm_t& core);
     ~CartridgeARMWidget() override = default;
 
   protected:
@@ -61,7 +61,7 @@ class CartridgeARMWidget : public CartDebugWidget
       uIntArray armPrevRun;
     };
 
-    CartridgeARM& myCart;
+    cart_arm_t& myArm;
 
     CheckboxWidget*   myIncCycles{nullptr};
     SliderWidget*     myCycleFactor{nullptr};

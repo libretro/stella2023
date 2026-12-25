@@ -18,13 +18,14 @@
 #ifndef CARTRIDGECDF_WIDGET_HXX
 #define CARTRIDGECDF_WIDGET_HXX
 
+class Cartridge;
 class PopUpWidget;
 class CheckboxWidget;
 class DataGridWidget;
 class StaticTextWidget;
 class SliderWidget;
 
-#include "CartCDF.hxx"
+#include "cart_cdf.h"
 #include "CartARMWidget.hxx"
 
 class CartridgeCDFWidget : public CartridgeARMWidget
@@ -33,7 +34,7 @@ class CartridgeCDFWidget : public CartridgeARMWidget
     CartridgeCDFWidget(GuiObject* boss, const GUI::Font& lfont,
                        const GUI::Font& nfont,
                        int x, int y, int w, int h,
-                       CartridgeCDF& cart);
+                       Cartridge& cart, cart_cdf_t& core);
     ~CartridgeCDFWidget() override = default;
 
   private:
@@ -51,7 +52,8 @@ class CartridgeCDFWidget : public CartridgeARMWidget
       ByteArray internalram;
     };
 
-    CartridgeCDF& myCart;
+    Cartridge& myCart;
+    cart_cdf_t& myCore;
     PopUpWidget* myBank{nullptr};
 
     DataGridWidget* myDatastreamPointers{nullptr};
@@ -79,7 +81,7 @@ class CartridgeCDFWidget : public CartridgeARMWidget
     bool isCDFJ() const;
     bool isCDFJplus() const;
 
-    static string describeCDFVersion(CartridgeCDF::CDFSubtype subtype);
+    static string describeCDFVersion(int subtype);
 
     void saveOldState() override;
     void loadConfig() override;

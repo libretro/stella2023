@@ -15,7 +15,7 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "CartBUS.hxx"
+#include "Cart.hxx"
 #include "DataGridWidget.hxx"
 #include "PopUpWidget.hxx"
 #include "CartBUSWidget.hxx"
@@ -23,9 +23,10 @@
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartridgeBUSWidget::CartridgeBUSWidget(
       GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
-      int x, int y, int w, int h, CartridgeBUS& cart)
-  : CartridgeARMWidget(boss, lfont, nfont, x, y, w, h, cart),
-    myCart{cart}
+      int x, int y, int w, int h, Cartridge& cart, cart_bus_t& core)
+  : CartridgeARMWidget(boss, lfont, nfont, x, y, w, h, core.arm),
+    myCart{cart},
+    myCore{core}
 {
   constexpr int VBORDER = 8,
                 HBORDER = 2,
@@ -35,7 +36,7 @@ CartridgeBUSWidget::CartridgeBUSWidget(
   int xpos = HBORDER, ypos = VBORDER;
   int ds2_rows = 0;
 
-//  if (cart.myBUSSubtype == CartridgeBUS::BUSSubtype::BUS0)
+//  if (core.type == CART_BUS0)
 //  {
 //    int lwidth = _font.getStringWidth("Unsupported version of BUS"); // get width of the widest label
 //    new StaticTextWidget(boss, _font, xpos, ypos, lwidth,
@@ -43,7 +44,7 @@ CartridgeBUSWidget::CartridgeBUSWidget(
 //    return;
 //  }
 
-  if (cart.myBUSSubtype == CartridgeBUS::BUSSubtype::BUS3)
+  if (core.type == CART_BUS3)
   {
     ds2_rows = 2;
     myDatastreamCount = 18;
@@ -55,7 +56,7 @@ CartridgeBUSWidget::CartridgeBUSWidget(
   }
 
   VariantList items;
-  if (cart.myBUSSubtype == CartridgeBUS::BUSSubtype::BUS0)
+  if (core.type == CART_BUS0)
   {
     VarList::push_back(items, "0 ($FFF6)");
     VarList::push_back(items, "1 ($FFF7)");
@@ -107,7 +108,7 @@ CartridgeBUSWidget::CartridgeBUSWidget(
     myDatastreamLabels[row]->setLabel(Common::Base::toString(row * 4, Common::Base::Fmt::_16_2));
   }
 
-  if (cart.myBUSSubtype == CartridgeBUS::BUSSubtype::BUS3)
+  if (core.type == CART_BUS3)
   {
     lwidth = _font.getStringWidth("Write Data (stream 16)");
     myDatastreamLabels[4] =
@@ -193,7 +194,7 @@ CartridgeBUSWidget::CartridgeBUSWidget(
   myMusicWaveforms->setEditable(false);
 
   const int xpossp = xpos + myMusicWaveforms->getWidth() + INDENT;
-  if (cart.myBUSSubtype == CartridgeBUS::BUSSubtype::BUS3)
+  if (core.type == CART_BUS3)
   {
     const int lwidth2 = _font.getStringWidth("Sample Pointer ");
     new StaticTextWidget(boss, _font, xpossp, ypos, lwidth2,
@@ -221,7 +222,7 @@ CartridgeBUSWidget::CartridgeBUSWidget(
   myBusOverdrive->setTarget(this);
   myBusOverdrive->setEditable(false);
 
-  if (cart.myBUSSubtype == CartridgeBUS::BUSSubtype::BUS3)
+  if (core.type == CART_BUS3)
   {
     myDigitalSample = new CheckboxWidget(boss, _font, xpossp, ypos, "Digital Sample mode");
     myDigitalSample->setTarget(this);
@@ -258,33 +259,33 @@ void CartridgeBUSWidget::saveOldState()
     // I = Increment
     // F = Fractional
 
-    myOldState.datastreampointers.push_back(myCart.getDatastreamPointer(i)>>12);
+    myOldState.datastreampointers.push_back(cart_bus_pointer(&myCore, i)>>12);
     if (i < 16)
-      myOldState.datastreamincrements.push_back(myCart.getDatastreamIncrement(i));
+      myOldState.datastreamincrements.push_back(cart_bus_increment(&myCore, i));
     else
       myOldState.datastreamincrements.push_back(0x100);
   }
 
   for(uInt32 i = 0; i < 37; ++i) // only 37 map values
-    myOldState.addressmaps.push_back(myCart.getAddressMap(i));
+    myOldState.addressmaps.push_back(cart_bus_map(&myCore, i));
 
   for(uInt32 i = 37; i < 40; ++i) // but need 40 for the grid
     myOldState.addressmaps.push_back(0);
 
   for(uInt32 i = 0; i < 3; ++i)
-    myOldState.mcounters.push_back(myCart.myMusicCounters[i]);
+    myOldState.mcounters.push_back(myCore.arm.music_counters[i]);
 
   for(uInt32 i = 0; i < 3; ++i)
   {
-    myOldState.mfreqs.push_back(myCart.myMusicFrequencies[i]);
-    myOldState.mwaves.push_back(myCart.getWaveform(i) >> 5);
-    myOldState.mwavesizes.push_back(myCart.getWaveformSize((i)));
+    myOldState.mfreqs.push_back(myCore.arm.music_frequencies[i]);
+    myOldState.mwaves.push_back(cart_bus_waveform(&myCore, i) >> 5);
+    myOldState.mwavesizes.push_back(myCore.arm.waveform_sizes[i]);
   }
 
   for(uInt32 i = 0; i < internalRamSize(); ++i)
-    myOldState.internalram.push_back(myCart.myRAM[i]);
+    myOldState.internalram.push_back(myCore.arm.ram.bytes[i]);
 
-  myOldState.samplepointer.push_back(myCart.getSample());
+  myOldState.samplepointer.push_back(cart_bus_sample(&myCore));
 
   CartridgeARMWidget::saveOldState();
 }
@@ -292,7 +293,7 @@ void CartridgeBUSWidget::saveOldState()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeBUSWidget::loadConfig()
 {
-//  if (myCart.myBUSSubtype == CartridgeBUS::BUSSubtype::BUS0)
+//  if (myCore.type == CART_BUS0)
 //    return;
 
   myBank->setSelectedIndex(myCart.getBank());
@@ -315,7 +316,7 @@ void CartridgeBUSWidget::loadConfig()
     // I = Increment
     // F = Fractional
 
-    const Int32 pointervalue = myCart.getDatastreamPointer(i) >> 12;
+    const Int32 pointervalue = cart_bus_pointer(&myCore, i) >> 12;
     alist.push_back(0);  vlist.push_back(pointervalue);
     changed.push_back(pointervalue != myOldState.datastreampointers[i]);
   }
@@ -324,7 +325,7 @@ void CartridgeBUSWidget::loadConfig()
   alist.clear();  vlist.clear();  changed.clear();
   for(int i = 16; i < myDatastreamCount; ++i)
   {
-    const Int32 pointervalue = myCart.getDatastreamPointer(i) >> 12;
+    const Int32 pointervalue = cart_bus_pointer(&myCore, i) >> 12;
     alist.push_back(0);  vlist.push_back(pointervalue);
     changed.push_back(pointervalue != myOldState.datastreampointers[i]);
   }
@@ -333,7 +334,7 @@ void CartridgeBUSWidget::loadConfig()
   alist.clear();  vlist.clear();  changed.clear();
   for(int i = 0; i < 16; ++i)
   {
-    const Int32 incrementvalue = myCart.getDatastreamIncrement(i);
+    const Int32 incrementvalue = cart_bus_increment(&myCore, i);
     alist.push_back(0);  vlist.push_back(incrementvalue);
     changed.push_back(incrementvalue != myOldState.datastreamincrements[i]);
   }
@@ -351,7 +352,7 @@ void CartridgeBUSWidget::loadConfig()
   alist.clear();  vlist.clear();  changed.clear();
   for(int i = 0; i < 37; ++i) // only 37 map values
   {
-    const Int32 mapvalue = myCart.getAddressMap(i);
+    const Int32 mapvalue = cart_bus_map(&myCore, i);
     alist.push_back(0);  vlist.push_back(mapvalue);
     changed.push_back(mapvalue != myOldState.addressmaps[i]);
   }
@@ -366,8 +367,8 @@ void CartridgeBUSWidget::loadConfig()
   alist.clear();  vlist.clear();  changed.clear();
   for(int i = 0; i < 3; ++i)
   {
-    alist.push_back(0);  vlist.push_back(myCart.myMusicCounters[i]);
-    changed.push_back(myCart.myMusicCounters[i] !=
+    alist.push_back(0);  vlist.push_back(myCore.arm.music_counters[i]);
+    changed.push_back(myCore.arm.music_counters[i] !=
       static_cast<uInt32>(myOldState.mcounters[i]));
   }
   myMusicCounters->setList(alist, vlist, changed);
@@ -375,8 +376,8 @@ void CartridgeBUSWidget::loadConfig()
   alist.clear();  vlist.clear();  changed.clear();
   for(int i = 0; i < 3; ++i)
   {
-    alist.push_back(0);  vlist.push_back(myCart.myMusicFrequencies[i]);
-    changed.push_back(myCart.myMusicFrequencies[i] !=
+    alist.push_back(0);  vlist.push_back(myCore.arm.music_frequencies[i]);
+    changed.push_back(myCore.arm.music_frequencies[i] !=
       static_cast<uInt32>(myOldState.mfreqs[i]));
   }
   myMusicFrequencies->setList(alist, vlist, changed);
@@ -384,8 +385,8 @@ void CartridgeBUSWidget::loadConfig()
   alist.clear();  vlist.clear();  changed.clear();
   for(int i = 0; i < 3; ++i)
   {
-    alist.push_back(0);  vlist.push_back(myCart.getWaveform(i) >> 5);
-    changed.push_back((myCart.getWaveform(i) >> 5) !=
+    alist.push_back(0);  vlist.push_back(cart_bus_waveform(&myCore, i) >> 5);
+    changed.push_back((cart_bus_waveform(&myCore, i) >> 5) !=
       static_cast<uInt32>(myOldState.mwaves[i]));
   }
   myMusicWaveforms->setList(alist, vlist, changed);
@@ -393,37 +394,37 @@ void CartridgeBUSWidget::loadConfig()
   alist.clear();  vlist.clear();  changed.clear();
   for(int i = 0; i < 3; ++i)
   {
-    alist.push_back(0);  vlist.push_back(myCart.getWaveformSize(i));
-    changed.push_back((myCart.getWaveformSize(i)) !=
+    alist.push_back(0);  vlist.push_back(myCore.arm.waveform_sizes[i]);
+    changed.push_back((myCore.arm.waveform_sizes[i]) !=
       static_cast<uInt32>(myOldState.mwavesizes[i]));
   }
   myMusicWaveformSizes->setList(alist, vlist, changed);
 
-  if (myCart.myBUSSubtype == CartridgeBUS::BUSSubtype::BUS3)
+  if (myCore.type == CART_BUS3)
   {
     alist.clear();  vlist.clear();  changed.clear();
-    alist.push_back(0);  vlist.push_back(myCart.getSample());
-    changed.push_back((myCart.getSample()) !=
+    alist.push_back(0);  vlist.push_back(cart_bus_sample(&myCore));
+    changed.push_back((cart_bus_sample(&myCore)) !=
       static_cast<uInt32>(myOldState.samplepointer[0]));
     mySamplePointer->setList(alist, vlist, changed);
   }
 
-  myBusOverdrive->setState((myCart.myMode & 0x0f) == 0);
-  if (myCart.myBUSSubtype == CartridgeBUS::BUSSubtype::BUS3)
-    myDigitalSample->setState((myCart.myMode & 0xf0) == 0);
+  myBusOverdrive->setState((myCore.mode & 0x0f) == 0);
+  if (myCore.type == CART_BUS3)
+    myDigitalSample->setState((myCore.mode & 0xf0) == 0);
 
-  if ((myCart.myMode & 0xf0) == 0)
+  if ((myCore.mode & 0xf0) == 0)
   {
     myMusicWaveforms->setCrossed(true);
     myMusicWaveformSizes->setCrossed(true);
-    if (myCart.myBUSSubtype == CartridgeBUS::BUSSubtype::BUS3)
+    if (myCore.type == CART_BUS3)
       mySamplePointer->setCrossed(false);
   }
   else
   {
     myMusicWaveforms->setCrossed(false);
     myMusicWaveformSizes->setCrossed(false);
-    if (myCart.myBUSSubtype == CartridgeBUS::BUSSubtype::BUS3)
+    if (myCore.type == CART_BUS3)
       mySamplePointer->setCrossed(true);
   }
 
@@ -450,7 +451,7 @@ string CartridgeBUSWidget::bankState()
 {
   ostringstream& buf = buffer();
 
-  if (myCart.myBUSSubtype == CartridgeBUS::BUSSubtype::BUS0)
+  if (myCore.type == CART_BUS0)
   {
     static constexpr std::array<string_view, 6> spot = {
       "$FFF6", "$FFF7", "$FFF8", "$FFF9", "$FFFA", "$FFFB"
@@ -511,18 +512,18 @@ const ByteArray& CartridgeBUSWidget::internalRamCurrent(int start, int count)
 {
   myRamCurrent.clear();
   for(int i = 0; i < count; i++)
-    myRamCurrent.push_back(myCart.myRAM[start + i]);
+    myRamCurrent.push_back(myCore.arm.ram.bytes[start + i]);
   return myRamCurrent;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeBUSWidget::internalRamSetValue(int addr, uInt8 value)
 {
-  myCart.myRAM[addr] = value;
+  myCore.arm.ram.bytes[addr] = value;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 CartridgeBUSWidget::internalRamGetValue(int addr)
 {
-  return myCart.myRAM[addr];
+  return myCore.arm.ram.bytes[addr];
 }

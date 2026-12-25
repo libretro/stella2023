@@ -70,7 +70,18 @@ class CartridgeView : public Cartridge
       if(ops().load_carried) ops().load_carried(myCore, in);
     }
 
-    string name() const override { return ops().name; }
+    uInt32 internalRamSize() const override {
+      size_t size = 0;
+      if(ops().ram) ops().ram(myCore, &size);
+      return static_cast<uInt32>(size);
+    }
+    uInt8 internalRamGetValue(uInt16 addr) const override {
+      size_t size = 0;
+      const uInt8* const ram = ops().ram ? ops().ram(myCore, &size) : nullptr;
+      return addr < size ? ram[addr] : 0;
+    }
+
+    string name() const override { return myCore->name; }
     void setNVRamFile(string_view path) override {
       if(ops().set_nvram_file) ops().set_nvram_file(myCore, string{path}.c_str());
     }
@@ -84,6 +95,9 @@ class CartridgeView : public Cartridge
     CartDebugWidget* debugWidget(GuiObject* boss, const GUI::Font& lfont,
                                  const GUI::Font& nfont,
                                  int x, int y, int w, int h) override;
+    CartDebugWidget* infoWidget(GuiObject* boss, const GUI::Font& lfont,
+                                const GUI::Font& nfont,
+                                int x, int y, int w, int h) override;
   #endif
 
   private:

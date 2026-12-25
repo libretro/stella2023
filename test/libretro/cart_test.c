@@ -26,6 +26,9 @@
        src/emucore/cart_enhanced.c src/emucore/cartridge.c \
        src/emucore/cart_4a50.c src/emucore/cart_ar.c src/emucore/cart_cm.c \
        src/emucore/cart_cty.c src/emucore/cart_e7.c src/emucore/cart_mvc.c \
+       src/emucore/cart_arm.c src/emucore/cart_bus.c src/emucore/cart_cdf.c \
+       src/emucore/cart_dpcp.c src/emucore/thumbulator.c src/emucore/md5_text.c \
+       libretro-common/utils/md5.c \
        src/emucore/plus_rom.c src/emucore/serializer.c \
        src/emucore/bankswitch.c src/common/logger.c \
        libretro-common/string/stdstring.c libretro-common/compat/compat_strl.c \
@@ -36,7 +39,10 @@
 #include <string.h>
 
 #include "cart_ar.h"
+#include "cart_bus.h"
+#include "cart_cdf.h"
 #include "cart_cm.h"
+#include "cart_dpcp.h"
 #include "cart_e7.h"
 #include "cart_enhanced.h"
 #include "cart_mvc.h"
@@ -55,6 +61,7 @@ static rng_t rng;
 static m6502_t cpu;
 static m6532_t riot;
 static tia_t tia;
+static uint8_t last_poke;   /* that the TIA got */
 static uint8_t image[512 * 1024];
 
 static void check(int ok, const char *name, const char *what)
@@ -64,6 +71,12 @@ static void check(int ok, const char *name, const char *what)
       printf("FAIL: %s: %s\n", name, what);
       failures++;
    }
+}
+
+void m6502_raise_fatal(m6502_t *chip, const char *text)
+{
+   (void)chip;
+   (void)text;
 }
 
 /* What the cartridges pass accesses on to */
@@ -78,7 +91,7 @@ void tia_poke(tia_t *chip, uint16_t address, uint8_t value)
 {
    (void)chip;
    (void)address;
-   (void)value;
+   last_poke = value;
 }
 
 uint8_t m6532_peek(m6532_t *chip, uint16_t address)
@@ -309,7 +322,10 @@ static void test_kinds(void)
       { BS_CM, 1000 }, { BS_CM, 16384 },
       { BS_CTY, 1000 }, { BS_CTY, 32768 }, { BS_CTY, 100000 },
       { BS_E7, 1000 }, { BS_E7, 8192 }, { BS_E7, 12288 }, { BS_E7, 50000 },
-      { BS_MVC, 8192 }
+      { BS_MVC, 8192 },
+      { BS_BUS, 1000 }, { BS_BUS, 32768 },
+      { BS_CDF, 1000 }, { BS_CDF, 32768 }, { BS_CDF, 200000 },
+      { BS_DPCP, 1000 }, { BS_DPCP, 29 * 1024 }, { BS_DPCP, 200000 }
    };
    size_t n;
 
@@ -393,6 +409,189 @@ static void test_cm(void)
       cpu_write(0x0280, 0x40);
    check(cart->column == 3, "CM", "the keyboard has ten columns");
    eject_kind(&cart->base);
+}
+
+static void put32(unsigned at, uint32_t value)
+{
+   cart_arm_put32(&image[at], value);
+}
+
+/* An ARM program that stores 'value' at 'address', and returns */
+static void put_program(unsigned at, uint32_t address, uint32_t value)
+{
+   static const uint8_t code[] = {
+      0x01, 0x48,   /* ldr r0, [pc, #4] */
+      0x02, 0x49,   /* ldr r1, [pc, #8] */
+      0x01, 0x60,   /* str r1, [r0] */
+      0x70, 0x47    /* bx lr */
+   };
+
+   memcpy(&image[at], code, sizeof(code));
+   put32(at + 8, address);
+   put32(at + 12, value);
+}
+
+static void test_cdf(void)
+{
+   int i;
+   cart_cdf_t *cart;
+
+   memset(image, 0, 65536);
+   for (i = 0; i < 3; i++)
+      memcpy(&image[0x40 + i * 4], "CDFJ", 4);
+   put_program(0x0808, 0x40001800, 0x12345678);
+   for (i = 0; i < 7; i++)
+      image[0x1100 + i * 0x1000] = (uint8_t)i;
+   image[0x7200] = 0xa9;           /* LDA #$03 */
+   image[0x7201] = 0x03;
+   image[0x7210] = 0x4c;           /* JMP $0000 */
+
+   cart = (cart_cdf_t*)insert_kind(BS_CDF, 32768);
+   check(cart->type == CART_CDFJ && cpu_read(0x1100) == 6, "CDF", "the last bank comes first");
+   cpu_read(0x1ff5);
+   check(cpu_read(0x1100) == 0, "CDF", "another one");
+   cpu_write(0x1ffb, 0);
+
+   /* Two bytes at $123 of the display data */
+   cpu_write(0x1ff1, 0x01);
+   cpu_write(0x1ff1, 0x23);
+   cpu_write(0x1ff0, 0x5a);
+   cpu_write(0x1ff0, 0x5b);
+   check(cart->arm.display[0x123] == 0x5a && cart->arm.display[0x124] == 0x5b, "CDF",
+         "writing to the stream");
+
+   cart_arm_put32(&cart->arm.ram.bytes[cart->pointers + 3 * 4], (uint32_t)0x123 << 20);
+   cart_arm_put32(&cart->arm.ram.bytes[cart->increments + 3 * 4], 0x0100);
+   cart_arm_put32(&cart->arm.ram.bytes[cart->pointers + 0x21 * 4], (uint32_t)0x123 << 20);
+   check(cpu_read(0x1200) == 0xa9 && cpu_read(0x1201) == 0x03, "CDF", "LDA # is just that");
+   cpu_write(0x1ff2, 0x00);
+   cpu_read(0x1200);
+   check(cpu_read(0x1201) == 0x5a, "CDF", "or reads a stream");
+   cpu_read(0x1200);
+   check(cpu_read(0x1201) == 0x5b, "CDF", "that goes on");
+   cpu_read(0x1210);
+   i = cpu_read(0x1211);
+   check(i == 0x5a && cpu_read(0x1212) == 0x5b, "CDF", "JMP reads an address");
+
+   cpu_write(0x1ff3, 0xff);
+   check(cart_arm_get32(&cart->arm.ram.bytes[0x1800]) == 0x12345678, "CDF", "the ARM runs");
+   eject_kind(&cart->arm.base);
+}
+
+static void test_bus0(void)
+{
+   cart_bus_t *cart;
+   const uint8_t *map;
+
+   memset(image, 0, 65536);
+   memcpy(&image[0x0bf8], "BUS", 3);
+   image[0x6c00] = 0x0f;           /* display data */
+   image[0x6c01] = 0xf0;
+   image[0x5d00] = 0x84;           /* STY $1B */
+   image[0x5d01] = 0x1b;
+
+   cart = (cart_bus_t*)insert_kind(BS_BUS, 32768);
+   check(cart->type == CART_BUS0 && cart->arm.base.ops->bank_count(&cart->arm.base) == 6,
+         "BUS", "the first driver, with six banks");
+   check(cart->arm.display[1] == 0xf0, "BUS", "that starts with display data");
+
+   cpu_write(0x1022, 0x00);
+   cpu_write(0x1022, 0x00);
+   cpu_write(0x1032, 0x01);
+   cpu_write(0x1032, 0x00);
+   check(cart_bus_increment(cart, 2) == 0x0100, "BUS", "an increment, high byte first");
+
+   map = &cart->arm.ram.bytes[cart->maps + 0x1b * 4];
+   cpu_write(0x101d, 0x1b);
+   cpu_write(0x101f, 0x33);
+   check(cart_arm_get32(map) == 0x33333333, "BUS", "a map is filled");
+   cpu_write(0x101e, 0x22);
+   check(cart_arm_get32(map) == 0x33333322, "BUS", "or moved up");
+
+   cpu_write(0x101c, 0x00);
+   cpu_read(0x1100);
+   cpu_read(0x1101);
+   last_poke = 0;
+   cpu_write(0x001b, 0xff);
+   check(last_poke == 0x0f && cart_arm_get32(map) == 0x23333332, "BUS",
+         "STY gets a byte of a stream");
+   cpu_read(0x1100);
+   cpu_read(0x1101);
+   cpu_write(0x001b, 0xff);
+   check(last_poke == 0xf0, "BUS", "and then the next");
+   cpu_write(0x001b, 0xff);
+   check(last_poke == 0xff, "BUS", "but only after STY");
+   eject_kind(&cart->arm.base);
+}
+
+static void test_dpcp(void)
+{
+   int i;
+   size_t size;
+   const uint8_t *shown;
+   cart_dpcp_t *cart;
+
+   memset(image, 0, 65536);
+   for (i = 0; i < 16; i++)
+      image[0x6c00 + i] = (uint8_t)(0x40 + i);
+   image[0x5e00] = 0xa9;           /* LDA #$08 */
+   image[0x5e01] = 0x08;
+   put_program(0x0c08, 0x40001000, 0xcafe);
+
+   cart = (cart_dpcp_t*)insert_kind(BS_DPCP, 32768);
+   cpu_write(0x1050, 0x02);
+   cpu_write(0x1068, 0x00);
+   check(cpu_read(0x1008) == 0x42 && cpu_read(0x1008) == 0x43, "DPC+", "a fetcher");
+   cpu_write(0x1058, 0x00);
+   cpu_read(0x1200);
+   check(cpu_read(0x1201) == 0x44, "DPC+", "that LDA # reads");
+   i = cpu_read(0x1000);
+   cpu_read(0x1000);
+   check(cpu_read(0x1001) == i, "DPC+", "random numbers go back as well");
+   cpu_write(0x105a, 0xff);
+   check(cart_arm_get32(&cart->arm.ram.bytes[0x1000]) == 0xcafe, "DPC+", "the ARM runs");
+   eject_kind(&cart->arm.base);
+
+   /* Without the driver */
+   image[0] = 0x77;
+   cart  = (cart_dpcp_t*)insert_kind(BS_DPCP, 29 * 1024);
+   shown = cart->arm.base.ops->image(&cart->arm.base, &size);
+   check(size == 29 * 1024 && shown[0] == 0x77, "DPC+", "a smaller image is shown as it is");
+   eject_kind(&cart->arm.base);
+}
+
+/* What the ARM can do wrong stays inside of the cartridge */
+static void test_arm_bounds(void)
+{
+   static const uint32_t addresses[] = {
+      0x40001ffc, 0x40002000, 0x40007ffc, 0x4ffffffc, 0x00007ffc, 0x0007fffc
+   };
+   size_t i;
+
+   for (i = 0; i < sizeof(addresses) / sizeof(addresses[0]); i++)
+   {
+      cartridge_t *cart;
+
+      memset(image, 0, 65536);
+      put_program(0x0c08, addresses[i], 0x12345678);
+      cart = insert_kind(BS_DPCP, 32768);
+      cpu_write(0x105a, 0xff);
+      eject_kind(cart);
+
+      /* Reads it instead */
+      image[0x0c0c] = 0x01;
+      image[0x0c0d] = 0x68;
+      cart = insert_kind(BS_DPCP, 32768);
+      cpu_write(0x105a, 0xff);
+      eject_kind(cart);
+
+      /* And goes there */
+      image[0x0c0c] = 0x00;
+      image[0x0c0d] = 0x47;
+      cart = insert_kind(BS_DPCP, 32768);
+      cpu_write(0x105a, 0xff);
+      eject_kind(cart);
+   }
 }
 
 /* Two fields that are shown again and again, with 'held' as the state of the
@@ -552,6 +751,10 @@ int main(void)
    test_kinds();
    test_e7();
    test_cm();
+   test_cdf();
+   test_bus0();
+   test_dpcp();
+   test_arm_bounds();
    test_film();
 
    printf("%d failure(s)\n", failures);

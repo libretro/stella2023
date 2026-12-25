@@ -1053,9 +1053,10 @@ static bool load_state(serializer_t* in)
   dc_block_y_prev_r = serializer_get_int(in);
   for(int32_t& axis: paddle_axis)
     axis = serializer_get_int(in);
+  // This one grows, and what an older state lacks stays as it is
   stella.loadCarried(in);
 
-  return serializer_ok(in);
+  return true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

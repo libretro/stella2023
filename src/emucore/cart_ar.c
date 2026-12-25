@@ -414,5 +414,5 @@ static bool load(cartridge_t *base, serializer_t *in)
 
 const cartridge_ops_t cart_ar_ops = {
    "CartridgeAR", sizeof(cart_ar_t), setup, cart_free, install, reset, NULL, peek, poke,
-   save, load, bank_count, bank, get_bank, patch, image_of, access_flags, NULL, NULL, NULL
+   save, load, bank_count, bank, get_bank, patch, image_of, NULL, access_flags, NULL, NULL, NULL
 };

@@ -146,7 +146,6 @@
     <ClCompile Include="..\..\common\repository\KeyValueRepositoryJsonFile.cxx" />
     <ClCompile Include="..\..\common\repository\KeyValueRepositoryPropertyFile.cxx" />
     <ClCompile Include="..\..\common\VideoModeHandler.cxx" />
-    <ClCompile Include="..\..\emucore\CartARM.cxx" />
     <ClCompile Include="..\..\emucore\CartCreator.cxx" />
     <ClCompile Include="..\..\emucore\CartEnhanced.cxx" />
     <ClCompile Include="..\..\emucore\CartView.cxx" />
@@ -239,6 +238,18 @@
     <ClCompile Include="..\..\emucore\cart_mvc.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
+    <ClCompile Include="..\..\emucore\cart_arm.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\cart_bus.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\cart_cdf.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\cart_dpcp.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
     <ClCompile Include="..\..\common\json_text.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
@@ -254,8 +265,6 @@
     <ClCompile Include="..\..\common\repository\KeyValueRepositoryConfigfile.cxx" />
     <ClCompile Include="..\..\common\tv_filters\AtariNTSC.cxx" />
     <ClCompile Include="..\..\common\tv_filters\NTSCFilter.cxx" />
-    <ClCompile Include="..\..\emucore\CartBUS.cxx" />
-    <ClCompile Include="..\..\emucore\CartCDF.cxx" />
     <ClCompile Include="..\..\emucore\CompuMate.cxx" />
     <ClCompile Include="..\..\emucore\EmulationTiming.cxx" />
     <ClCompile Include="..\..\emucore\FBSurface.cxx" />
@@ -267,7 +276,6 @@
     <ClCompile Include="..\..\emucore\AtariVox.cxx" />
     <ClCompile Include="..\..\emucore\Booster.cxx" />
     <ClCompile Include="..\..\emucore\Cart.cxx" />
-    <ClCompile Include="..\..\emucore\CartDPCPlus.cxx" />
     <ClCompile Include="..\..\emucore\Console.cxx" />
     <ClCompile Include="..\..\emucore\Control.cxx" />
     <ClCompile Include="..\..\emucore\Driving.cxx" />
@@ -329,9 +337,6 @@
     <ClInclude Include="..\..\emucore\AmigaMouse.hxx" />
     <ClInclude Include="..\..\emucore\AtariMouse.hxx" />
     <ClInclude Include="..\..\emucore\BSType.hxx" />
-    <ClInclude Include="..\..\emucore\CartARM.hxx" />
-    <ClInclude Include="..\..\emucore\CartBUS.hxx" />
-    <ClInclude Include="..\..\emucore\CartCDF.hxx" />
     <ClInclude Include="..\..\emucore\CartCreator.hxx" />
     <ClInclude Include="..\..\emucore\CartEnhanced.hxx" />
     <ClInclude Include="..\..\emucore\CartView.hxx" />
@@ -355,7 +360,6 @@
     <ClInclude Include="..\..\emucore\AtariVox.hxx" />
     <ClInclude Include="..\..\emucore\Booster.hxx" />
     <ClInclude Include="..\..\emucore\Cart.hxx" />
-    <ClInclude Include="..\..\emucore\CartDPCPlus.hxx" />
     <ClInclude Include="..\..\emucore\Console.hxx" />
     <ClInclude Include="..\..\emucore\Control.hxx" />
     <ClInclude Include="..\..\emucore\DefProps.hxx" />
@@ -382,6 +386,10 @@
     <ClInclude Include="..\..\emucore\SaveKey.hxx" />
     <ClInclude Include="..\..\emucore\Serializable.hxx" />
     <ClInclude Include="..\..\emucore\serializer.h" />
+    <ClInclude Include="..\..\emucore\cart_arm.h" />
+    <ClInclude Include="..\..\emucore\cart_bus.h" />
+    <ClInclude Include="..\..\emucore\cart_cdf.h" />
+    <ClInclude Include="..\..\emucore\cart_dpcp.h" />
     <ClInclude Include="..\..\emucore\cart_4a50.h" />
     <ClInclude Include="..\..\emucore\cart_ar.h" />
     <ClInclude Include="..\..\emucore\cart_cm.h" />

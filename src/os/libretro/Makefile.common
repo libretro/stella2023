@@ -37,10 +37,6 @@ SOURCES_CXX := \
 	$(CORE_DIR)/emucore/Cart.cxx \
 	$(CORE_DIR)/emucore/CartCreator.cxx \
 	$(CORE_DIR)/emucore/CartEnhanced.cxx \
-	$(CORE_DIR)/emucore/CartARM.cxx \
-	$(CORE_DIR)/emucore/CartBUS.cxx \
-	$(CORE_DIR)/emucore/CartCDF.cxx \
-	$(CORE_DIR)/emucore/CartDPCPlus.cxx \
 	$(CORE_DIR)/emucore/CartView.cxx \
 	$(CORE_DIR)/emucore/CompuMate.cxx \
 	$(CORE_DIR)/emucore/Console.cxx \
@@ -84,8 +80,12 @@ SOURCES_C := \
 	$(CORE_DIR)/emucore/bankswitch.c \
 	$(CORE_DIR)/emucore/cart_4a50.c \
 	$(CORE_DIR)/emucore/cart_ar.c \
+	$(CORE_DIR)/emucore/cart_arm.c \
+	$(CORE_DIR)/emucore/cart_bus.c \
+	$(CORE_DIR)/emucore/cart_cdf.c \
 	$(CORE_DIR)/emucore/cart_cm.c \
 	$(CORE_DIR)/emucore/cart_cty.c \
+	$(CORE_DIR)/emucore/cart_dpcp.c \
 	$(CORE_DIR)/emucore/cart_e7.c \
 	$(CORE_DIR)/emucore/cart_enhanced.c \
 	$(CORE_DIR)/emucore/cart_mvc.c \

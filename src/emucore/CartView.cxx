@@ -21,8 +21,13 @@
 #ifdef DEBUGGER_SUPPORT
   #include "Cart4A50Widget.hxx"
   #include "CartARWidget.hxx"
+  #include "CartBUSWidget.hxx"
+  #include "CartBUSInfoWidget.hxx"
+  #include "CartCDFWidget.hxx"
+  #include "CartCDFInfoWidget.hxx"
   #include "CartCMWidget.hxx"
   #include "CartCTYWidget.hxx"
+  #include "CartDPCPlusWidget.hxx"
   #include "CartE7Widget.hxx"
 #endif
 
@@ -71,15 +76,38 @@ CartDebugWidget* CartridgeView::debugWidget(
   if(ops == &cart_ar_ops)
     return new CartridgeARWidget(boss, lfont, nfont, x, y, w, h, *this,
                                  *reinterpret_cast<cart_ar_t*>(myCore));
+  if(ops == &cart_bus_ops)
+    return new CartridgeBUSWidget(boss, lfont, nfont, x, y, w, h, *this,
+                                  *reinterpret_cast<cart_bus_t*>(myCore));
+  if(ops == &cart_cdf_ops)
+    return new CartridgeCDFWidget(boss, lfont, nfont, x, y, w, h, *this,
+                                  *reinterpret_cast<cart_cdf_t*>(myCore));
   if(ops == &cart_cm_ops)
     return new CartridgeCMWidget(boss, lfont, nfont, x, y, w, h, *this,
                                  *reinterpret_cast<cart_cm_t*>(myCore));
   if(ops == &cart_cty_ops)
     return new CartridgeCTYWidget(boss, lfont, nfont, x, y, w, h, *this,
                                   *reinterpret_cast<cart_cty_t*>(myCore));
+  if(ops == &cart_dpcp_ops)
+    return new CartridgeDPCPlusWidget(boss, lfont, nfont, x, y, w, h, *this,
+                                      *reinterpret_cast<cart_dpcp_t*>(myCore));
   if(ops == &cart_e7_ops)
     return new CartridgeE7Widget(boss, lfont, nfont, x, y, w, h, *this,
                                  *reinterpret_cast<cart_e7_t*>(myCore));
+  return nullptr;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+CartDebugWidget* CartridgeView::infoWidget(
+  GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
+  int x, int y, int w, int h)
+{
+  if(myCore->ops == &cart_bus_ops)
+    return new CartridgeBUSInfoWidget(boss, lfont, nfont, x, y, w, h, *this,
+                                      *reinterpret_cast<cart_bus_t*>(myCore));
+  if(myCore->ops == &cart_cdf_ops)
+    return new CartridgeCDFInfoWidget(boss, lfont, nfont, x, y, w, h, *this,
+                                      *reinterpret_cast<cart_cdf_t*>(myCore));
   return nullptr;
 }
 #endif

@@ -18,7 +18,7 @@
 #ifndef CARTRIDGEBUS_INFO_WIDGET_HXX
 #define CARTRIDGEBUS_INFO_WIDGET_HXX
 
-#include "CartBUS.hxx"
+#include "cart_bus.h"
 #include "CartDebugWidget.hxx"
 
 class CartridgeBUSInfoWidget : public CartDebugWidget
@@ -27,11 +27,11 @@ class CartridgeBUSInfoWidget : public CartDebugWidget
     CartridgeBUSInfoWidget(GuiObject* boss, const GUI::Font& lfont,
                             const GUI::Font& nfont,
                             int x, int y, int w, int h,
-                            CartridgeBUS& cart);
+                            Cartridge& cart, cart_bus_t& core);
     ~CartridgeBUSInfoWidget() override = default;
 
   private:
-    static string describeBUSVersion(CartridgeBUS::BUSSubtype subtype);
+    static string describeBUSVersion(int subtype);
 
     // Following constructors and assignment operators not supported
     CartridgeBUSInfoWidget() = delete;

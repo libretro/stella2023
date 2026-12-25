@@ -317,13 +317,6 @@ class Cartridge : public Device
     */
     virtual void setNVRamFile(string_view path) { }
 
-    /**
-      Thumbulator only supports 16-bit ARM code.  Some Harmony/Melody drivers,
-      such as BUS and CDF, feature 32-bit ARM code subroutines.  This is used
-      to pass values back to the cartridge class to emulate those subroutines.
-    */
-    virtual uInt32 thumbCallback(uInt8 function, uInt32 value1, uInt32 value2) { return 0; }
-
   #ifdef DEBUGGER_SUPPORT
     /**
       Get optional debugger widget responsible for displaying info about the cart.

@@ -19,9 +19,6 @@
 #include "Cart.hxx"
 #include "CartEnhanced.hxx"
 #include "CartView.hxx"
-#include "CartBUS.hxx"
-#include "CartCDF.hxx"
-#include "CartDPCPlus.hxx"
 #include "md5_text.h"
 #include "Settings.hxx"
 
@@ -194,12 +191,6 @@ CartCreator::createFromImage(const ByteBuffer& image, size_t size,
   // We should know the cart's type by now so let's create it
   switch(type)
   {
-    case BS_BUS:
-      return make_unique<CartridgeBUS>(image, size, md5, settings);
-    case BS_CDF:
-      return make_unique<CartridgeCDF>(image, size, md5, settings);
-    case BS_DPCP:
-      return make_unique<CartridgeDPCPlus>(image, size, md5, settings);
     default:
       if(const cartridge_ops_t* const ops = cartridge_ops_for(type))
         return make_unique<CartridgeView>(image, size, md5, settings, ops, "");

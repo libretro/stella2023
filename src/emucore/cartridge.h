@@ -48,7 +48,13 @@ enum cartridge_config
    CARTRIDGE_RANDOM_BANK,
    CARTRIDGE_START_BANK,     /* of the ROM properties, negative if they have none */
    CARTRIDGE_DPC_PITCH,
-   CARTRIDGE_FAST_SC_BIOS
+   CARTRIDGE_FAST_SC_BIOS,
+   CARTRIDGE_DEV_SETTINGS,     /* whether those of the ARM count */
+   CARTRIDGE_ARM_TRAP_FATAL,
+   CARTRIDGE_ARM_CYCLE_FACTOR, /* in millionths */
+   CARTRIDGE_ARM_INC_CYCLES,
+   CARTRIDGE_ARM_CHIP,         /* enum thumb_chip */
+   CARTRIDGE_ARM_MAM_MODE      /* enum thumb_mam */
 };
 
 typedef struct cartridge_host
@@ -87,6 +93,8 @@ typedef struct cartridge_ops
    uint16_t (*get_bank)(const struct cartridge *cart, uint16_t address);
    bool (*patch)(struct cartridge *cart, uint16_t address, uint8_t value);
    const uint8_t *(*image)(const struct cartridge *cart, size_t *size);
+   /* RAM that a high score can be kept in, or NULL */
+   const uint8_t *(*ram)(const struct cartridge *cart, size_t *size);
 
    /* Where the flags of an address are, or NULL if the pages say it all */
    system_access_flags_t *(*access_flags)(struct cartridge *cart, uint16_t address);
@@ -102,6 +110,7 @@ typedef struct cartridge_ops
 typedef struct cartridge
 {
    const cartridge_ops_t *ops;
+   const char *name;          /* that of 'ops', or of its version of it */
    system_t *system;
    system_device_t *device;   /* what the pages of the cartridge point to */
 

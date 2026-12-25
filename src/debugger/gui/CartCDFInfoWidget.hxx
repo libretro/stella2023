@@ -18,7 +18,7 @@
 #ifndef CARTRIDGECDF_INFO_WIDGET_HXX
 #define CARTRIDGECDF_INFO_WIDGET_HXX
 
-#include "CartCDF.hxx"
+#include "cart_cdf.h"
 #include "CartDebugWidget.hxx"
 
 class CartridgeCDFInfoWidget : public CartDebugWidget
@@ -27,11 +27,11 @@ class CartridgeCDFInfoWidget : public CartDebugWidget
     CartridgeCDFInfoWidget(GuiObject* boss, const GUI::Font& lfont,
                             const GUI::Font& nfont,
                             int x, int y, int w, int h,
-                            CartridgeCDF& cart);
+                            Cartridge& cart, cart_cdf_t& core);
     ~CartridgeCDFInfoWidget() override = default;
 
   private:
-    static string describeCDFVersion(CartridgeCDF::CDFSubtype subtype);
+    static string describeCDFVersion(int subtype);
 
     // Following constructors and assignment operators not supported
     CartridgeCDFInfoWidget() = delete;

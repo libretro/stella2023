@@ -341,6 +341,8 @@ THUMB_INLINE uint32_t fetch16(thumbulator_t *t, uint32_t addr)
       addr &= ROMADDMASK;
       if(addr < 0x50)
         fatal_error(t, "fetch16", addr, "abort");
+      if(addr >= t->rom_size)
+        return fatal_error(t, "fetch16", addr, "abort - out of range");
       addr >>= 1;
       data = CONV_RAMROM(t->rom[addr]);
       DO_DBUG((t, "fetch16(%08x)=%04x\n", (unsigned)(addr), (unsigned)(data)));
@@ -628,6 +630,8 @@ static uint32_t read16(thumbulator_t *t, uint32_t addr)
         fatal_error(t, "read16", addr, "abort - out of range");
 #endif
       addr &= ROMADDMASK;
+      if(addr >= t->rom_size)
+        return 0;
       addr >>= 1;
       data = CONV_RAMROM(t->rom[addr]);
       DO_DBUG((t, "read16(%08x)=%04x\n", (unsigned)(addr), (unsigned)(data)));
@@ -1162,7 +1166,7 @@ THUMB_INLINE int thumb_execute(thumbulator_t *t)  /* NOLINT (readability-functio
   if ((instructionPtr & 0xF0000000) == 0 && instructionPtr < t->rom_size)
     decodedOp = t->decoded_rom[instructionPtr2];
   else
-    decodedOp = decode_instruction_word(t, CONV_RAMROM(t->rom[instructionPtr2]), instructionPtr);
+    decodedOp = decode_instruction_word(t, inst, instructionPtr);
 #else
   decodedOp = t->decoded_rom[(instructionPtr & ROMADDMASK) >> 1];
 #endif

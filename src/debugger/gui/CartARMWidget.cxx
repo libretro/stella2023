@@ -26,9 +26,9 @@
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartridgeARMWidget::CartridgeARMWidget(
     GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
-    int x, int y, int w, int h, CartridgeARM& cart)
+    int x, int y, int w, int h, cart_arm_t& core)
   : CartDebugWidget(boss, lfont, nfont, x, y, w, h),
-    myCart{cart}
+    myArm{core}
 {
 }
 
@@ -130,13 +130,13 @@ void CartridgeARMWidget::saveOldState()
   myOldState.armPrevRun.clear();
   myOldState.armRun.clear();
 
-  myOldState.mamMode = static_cast<uInt32>(myCart.mamMode());
+  myOldState.mamMode = static_cast<uInt32>(thumbulator_mam_mode(myArm.thumb));
 
-  myOldState.armPrevRun.push_back(myCart.prevCycles());
-  myOldState.armPrevRun.push_back(myCart.prevStats().instructions);
+  myOldState.armPrevRun.push_back(myArm.prev_cycles);
+  myOldState.armPrevRun.push_back(myArm.prev_stats.instructions);
 
-  myOldState.armRun.push_back(myCart.cycles());
-  myOldState.armRun.push_back(myCart.stats().instructions);
+  myOldState.armRun.push_back(myArm.cycles);
+  myOldState.armRun.push_back(myArm.stats.instructions);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -151,8 +151,8 @@ void CartridgeARMWidget::loadConfig()
     - static_cast<int>(THUMB_CHIP_AUTO)));
   handleChipType();
 
-  const bool isChanged = static_cast<uInt32>(myCart.mamMode()) != myOldState.mamMode;
-  myMamMode->setSelectedIndex(static_cast<uInt32>(myCart.mamMode()), isChanged);
+  const bool isChanged = static_cast<uInt32>(thumbulator_mam_mode(myArm.thumb)) != myOldState.mamMode;
+  myMamMode->setSelectedIndex(static_cast<uInt32>(thumbulator_mam_mode(myArm.thumb)), isChanged);
   myMamMode->setEnabled(devSettings && myLockMamMode->getState());
   myLockMamMode->setEnabled(devSettings);
 
@@ -162,26 +162,26 @@ void CartridgeARMWidget::loadConfig()
   handleArmCycles();
 
   alist.clear();  vlist.clear();  changed.clear();
-  alist.push_back(0);  vlist.push_back(myCart.prevCycles());
-  changed.push_back(myCart.prevCycles() !=
+  alist.push_back(0);  vlist.push_back(myArm.prev_cycles);
+  changed.push_back(myArm.prev_cycles !=
     static_cast<uInt32>(myOldState.armPrevRun[0]));
   myPrevThumbCycles->setList(alist, vlist, changed);
 
   alist.clear();  vlist.clear();  changed.clear();
-  alist.push_back(0);  vlist.push_back(myCart.prevStats().instructions);
-  changed.push_back(myCart.prevStats().instructions !=
+  alist.push_back(0);  vlist.push_back(myArm.prev_stats.instructions);
+  changed.push_back(myArm.prev_stats.instructions !=
     static_cast<uInt32>(myOldState.armPrevRun[1]));
   myPrevThumbInstructions->setList(alist, vlist, changed);
 
   alist.clear();  vlist.clear();  changed.clear();
-  alist.push_back(0);  vlist.push_back(myCart.cycles());
-  changed.push_back(myCart.cycles() !=
+  alist.push_back(0);  vlist.push_back(myArm.cycles);
+  changed.push_back(myArm.cycles !=
     static_cast<uInt32>(myOldState.armRun[0]));
   myThumbCycles->setList(alist, vlist, changed);
 
   alist.clear();  vlist.clear();  changed.clear();
-  alist.push_back(0);  vlist.push_back(myCart.stats().instructions);
-  changed.push_back(myCart.stats().instructions !=
+  alist.push_back(0);  vlist.push_back(myArm.stats.instructions);
+  changed.push_back(myArm.stats.instructions !=
     static_cast<uInt32>(myOldState.armRun[1]));
   myThumbInstructions->setList(alist, vlist, changed);
 
@@ -229,7 +229,7 @@ void CartridgeARMWidget::handleChipType()
       myChipType->getSelectedTag().toInt());
 
     const thumb_chip_props_t chipProps =
-      myCart.setChipType(static_cast<int>
+      thumbulator_set_chip_type(myArm.thumb, static_cast<int>
       (myChipType->getSelectedTag().toInt()));
 
     // update tooltip with currently selecte chip's properties
@@ -252,7 +252,7 @@ void CartridgeARMWidget::handleMamLock()
   const bool checked = myLockMamMode->getState();
 
   myMamMode->setEnabled(checked);
-  myCart.lockMamMode(checked);
+  thumbulator_lock_mam_mode(myArm.thumb, checked);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -265,7 +265,7 @@ void CartridgeARMWidget::handleMamMode()
   myMamMode->setSelectedName(name + "XXX");
 
   instance().settings().setValue("dev.thumb.mammode", mode);
-  myCart.setMamMode(static_cast<enum thumb_mam>(mode));
+  thumbulator_set_mam_mode(myArm.thumb, static_cast<enum thumb_mam>(mode));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -287,7 +287,7 @@ void CartridgeARMWidget::handleArmCycles()
   myThumbCycles->setEnabled(devSettings);
   myPrevThumbCycles->setEnabled(devSettings);
 
-  myCart.incCycles(devSettings && enable);
-  myCart.cycleFactor(factor);
-  myCart.enableCycleCount(devSettings);
+  myArm.inc_cycles = devSettings && enable;
+  thumbulator_set_cycle_factor(myArm.thumb, factor);
+  thumbulator_enable_cycle_count(myArm.thumb, devSettings);
 }
