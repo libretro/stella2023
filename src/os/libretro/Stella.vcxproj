@@ -253,7 +253,7 @@
     <ClCompile Include="..\..\emucore\PointingDevice.cxx" />
     <ClCompile Include="..\..\emucore\ProfilingRunner.cxx" />
     <ClCompile Include="..\..\emucore\TIASurface.cxx" />
-    <ClCompile Include="..\..\emucore\tia\TIA.cxx" />
+    <ClCompile Include="..\..\emucore\tia\TIAView.cxx" />
     <ClCompile Include="..\..\emucore\AtariVox.cxx" />
     <ClCompile Include="..\..\emucore\Booster.cxx" />
     <ClCompile Include="..\..\emucore\Cart.cxx" />
@@ -298,8 +298,8 @@
     <ClCompile Include="..\..\emucore\Joystick.cxx" />
     <ClCompile Include="..\..\emucore\Keyboard.cxx" />
     <ClCompile Include="..\..\emucore\KidVid.cxx" />
-    <ClCompile Include="..\..\emucore\M6502.cxx" />
-    <ClCompile Include="..\..\emucore\M6532.cxx" />
+    <ClCompile Include="..\..\emucore\M6502View.cxx" />
+    <ClCompile Include="..\..\emucore\M6532View.cxx" />
     <ClCompile Include="..\..\emucore\MT24LC256.cxx" />
     <ClCompile Include="..\..\emucore\OSystem.cxx" />
     <ClCompile Include="..\..\emucore\Paddles.cxx" />
@@ -308,7 +308,7 @@
     <ClCompile Include="..\..\emucore\SaveKey.cxx" />
     <ClCompile Include="..\..\emucore\Settings.cxx" />
     <ClCompile Include="..\..\emucore\Switches.cxx" />
-    <ClCompile Include="..\..\emucore\System.cxx" />
+    <ClCompile Include="..\..\emucore\SystemView.cxx" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\common\AudioSettings.hxx" />

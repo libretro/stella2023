@@ -100,8 +100,8 @@ SOURCES_CXX := \
 	$(CORE_DIR)/emucore/Keyboard.cxx \
 	$(CORE_DIR)/emucore/KidVid.cxx \
 	$(CORE_DIR)/emucore/Lightgun.cxx \
-	$(CORE_DIR)/emucore/M6502.cxx \
-	$(CORE_DIR)/emucore/M6532.cxx \
+	$(CORE_DIR)/emucore/M6502View.cxx \
+	$(CORE_DIR)/emucore/M6532View.cxx \
 	$(CORE_DIR)/emucore/MindLink.cxx \
 	$(CORE_DIR)/emucore/MT24LC256.cxx \
 	$(CORE_DIR)/emucore/OSystem.cxx \
@@ -113,9 +113,9 @@ SOURCES_CXX := \
 	$(CORE_DIR)/emucore/SaveKey.cxx \
 	$(CORE_DIR)/emucore/Settings.cxx \
 	$(CORE_DIR)/emucore/Switches.cxx \
-	$(CORE_DIR)/emucore/System.cxx \
+	$(CORE_DIR)/emucore/SystemView.cxx \
 	$(CORE_DIR)/emucore/TIASurface.cxx \
-	$(CORE_DIR)/emucore/tia/TIA.cxx
+	$(CORE_DIR)/emucore/tia/TIAView.cxx
 
 SOURCES_C := \
 	$(CORE_DIR)/common/json_text.c \

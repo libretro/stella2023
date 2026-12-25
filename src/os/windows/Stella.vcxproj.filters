@@ -234,10 +234,10 @@
     <ClCompile Include="..\..\emucore\KidVid.cxx">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\emucore\M6502.cxx">
+    <ClCompile Include="..\..\emucore\M6502View.cxx">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\emucore\M6532.cxx">
+    <ClCompile Include="..\..\emucore\M6532View.cxx">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
     <ClCompile Include="..\..\emucore\md5_text.c">
@@ -315,7 +315,7 @@
     <ClCompile Include="..\..\emucore\Switches.cxx">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\emucore\System.cxx">
+    <ClCompile Include="..\..\emucore\SystemView.cxx">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
     <ClCompile Include="..\..\cheat\BankRomCheat.cxx">
@@ -510,7 +510,7 @@
     <ClCompile Include="..\..\emucore\Cart3EPlus.cxx">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\emucore\tia\TIA.cxx">
+    <ClCompile Include="..\..\emucore\tia\TIAView.cxx">
       <Filter>Source Files\emucore\tia</Filter>
     </ClCompile>
     <ClCompile Include="..\..\emucore\CartBUS.cxx">
