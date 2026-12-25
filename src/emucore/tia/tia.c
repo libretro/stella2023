@@ -20,6 +20,8 @@
 #include <retro_inline.h>
 
 #include "tia.h"
+#include "m6502.h"
+#include "m6532.h"
 #include "draw_counter_decodes.h"
 
 #if defined(__GNUC__)
@@ -1565,12 +1567,25 @@ static void player_load(const tia_t *tia, tia_player_t *pl, serializer_t *in)
 /* The chip                                                               */
 /* ---------------------------------------------------------------------- */
 
+/* Remember what the byte the CPU just wrote was used for. */
 #ifdef DEBUGGER_SUPPORT
 #define data_used(tia, kind) \
-   ((void)((tia)->host.data_used ? ((tia)->host.data_used((tia)->host.data, kind), 0) : 0))
+   ((void)((tia)->system->cpu->data_address_for_poke \
+      ? (system_set_access_flags((tia)->system, \
+            (tia)->system->cpu->data_address_for_poke, kind), 0) : 0))
 #else
 #define data_used(tia, kind) ((void)0)
 #endif
+
+#define TIA_DATA_GFX  SYSTEM_ACCESS_GFX
+#define TIA_DATA_PGFX SYSTEM_ACCESS_PGFX
+#define TIA_DATA_COL  SYSTEM_ACCESS_COL
+#define TIA_DATA_PCOL SYSTEM_ACCESS_PCOL
+#define TIA_DATA_BCOL SYSTEM_ACCESS_BCOL
+#define TIA_DATA_AUD  SYSTEM_ACCESS_AUD
+
+/* Number of the first accesses of a register that aren't tracked. */
+#define ACCESS_DELAY (2 * 2)
 
 uint8_t tia_position(const tia_t *tia)
 {
@@ -1852,7 +1867,48 @@ static void initialize(tia_t *tia)
    tia->auto_phosphor_enabled = config.auto_phosphor;
    tia->auto_phosphor_active  = false;
    tia->flicker_count         = 0;
+
+#ifdef DEBUGGER_SUPPORT
+   memset(tia->access_base, 0, sizeof(tia->access_base));
+   memset(tia->access_counter, 0, sizeof(tia->access_counter));
+   memset(tia->access_delay, ACCESS_DELAY, sizeof(tia->access_delay));
+#endif
 }
+
+#ifdef DEBUGGER_SUPPORT
+system_access_flags_t tia_get_access_flags(const tia_t *tia, uint16_t address)
+{
+   return tia->access_base[address & TIA_MASK];
+}
+
+void tia_set_access_flags(tia_t *tia, uint16_t address, system_access_flags_t flags)
+{
+   if (flags == SYSTEM_ACCESS_NONE)
+      return;
+
+   /* the first two write accesses are assumed as initialization */
+   if (flags == SYSTEM_ACCESS_WRITE)
+   {
+      if (tia->access_delay[address & TIA_MASK])
+         tia->access_delay[address & TIA_MASK]--;
+      else
+         tia->access_base[address & TIA_MASK] |= flags;
+   }
+   else
+      tia->access_base[address & TIA_READ_MASK] |= flags;
+}
+
+void tia_increase_access_counter(tia_t *tia, uint16_t address, bool is_write)
+{
+   if (!is_write)
+      tia->access_counter[TIA_SIZE + (address & TIA_READ_MASK)]++;
+   /* the first two write accesses are assumed as initialization */
+   else if (tia->access_delay[address & TIA_MASK])
+      tia->access_delay[address & TIA_MASK]--;
+   else
+      tia->access_counter[address & TIA_MASK]++;
+}
+#endif
 
 void tia_init(tia_t *tia, const tia_host_t *host)
 {
@@ -2143,7 +2199,7 @@ TIA_INLINE void next_line(tia_t *tia)
             tia->frame_end = y;
       }
    }
-   tia->host.resume(tia->host.data);
+   m6502_clear_halt_request(tia->system->cpu);
 }
 
 static void clear_hmove_comb(tia_t *tia)
@@ -2344,7 +2400,7 @@ static void cycle(tia_t *tia, uint32_t color_clocks)
 
 void tia_update_emulation(tia_t *tia)
 {
-   const uint64_t system_cycles = *tia->host.cycles;
+   const uint64_t system_cycles = tia->system->cycles;
    const uint32_t cycles_to_run =
       TIA_CYCLE_CLOCKS * (uint32_t)(system_cycles - tia->last_cycle) + tia->sub_clock;
 
@@ -2358,7 +2414,7 @@ void tia_on_halt(tia_t *tia)
 {
    /* The rest of the line, in CPU cycles and what is left of one. */
    tia->sub_clock += (TIA_H_CLOCKS - tia->hctr) % TIA_H_CLOCKS;
-   *tia->host.cycles += tia->sub_clock / TIA_CYCLE_CLOCKS;
+   tia->system->cycles += tia->sub_clock / TIA_CYCLE_CLOCKS;
 #ifdef DEBUGGER_SUPPORT
    tia->frame_wsync_cycles += 3 + tia->sub_clock / TIA_CYCLE_CLOCKS;
 #endif
@@ -2376,8 +2432,7 @@ static void on_frame_start(void *data)
    tia->x_at_rendering_start = 0;
 #ifdef DEBUGGER_SUPPORT
    tia->frame_wsync_cycles = 0;
-   if (tia->host.frame_started)
-      tia->host.frame_started(tia->host.data);
+   m6532_reset_tim_read_cycles(tia->system->riot);
 #endif
 
    /* Check for colour-loss emulation: frames with an odd number of lines
@@ -2468,9 +2523,9 @@ static void on_frame_complete(void *data)
    tia_t *tia = (tia_t*)data;
    int32_t missing_scanlines;
 
-   tia->host.stop(tia->host.data);
+   m6502_stop(tia->system->cpu);
 #ifdef DEBUGGER_SUPPORT
-   tia->cycles_at_frame_start = *tia->host.cycles;
+   tia->cycles_at_frame_start = tia->system->cycles;
 #endif
 
    if (tia->x_at_rendering_start > 0)
@@ -2529,12 +2584,12 @@ void tia_reset(tia_t *tia, bool randomize)
 
       for (i = 0; i < 0x4000; ++i)
       {
-         const uint16_t address = rng_next(tia->host.rng) & 0x3F;
+         const uint16_t address = rng_next(tia->system->rng) & 0x3F;
 
          if (address <= 0x2F)
          {
-            tia_poke(tia, address, (uint8_t)rng_next(tia->host.rng));
-            cycle(tia, 1 + (rng_next(tia->host.rng) & 7)); /* process delay queue */
+            tia_poke(tia, address, (uint8_t)rng_next(tia->system->rng));
+            cycle(tia, 1 + (rng_next(tia->system->rng) & 7)); /* process delay queue */
          }
       }
       cycle(tia, 76); /* just to be sure :) */
@@ -2705,8 +2760,8 @@ uint8_t tia_peek(tia_t *tia, uint16_t address)
    }
 
    /* The lower six bits are not driven by the chip. */
-   return result | ((!tia->pins_driven ? *tia->host.data_bus
-                                       : rng_next(tia->host.rng)) & 0x3F);
+   return result | ((!tia->pins_driven ? tia->system->data_bus_state
+                                       : rng_next(tia->system->rng)) & 0x3F);
 }
 
 static void update_dump_ports(tia_t *tia, uint8_t value)
@@ -2716,7 +2771,7 @@ static void update_dump_ports(tia_t *tia, uint8_t value)
    if (tia->are_ports_dumped != new_is_dumped)
    {
       tia->are_ports_dumped  = new_is_dumped;
-      tia->dump_ports_cycles = *tia->host.cycles;
+      tia->dump_ports_cycles = tia->system->cycles;
    }
 }
 
@@ -2739,7 +2794,7 @@ void tia_poke(tia_t *tia, uint16_t address, uint8_t value)
    switch (address)
    {
       case WSYNC:
-         tia->host.halt(tia->host.data);
+         m6502_request_halt(tia->system->cpu);
          break;
 
       case RSYNC:
@@ -2749,7 +2804,7 @@ void tia_poke(tia_t *tia, uint16_t address, uint8_t value)
          break;
 
       case VSYNC:
-         frame_manager_set_vsync(tia->frame_manager, (value & 0x02) != 0, *tia->host.cycles);
+         frame_manager_set_vsync(tia->frame_manager, (value & 0x02) != 0, tia->system->cycles);
          tia->shadow_registers[address] = value;
          break;
 

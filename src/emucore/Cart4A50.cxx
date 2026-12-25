@@ -35,7 +35,7 @@ Cartridge4A50::Cartridge4A50(const ByteBuffer& image, size_t size,
   for(uInt32 slice = 0; slice < 128_KB / size; ++slice)
     std::copy_n(image.get(), size, myImage.get() + (slice*size));
 
-  // We use System::PageAccess.romAccessBase, but don't allow its use
+  // We use System::PageAccess.rom_access_base, but don't allow its use
   // through a pointer, since the address space of 4A50 carts can change
   // at the instruction level, and PageAccess is normally defined at an
   // interval of 64 bytes

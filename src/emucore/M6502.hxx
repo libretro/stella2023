@@ -18,11 +18,8 @@
 #ifndef M6502_HXX
 #define M6502_HXX
 
-#include <functional>
-
 class Settings;
 class System;
-class DispatchResult;
 
 #ifdef DEBUGGER_SUPPORT
   class Debugger;
@@ -36,198 +33,65 @@ class DispatchResult;
 
 #include "bspf.hxx"
 #include "Device.hxx"
-#include "Serializable.hxx"
+#include "DispatchResult.hxx"
+#include "m6502.h"
 
 /**
-  The 6502 is an 8-bit microprocessor that has a 64K addressing space.
-  This class provides a high compatibility 6502 microprocessor emulator.
-
-  The memory accesses and cycle counts it generates are valid at the
-  sub-instruction level and "false" reads are generated (such as the ones
-  produced by the Indirect,X addressing when it crosses a page boundary).
-  This provides provides better compatibility for hardware that has side
-  effects and for games which are very time sensitive.
+  The CPU as the classes that are still C++ see it: the m6502_t itself with
+  the names its methods used to have, the settings it reads on reset, and
+  what the debugger hangs on it (break points, traps, timers), which is
+  called from the CPU through its hooks.
 
   @author  Bradford W. Mott
 */
-class M6502 : public Serializable
+class M6502 : public m6502_t
 {
-  // The 6502 and Cart debugger classes are friends who need special access
-  friend class CartDebug;
-  friend class CpuDebug;
-
   public:
-
-    using onHaltCallback = std::function<void()>;
-
-  public:
-    /**
-      Create a new 6502 microprocessor.
-    */
     explicit M6502(const Settings& settings);
-    ~M6502() override = default;
 
   public:
-    /**
-      Install the processor in the specified system.  Invoked by the
-      system when the processor is attached to it.
-
-      @param system The system the processor should install itself in
-    */
     void install(System& system);
 
-    /**
-      Reset the processor to its power-on state.  This method should not
-      be invoked until the entire 6502 system is constructed and installed
-      since it involves reading the reset vector from memory.
-    */
-    void reset();
+    void reset() { m6502_reset(this); }
 
-    /**
-      Request a maskable interrupt
-    */
-    void irq() { myExecutionStatus |= MaskableInterruptBit; }
+    void irq() { m6502_irq(this); }
+    void nmi() { m6502_nmi(this); }
 
-    /**
-      Request a non-maskable interrupt
-    */
-    void nmi() { myExecutionStatus |= NonmaskableInterruptBit; }
+    void requestHalt() { m6502_request_halt(this); }
+    void clearHaltRequest() { m6502_clear_halt_request(this); }
 
-    /**
-      Set the callback for handling a halt condition
-    */
-    void setOnHaltCallback(const onHaltCallback& callback) {
-      myOnHaltCallback = callback;
+    void execute(uInt64 cycles, DispatchResult& result) {
+      m6502_execute(this, cycles, &result);
     }
+    bool execute(uInt64 cycles) { return m6502_execute(this, cycles, nullptr); }
 
-    /**
-      RDY pulled low --- halt on next read.
-    */
-    void requestHalt();
+    void stop() { m6502_stop(this); }
 
-    /**
-      Pull RDY high again before the callback was triggered.
-    */
-    void clearHaltRequest() { myHaltRequested = false; }
+    bool fatalError() const { return m6502_fatal_error(this); }
 
-    /**
-      Execute instructions until the specified number of instructions
-      is executed, someone stops execution, or an error occurs.  Answers
-      true iff execution stops normally.
+    bool lastWasGhostPeek() const { return m6502_last_was_ghost_peek(this); }
 
-      @param cycles  Indicates the number of cycles to execute. Not that the
-                     actual granularity of the CPU is instructions, so this
-                     is only accurate up to a couple of cycles
-      @param result  A DispatchResult object that will transport the result
-    */
-    void execute(uInt64 cycles, DispatchResult& result);
+    uInt16 lastReadAddress() const { return last_peek_address; }
+    uInt16 lastWriteAddress() const { return last_poke_address; }
+    uInt16 lastReadBaseAddress() const { return last_peek_base_address; }
+    uInt16 lastWriteBaseAddress() const { return last_poke_base_address; }
+    uInt16 lastDataAddressForPoke() const { return data_address_for_poke; }
 
-    bool execute(uInt64 cycles);
+    Int32 lastSrcAddressS() const { return last_src_address_s; }
+    Int32 lastSrcAddressA() const { return last_src_address_a; }
+    Int32 lastSrcAddressX() const { return last_src_address_x; }
+    Int32 lastSrcAddressY() const { return last_src_address_y; }
 
-    /**
-      Tell the processor to stop executing instructions.  Invoking this
-      method while the processor is executing instructions will stop
-      execution as soon as possible.
-    */
-    void stop() { myExecutionStatus |= StopExecutionBit; }
+    uInt32 distinctAccesses() const { return number_of_distinct_accesses; }
 
-    /**
-      Answer true iff a fatal error has occured from which the processor
-      cannot recover (i.e. illegal instruction, etc.)
+    bool save(serializer_t* out) const { return m6502_save(this, out); }
+    bool load(serializer_t* in) { return m6502_load(this, in); }
 
-      @return true iff a fatal error has occured
-    */
-    bool fatalError() const { return myExecutionStatus & FatalErrorBit; }
-
-    /**
-      Get the 16-bit value of the Program Counter register.
-
-      @return The program counter register
-    */
-    // uInt16 getPC() const { return PC; }
-
-    /**
-      Check the type of the last peek().
-
-      @return true, if the last peek() was a ghost read.
-    */
-    bool lastWasGhostPeek() const { return myFlags == 0; } // DISASM_NONE
-
-    /**
-      Return the last address that was part of a read/peek.
-
-      @return The address of the last read
-    */
-    uInt16 lastReadAddress() const { return myLastPeekAddress; }
-
-    /**
-      Return the last address that was part of a write/poke.
-
-      @return The address of the last write
-    */
-    uInt16 lastWriteAddress() const { return myLastPokeAddress; }
-
-    /**
-      Return the last (non-mirrored) address that was part of a read/peek.
-
-      @return The address of the last read
-    */
-    uInt16 lastReadBaseAddress() const { return myLastPeekBaseAddress; }
-
-    /**
-      Return the last (non-mirrored) address that was part of a write/poke.
-
-      @return The address of the last write
-    */
-    uInt16 lastWriteBaseAddress() const { return myLastPokeBaseAddress; }
-
-    /**
-      Return the source of the address that was used for a write/poke.
-      Note that this isn't the same as the address that is poked, but
-      is instead the address of the *data* that is poked (if any).
-
-      @return The address of the data used in the last poke, else 0
-    */
-    uInt16 lastDataAddressForPoke() const { return myDataAddressForPoke; }
-
-    /**
-      Return the last data address used as part of a peek operation for
-      the S/A/X/Y registers.  Note that if an address wasn't used (as in
-      immediate mode), then the address is -1.
-
-      @return The address of the data used in the last peek, else -1
-    */
-    Int32 lastSrcAddressS() const { return myLastSrcAddressS; }
-    Int32 lastSrcAddressA() const { return myLastSrcAddressA; }
-    Int32 lastSrcAddressX() const { return myLastSrcAddressX; }
-    Int32 lastSrcAddressY() const { return myLastSrcAddressY; }
-
-    /**
-      Get the number of memory accesses to distinct memory locations
-
-      @return The number of memory accesses to distinct memory locations
-    */
-    uInt32 distinctAccesses() const { return myNumberOfDistinctAccesses; }
-
-    /**
-      Saves the current state of this device to the given Serializer.
-
-      @param out The serializer device to save to.
-      @return The result of the save.  True on success, false on failure.
-    */
-    bool save(serializer_t* out) const override;
-
-    /**
-      Loads the current state of this device from the given Serializer.
-
-      @param in The Serializer device to load from.
-      @return The result of the load.  True on success, false on failure.
-    */
-    bool load(serializer_t* in) override;
+    uInt8 PS() const { return m6502_ps(this); }
+    void PS(uInt8 ps) { m6502_set_ps(this, ps); }
 
 #ifdef DEBUGGER_SUPPORT
   public:
-    // Attach the specified debugger.
     void attach(Debugger& debugger);
 
     TrapArray& readTraps() { return myReadTraps; }
@@ -263,173 +127,23 @@ class M6502 : public Serializable
     uInt32 numTimers() const { return myTimer.size(); }
     const TimerMap::Timer& getTimer(uInt32 idx) const { return myTimer.get(idx); }
 
-    void setGhostReadsTrap(bool enable) { myGhostReadsTrap = enable; }
-    void setReadFromWritePortBreak(bool enable) { myReadFromWritePortBreak = enable; }
-    void setWriteToReadPortBreak(bool enable) { myWriteToReadPortBreak = enable; }
-    void setLogBreaks(bool enable) { myLogBreaks = enable; }
-    bool getLogBreaks() const { return myLogBreaks; }
-    void setLogTrace(bool enable) { myLogTrace = enable; }
-    bool getLogTrace() const { return myLogTrace; }
-#endif  // DEBUGGER_SUPPORT
+    void setGhostReadsTrap(bool enable) { ghost_reads_trap = enable; }
+    void setReadFromWritePortBreak(bool enable) { read_from_write_port_break = enable; }
+    void setWriteToReadPortBreak(bool enable) { write_to_read_port_break = enable; }
+    void setLogBreaks(bool enable) { log_breaks = enable; }
+    bool getLogBreaks() const { return log_breaks; }
+    void setLogTrace(bool enable) { log_trace = enable; }
+    bool getLogTrace() const { return log_trace; }
 
   private:
-    /**
-      Get the byte at the specified address and update the cycle count.
-      Addresses marked as code are hints to the debugger/disassembler to
-      conclusively determine code sections, even if the disassembler cannot
-      find them itself.
+    // What the CPU calls before and after each instruction and bus access
+    enum m6502_hook_result beforeInstruction(DispatchResult& result, uInt64 currentCycles);
+    bool afterInstruction(DispatchResult& result, uInt64 currentCycles, uInt16 oldPC);
+    void peeked(uInt16 address, Device::AccessFlags flags);
+    void poked(uInt16 address);
 
-      @param address  The address from which the value should be loaded
-      @param flags    Indicates that this address has the given flags
-                      for type of access (CODE, DATA, GFX, etc)
-
-      @return The byte at the specified address
-    */
-    uInt8 peek(uInt16 address, Device::AccessFlags flags);
-
-    /**
-      Change the byte at the specified address to the given value and
-      update the cycle count.
-
-      @param address  The address where the value should be stored
-      @param value    The value to be stored at the address
-    */
-    void poke(uInt16 address, uInt8 value, Device::AccessFlags flags = Device::NONE);
-
-    /**
-      Get the 8-bit value of the Processor Status register.
-
-      @return The processor status register
-    */
-    uInt8 PS() const {
-      uInt8 ps = 0x20;
-
-      if(N)     ps |= 0x80;
-      if(V)     ps |= 0x40;
-      if(B)     ps |= 0x10;
-      if(D)     ps |= 0x08;
-      if(I)     ps |= 0x04;
-      if(!notZ) ps |= 0x02;
-      if(C)     ps |= 0x01;
-
-      return ps;
-    }
-
-    /**
-      Change the Processor Status register to correspond to the given value.
-
-      @param ps The value to set the processor status register to
-    */
-    void PS(uInt8 ps) {
-      N = ps & 0x80;
-      V = ps & 0x40;
-      B = true;        // B = ps & 0x10;  The 6507's B flag always true
-      D = ps & 0x08;
-      I = ps & 0x04;
-      notZ = !(ps & 0x02);
-      C = ps & 0x01;
-    }
-
-    /**
-      Called after an interrupt has be requested using irq() or nmi()
-    */
-    void interruptHandler();
-
-    /**
-      Check whether halt was requested (RDY low) and notify
-    */
-    void handleHalt();
-
-    /**
-      This is the actual dispatch function that does the grunt work. M6502::execute
-      wraps it and makes sure that any pending halt is processed before returning.
-    */
-    void _execute(uInt64 cycles, DispatchResult& result);
-
-#ifdef DEBUGGER_SUPPORT
-    /**
-      Check whether we are required to update hardware (TIA + RIOT) in lockstep
-      with the CPU and update the flag accordingly.
-    */
     void updateStepStateByInstruction();
-#endif  // DEBUGGER_SUPPORT
 
-  private:
-    /**
-      Bit fields used to indicate that certain conditions need to be
-      handled such as stopping execution, fatal errors, maskable interrupts
-      and non-maskable interrupts (in myExecutionStatus)
-    */
-    static constexpr uInt8
-      StopExecutionBit        = 0x01,
-      FatalErrorBit           = 0x02,
-      MaskableInterruptBit    = 0x04,
-      NonmaskableInterruptBit = 0x08
-    ;
-    uInt8 myExecutionStatus{0};
-
-    /// Pointer to the system the processor is installed in or the null pointer
-    System* mySystem{nullptr};
-
-    /// Reference to the settings
-    const Settings& mySettings;
-
-    uInt8 A{0};    // Accumulator
-    uInt8 X{0};    // X index register
-    uInt8 Y{0};    // Y index register
-    uInt8 SP{0};   // Stack Pointer
-    uInt8 IR{0};   // Instruction register
-    uInt16 PC{0};  // Program Counter
-
-    bool N{false};     // N flag for processor status register
-    bool V{false};     // V flag for processor status register
-    bool B{false};     // B flag for processor status register
-    bool D{false};     // D flag for processor status register
-    bool I{false};     // I flag for processor status register
-    bool notZ{false};  // Z flag complement for processor status register
-    bool C{false};     // C flag for processor status register
-
-    uInt8 icycles{0}; // cycles of last instruction
-
-    /// Indicates the numer of distinct memory accesses
-    uInt32 myNumberOfDistinctAccesses{0};
-
-    /// Indicates the last address which was accessed
-    uInt16 myLastAddress{0};
-
-    /// Last cycle that triggered a breakpoint
-    uInt64 myLastBreakCycle{ULLONG_MAX};
-
-    /// Indicates the last address which was accessed specifically
-    /// by a peek or poke command
-    uInt16 myLastPeekAddress{0}, myLastPokeAddress{0};
-    /// Indicates the last base (= non-mirrored) address which was
-    /// accessed specifically by a peek or poke command
-    uInt16 myLastPeekBaseAddress{0}, myLastPokeBaseAddress{0};
-    // Indicates the type of the last access
-    uInt16 myFlags{0};
-
-    /// Indicates the last address used to access data by a peek command
-    /// for the CPU registers (S/A/X/Y)
-    Int32 myLastSrcAddressS{-1}, myLastSrcAddressA{-1},
-          myLastSrcAddressX{-1}, myLastSrcAddressY{-1};
-
-    /// Indicates the data address used by the last command that performed
-    /// a poke (currently, the last address used by STx)
-    /// If an address wasn't used (ie, as in immediate mode), the address
-    /// is set to zero
-    uInt16 myDataAddressForPoke{0};
-
-    /// Indicates the number of system cycles per processor cycle
-    static constexpr uInt32 SYSTEM_CYCLES_PER_CPU = 1;
-
-    /// Called when the processor enters halt state
-    onHaltCallback myOnHaltCallback{nullptr};
-
-    /// Indicates whether RDY was pulled low
-    bool myHaltRequested{false};
-
-#ifdef DEBUGGER_SUPPORT
     Int32 evalCondBreaks() {
       for(Int32 i = static_cast<Int32>(myCondBreaks.size()) - 1; i >= 0; --i)
         if(myCondBreaks[i]->evaluate())
@@ -480,15 +194,11 @@ class M6502 : public Serializable
     StringList myTrapCondNames;
 
     TimerMap myTimer;
-
 #endif  // DEBUGGER_SUPPORT
 
-    bool myGhostReadsTrap{false};          // trap on ghost reads
-    bool myReadFromWritePortBreak{false};  // trap on reads from write ports
-    bool myWriteToReadPortBreak{false};    // trap on writes to read ports
-    bool myStepStateByInstruction{false};
-    bool myLogBreaks{false};               // log breaks/taps and continue emulation
-    bool myLogTrace{false};                // log emulation
+  private:
+    /// Reference to the settings
+    const Settings& mySettings;
 
   private:
     // Following constructors and assignment operators not supported

@@ -26,7 +26,7 @@
 #include "Settings.hxx"
 #include "System.hxx"
 #include "CartCDF.hxx"
-#include "exception/FatalEmulationError.hxx"
+#include "m6502.h"
 
 namespace {
   constexpr bool FAST_FETCH_ON(uInt8 mode)    { return (mode & 0x0F) == 0; }
@@ -208,7 +208,7 @@ inline void CartridgeCDF::callFunction(uInt8 value)
       catch(const runtime_error& e) {
         if(!mySystem->autodetectMode())
         {
-          FatalEmulationError::raise(e.what());
+          m6502_raise_fatal(mySystem->cpu, e.what());
         }
       }
       break;
@@ -475,9 +475,9 @@ bool CartridgeCDF::bank(uInt16 bank, uInt16)
   // Map Program ROM image into the system
   for(uInt16 addr = 0x1040; addr < 0x2000; addr += System::PAGE_SIZE)
   {
-    access.romAccessBase = &myRomAccessBase[myBankOffset + (addr & 0x0FFF)];
-    access.romPeekCounter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFF)];
-    access.romPokeCounter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFF) + 28_KB];  // TODO: Change for CDFJ+???
+    access.rom_access_base = &myRomAccessBase[myBankOffset + (addr & 0x0FFF)];
+    access.rom_peek_counter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFF)];
+    access.rom_poke_counter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFF) + 28_KB];  // TODO: Change for CDFJ+???
     mySystem->setPageAccess(addr, access);
   }
   return myBankChanged = true;

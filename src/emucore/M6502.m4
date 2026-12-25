@@ -1,19 +1,19 @@
-//============================================================================
-//
-// MM     MM  6666  555555  0000   2222
-// MMMM MMMM 66  66 55     00  00 22  22
-// MM MMM MM 66     55     00  00     22
-// MM  M  MM 66666  55555  00  00  22222  --  "A 6502 Microprocessor Emulator"
-// MM     MM 66  66     55 00  00 22
-// MM     MM 66  66 55  55 00  00 22
-// MM     MM  6666   5555   0000  222222
-//
-// Copyright (c) 1995-2024 by Bradford W. Mott, Stephen Anthony
-// and the Stella Team
-//
-// See the file "License.txt" for information on usage and redistribution of
-// this file, and for a DISCLAIMER OF ALL WARRANTIES.
-//============================================================================
+/*============================================================================*/
+/**/
+/* MM     MM  6666  555555  0000   2222 */
+/* MMMM MMMM 66  66 55     00  00 22  22 */
+/* MM MMM MM 66     55     00  00     22 */
+/* MM  M  MM 66666  55555  00  00  22222  --  "A 6502 Microprocessor Emulator" */
+/* MM     MM 66  66     55 00  00 22 */
+/* MM     MM 66  66 55  55 00  00 22 */
+/* MM     MM  6666   5555   0000  222222 */
+/**/
+/* Copyright (c) 1995-2024 by Bradford W. Mott, Stephen Anthony */
+/* and the Stella Team */
+/**/
+/* See the file "License.txt" for information on usage and redistribution of */
+/* this file, and for a DISCLAIMER OF ALL WARRANTIES. */
+/*============================================================================*/
 
 /**
   Code and cases to emulate each of the 6502 instructions.
@@ -46,7 +46,7 @@
 
 #ifndef SET_LAST_POKE
   #ifdef DEBUGGER_SUPPORT
-    #define SET_LAST_POKE(_addr) myDataAddressForPoke = _addr;
+    #define SET_LAST_POKE(_addr) cpu->data_address_for_poke = _addr;
   #else
     #define SET_LAST_POKE(_addr)
   #endif
@@ -67,32 +67,32 @@ define(M6502_IMMEDIATE_READ_DISCARD_OPERAND, `{
 
 define(M6502_ABSOLUTE_READ, `{
   intermediateAddress = peek(PC++, DISASM_CODE);
-  intermediateAddress |= (static_cast<uInt16>(peek(PC++, DISASM_CODE)) << 8);
+  intermediateAddress |= ((uint16_t)(peek(PC++, DISASM_CODE)) << 8);
   operand = peek(intermediateAddress, DISASM_DATA);
 }')
 
 define(M6502_ABSOLUTE_READ_DISCARD_OPERAND, `{
   intermediateAddress = peek(PC++, DISASM_CODE);
-  intermediateAddress |= (static_cast<uInt16>(peek(PC++, DISASM_CODE)) << 8);
+  intermediateAddress |= ((uint16_t)(peek(PC++, DISASM_CODE)) << 8);
   peek(intermediateAddress, DISASM_DATA);
 }')
 
 define(M6502_ABSOLUTE_WRITE, `{
   operandAddress = peek(PC++, DISASM_CODE);
-  operandAddress |= (static_cast<uInt16>(peek(PC++, DISASM_CODE)) << 8);
+  operandAddress |= ((uint16_t)(peek(PC++, DISASM_CODE)) << 8);
 }')
 
 define(M6502_ABSOLUTE_READMODIFYWRITE, `{
   operandAddress = peek(PC++, DISASM_CODE);
-  operandAddress |= (static_cast<uInt16>(peek(PC++, DISASM_CODE)) << 8);
+  operandAddress |= ((uint16_t)(peek(PC++, DISASM_CODE)) << 8);
   operand = peek(operandAddress, DISASM_DATA);
   poke(operandAddress, operand, DISASM_WRITE);
 }')
 
 define(M6502_ABSOLUTEX_READ, `{
-  const uInt16 low = peek(PC++, DISASM_CODE);
-  const uInt16 high = (static_cast<uInt16>(peek(PC++, DISASM_CODE)) << 8);
-  intermediateAddress = high | static_cast<uInt8>(low + X);
+  const uint16_t low = peek(PC++, DISASM_CODE);
+  const uint16_t high = ((uint16_t)(peek(PC++, DISASM_CODE)) << 8);
+  intermediateAddress = high | (uint8_t)(low + X);
   if((low + X) > 0xFF)
   {
     peek(intermediateAddress, DISASM_NONE);
@@ -106,9 +106,9 @@ define(M6502_ABSOLUTEX_READ, `{
 }')
 
 define(M6502_ABSOLUTEX_READ_DISCARD_OPERAND, `{
-  const uInt16 low = peek(PC++, DISASM_CODE);
-  const uInt16 high = (static_cast<uInt16>(peek(PC++, DISASM_CODE)) << 8);
-  intermediateAddress = high | static_cast<uInt8>(low + X);
+  const uint16_t low = peek(PC++, DISASM_CODE);
+  const uint16_t high = ((uint16_t)(peek(PC++, DISASM_CODE)) << 8);
+  intermediateAddress = high | (uint8_t)(low + X);
   if((low + X) > 0xFF)
   {
     peek(intermediateAddress, DISASM_NONE);
@@ -122,25 +122,25 @@ define(M6502_ABSOLUTEX_READ_DISCARD_OPERAND, `{
 }')
 
 define(M6502_ABSOLUTEX_WRITE, `{
-  const uInt16 low = peek(PC++, DISASM_CODE);
-  const uInt16 high = (static_cast<uInt16>(peek(PC++, DISASM_CODE)) << 8);
-  peek(high | static_cast<uInt8>(low + X), DISASM_NONE);
+  const uint16_t low = peek(PC++, DISASM_CODE);
+  const uint16_t high = ((uint16_t)(peek(PC++, DISASM_CODE)) << 8);
+  peek(high | (uint8_t)(low + X), DISASM_NONE);
   operandAddress = (high | low) + X;
 }')
 
 define(M6502_ABSOLUTEX_READMODIFYWRITE, `{
-  const uInt16 low = peek(PC++, DISASM_CODE);
-  const uInt16 high = (static_cast<uInt16>(peek(PC++, DISASM_CODE)) << 8);
-  peek(high | static_cast<uInt8>(low + X), DISASM_NONE);
+  const uint16_t low = peek(PC++, DISASM_CODE);
+  const uint16_t high = ((uint16_t)(peek(PC++, DISASM_CODE)) << 8);
+  peek(high | (uint8_t)(low + X), DISASM_NONE);
   operandAddress = (high | low) + X;
   operand = peek(operandAddress, DISASM_DATA);
   poke(operandAddress, operand, DISASM_WRITE);
 }')
 
 define(M6502_ABSOLUTEY_READ, `{
-  const uInt16 low = peek(PC++, DISASM_CODE);
-  const uInt16 high = (static_cast<uInt16>(peek(PC++, DISASM_CODE)) << 8);
-  intermediateAddress = high | static_cast<uInt8>(low + Y);
+  const uint16_t low = peek(PC++, DISASM_CODE);
+  const uint16_t high = ((uint16_t)(peek(PC++, DISASM_CODE)) << 8);
+  intermediateAddress = high | (uint8_t)(low + Y);
   if((low + Y) > 0xFF)
   {
     peek(intermediateAddress, DISASM_NONE);
@@ -154,16 +154,16 @@ define(M6502_ABSOLUTEY_READ, `{
 }')
 
 define(M6502_ABSOLUTEY_WRITE, `{
-  const uInt16 low = peek(PC++, DISASM_CODE);
-  const uInt16 high = (static_cast<uInt16>(peek(PC++, DISASM_CODE)) << 8);
-  peek(high | static_cast<uInt8>(low + Y), DISASM_NONE);
+  const uint16_t low = peek(PC++, DISASM_CODE);
+  const uint16_t high = ((uint16_t)(peek(PC++, DISASM_CODE)) << 8);
+  peek(high | (uint8_t)(low + Y), DISASM_NONE);
   operandAddress = (high | low) + Y;
 }')
 
 define(M6502_ABSOLUTEY_READMODIFYWRITE, `{
-  const uInt16 low = peek(PC++, DISASM_CODE);
-  const uInt16 high = (static_cast<uInt16>(peek(PC++, DISASM_CODE)) << 8);
-  peek(high | static_cast<uInt8>(low + Y), DISASM_NONE);
+  const uint16_t low = peek(PC++, DISASM_CODE);
+  const uint16_t high = ((uint16_t)(peek(PC++, DISASM_CODE)) << 8);
+  peek(high | (uint8_t)(low + Y), DISASM_NONE);
   operandAddress = (high | low) + Y;
   operand = peek(operandAddress, DISASM_DATA);
   poke(operandAddress, operand, DISASM_WRITE);
@@ -239,48 +239,50 @@ define(M6502_ZEROY_READMODIFYWRITE, `{
 }')
 
 define(M6502_INDIRECT, `{
-  uInt16 addr = peek(PC++, DISASM_CODE);
-  addr |= (static_cast<uInt16>(peek(PC++, DISASM_CODE)) << 8);
+  uint16_t addr = peek(PC++, DISASM_CODE);
+  uint16_t high;
 
-  // Simulate the error in the indirect addressing mode!
-  const uInt16 high = NOTSAMEPAGE(addr, addr + 1) ? (addr & 0xff00) : (addr + 1);
+  addr |= ((uint16_t)(peek(PC++, DISASM_CODE)) << 8);
+
+  /* Simulate the error in the indirect addressing mode! */
+  high = NOTSAMEPAGE(addr, addr + 1) ? (addr & 0xff00) : (addr + 1);
 
   operandAddress = peek(addr, DISASM_DATA);
-  operandAddress |= (static_cast<uInt16>(peek(high, DISASM_DATA)) << 8);
+  operandAddress |= ((uint16_t)(peek(high, DISASM_DATA)) << 8);
 }')
 
 define(M6502_INDIRECTX_READ, `{
-  uInt8 pointer = peek(PC++, DISASM_CODE);
+  uint8_t pointer = peek(PC++, DISASM_CODE);
   peek(pointer, DISASM_NONE);
   pointer += X;
   intermediateAddress = peek(pointer++, DISASM_DATA);
-  intermediateAddress |= (static_cast<uInt16>(peek(pointer, DISASM_DATA)) << 8);
+  intermediateAddress |= ((uint16_t)(peek(pointer, DISASM_DATA)) << 8);
   operand = peek(intermediateAddress, DISASM_DATA);
 }')
 
 define(M6502_INDIRECTX_WRITE, `{
-  uInt8 pointer = peek(PC++, DISASM_CODE);
+  uint8_t pointer = peek(PC++, DISASM_CODE);
   peek(pointer, DISASM_NONE);
   pointer += X;
   operandAddress = peek(pointer++, DISASM_DATA);
-  operandAddress |= (static_cast<uInt16>(peek(pointer, DISASM_DATA)) << 8);
+  operandAddress |= ((uint16_t)(peek(pointer, DISASM_DATA)) << 8);
 }')
 
 define(M6502_INDIRECTX_READMODIFYWRITE, `{
-  uInt8 pointer = peek(PC++, DISASM_CODE);
+  uint8_t pointer = peek(PC++, DISASM_CODE);
   peek(pointer, DISASM_NONE);
   pointer += X;
   operandAddress = peek(pointer++, DISASM_DATA);
-  operandAddress |= (static_cast<uInt16>(peek(pointer, DISASM_DATA)) << 8);
+  operandAddress |= ((uint16_t)(peek(pointer, DISASM_DATA)) << 8);
   operand = peek(operandAddress, DISASM_DATA);
   poke(operandAddress, operand, DISASM_WRITE);
 }')
 
 define(M6502_INDIRECTY_READ, `{
-  uInt8 pointer = peek(PC++, DISASM_CODE);
-  const uInt16 low = peek(pointer++, DISASM_DATA);
-  const uInt16 high = (static_cast<uInt16>(peek(pointer, DISASM_DATA)) << 8);
-  intermediateAddress = high | static_cast<uInt8>(low + Y);
+  uint8_t pointer = peek(PC++, DISASM_CODE);
+  const uint16_t low = peek(pointer++, DISASM_DATA);
+  const uint16_t high = ((uint16_t)(peek(pointer, DISASM_DATA)) << 8);
+  intermediateAddress = high | (uint8_t)(low + Y);
   if((low + Y) > 0xFF)
   {
     peek(intermediateAddress, DISASM_NONE);
@@ -294,18 +296,18 @@ define(M6502_INDIRECTY_READ, `{
 }')
 
 define(M6502_INDIRECTY_WRITE, `{
-  uInt8 pointer = peek(PC++, DISASM_CODE);
-  const uInt16 low = peek(pointer++, DISASM_DATA);
-  const uInt16 high = (static_cast<uInt16>(peek(pointer, DISASM_DATA)) << 8);
-  peek(high | static_cast<uInt8>(low + Y), DISASM_NONE);
+  uint8_t pointer = peek(PC++, DISASM_CODE);
+  const uint16_t low = peek(pointer++, DISASM_DATA);
+  const uint16_t high = ((uint16_t)(peek(pointer, DISASM_DATA)) << 8);
+  peek(high | (uint8_t)(low + Y), DISASM_NONE);
   operandAddress = (high | low) + Y;
 }')
 
 define(M6502_INDIRECTY_READMODIFYWRITE, `{
-  uInt8 pointer = peek(PC++, DISASM_CODE);
-  const uInt16 low = peek(pointer++, DISASM_DATA);
-  const uInt16 high = (static_cast<uInt16>(peek(pointer, DISASM_DATA)) << 8);
-  peek(high | static_cast<uInt8>(low + Y), DISASM_NONE);
+  uint8_t pointer = peek(PC++, DISASM_CODE);
+  const uint16_t low = peek(pointer++, DISASM_DATA);
+  const uint16_t high = ((uint16_t)(peek(pointer, DISASM_DATA)) << 8);
+  peek(high | (uint8_t)(low + Y), DISASM_NONE);
   operandAddress = (high | low) + Y;
   operand = peek(operandAddress, DISASM_DATA);
   poke(operandAddress, operand, DISASM_WRITE);
@@ -314,8 +316,10 @@ define(M6502_INDIRECTY_READMODIFYWRITE, `{
 define(M6502_BCC, `{
   if(!C)
   {
+    uint16_t address;
+
     peek(PC, DISASM_NONE);
-    const uInt16 address = PC + static_cast<Int8>(operand);
+    address = PC + (int8_t)(operand);
     if(NOTSAMEPAGE(PC, address))
       peek((PC & 0xFF00) | (address & 0x00FF), DISASM_NONE);
     PC = address;
@@ -325,8 +329,10 @@ define(M6502_BCC, `{
 define(M6502_BCS, `{
   if(C)
   {
+    uint16_t address;
+
     peek(PC, DISASM_NONE);
-    const uInt16 address = PC + static_cast<Int8>(operand);
+    address = PC + (int8_t)(operand);
     if(NOTSAMEPAGE(PC, address))
       peek((PC & 0xFF00) | (address & 0x00FF), DISASM_NONE);
     PC = address;
@@ -336,8 +342,10 @@ define(M6502_BCS, `{
 define(M6502_BEQ, `{
   if(!notZ)
   {
+    uint16_t address;
+
     peek(PC, DISASM_NONE);
-    const uInt16 address = PC + static_cast<Int8>(operand);
+    address = PC + (int8_t)(operand);
     if(NOTSAMEPAGE(PC, address))
       peek((PC & 0xFF00) | (address & 0x00FF), DISASM_NONE);
     PC = address;
@@ -347,8 +355,10 @@ define(M6502_BEQ, `{
 define(M6502_BMI, `{
   if(N)
   {
+    uint16_t address;
+
     peek(PC, DISASM_NONE);
-    const uInt16 address = PC + static_cast<Int8>(operand);
+    address = PC + (int8_t)(operand);
     if(NOTSAMEPAGE(PC, address))
       peek((PC & 0xFF00) | (address & 0x00FF), DISASM_NONE);
     PC = address;
@@ -358,8 +368,10 @@ define(M6502_BMI, `{
 define(M6502_BNE, `{
   if(notZ)
   {
+    uint16_t address;
+
     peek(PC, DISASM_NONE);
-    const uInt16 address = PC + static_cast<Int8>(operand);
+    address = PC + (int8_t)(operand);
     if(NOTSAMEPAGE(PC, address))
       peek((PC & 0xFF00) | (address & 0x00FF), DISASM_NONE);
     PC = address;
@@ -369,8 +381,10 @@ define(M6502_BNE, `{
 define(M6502_BPL, `{
   if(!N)
   {
+    uint16_t address;
+
     peek(PC, DISASM_NONE);
-    const uInt16 address = PC + static_cast<Int8>(operand);
+    address = PC + (int8_t)(operand);
     if(NOTSAMEPAGE(PC, address))
       peek((PC & 0xFF00) | (address & 0x00FF), DISASM_NONE);
     PC = address;
@@ -380,8 +394,10 @@ define(M6502_BPL, `{
 define(M6502_BVC, `{
   if(!V)
   {
+    uint16_t address;
+
     peek(PC, DISASM_NONE);
-    const uInt16 address = PC + static_cast<Int8>(operand);
+    address = PC + (int8_t)(operand);
     if(NOTSAMEPAGE(PC, address))
       peek((PC & 0xFF00) | (address & 0x00FF), DISASM_NONE);
     PC = address;
@@ -391,8 +407,10 @@ define(M6502_BVC, `{
 define(M6502_BVS, `{
   if(V)
   {
+    uint16_t address;
+
     peek(PC, DISASM_NONE);
-    const uInt16 address = PC + static_cast<Int8>(operand);
+    address = PC + (int8_t)(operand);
     if(NOTSAMEPAGE(PC, address))
       peek((PC & 0xFF00) | (address & 0x00FF), DISASM_NONE);
     PC = address;
@@ -402,29 +420,29 @@ define(M6502_BVS, `{
 define(M6502_ADC, `{
   if(!D)
   {
-    const Int32 sum = A + operand + (C ? 1 : 0);
-    N = sum & 0x80;
-    V = ~(A ^ operand) & (A ^ sum) & 0x80;
-    notZ = sum & 0xff;
-    C = sum & 0xff00;
+    const int32_t sum = A + operand + (C ? 1 : 0);
+    N = (sum & 0x80) != 0;
+    V = (~(A ^ operand) & (A ^ sum) & 0x80) != 0;
+    notZ = (sum & 0xff) != 0;
+    C = (sum & 0xff00) != 0;
 
-    A = static_cast<uInt8>(sum);
+    A = (uint8_t)(sum);
   }
   else
   {
-    Int32 lo = (A & 0x0f) + (operand & 0x0f) + (C ? 1 : 0);
-    Int32 hi = (A & 0xf0) + (operand & 0xf0);
-    notZ = (lo+hi) & 0xff;
+    int32_t lo = (A & 0x0f) + (operand & 0x0f) + (C ? 1 : 0);
+    int32_t hi = (A & 0xf0) + (operand & 0xf0);
+    notZ = ((lo+hi) & 0xff) != 0;
     if(lo > 0x09)
     {
       hi += 0x10;
       lo += 0x06;
     }
-    N = hi & 0x80;
-    V = ~(A ^ operand) & (A ^ hi) & 0x80;
+    N = (hi & 0x80) != 0;
+    V = (~(A ^ operand) & (A ^ hi) & 0x80) != 0;
     if(hi > 0x90)
       hi += 0x60;
-    C = hi & 0xff00;
+    C = (hi & 0xff00) != 0;
 
     A = (lo & 0x0f) + (hi & 0xf0);
   }
@@ -432,49 +450,49 @@ define(M6502_ADC, `{
 
 define(M6502_ANC, `{
   A &= operand;
-  notZ = A;
-  N = A & 0x80;
-  C = N;
+  notZ = A != 0;
+  N = (A & 0x80) != 0;
+  C = N != 0;
 }')
 
 define(M6502_AND, `{
   A &= operand;
-  notZ = A;
-  N = A & 0x80;
+  notZ = A != 0;
+  N = (A & 0x80) != 0;
 }')
 
 define(M6502_ANE, `{
-  // NOTE: The implementation of this instruction is based on
-  // information from the 64doc.txt file.  This instruction is
-  // reported to be unstable!
+  /* NOTE: The implementation of this instruction is based on */
+  /* information from the 64doc.txt file.  This instruction is */
+  /* reported to be unstable! */
   A = (A | 0xee) & X & operand;
-  notZ = A;
-  N = A & 0x80;
+  notZ = A != 0;
+  N = (A & 0x80) != 0;
 }')
 
 define(M6502_ARR, `{
-  // NOTE: The implementation of this instruction is based on
-  // information from the 64doc.txt file.  There are mixed
-  // reports on its operation!
+  /* NOTE: The implementation of this instruction is based on */
+  /* information from the 64doc.txt file.  There are mixed */
+  /* reports on its operation! */
   if(!D)
   {
     A &= operand;
     A = ((A >> 1) & 0x7f) | (C ? 0x80 : 0x00);
 
-    C = A & 0x40;
-    V = (A & 0x40) ^ ((A & 0x20) << 1);
+    C = (A & 0x40) != 0;
+    V = ((A & 0x40) ^ ((A & 0x20) << 1)) != 0;
 
-    notZ = A;
-    N = A & 0x80;
+    notZ = A != 0;
+    N = (A & 0x80) != 0;
   }
   else
   {
-    const uInt8 value = A & operand;
+    const uint8_t value = A & operand;
 
     A = ((value >> 1) & 0x7f) | (C ? 0x80 : 0x00);
-    N = C;
-    notZ = A;
-    V = (value ^ A) & 0x40;
+    N = C != 0;
+    notZ = A != 0;
+    V = ((value ^ A) & 0x40) != 0;
 
     if(((value & 0x0f) + (value & 0x01)) > 0x05)
     {
@@ -494,42 +512,42 @@ define(M6502_ARR, `{
 }')
 
 define(M6502_ASL, `{
-  // Set carry flag according to the left-most bit in value
-  C = operand & 0x80;
+  /* Set carry flag according to the left-most bit in value */
+  C = (operand & 0x80) != 0;
 
   operand <<= 1;
   poke(operandAddress, operand, DISASM_WRITE);
 
-  notZ = operand;
-  N = operand & 0x80;
+  notZ = operand != 0;
+  N = (operand & 0x80) != 0;
 }')
 
 define(M6502_ASLA, `{
-  // Set carry flag according to the left-most bit in A
-  C = A & 0x80;
+  /* Set carry flag according to the left-most bit in A */
+  C = (A & 0x80) != 0;
 
   A <<= 1;
 
-  notZ = A;
-  N = A & 0x80;
+  notZ = A != 0;
+  N = (A & 0x80) != 0;
 }')
 
 define(M6502_ASR, `{
   A &= operand;
 
-  // Set carry flag according to the right-most bit
-  C = A & 0x01;
+  /* Set carry flag according to the right-most bit */
+  C = (A & 0x01) != 0;
 
   A >>= 1;
 
-  notZ = A;
+  notZ = A != 0;
   N = false;
 }')
 
 define(M6502_BIT, `{
-  notZ = (A & operand);
-  N = operand & 0x80;
-  V = operand & 0x40;
+  notZ = (A & operand) != 0;
+  N = (operand & 0x80) != 0;
+  V = (operand & 0x40) != 0;
 }')
 
 define(M6502_BRK, `{
@@ -539,12 +557,12 @@ define(M6502_BRK, `{
 
   poke(0x0100 + SP--, PC >> 8, DISASM_WRITE);
   poke(0x0100 + SP--, PC & 0x00ff, DISASM_WRITE);
-  poke(0x0100 + SP--, PS(), DISASM_WRITE);
+  poke(0x0100 + SP--, m6502_ps(cpu), DISASM_WRITE);
 
   I = true;
 
   PC = peek(0xfffe, DISASM_DATA);
-  PC |= (static_cast<uInt16>(peek(0xffff, DISASM_DATA)) << 8);
+  PC |= ((uint16_t)(peek(0xffff, DISASM_DATA)) << 8);
 }')
 
 define(M6502_CLC, `{
@@ -564,106 +582,110 @@ define(M6502_CLV, `{
 }')
 
 define(M6502_CMP, `{
-  const uInt16 value = static_cast<uInt16>(A) - static_cast<uInt16>(operand);
+  const uint16_t value = (uint16_t)(A) - (uint16_t)(operand);
 
-  notZ = value;
-  N = value & 0x0080;
+  notZ = value != 0;
+  N = (value & 0x0080) != 0;
   C = !(value & 0x0100);
 }')
 
 define(M6502_CPX, `{
-  const uInt16 value = static_cast<uInt16>(X) - static_cast<uInt16>(operand);
+  const uint16_t value = (uint16_t)(X) - (uint16_t)(operand);
 
-  notZ = value;
-  N = value & 0x0080;
+  notZ = value != 0;
+  N = (value & 0x0080) != 0;
   C = !(value & 0x0100);
 }')
 
 define(M6502_CPY, `{
-  const uInt16 value = static_cast<uInt16>(Y) - static_cast<uInt16>(operand);
+  const uint16_t value = (uint16_t)(Y) - (uint16_t)(operand);
 
-  notZ = value;
-  N = value & 0x0080;
+  notZ = value != 0;
+  N = (value & 0x0080) != 0;
   C = !(value & 0x0100);
 }')
 
 define(M6502_DCP, `{
-  const uInt8 value = operand - 1;
+  const uint8_t value = operand - 1;
+  uint16_t value2;
+
   poke(operandAddress, value, DISASM_WRITE);
 
-  const uInt16 value2 = static_cast<uInt16>(A) - static_cast<uInt16>(value);
-  notZ = value2;
-  N = value2 & 0x0080;
+  value2 = (uint16_t)(A) - (uint16_t)(value);
+  notZ = value2 != 0;
+  N = (value2 & 0x0080) != 0;
   C = !(value2 & 0x0100);
 }')
 
 define(M6502_DEC, `{
-  const uInt8 value = operand - 1;
+  const uint8_t value = operand - 1;
   poke(operandAddress, value, DISASM_WRITE);
 
-  notZ = value;
-  N = value & 0x80;
+  notZ = value != 0;
+  N = (value & 0x80) != 0;
 }')
 
 define(M6502_DEX, `{
   X--;
 
-  notZ = X;
-  N = X & 0x80;
+  notZ = X != 0;
+  N = (X & 0x80) != 0;
 }')
 
 
 define(M6502_DEY, `{
   Y--;
 
-  notZ = Y;
-  N = Y & 0x80;
+  notZ = Y != 0;
+  N = (Y & 0x80) != 0;
 }')
 
 define(M6502_EOR, `{
   A ^= operand;
-  notZ = A;
-  N = A & 0x80;
+  notZ = A != 0;
+  N = (A & 0x80) != 0;
 }')
 
 define(M6502_INC, `{
-  const uInt8 value = operand + 1;
+  const uint8_t value = operand + 1;
   poke(operandAddress, value, DISASM_WRITE);
 
-  notZ = value;
-  N = value & 0x80;
+  notZ = value != 0;
+  N = (value & 0x80) != 0;
 }')
 
 define(M6502_INX, `{
   X++;
-  notZ = X;
-  N = X & 0x80;
+  notZ = X != 0;
+  N = (X & 0x80) != 0;
 }')
 
 define(M6502_INY, `{
   Y++;
-  notZ = Y;
-  N = Y & 0x80;
+  notZ = Y != 0;
+  N = (Y & 0x80) != 0;
 }')
 
 define(M6502_ISB, `{
+  int32_t sum;
+
   operand = operand + 1;
   poke(operandAddress, operand, DISASM_WRITE);
 
-  // N, V, Z, C flags are the same in either mode (C calculated at the end)
-  const Int32 sum = A - operand - (C ? 0 : 1);
-  N = sum & 0x80;
-  V = (A ^ operand) & (A ^ sum) & 0x80;
-  notZ = sum & 0xff;
+  /* N, V, Z, C flags are the same in either mode (C calculated at the end) */
+  sum = A - operand - (C ? 0 : 1);
+  N = (sum & 0x80) != 0;
+  V = ((A ^ operand) & (A ^ sum) & 0x80) != 0;
+  notZ = (sum & 0xff) != 0;
 
   if(!D)
   {
-    A = static_cast<uInt8>(sum);
+    A = (uint8_t)(sum);
   }
   else
   {
-    Int32 lo = (A & 0x0f) - (operand & 0x0f) - (C ? 0 : 1);
-    Int32 hi = (A & 0xf0) - (operand & 0xf0);
+    int32_t lo = (A & 0x0f) - (operand & 0x0f) - (C ? 0 : 1);
+    int32_t hi = (A & 0xf0) - (operand & 0xf0);
     if(lo & 0x10)
     {
       lo -= 6;
@@ -674,7 +696,7 @@ define(M6502_ISB, `{
 
     A = (lo & 0x0f) | (hi & 0xf0);
   }
-  C = (sum & 0xff00) == 0;
+  C = ((sum & 0xff00) == 0) != 0;
 }')
 
 define(M6502_JMP, `{
@@ -682,77 +704,77 @@ define(M6502_JMP, `{
 }')
 
 define(M6502_JSR, `{
-  const uInt8 low = peek(PC++, DISASM_CODE);
+  const uint8_t low = peek(PC++, DISASM_CODE);
   peek(0x0100 + SP, DISASM_NONE);
 
-  // It seems that the 650x does not push the address of the next instruction
-  // on the stack it actually pushes the address of the next instruction
-  // minus one.  This is compensated for in the RTS instruction
+  /* It seems that the 650x does not push the address of the next instruction */
+  /* on the stack it actually pushes the address of the next instruction */
+  /* minus one.  This is compensated for in the RTS instruction */
   poke(0x0100 + SP--, PC >> 8, DISASM_WRITE);
   poke(0x0100 + SP--, PC & 0xff, DISASM_WRITE);
 
-  PC = (low | (static_cast<uInt16>(peek(PC, DISASM_CODE)) << 8));
+  PC = (low | ((uint16_t)(peek(PC, DISASM_CODE)) << 8));
 }')
 
 define(M6502_LAS, `{
   A = X = SP = SP & operand;
-  notZ = A;
-  N = A & 0x80;
+  notZ = A != 0;
+  N = (A & 0x80) != 0;
 }')
 
 define(M6502_LAX, `{
   A = operand;
   X = operand;
-  notZ = A;
-  N = A & 0x80;
+  notZ = A != 0;
+  N = (A & 0x80) != 0;
 }')
 
 define(M6502_LDA, `{
   A = operand;
-  notZ = A;
-  N = A & 0x80;
+  notZ = A != 0;
+  N = (A & 0x80) != 0;
 }')
 
 define(M6502_LDX, `{
   X = operand;
-  notZ = X;
-  N = X & 0x80;
+  notZ = X != 0;
+  N = (X & 0x80) != 0;
 }')
 
 define(M6502_LDY, `{
   Y = operand;
-  notZ = Y;
-  N = Y & 0x80;
+  notZ = Y != 0;
+  N = (Y & 0x80) != 0;
 }')
 
 define(M6502_LSR, `{
-  // Set carry flag according to the right-most bit in value
-  C = operand & 0x01;
+  /* Set carry flag according to the right-most bit in value */
+  C = (operand & 0x01) != 0;
 
   operand >>= 1;
   poke(operandAddress, operand, DISASM_WRITE);
 
-  notZ = operand;
+  notZ = operand != 0;
   N = false;
 }')
 
 define(M6502_LSRA, `{
-  // Set carry flag according to the right-most bit
-  C = A & 0x01;
+  /* Set carry flag according to the right-most bit */
+  C = (A & 0x01) != 0;
 
   A >>= 1;
 
-  notZ = A;
+  notZ = A != 0;
   N = false;
 }')
 
 define(M6502_LXA, `{
-  // NOTE: The implementation of this instruction is based on
-  // information from the 64doc.txt file.  This instruction is
-  // reported to be very unstable!
+  /* NOTE: The implementation of this instruction is based on */
+  /* information from the 64doc.txt file.  This instruction is */
+  /* reported to be very unstable! */
   A = X = (A | 0xee) & operand;
-  notZ = A;
-  N = A & 0x80;
+  notZ = A != 0;
+  N = (A & 0x80) != 0;
 }')
 
 define(M6502_NOP, `{
@@ -760,8 +782,8 @@ define(M6502_NOP, `{
 
 define(M6502_ORA, `{
   A |= operand;
-  notZ = A;
-  N = A & 0x80;
+  notZ = A != 0;
+  N = (A & 0x80) != 0;
 }')
 
 define(M6502_PHA, `{
@@ -769,115 +791,115 @@ define(M6502_PHA, `{
 }')
 
 define(M6502_PHP, `{
-  poke(0x0100 + SP--, PS(), DISASM_WRITE);
+  poke(0x0100 + SP--, m6502_ps(cpu), DISASM_WRITE);
 }')
 
 define(M6502_PLA, `{
   peek(0x0100 + SP++, DISASM_NONE);
   A = peek(0x0100 + SP, DISASM_DATA);
-  notZ = A;
-  N = A & 0x80;
+  notZ = A != 0;
+  N = (A & 0x80) != 0;
 }')
 
 define(M6502_PLP, `{
   peek(0x0100 + SP++, DISASM_NONE);
-  PS(peek(0x0100 + SP, DISASM_DATA));
+  m6502_set_ps(cpu, peek(0x0100 + SP, DISASM_DATA));
 }')
 
 define(M6502_RLA, `{
-  const uInt8 value = (operand << 1) | (C ? 1 : 0);
+  const uint8_t value = (operand << 1) | (C ? 1 : 0);
   poke(operandAddress, value, DISASM_WRITE);
 
   A &= value;
-  C = operand & 0x80;
-  notZ = A;
-  N = A & 0x80;
+  C = (operand & 0x80) != 0;
+  notZ = A != 0;
+  N = (A & 0x80) != 0;
 }')
 
 define(M6502_ROL, `{
   const bool oldC = C;
 
-  // Set carry flag according to the left-most bit in operand
-  C = operand & 0x80;
+  /* Set carry flag according to the left-most bit in operand */
+  C = (operand & 0x80) != 0;
 
   operand = (operand << 1) | (oldC ? 1 : 0);
   poke(operandAddress, operand, DISASM_WRITE);
 
-  notZ = operand;
-  N = operand & 0x80;
+  notZ = operand != 0;
+  N = (operand & 0x80) != 0;
 }')
 
 define(M6502_ROLA, `{
   const bool oldC = C;
 
-  // Set carry flag according to the left-most bit
-  C = A & 0x80;
+  /* Set carry flag according to the left-most bit */
+  C = (A & 0x80) != 0;
 
   A = (A << 1) | (oldC ? 1 : 0);
 
-  notZ = A;
-  N = A & 0x80;
+  notZ = A != 0;
+  N = (A & 0x80) != 0;
 }')
 
 define(M6502_ROR, `{
   const bool oldC = C;
 
-  // Set carry flag according to the right-most bit
-  C = operand & 0x01;
+  /* Set carry flag according to the right-most bit */
+  C = (operand & 0x01) != 0;
 
   operand = ((operand >> 1) & 0x7f) | (oldC ? 0x80 : 0x00);
   poke(operandAddress, operand, DISASM_WRITE);
 
-  notZ = operand;
-  N = operand & 0x80;
+  notZ = operand != 0;
+  N = (operand & 0x80) != 0;
 }')
 
 define(M6502_RORA, `{
   const bool oldC = C;
 
-  // Set carry flag according to the right-most bit
-  C = A & 0x01;
+  /* Set carry flag according to the right-most bit */
+  C = (A & 0x01) != 0;
 
   A = ((A >> 1) & 0x7f) | (oldC ? 0x80 : 0x00);
 
-  notZ = A;
-  N = A & 0x80;
+  notZ = A != 0;
+  N = (A & 0x80) != 0;
 }')
 
 define(M6502_RRA, `{
   const bool oldC = C;
 
-  // Set carry flag according to the right-most bit
-  C = operand & 0x01;
+  /* Set carry flag according to the right-most bit */
+  C = (operand & 0x01) != 0;
 
   operand = ((operand >> 1) & 0x7f) | (oldC ? 0x80 : 0x00);
   poke(operandAddress, operand, DISASM_WRITE);
 
   if(!D)
   {
-    const Int32 sum = A + operand + (C ? 1 : 0);
-    N = sum & 0x80;
-    V = ~(A ^ operand) & (A ^ sum) & 0x80;
-    notZ = sum & 0xff;
-    C = sum & 0xff00;
+    const int32_t sum = A + operand + (C ? 1 : 0);
+    N = (sum & 0x80) != 0;
+    V = (~(A ^ operand) & (A ^ sum) & 0x80) != 0;
+    notZ = (sum & 0xff) != 0;
+    C = (sum & 0xff00) != 0;
 
-    A = static_cast<uInt8>(sum);
+    A = (uint8_t)(sum);
   }
   else
   {
-    Int32 lo = (A & 0x0f) + (operand & 0x0f) + (C ? 1 : 0);
-    Int32 hi = (A & 0xf0) + (operand & 0xf0);
-    notZ = (lo+hi) & 0xff;
+    int32_t lo = (A & 0x0f) + (operand & 0x0f) + (C ? 1 : 0);
+    int32_t hi = (A & 0xf0) + (operand & 0xf0);
+    notZ = ((lo+hi) & 0xff) != 0;
     if(lo > 0x09)
     {
       hi += 0x10;
       lo += 0x06;
     }
-    N = hi & 0x80;
-    V = ~(A ^ operand) & (A ^ hi) & 0x80;
+    N = (hi & 0x80) != 0;
+    V = (~(A ^ operand) & (A ^ hi) & 0x80) != 0;
     if(hi > 0x90)
       hi += 0x60;
-    C = hi & 0xff00;
+    C = (hi & 0xff00) != 0;
 
     A = (lo & 0x0f) + (hi & 0xf0);
   }
@@ -885,15 +907,15 @@ define(M6502_RRA, `{
 
 define(M6502_RTI, `{
   peek(0x0100 + SP++, DISASM_NONE);
-  PS(peek(0x0100 + SP++, DISASM_DATA));
+  m6502_set_ps(cpu, peek(0x0100 + SP++, DISASM_DATA));
   PC = peek(0x0100 + SP++, DISASM_DATA);
-  PC |= (static_cast<uInt16>(peek(0x0100 + SP, DISASM_DATA)) << 8);
+  PC |= ((uint16_t)(peek(0x0100 + SP, DISASM_DATA)) << 8);
 }')
 
 define(M6502_RTS, `{
   peek(0x0100 + SP++, DISASM_NONE);
   PC = peek(0x0100 + SP++, DISASM_DATA);
-  PC |= (static_cast<uInt16>(peek(0x0100 + SP, DISASM_DATA)) << 8);
+  PC |= ((uint16_t)(peek(0x0100 + SP, DISASM_DATA)) << 8);
   peek(PC++, DISASM_NONE);
 }')
 
@@ -902,20 +924,20 @@ define(M6502_SAX, `{
 }')
 
 define(M6502_SBC, `{
-  // N, V, Z, C flags are the same in either mode (C calculated at the end)
-  const Int32 sum = A - operand - (C ? 0 : 1);
-  N = sum & 0x80;
-  V = (A ^ operand) & (A ^ sum) & 0x80;
-  notZ = sum & 0xff;
+  /* N, V, Z, C flags are the same in either mode (C calculated at the end) */
+  const int32_t sum = A - operand - (C ? 0 : 1);
+  N = (sum & 0x80) != 0;
+  V = ((A ^ operand) & (A ^ sum) & 0x80) != 0;
+  notZ = (sum & 0xff) != 0;
 
   if(!D)
   {
-    A = static_cast<uInt8>(sum);
+    A = (uint8_t)(sum);
   }
   else
   {
-    Int32 lo = (A & 0x0f) - (operand & 0x0f) - (C ? 0 : 1);
-    Int32 hi = (A & 0xf0) - (operand & 0xf0);
+    int32_t lo = (A & 0x0f) - (operand & 0x0f) - (C ? 0 : 1);
+    int32_t hi = (A & 0xf0) - (operand & 0xf0);
     if(lo & 0x10)
     {
       lo -= 6;
@@ -926,15 +948,15 @@ define(M6502_SBC, `{
 
     A = (lo & 0x0f) | (hi & 0xf0);
   }
-  C = (sum & 0xff00) == 0;
+  C = ((sum & 0xff00) == 0) != 0;
 }')
 
 define(M6502_SBX, `{
-  const uInt16 value = static_cast<uInt16>(X & A) - static_cast<uInt16>(operand);
+  const uint16_t value = (uint16_t)(X & A) - (uint16_t)(operand);
   X = (value & 0xff);
 
-  notZ = X;
-  N = X & 0x80;
+  notZ = X != 0;
+  N = (X & 0x80) != 0;
   C = !(value & 0x0100);
 }')
 
@@ -951,52 +973,52 @@ define(M6502_SEI, `{
 }')
 
 define(M6502_SHA, `{
-  // NOTE: There are mixed reports on the actual operation
-  // of this instruction!
+  /* NOTE: There are mixed reports on the actual operation */
+  /* of this instruction! */
   poke(operandAddress, A & X & (((operandAddress >> 8) & 0xff) + 1), DISASM_WRITE);
 }')
 
 define(M6502_SHS, `{
-  // NOTE: There are mixed reports on the actual operation
-  // of this instruction!
+  /* NOTE: There are mixed reports on the actual operation */
+  /* of this instruction! */
   SP = A & X;
   poke(operandAddress, A & X & (((operandAddress >> 8) & 0xff) + 1), DISASM_WRITE);
 }')
 
 define(M6502_SHX, `{
-  // NOTE: There are mixed reports on the actual operation
-  // of this instruction!
+  /* NOTE: There are mixed reports on the actual operation */
+  /* of this instruction! */
   poke(operandAddress, X & (((operandAddress >> 8) & 0xff) + 1), DISASM_WRITE);
 }')
 
 define(M6502_SHY, `{
-  // NOTE: There are mixed reports on the actual operation
-  // of this instruction!
+  /* NOTE: There are mixed reports on the actual operation */
+  /* of this instruction! */
   poke(operandAddress, Y & (((operandAddress >> 8) & 0xff) + 1), DISASM_WRITE);
 }')
 
 define(M6502_SLO, `{
-  // Set carry flag according to the left-most bit in value
-  C = operand & 0x80;
+  /* Set carry flag according to the left-most bit in value */
+  C = (operand & 0x80) != 0;
 
   operand <<= 1;
   poke(operandAddress, operand, DISASM_WRITE);
 
   A |= operand;
-  notZ = A;
-  N = A & 0x80;
+  notZ = A != 0;
+  N = (A & 0x80) != 0;
 }')
 
 define(M6502_SRE, `{
-  // Set carry flag according to the right-most bit in value
-  C = operand & 0x01;
+  /* Set carry flag according to the right-most bit in value */
+  C = (operand & 0x01) != 0;
 
   operand = (operand >> 1) & 0x7f;
   poke(operandAddress, operand, DISASM_WRITE);
 
   A ^= operand;
-  notZ = A;
-  N = A & 0x80;
+  notZ = A != 0;
+  N = (A & 0x80) != 0;
 }')
 
 define(M6502_STA, `{
@@ -1013,26 +1035,26 @@ define(M6502_STY, `{
 
 define(M6502_TAX, `{
   X = A;
-  notZ = X;
-  N = X & 0x80;
+  notZ = X != 0;
+  N = (X & 0x80) != 0;
 }')
 
 define(M6502_TAY, `{
   Y = A;
-  notZ = Y;
-  N = Y & 0x80;
+  notZ = Y != 0;
+  N = (Y & 0x80) != 0;
 }')
 
 define(M6502_TSX, `{
   X = SP;
-  notZ = X;
-  N = X & 0x80;
+  notZ = X != 0;
+  N = (X & 0x80) != 0;
 }')
 
 define(M6502_TXA, `{
   A = X;
-  notZ = A;
-  N = A & 0x80;
+  notZ = A != 0;
+  N = (A & 0x80) != 0;
 }')
 
 define(M6502_TXS, `{
@@ -1041,12 +1063,12 @@ define(M6502_TXS, `{
 
 define(M6502_TYA, `{
   A = Y;
-  notZ = A;
-  N = A & 0x80;
+  notZ = A != 0;
+  N = (A & 0x80) != 0;
 }')
 
-//////////////////////////////////////////////////
-// ADC
+/* //////////////////////////////////////////////// */
+/* ADC */
 case 0x69:
 M6502_IMMEDIATE_READ
 M6502_ADC
@@ -1087,23 +1109,23 @@ M6502_INDIRECTY_READ
 M6502_ADC
 break;
 
-//////////////////////////////////////////////////
-// ASR
+/* //////////////////////////////////////////////// */
+/* ASR */
 case 0x4b:
 M6502_IMMEDIATE_READ
 M6502_ASR
 break;
 
-//////////////////////////////////////////////////
-// ANC
+/* //////////////////////////////////////////////// */
+/* ANC */
 case 0x0b:
 case 0x2b:
 M6502_IMMEDIATE_READ
 M6502_ANC
 break;
 
-//////////////////////////////////////////////////
-// AND
+/* //////////////////////////////////////////////// */
+/* AND */
 case 0x29:
 M6502_IMMEDIATE_READ
 M6502_AND
@@ -1144,22 +1166,22 @@ M6502_INDIRECTY_READ
 M6502_AND
 break;
 
-//////////////////////////////////////////////////
-// ANE
+/* //////////////////////////////////////////////// */
+/* ANE */
 case 0x8b:
 M6502_IMMEDIATE_READ
 M6502_ANE
 break;
 
-//////////////////////////////////////////////////
-// ARR
+/* //////////////////////////////////////////////// */
+/* ARR */
 case 0x6b:
 M6502_IMMEDIATE_READ
 M6502_ARR
 break;
 
-//////////////////////////////////////////////////
-// ASL
+/* //////////////////////////////////////////////// */
+/* ASL */
 case 0x0a:
 M6502_IMPLIED
 M6502_ASLA
@@ -1185,8 +1207,8 @@ M6502_ABSOLUTEX_READMODIFYWRITE
 M6502_ASL
 break;
 
-//////////////////////////////////////////////////
-// BIT
+/* //////////////////////////////////////////////// */
+/* BIT */
 case 0x24:
 M6502_ZERO_READ
 M6502_BIT
@@ -1197,8 +1219,8 @@ M6502_ABSOLUTE_READ
 M6502_BIT
 break;
 
-//////////////////////////////////////////////////
-// Branches
+/* //////////////////////////////////////////////// */
+/* Branches */
 case 0x90:
 M6502_IMMEDIATE_READ
 M6502_BCC
@@ -1246,42 +1268,42 @@ M6502_IMMEDIATE_READ
 M6502_BVS
 break;
 
-//////////////////////////////////////////////////
-// BRK
+/* //////////////////////////////////////////////// */
+/* BRK */
 case 0x00:
 M6502_BRK
 break;
 
-//////////////////////////////////////////////////
-// CLC
+/* //////////////////////////////////////////////// */
+/* CLC */
 case 0x18:
 M6502_IMPLIED
 M6502_CLC
 break;
 
-//////////////////////////////////////////////////
-// CLD
+/* //////////////////////////////////////////////// */
+/* CLD */
 case 0xd8:
 M6502_IMPLIED
 M6502_CLD
 break;
 
-//////////////////////////////////////////////////
-// CLI
+/* //////////////////////////////////////////////// */
+/* CLI */
 case 0x58:
 M6502_IMPLIED
 M6502_CLI
 break;
 
-//////////////////////////////////////////////////
-// CLV
+/* //////////////////////////////////////////////// */
+/* CLV */
 case 0xb8:
 M6502_IMPLIED
 M6502_CLV
 break;
 
-//////////////////////////////////////////////////
-// CMP
+/* //////////////////////////////////////////////// */
+/* CMP */
 case 0xc9:
 M6502_IMMEDIATE_READ
 M6502_CMP
@@ -1322,8 +1344,8 @@ M6502_INDIRECTY_READ
 M6502_CMP
 break;
 
-//////////////////////////////////////////////////
-// CPX
+/* //////////////////////////////////////////////// */
+/* CPX */
 case 0xe0:
 M6502_IMMEDIATE_READ
 M6502_CPX
@@ -1339,8 +1361,8 @@ M6502_ABSOLUTE_READ
 M6502_CPX
 break;
 
-//////////////////////////////////////////////////
-// CPY
+/* //////////////////////////////////////////////// */
+/* CPY */
 case 0xc0:
 M6502_IMMEDIATE_READ
 M6502_CPY
@@ -1356,8 +1378,8 @@ M6502_ABSOLUTE_READ
 M6502_CPY
 break;
 
-//////////////////////////////////////////////////
-// DCP
+/* //////////////////////////////////////////////// */
+/* DCP */
 case 0xcf:
 M6502_ABSOLUTE_READMODIFYWRITE
 M6502_DCP
@@ -1393,8 +1415,8 @@ M6502_INDIRECTY_READMODIFYWRITE
 M6502_DCP
 break;
 
-//////////////////////////////////////////////////
-// DEC
+/* //////////////////////////////////////////////// */
+/* DEC */
 case 0xc6:
 M6502_ZERO_READMODIFYWRITE
 M6502_DEC
@@ -1415,22 +1437,22 @@ M6502_ABSOLUTEX_READMODIFYWRITE
 M6502_DEC
 break;
 
-//////////////////////////////////////////////////
-// DEX
+/* //////////////////////////////////////////////// */
+/* DEX */
 case 0xca:
 M6502_IMPLIED
 M6502_DEX
 break;
 
-//////////////////////////////////////////////////
-// DEY
+/* //////////////////////////////////////////////// */
+/* DEY */
 case 0x88:
 M6502_IMPLIED
 M6502_DEY
 break;
 
-//////////////////////////////////////////////////
-// EOR
+/* //////////////////////////////////////////////// */
+/* EOR */
 case 0x49:
 M6502_IMMEDIATE_READ
 M6502_EOR
@@ -1471,8 +1493,8 @@ M6502_INDIRECTY_READ
 M6502_EOR
 break;
 
-//////////////////////////////////////////////////
-// INC
+/* //////////////////////////////////////////////// */
+/* INC */
 case 0xe6:
 M6502_ZERO_READMODIFYWRITE
 M6502_INC
@@ -1493,22 +1515,22 @@ M6502_ABSOLUTEX_READMODIFYWRITE
 M6502_INC
 break;
 
-//////////////////////////////////////////////////
-// INX
+/* //////////////////////////////////////////////// */
+/* INX */
 case 0xe8:
 M6502_IMPLIED
 M6502_INX
 break;
 
-//////////////////////////////////////////////////
-// INY
+/* //////////////////////////////////////////////// */
+/* INY */
 case 0xc8:
 M6502_IMPLIED
 M6502_INY
 break;
 
-//////////////////////////////////////////////////
-// ISB
+/* //////////////////////////////////////////////// */
+/* ISB */
 case 0xef:
 M6502_ABSOLUTE_READMODIFYWRITE
 M6502_ISB
@@ -1544,8 +1566,8 @@ M6502_INDIRECTY_READMODIFYWRITE
 M6502_ISB
 break;
 
-//////////////////////////////////////////////////
-// JMP
+/* //////////////////////////////////////////////// */
+/* JMP */
 case 0x4c:
 M6502_ABSOLUTE_WRITE
 M6502_JMP
@@ -1556,187 +1578,187 @@ M6502_INDIRECT
 M6502_JMP
 break;
 
-//////////////////////////////////////////////////
-// JSR
+/* //////////////////////////////////////////////// */
+/* JSR */
 case 0x20:
 M6502_JSR
 break;
 
-//////////////////////////////////////////////////
-// LAS
+/* //////////////////////////////////////////////// */
+/* LAS */
 case 0xbb:
 M6502_ABSOLUTEY_READ
 M6502_LAS
 break;
 
 
-//////////////////////////////////////////////////
-// LAX
+/* //////////////////////////////////////////////// */
+/* LAX */
 case 0xaf:
 M6502_ABSOLUTE_READ
-SET_LAST_PEEK(myLastSrcAddressA, intermediateAddress)
-SET_LAST_PEEK(myLastSrcAddressX, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_x, intermediateAddress)
 M6502_LAX
 break;
 
 case 0xbf:
 M6502_ABSOLUTEY_READ
-SET_LAST_PEEK(myLastSrcAddressA, intermediateAddress)
-SET_LAST_PEEK(myLastSrcAddressX, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_x, intermediateAddress)
 M6502_LAX
 break;
 
 case 0xa7:
 M6502_ZERO_READ
-SET_LAST_PEEK(myLastSrcAddressA, intermediateAddress)
-SET_LAST_PEEK(myLastSrcAddressX, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_x, intermediateAddress)
 M6502_LAX
 break;
 
 case 0xb7:
 M6502_ZEROY_READ
-SET_LAST_PEEK(myLastSrcAddressA, intermediateAddress)  // TODO - check this
-SET_LAST_PEEK(myLastSrcAddressX, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)  /* TODO - check this */
+SET_LAST_PEEK(cpu->last_src_address_x, intermediateAddress)
 M6502_LAX
 break;
 
 case 0xa3:
 M6502_INDIRECTX_READ
-SET_LAST_PEEK(myLastSrcAddressA, intermediateAddress)
-SET_LAST_PEEK(myLastSrcAddressX, intermediateAddress)  // TODO - check this
+SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_x, intermediateAddress)  /* TODO - check this */
 M6502_LAX
 break;
 
 case 0xb3:
 M6502_INDIRECTY_READ
-SET_LAST_PEEK(myLastSrcAddressA, intermediateAddress)
-SET_LAST_PEEK(myLastSrcAddressX, intermediateAddress)  // TODO - check this
+SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_x, intermediateAddress)  /* TODO - check this */
 M6502_LAX
 break;
-//////////////////////////////////////////////////
+/* //////////////////////////////////////////////// */
 
 
-//////////////////////////////////////////////////
-// LDA
+/* //////////////////////////////////////////////// */
+/* LDA */
 case 0xa9:
 M6502_IMMEDIATE_READ
-CLEAR_LAST_PEEK(myLastSrcAddressA)
+CLEAR_LAST_PEEK(cpu->last_src_address_a)
 M6502_LDA
 break;
 
 case 0xa5:
 M6502_ZERO_READ
-SET_LAST_PEEK(myLastSrcAddressA, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_LDA
 break;
 
 case 0xb5:
 M6502_ZEROX_READ
-SET_LAST_PEEK(myLastSrcAddressA, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_LDA
 break;
 
 case 0xad:
 M6502_ABSOLUTE_READ
-SET_LAST_PEEK(myLastSrcAddressA, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_LDA
 break;
 
 case 0xbd:
 M6502_ABSOLUTEX_READ
-SET_LAST_PEEK(myLastSrcAddressA, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_LDA
 break;
 
 case 0xb9:
 M6502_ABSOLUTEY_READ
-SET_LAST_PEEK(myLastSrcAddressA, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_LDA
 break;
 
 case 0xa1:
 M6502_INDIRECTX_READ
-SET_LAST_PEEK(myLastSrcAddressA, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_LDA
 break;
 
 case 0xb1:
 M6502_INDIRECTY_READ
-SET_LAST_PEEK(myLastSrcAddressA, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_LDA
 break;
-//////////////////////////////////////////////////
+/* //////////////////////////////////////////////// */
 
 
-//////////////////////////////////////////////////
-// LDX
+/* //////////////////////////////////////////////// */
+/* LDX */
 case 0xa2:
 M6502_IMMEDIATE_READ
-CLEAR_LAST_PEEK(myLastSrcAddressX)
+CLEAR_LAST_PEEK(cpu->last_src_address_x)
 M6502_LDX
 break;
 
 case 0xa6:
 M6502_ZERO_READ
-SET_LAST_PEEK(myLastSrcAddressX, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_x, intermediateAddress)
 M6502_LDX
 break;
 
 case 0xb6:
 M6502_ZEROY_READ
-SET_LAST_PEEK(myLastSrcAddressX, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_x, intermediateAddress)
 M6502_LDX
 break;
 
 case 0xae:
 M6502_ABSOLUTE_READ
-SET_LAST_PEEK(myLastSrcAddressX, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_x, intermediateAddress)
 M6502_LDX
 break;
 
 case 0xbe:
 M6502_ABSOLUTEY_READ
-SET_LAST_PEEK(myLastSrcAddressX, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_x, intermediateAddress)
 M6502_LDX
 break;
-//////////////////////////////////////////////////
+/* //////////////////////////////////////////////// */
 
 
-//////////////////////////////////////////////////
-// LDY
+/* //////////////////////////////////////////////// */
+/* LDY */
 case 0xa0:
 M6502_IMMEDIATE_READ
-CLEAR_LAST_PEEK(myLastSrcAddressY)
+CLEAR_LAST_PEEK(cpu->last_src_address_y)
 M6502_LDY
 break;
 
 case 0xa4:
 M6502_ZERO_READ
-SET_LAST_PEEK(myLastSrcAddressY, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_y, intermediateAddress)
 M6502_LDY
 break;
 
 case 0xb4:
 M6502_ZEROX_READ
-SET_LAST_PEEK(myLastSrcAddressY, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_y, intermediateAddress)
 M6502_LDY
 break;
 
 case 0xac:
 M6502_ABSOLUTE_READ
-SET_LAST_PEEK(myLastSrcAddressY, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_y, intermediateAddress)
 M6502_LDY
 break;
 
 case 0xbc:
 M6502_ABSOLUTEX_READ
-SET_LAST_PEEK(myLastSrcAddressY, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_y, intermediateAddress)
 M6502_LDY
 break;
-//////////////////////////////////////////////////
+/* //////////////////////////////////////////////// */
 
-//////////////////////////////////////////////////
-// LSR
+/* //////////////////////////////////////////////// */
+/* LSR */
 case 0x4a:
 M6502_IMPLIED
 M6502_LSRA
@@ -1763,15 +1785,15 @@ M6502_ABSOLUTEX_READMODIFYWRITE
 M6502_LSR
 break;
 
-//////////////////////////////////////////////////
-// LXA
+/* //////////////////////////////////////////////// */
+/* LXA */
 case 0xab:
 M6502_IMMEDIATE_READ
 M6502_LXA
 break;
 
-//////////////////////////////////////////////////
-// NOP
+/* //////////////////////////////////////////////// */
+/* NOP */
 case 0x1a:
 case 0x3a:
 case 0x5a:
@@ -1825,91 +1847,91 @@ M6502_NOP
 break;
 
 
-//////////////////////////////////////////////////
-// ORA
+/* //////////////////////////////////////////////// */
+/* ORA */
 case 0x09:
 M6502_IMMEDIATE_READ
-CLEAR_LAST_PEEK(myLastSrcAddressA)
+CLEAR_LAST_PEEK(cpu->last_src_address_a)
 M6502_ORA
 break;
 
 case 0x05:
 M6502_ZERO_READ
-SET_LAST_PEEK(myLastSrcAddressA, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_ORA
 break;
 
 case 0x15:
 M6502_ZEROX_READ
-SET_LAST_PEEK(myLastSrcAddressA, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_ORA
 break;
 
 case 0x0d:
 M6502_ABSOLUTE_READ
-SET_LAST_PEEK(myLastSrcAddressA, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_ORA
 break;
 
 case 0x1d:
 M6502_ABSOLUTEX_READ
-SET_LAST_PEEK(myLastSrcAddressA, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_ORA
 break;
 
 case 0x19:
 M6502_ABSOLUTEY_READ
-SET_LAST_PEEK(myLastSrcAddressA, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_ORA
 break;
 
 case 0x01:
 M6502_INDIRECTX_READ
-SET_LAST_PEEK(myLastSrcAddressA, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_ORA
 break;
 
 case 0x11:
 M6502_INDIRECTY_READ
-SET_LAST_PEEK(myLastSrcAddressA, intermediateAddress)
+SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_ORA
 break;
-//////////////////////////////////////////////////
+/* //////////////////////////////////////////////// */
 
-//////////////////////////////////////////////////
-// PHA
+/* //////////////////////////////////////////////// */
+/* PHA */
 case 0x48:
 M6502_IMPLIED
-SET_LAST_POKE(myLastSrcAddressA)
+SET_LAST_POKE(cpu->last_src_address_a)
 M6502_PHA
 break;
 
-//////////////////////////////////////////////////
-// PHP
+/* //////////////////////////////////////////////// */
+/* PHP */
 case 0x08:
 M6502_IMPLIED
-// TODO - add tracking for this opcode
+/* TODO - add tracking for this opcode */
 M6502_PHP
 break;
 
-//////////////////////////////////////////////////
-// PLA
+/* //////////////////////////////////////////////// */
+/* PLA */
 case 0x68:
 M6502_IMPLIED
-// TODO - add tracking for this opcode
+/* TODO - add tracking for this opcode */
 M6502_PLA
 break;
 
-//////////////////////////////////////////////////
-// PLP
+/* //////////////////////////////////////////////// */
+/* PLP */
 case 0x28:
 M6502_IMPLIED
-// TODO - add tracking for this opcode
+/* TODO - add tracking for this opcode */
 M6502_PLP
 break;
 
-//////////////////////////////////////////////////
-// RLA
+/* //////////////////////////////////////////////// */
+/* RLA */
 case 0x2f:
 M6502_ABSOLUTE_READMODIFYWRITE
 M6502_RLA
@@ -1945,8 +1967,8 @@ M6502_INDIRECTY_READMODIFYWRITE
 M6502_RLA
 break;
 
-//////////////////////////////////////////////////
-// ROL
+/* //////////////////////////////////////////////// */
+/* ROL */
 case 0x2a:
 M6502_IMPLIED
 M6502_ROLA
@@ -1972,8 +1994,8 @@ M6502_ABSOLUTEX_READMODIFYWRITE
 M6502_ROL
 break;
 
-//////////////////////////////////////////////////
-// ROR
+/* //////////////////////////////////////////////// */
+/* ROR */
 case 0x6a:
 M6502_IMPLIED
 M6502_RORA
@@ -1999,8 +2021,8 @@ M6502_ABSOLUTEX_READMODIFYWRITE
 M6502_ROR
 break;
 
-//////////////////////////////////////////////////
-// RRA
+/* //////////////////////////////////////////////// */
+/* RRA */
 case 0x6f:
 M6502_ABSOLUTE_READMODIFYWRITE
 M6502_RRA
@@ -2036,22 +2058,22 @@ M6502_INDIRECTY_READMODIFYWRITE
 M6502_RRA
 break;
 
-//////////////////////////////////////////////////
-// RTI
+/* //////////////////////////////////////////////// */
+/* RTI */
 case 0x40:
 M6502_IMPLIED
 M6502_RTI
 break;
 
-//////////////////////////////////////////////////
-// RTS
+/* //////////////////////////////////////////////// */
+/* RTS */
 case 0x60:
 M6502_IMPLIED
 M6502_RTS
 break;
 
-//////////////////////////////////////////////////
-// SAX
+/* //////////////////////////////////////////////// */
+/* SAX */
 case 0x8f:
 M6502_ABSOLUTE_WRITE
 M6502_SAX
@@ -2072,8 +2094,8 @@ M6502_INDIRECTX_WRITE
 M6502_SAX
 break;
 
-//////////////////////////////////////////////////
-// SBC
+/* //////////////////////////////////////////////// */
+/* SBC */
 case 0xe9:
 case 0xeb:
 M6502_IMMEDIATE_READ
@@ -2115,36 +2137,36 @@ M6502_INDIRECTY_READ
 M6502_SBC
 break;
 
-//////////////////////////////////////////////////
-// SBX
+/* //////////////////////////////////////////////// */
+/* SBX */
 case 0xcb:
 M6502_IMMEDIATE_READ
 M6502_SBX
 break;
 
-//////////////////////////////////////////////////
-// SEC
+/* //////////////////////////////////////////////// */
+/* SEC */
 case 0x38:
 M6502_IMPLIED
 M6502_SEC
 break;
 
-//////////////////////////////////////////////////
-// SED
+/* //////////////////////////////////////////////// */
+/* SED */
 case 0xf8:
 M6502_IMPLIED
 M6502_SED
 break;
 
-//////////////////////////////////////////////////
-// SEI
+/* //////////////////////////////////////////////// */
+/* SEI */
 case 0x78:
 M6502_IMPLIED
 M6502_SEI
 break;
 
-//////////////////////////////////////////////////
-// SHA
+/* //////////////////////////////////////////////// */
+/* SHA */
 case 0x9f:
 M6502_ABSOLUTEY_WRITE
 M6502_SHA
@@ -2155,29 +2177,29 @@ M6502_INDIRECTY_WRITE
 M6502_SHA
 break;
 
-//////////////////////////////////////////////////
-// SHS
+/* //////////////////////////////////////////////// */
+/* SHS */
 case 0x9b:
 M6502_ABSOLUTEY_WRITE
 M6502_SHS
 break;
 
-//////////////////////////////////////////////////
-// SHX
+/* //////////////////////////////////////////////// */
+/* SHX */
 case 0x9e:
 M6502_ABSOLUTEY_WRITE
 M6502_SHX
 break;
 
-//////////////////////////////////////////////////
-// SHY
+/* //////////////////////////////////////////////// */
+/* SHY */
 case 0x9c:
 M6502_ABSOLUTEX_WRITE
 M6502_SHY
 break;
 
-//////////////////////////////////////////////////
-// SLO
+/* //////////////////////////////////////////////// */
+/* SLO */
 case 0x0f:
 M6502_ABSOLUTE_READMODIFYWRITE
 M6502_SLO
@@ -2213,8 +2235,8 @@ M6502_INDIRECTY_READMODIFYWRITE
 M6502_SLO
 break;
 
-//////////////////////////////////////////////////
-// SRE
+/* //////////////////////////////////////////////// */
+/* SRE */
 case 0x4f:
 M6502_ABSOLUTE_READMODIFYWRITE
 M6502_SRE
@@ -2251,11 +2273,11 @@ M6502_SRE
 break;
 
 
-//////////////////////////////////////////////////
-// STA
+/* //////////////////////////////////////////////// */
+/* STA */
 case 0x85:
 M6502_ZERO_WRITE
-SET_LAST_POKE(myLastSrcAddressA)
+SET_LAST_POKE(cpu->last_src_address_a)
 M6502_STA
 break;
 
@@ -2266,7 +2288,7 @@ break;
 
 case 0x8d:
 M6502_ABSOLUTE_WRITE
-SET_LAST_POKE(myLastSrcAddressA)
+SET_LAST_POKE(cpu->last_src_address_a)
 M6502_STA
 break;
 
@@ -2289,14 +2311,14 @@ case 0x91:
 M6502_INDIRECTY_WRITE
 M6502_STA
 break;
-//////////////////////////////////////////////////
+/* //////////////////////////////////////////////// */
 
 
-//////////////////////////////////////////////////
-// STX
+/* //////////////////////////////////////////////// */
+/* STX */
 case 0x86:
 M6502_ZERO_WRITE
-SET_LAST_POKE(myLastSrcAddressX)
+SET_LAST_POKE(cpu->last_src_address_x)
 M6502_STX
 break;
 
@@ -2307,17 +2329,17 @@ break;
 
 case 0x8e:
 M6502_ABSOLUTE_WRITE
-SET_LAST_POKE(myLastSrcAddressX)
+SET_LAST_POKE(cpu->last_src_address_x)
 M6502_STX
 break;
-//////////////////////////////////////////////////
+/* //////////////////////////////////////////////// */
 
 
-//////////////////////////////////////////////////
-// STY
+/* //////////////////////////////////////////////// */
+/* STY */
 case 0x84:
 M6502_ZERO_WRITE
-SET_LAST_POKE(myLastSrcAddressY)
+SET_LAST_POKE(cpu->last_src_address_y)
 M6502_STY
 break;
 
@@ -2328,52 +2350,52 @@ break;
 
 case 0x8c:
 M6502_ABSOLUTE_WRITE
-SET_LAST_POKE(myLastSrcAddressY)
+SET_LAST_POKE(cpu->last_src_address_y)
 M6502_STY
 break;
-//////////////////////////////////////////////////
+/* //////////////////////////////////////////////// */
 
 
-//////////////////////////////////////////////////
-// Remaining MOVE opcodes
+/* //////////////////////////////////////////////// */
+/* Remaining MOVE opcodes */
 case 0xaa:
 M6502_IMPLIED
-SET_LAST_PEEK(myLastSrcAddressX, myLastSrcAddressA)
+SET_LAST_PEEK(cpu->last_src_address_x, cpu->last_src_address_a)
 M6502_TAX
 break;
 
 
 case 0xa8:
 M6502_IMPLIED
-SET_LAST_PEEK(myLastSrcAddressY, myLastSrcAddressA)
+SET_LAST_PEEK(cpu->last_src_address_y, cpu->last_src_address_a)
 M6502_TAY
 break;
 
 
 case 0xba:
 M6502_IMPLIED
-SET_LAST_PEEK(myLastSrcAddressX, myLastSrcAddressS)
+SET_LAST_PEEK(cpu->last_src_address_x, cpu->last_src_address_s)
 M6502_TSX
 break;
 
 
 case 0x8a:
 M6502_IMPLIED
-SET_LAST_PEEK(myLastSrcAddressA, myLastSrcAddressX)
+SET_LAST_PEEK(cpu->last_src_address_a, cpu->last_src_address_x)
 M6502_TXA
 break;
 
 
 case 0x9a:
 M6502_IMPLIED
-SET_LAST_PEEK(myLastSrcAddressS, myLastSrcAddressX)
+SET_LAST_PEEK(cpu->last_src_address_s, cpu->last_src_address_x)
 M6502_TXS
 break;
 
 
 case 0x98:
 M6502_IMPLIED
-SET_LAST_PEEK(myLastSrcAddressA, myLastSrcAddressY)
+SET_LAST_PEEK(cpu->last_src_address_a, cpu->last_src_address_y)
 M6502_TYA
 break;
-//////////////////////////////////////////////////
+/* //////////////////////////////////////////////// */

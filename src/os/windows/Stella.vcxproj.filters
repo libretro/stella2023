@@ -264,6 +264,15 @@
     <ClCompile Include="..\..\emucore\serializer.c">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\emucore\system.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\m6502.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\m6532.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\emucore\tia\tia.c">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
@@ -530,9 +539,6 @@
     </ClCompile>
     <ClCompile Include="..\..\common\audio\LanczosResampler.cxx">
       <Filter>Source Files\common\audio</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\emucore\DispatchResult.cxx">
-      <Filter>Source Files\emucore</Filter>
     </ClCompile>
     <ClCompile Include="..\..\emucore\EmulationWorker.cxx">
       <Filter>Source Files\emucore</Filter>
@@ -1325,9 +1331,6 @@
     <ClInclude Include="..\..\emucore\MT24LC256.hxx">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\emucore\NullDev.hxx">
-      <Filter>Header Files\emucore</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\emucore\OSystem.hxx">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
@@ -1350,6 +1353,18 @@
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\serializer.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\emucore\system.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\emucore\m6502.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\emucore\m6532.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\emucore\dispatch_result.h">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\tia\tia.h">
@@ -1693,12 +1708,6 @@
     </ClInclude>
     <ClInclude Include="..\..\emucore\Bankswitch.hxx">
       <Filter>Header Files\emucore</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\exception\FatalEmulationError.hxx">
-      <Filter>Header Files\emucore\exception</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\exception\EmulationWarning.hxx">
-      <Filter>Header Files\emucore\exception</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\ControllerDetector.hxx">
       <Filter>Header Files\emucore</Filter>

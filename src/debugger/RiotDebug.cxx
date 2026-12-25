@@ -34,10 +34,10 @@ const DebuggerState& RiotDebug::getState()
 {
   // Port A & B registers
   myState.SWCHA_R = swcha();
-  myState.SWCHA_W = mySystem.m6532().myOutA;
+  myState.SWCHA_W = mySystem.m6532().out_a;
   myState.SWACNT  = swacnt();
   myState.SWCHB_R = swchb();
-  myState.SWCHB_W = mySystem.m6532().myOutB;
+  myState.SWCHB_W = mySystem.m6532().out_b;
   myState.SWBCNT  = swbcnt();
   Debugger::set_bits(myState.SWCHA_R, myState.swchaReadBits);
   Debugger::set_bits(myState.SWCHA_W, myState.swchaWriteBits);
@@ -79,10 +79,10 @@ void RiotDebug::saveOldState()
   // Port A & B registers
   // read from myState where other widgets can update pins directly
   myOldState.SWCHA_R = myState.SWCHA_R; // swcha();
-  myOldState.SWCHA_W = mySystem.m6532().myOutA;
+  myOldState.SWCHA_W = mySystem.m6532().out_a;
   myOldState.SWACNT  = swacnt();
   myOldState.SWCHB_R = myState.SWCHB_R; // swchb();
-  myOldState.SWCHB_W = mySystem.m6532().myOutB;
+  myOldState.SWCHB_W = mySystem.m6532().out_b;
   myOldState.SWBCNT  = swbcnt();
   Debugger::set_bits(myOldState.SWCHA_R, myOldState.swchaReadBits);
   Debugger::set_bits(myOldState.SWCHA_W, myOldState.swchaWriteBits);
@@ -141,7 +141,7 @@ uInt8 RiotDebug::swacnt(int newVal)
   if(newVal > -1)
     mySystem.poke(0x281, newVal);
 
-  return mySystem.m6532().myDDRA;
+  return mySystem.m6532().ddra;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -150,7 +150,7 @@ uInt8 RiotDebug::swbcnt(int newVal)
   if(newVal > -1)
     mySystem.poke(0x283, newVal);
 
-  return mySystem.m6532().myDDRB;
+  return mySystem.m6532().ddrb;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -179,7 +179,7 @@ uInt8 RiotDebug::tim1T(int newVal)
   if(newVal > -1)
     mySystem.poke(0x294, newVal);
 
-  return mySystem.m6532().myOutTimer[0];
+  return mySystem.m6532().out_timer[0];
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -188,7 +188,7 @@ uInt8 RiotDebug::tim8T(int newVal)
   if(newVal > -1)
     mySystem.poke(0x295, newVal);
 
-  return mySystem.m6532().myOutTimer[1];
+  return mySystem.m6532().out_timer[1];
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -197,7 +197,7 @@ uInt8 RiotDebug::tim64T(int newVal)
   if(newVal > -1)
     mySystem.poke(0x296, newVal);
 
-  return mySystem.m6532().myOutTimer[2];
+  return mySystem.m6532().out_timer[2];
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -206,7 +206,7 @@ uInt8 RiotDebug::tim1024T(int newVal)
   if(newVal > -1)
     mySystem.poke(0x297, newVal);
 
-  return mySystem.m6532().myOutTimer[3];
+  return mySystem.m6532().out_timer[3];
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -236,25 +236,25 @@ Int32 RiotDebug::intimClocks() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Int32 RiotDebug::timDivider() const
 {
-  return mySystem.m6532().myDivider;
+  return mySystem.m6532().divider;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int RiotDebug::timWrappedOnRead() const
 {
-  return mySystem.m6532().myTimWrappedOnRead;
+  return mySystem.m6532().tim_wrapped_on_read;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int RiotDebug::timWrappedOnWrite() const
 {
-  return mySystem.m6532().myTimWrappedOnWrite;
+  return mySystem.m6532().tim_wrapped_on_write;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int RiotDebug::timReadCycles() const
 {
-  return mySystem.m6532().myTimReadCycles;
+  return mySystem.m6532().tim_read_cycles;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

@@ -33,12 +33,10 @@ class AudioQueue;
 class DispatchResult;
 
 /**
-  The TIA as a device of the system: the chip itself is the tia_t in core(),
-  and everybody but the system talks to that. What is left here is what the
-  chip needs from the C++ side of the emulator, until that side is gone:
-  the controllers, the settings, the CPU.
+  The TIA as the classes that are still C++ see it: the tia_t itself, which
+  everybody talks to directly, wired to the controllers and the settings.
 */
-class TIA : public Device
+class TIA : public tia_t
 {
   public:
     using ConsoleTimingProvider = std::function<ConsoleTiming()>;
@@ -46,21 +44,17 @@ class TIA : public Device
 
     TIA(ConsoleIO& console, const ConsoleTimingProvider& timingProvider,
         Settings& settings, const onPhosphorCallback callback);
-    ~TIA() override;
+    ~TIA();
 
   public:
-    tia_t* core() { return &myCore; }
+    tia_t* core() { return this; }
 
-    void reset() override;
-    void install(System& system) override;
-    uInt8 peek(uInt16 address) override { return tia_peek(&myCore, address); }
-    bool poke(uInt16 address, uInt8 value) override
+    uInt8 peek(uInt16 address) { return tia_peek(this, address); }
+    bool poke(uInt16 address, uInt8 value)
     {
-      tia_poke(&myCore, address, value);
+      tia_poke(this, address, value);
       return true;
     }
-    bool save(serializer_t* out) const override { return tia_save(&myCore, out); }
-    bool load(serializer_t* in) override { return tia_load(&myCore, in); }
 
     /**
       Install TIA in the specified system and device.  Invoked by
@@ -93,42 +87,17 @@ class TIA : public Device
     void updateScanlineByStep();
 
   #ifdef DEBUGGER_SUPPORT
-    string getAccessCounters() const override;
+    string getAccessCounters() const;
   #endif // DEBUGGER_SUPPORT
 
   private:
-    void createAccessArrays();
     void readConfig(tia_config_t& config) const;
-
-  #ifdef DEBUGGER_SUPPORT
-    Device::AccessFlags getAccessFlags(uInt16 address) const override;
-    void setAccessFlags(uInt16 address, Device::AccessFlags flags) override;
-    void increaseAccessCounter(uInt16 address, bool isWrite) override;
-  #endif // DEBUGGER_SUPPORT
 
   private:
     ConsoleIO& myConsole;
     ConsoleTimingProvider myTimingProvider;
     Settings& mySettings;
     onPhosphorCallback myPhosphorCallback;
-
-    mutable tia_t myCore;
-
-    static constexpr uInt16
-      TIA_SIZE = 0x40, TIA_MASK = TIA_SIZE - 1,
-      TIA_READ_SIZE = 0x10, TIA_READ_MASK = TIA_READ_SIZE - 1,
-      TIA_BIT = 0x080, TIA_DELAY = 2 * 2;
-
-  #ifdef DEBUGGER_SUPPORT
-    // The arrays containing information about every byte of TIA
-    // indicating whether and how (RW) it is used.
-    std::array<Device::AccessFlags, TIA_SIZE> myAccessBase;
-    // The arrays containing information about every byte of TIA
-    // indicating how often it is accessed (read and write).
-    std::array<Device::AccessCounter, TIA_SIZE + TIA_READ_SIZE> myAccessCounter;
-    // The array used to skip the first two TIA access trackings
-    std::array<uInt8, TIA_SIZE> myAccessDelay;
-  #endif // DEBUGGER_SUPPORT
 
   private:
     TIA() = delete;

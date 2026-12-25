@@ -15,8 +15,6 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include <iostream>
-
 #include "Device.hxx"
 #include "M6502.hxx"
 #include "M6532.hxx"
@@ -25,236 +23,59 @@
 #include "System.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Device::Device()
+{
+  // What the system calls ends up in the methods of the class
+  myDevice.data = this;
+  myDevice.peek = [] (void* self, uInt16 address) {
+    return static_cast<Device*>(self)->peek(address);
+  };
+  myDevice.poke = [] (void* self, uInt16 address, uInt8 value) {
+    return static_cast<Device*>(self)->poke(address, value);
+  };
+  myDevice.install = [] (void* self, system_t* system) {
+    static_cast<Device*>(self)->install(*static_cast<System*>(system));
+  };
+  myDevice.reset = [] (void* self) {
+    static_cast<Device*>(self)->reset();
+  };
+  myDevice.console_changed = [] (void* self, unsigned timing) {
+    static_cast<Device*>(self)->consoleChanged(static_cast<ConsoleTiming>(timing));
+  };
+  myDevice.save = [] (void* self, serializer_t* out) {
+    return static_cast<Device*>(self)->save(out);
+  };
+  myDevice.load = [] (void* self, serializer_t* in) {
+    return static_cast<Device*>(self)->load(in);
+  };
+#ifdef DEBUGGER_SUPPORT
+  myDevice.get_access_flags = [] (void* self, uInt16 address) {
+    return static_cast<Device*>(self)->getAccessFlags(address);
+  };
+  myDevice.set_access_flags = [] (void* self, uInt16 address, AccessFlags flags) {
+    static_cast<Device*>(self)->setAccessFlags(address, flags);
+  };
+  myDevice.increase_access_counter = [] (void* self, uInt16 address, bool isWrite) {
+    static_cast<Device*>(self)->increaseAccessCounter(address, isWrite);
+  };
+#else
+  myDevice.get_access_flags = nullptr;
+  myDevice.set_access_flags = nullptr;
+  myDevice.increase_access_counter = nullptr;
+#endif
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 System::System(rng_t* random, M6502& m6502, M6532& m6532,
                TIA& mTIA, Cartridge& mCart)
-  : myRandom{random},
-    myM6502{m6502},
-    myM6532{m6532},
-    myTIA{mTIA},
-    myCart{mCart}
 {
-  // Initialize page access table
-  const PageAccess access(&myNullDevice, System::PageAccessType::READ);
-  myPageAccessTable.fill(access);
-  myPageIsDirtyTable.fill(false);
-
-  // Bus starts out unlocked (in other words, peek() changes myDataBusState)
-  myDataBusLocked = false;
+  system_init(this, random, &m6502, &m6532, &mTIA, mCart.device());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void System::initialize()
-{
-  // Install all devices
-  myM6532.install(*this);
-  myTIA.install(*this);
-  myCart.install(*this);
-  myM6502.install(*this);  // Must always be installed last
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void System::reset(bool autodetect)
-{
-  // Provide hint to devices that autodetection is active (or not)
-  mySystemInAutodetect = autodetect;
-
-  // Reset all devices
-  myCycles = 0;     // Must be done first (the reset() methods may use its value)
-  myM6532.reset();
-  myTIA.reset();
-  myCart.reset();
-  myM6502.reset();  // Must always be reset last
-
-  // There are no dirty pages upon startup
-  clearDirtyPages();
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void System::consoleChanged(ConsoleTiming timing)
-{
-  myM6532.consoleChanged(timing);
-  myTIA.consoleChanged(timing);
-  myCart.consoleChanged(timing);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool System::isPageDirty(uInt16 start_addr, uInt16 end_addr) const
-{
-  const uInt16 start_page = (start_addr & ADDRESS_MASK) >> PAGE_SHIFT;
-  const uInt16 end_page = (end_addr & ADDRESS_MASK) >> PAGE_SHIFT;
-
-  for(uInt16 page = start_page; page <= end_page; ++page)
-    if(myPageIsDirtyTable[page])
-      return true;
-
-  return false;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void System::clearDirtyPages()
-{
-  myPageIsDirtyTable.fill(false);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt8 System::peek(uInt16 addr, Device::AccessFlags flags)
-{
-  const PageAccess& access = getPageAccess(addr);
-
-#ifdef DEBUGGER_SUPPORT
-  // Set access type
-  if(access.romAccessBase)
-    *(access.romAccessBase + (addr & PAGE_MASK)) |= (flags | (addr & Device::HADDR));
-  else
-    access.device->setAccessFlags(addr, flags);
-  // Increase access counter
-  if(flags != Device::NONE)
-  {
-    if(access.romPeekCounter)
-      *(access.romPeekCounter + (addr & PAGE_MASK)) += 1;
-    else
-      access.device->increaseAccessCounter(addr);
-  }
-#endif
-
-  // See if this page uses direct accessing or not
-  const uInt8 result = access.directPeekBase
-      ? *(access.directPeekBase + (addr & PAGE_MASK))
-      : access.device->peek(addr);
-
-#ifdef DEBUGGER_SUPPORT
-  if(!myDataBusLocked)
-#endif
-    myDataBusState = result;
-
-  return result;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void System::poke(uInt16 addr, uInt8 value, Device::AccessFlags flags)
-{
-  const uInt16 page = (addr & ADDRESS_MASK) >> PAGE_SHIFT;
-  const PageAccess& access = myPageAccessTable[page];
-
-#ifdef DEBUGGER_SUPPORT
-  // Set access type
-  if(access.romAccessBase)
-    *(access.romAccessBase + (addr & PAGE_MASK)) |= (flags | (addr & Device::HADDR));
-  else
-    access.device->setAccessFlags(addr, flags);
-  // Increase access counter
-  if(flags != Device::NONE)
-  {
-    if(access.romPokeCounter)
-      *(access.romPokeCounter + (addr & PAGE_MASK)) += 1;
-    else
-      access.device->increaseAccessCounter(addr, true);
-  }
-#endif
-
-  // See if this page uses direct accessing or not
-  if(access.directPokeBase)
-  {
-    // Since we have direct access to this poke, we can dirty its page
-    *(access.directPokeBase + (addr & PAGE_MASK)) = value;
-    myPageIsDirtyTable[page] = true;
-  }
-  else
-  {
-    // The specific device informs us if the poke succeeded
-    myPageIsDirtyTable[page] = access.device->poke(addr, value);
-  }
-
-#ifdef DEBUGGER_SUPPORT
-  if(!myDataBusLocked)
-#endif
-    myDataBusState = value;
-}
-
-#ifdef DEBUGGER_SUPPORT
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Device::AccessFlags System::getAccessFlags(uInt16 addr) const
-{
-  const PageAccess& access = getPageAccess(addr);
-
-  if(access.romAccessBase)
-    return *(access.romAccessBase + (addr & PAGE_MASK));
-  else
-    return access.device->getAccessFlags(addr);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void System::setAccessFlags(uInt16 addr, Device::AccessFlags flags) const
-{
-  const PageAccess& access = getPageAccess(addr);
-
-  if(access.romAccessBase)
-    *(access.romAccessBase + (addr & PAGE_MASK)) |= (flags | (addr & Device::HADDR));
-  else
-    access.device->setAccessFlags(addr, flags);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void System::increaseAccessCounter(uInt16 addr, bool isWrite) const
-{
-  const PageAccess& access = getPageAccess(addr);
-
-  if(isWrite)
-  {
-    if(access.romPokeCounter)
-    {
-      *(access.romPokeCounter + (addr & PAGE_MASK)) += 1;
-      return;
-    }
-  }
-  else
-  {
-    if(access.romPeekCounter)
-    {
-      *(access.romPeekCounter + (addr & PAGE_MASK)) += 1;
-      return;
-    }
-  }
-  access.device->increaseAccessCounter(addr, isWrite);
-}
-#endif
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool System::save(serializer_t* out) const
-{
-  serializer_put_long(out, myCycles);
-  serializer_put_byte(out, myDataBusState);
-
-  // Save the state of each device
-  if(!myM6502.save(out))
-    return false;
-  if(!myM6532.save(out))
-    return false;
-  if(!myTIA.save(out))
-    return false;
-  if(!myCart.save(out))
-    return false;
-  serializer_put_int(out, randGenerator()->value);
-
-  return serializer_ok(out);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool System::load(serializer_t* in)
-{
-  myCycles = serializer_get_long(in);
-  myDataBusState = serializer_get_byte(in);
-
-  // Load the state of each device
-  if(!myM6502.load(in))
-    return false;
-  if(!myM6532.load(in))
-    return false;
-  if(!myTIA.load(in))
-    return false;
-  if(!myCart.load(in))
-    return false;
-  randGenerator()->value = serializer_get_int(in);
-
-  return serializer_ok(in);
+M6502& System::m6502() const { return *static_cast<M6502*>(cpu); }
+M6532& System::m6532() const { return *static_cast<M6532*>(riot); }
+TIA& System::tia() const { return *static_cast<TIA*>(system_t::tia); }
+Cartridge& System::cart() const {
+  return *static_cast<Cartridge*>(static_cast<Device*>(system_t::cart->data));
 }

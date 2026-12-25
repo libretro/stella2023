@@ -45,7 +45,7 @@ CartridgeAR::CartridgeAR(const ByteBuffer& image, size_t size,
     std::copy_n(ourDefaultHeader.data(), ourDefaultHeader.size(),
                 myLoadImages.get() + myImage.size());
 
-  // We use System::PageAccess.romAccessBase, but don't allow its use
+  // We use System::PageAccess.rom_access_base, but don't allow its use
   // through a pointer, since the AR scheme doesn't support bankswitching
   // in the normal sense
   //

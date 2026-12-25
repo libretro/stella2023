@@ -70,7 +70,7 @@ uInt8 CartridgeMDM::peek(uInt16 address)
   checkSwitchBank(address, 0);
 
   const int hotspot = ((address & 0x0F00) >> 8) - 8;
-  return myHotSpotPageAccess[hotspot].device->peek(address);
+  return myHotSpotPageAccess[hotspot].device->peek(myHotSpotPageAccess[hotspot].device->data, address);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -83,7 +83,7 @@ bool CartridgeMDM::poke(uInt16 address, uInt8 value)
     checkSwitchBank(address, 0);
 
     const int hotspot = ((address & 0x0F00) >> 8) - 8;
-    myHotSpotPageAccess[hotspot].device->poke(address, value);
+    myHotSpotPageAccess[hotspot].device->poke(myHotSpotPageAccess[hotspot].device->data, address, value);
   }
 
   return false;

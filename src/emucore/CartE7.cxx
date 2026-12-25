@@ -79,12 +79,12 @@ void CartridgeE7::setAccess(uInt16 addrFrom, uInt16 size,
   for(uInt16 addr = addrFrom; addr < addrFrom + size; addr += System::PAGE_SIZE)
   {
     if(type == System::PageAccessType::READ)
-      access.directPeekBase = &directData[directOffset + (addr & addrMask)];
+      access.direct_peek_base = &directData[directOffset + (addr & addrMask)];
     else if(type == System::PageAccessType::WRITE)  // all RAM writes mapped to ::poke()
-      access.directPokeBase = nullptr;
-    access.romAccessBase = &myRomAccessBase[codeOffset + (addr & addrMask)];
-    access.romPeekCounter = &myRomAccessCounter[codeOffset + (addr & addrMask)];
-    access.romPokeCounter = &myRomAccessCounter[codeOffset + (addr & addrMask) + myAccessSize];
+      access.direct_poke_base = nullptr;
+    access.rom_access_base = &myRomAccessBase[codeOffset + (addr & addrMask)];
+    access.rom_peek_counter = &myRomAccessCounter[codeOffset + (addr & addrMask)];
+    access.rom_poke_counter = &myRomAccessCounter[codeOffset + (addr & addrMask) + myAccessSize];
     mySystem->setPageAccess(addr, access);
   }
 }
@@ -100,9 +100,9 @@ void CartridgeE7::install(System& system)
   for(uInt16 addr = (0x1FE0 & ~System::PAGE_MASK); addr < 0x2000;
       addr += System::PAGE_SIZE)
   {
-    access.romAccessBase = &myRomAccessBase[0x1fc0];
-    access.romPeekCounter = &myRomAccessCounter[0x1fc0];
-    access.romPokeCounter = &myRomAccessCounter[0x1fc0 + myAccessSize];
+    access.rom_access_base = &myRomAccessBase[0x1fc0];
+    access.rom_peek_counter = &myRomAccessCounter[0x1fc0];
+    access.rom_poke_counter = &myRomAccessCounter[0x1fc0 + myAccessSize];
     mySystem->setPageAccess(addr, access);
   }
   /*setAccess(0x1FE0 & ~System::PAGE_MASK, System::PAGE_SIZE,

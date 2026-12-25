@@ -25,6 +25,7 @@
 
 #include "serializer.h"
 #include "rng.h"
+#include "system.h"
 #include "tia_constants.h"
 #include "delay_queue.h"
 #include "frame-manager/frame_manager.h"
@@ -34,12 +35,12 @@
 RETRO_BEGIN_DECLS
 
 /**
-   The Television Interface Adaptor: playfield, two players, two missiles and
-   a ball drawn one colour clock at a time, their collisions, the paddle and
-   trigger inputs and two channels of sound.
+  The Television Interface Adaptor: playfield, two players, two missiles and
+  a ball drawn one colour clock at a time, their collisions, the paddle and
+  trigger inputs and two channels of sound.
 
-   The chip knows nothing about the machine around it; what it needs from
-   there it gets through a tia_host_t.
+  The chip knows nothing about the machine around it; what it needs from
+  there it gets through a tia_host_t.
 */
 
 /* Number of frames the automatic phosphor compares: this one and four back. */
@@ -111,17 +112,6 @@ enum tia_priority
    TIA_PRIORITY_PFP,
    TIA_PRIORITY_SCORE,
    TIA_PRIORITY_NORMAL
-};
-
-/* What the byte the CPU just wrote was used for (debugger only). */
-enum tia_data_kind
-{
-   TIA_DATA_GFX,
-   TIA_DATA_PGFX,
-   TIA_DATA_COL,
-   TIA_DATA_PCOL,
-   TIA_DATA_BCOL,
-   TIA_DATA_AUD
 };
 
 typedef struct tia_background
@@ -258,8 +248,8 @@ typedef struct tia_ball
 } tia_ball_t;
 
 /**
-   The settings of the machine the chip reads when it is reset and when a
-   state has been loaded.
+  The settings of the machine the chip reads when it is reset and when a
+  state has been loaded.
 */
 typedef struct tia_config
 {
@@ -290,18 +280,12 @@ typedef struct tia_config
 } tia_config_t;
 
 /**
-   The machine around the chip. The pointers have to stay valid for as long
-   as the chip is used.
+  The machine around the chip. The pointers have to stay valid for as long
+  as the chip is used.
 */
 typedef struct tia_host
 {
    void *data;
-
-   /* The CPU cycle counter of the system, which a halt moves ahead. */
-   uint64_t *cycles;
-   /* The last value that was on the data bus. */
-   const uint8_t *data_bus;
-   rng_t *rng;
 
    /* The trigger (pin six) of the controller in port 0 or 1. */
    bool (*trigger)(void *data, unsigned port);
@@ -312,21 +296,18 @@ typedef struct tia_host
    void (*config)(void *data, tia_config_t *config);
    /* The picture started or stopped to flicker. */
    void (*phosphor)(void *data, bool enable);
-
-   /* WSYNC: keep the CPU from running until the line is over. */
-   void (*halt)(void *data);
-   void (*resume)(void *data);
-   /* A frame is complete, the CPU should return. */
-   void (*stop)(void *data);
-
-   /* Debugger only, and may be NULL. */
-   void (*data_used)(void *data, unsigned kind);
-   void (*frame_started)(void *data);
 } tia_host_t;
+
+#define TIA_SIZE      0x40
+#define TIA_MASK      (TIA_SIZE - 1)
+#define TIA_READ_SIZE 0x10
+#define TIA_READ_MASK (TIA_READ_SIZE - 1)
 
 typedef struct tia
 {
    tia_host_t host;
+   /* The system the chip is installed in, with its CPU and cycle counter. */
+   system_t *system;
 
    uint64_t last_cycle;
    /* Colour clocks since reset, the time base of the paddle inputs. */
@@ -414,27 +395,32 @@ typedef struct tia
    uint8_t back_buffer[TIA_H_PIXEL * TIA_FRAME_BUFFER_HEIGHT];
    uint8_t front_buffer[TIA_H_PIXEL * TIA_FRAME_BUFFER_HEIGHT];
    uint8_t frame_buffer[TIA_H_PIXEL * TIA_FRAME_BUFFER_HEIGHT];
+
+#ifdef DEBUGGER_SUPPORT
+   /* How every register has been used, and how often it was written and
+      read; the first accesses of a register don't count. */
+   system_access_flags_t access_base[TIA_SIZE];
+   system_access_counter_t access_counter[TIA_SIZE + TIA_READ_SIZE];
+   uint8_t access_delay[TIA_SIZE];
+#endif
 } tia_t;
 
-/**
-   Set the chip up in its reset state. Of the host, only data, timing and
-   config are used before tia_set_host() has been called once more with the
-   complete one.
-*/
+/* Set the chip up in its reset state. */
 void tia_init(tia_t *tia, const tia_host_t *host);
 void tia_free(tia_t *tia);
 
-#define tia_set_host(tia, new_host) ((void)((tia)->host = *(new_host)))
+/* The system whose CPU the chip follows. */
+#define tia_install(tia, sys) ((void)((tia)->system = (sys)))
 
 /**
-   Back to the reset state. With 'randomize', and if the settings ask for it,
-   the registers then get random contents.
+  Back to the reset state. With 'randomize', and if the settings ask for it,
+  the registers then get random contents.
 */
 void tia_reset(tia_t *tia, bool randomize);
 
 /**
-   The frame manager decides where a frame starts and ends. A layout detector
-   is also told the colour of every pixel.
+  The frame manager decides where a frame starts and ends. A layout detector
+  is also told the colour of every pixel.
 */
 void tia_set_frame_manager(tia_t *tia, frame_manager_t *frame_manager, bool layout_detector);
 void tia_clear_frame_manager(tia_t *tia);
@@ -474,9 +460,9 @@ void tia_enable_auto_phosphor(tia_t *tia, bool enabled, bool auto_on);
 bool tia_electron_beam_pos(const tia_t *tia, uint32_t *x, uint32_t *y);
 
 /**
-   Switch objects (enum tia_bit) or their collisions off and on: mode 0 off,
-   1 on, 2 toggle, anything else leaves them as they are. Return whether the
-   bits are on afterwards.
+  Switch objects (enum tia_bit) or their collisions off and on: mode 0 off,
+  1 on, 2 toggle, anything else leaves them as they are. Return whether the
+  bits are on afterwards.
 */
 bool tia_toggle_bit(tia_t *tia, uint8_t bits, uint8_t mode);
 bool tia_toggle_bits(tia_t *tia, bool toggle);
@@ -531,7 +517,7 @@ void tia_player_set_grp_old(tia_t *tia, tia_player_t *player, uint8_t pattern);
 void tia_ball_set_enabl_old(tia_t *tia, tia_ball_t *ball, bool enabled);
 
 /* CPU cycles since the paddle capacitors were last dumped to ground. */
-#define tia_dump_ports_cycles(tia) ((int64_t)(*(tia)->host.cycles - (tia)->dump_ports_cycles))
+#define tia_dump_ports_cycles(tia) ((int64_t)((tia)->system->cycles - (tia)->dump_ports_cycles))
 
 #define tia_new_frame_pending(tia)      ((tia)->frames_since_last_render > 0)
 #define tia_clear_pending_frame(tia)    ((void)((tia)->frames_since_last_render = 0))
@@ -560,10 +546,10 @@ void tia_ball_set_enabl_old(tia_t *tia, tia_ball_t *ball, bool enabled);
 #define tia_clocks_this_line(tia) ((uint32_t)((tia)->hctr - (tia)->hctr_delta))
 #define tia_scanlines(tia)        ((uint32_t)frame_manager_scanlines((tia)->frame_manager))
 #define tia_scanlines_last_frame(tia) ((tia)->frame_manager->current_frame_final_lines)
-#define tia_cycles(tia)           (*(tia)->host.cycles)
+#define tia_cycles(tia)           ((tia)->system->cycles)
 #define tia_frame_count(tia)      ((tia)->frame_manager->total_frames)
 #define tia_frame_cycles(tia) \
-   ((uint32_t)(*(tia)->host.cycles - (tia)->cycles_at_frame_start))
+   ((uint32_t)((tia)->system->cycles - (tia)->cycles_at_frame_start))
 #define tia_is_rendering(tia)     ((tia)->frame_manager->is_rendering)
 #define tia_using_fixed_colors(tia) ((tia)->color_hblank != 0x00)
 
@@ -597,6 +583,12 @@ int16_t *tia_take_audio_frame(tia_t *tia, uint32_t *frames);
 /* The part of the state that says where in the frame the chip is. */
 #define tia_save_vsync(tia, out) frame_manager_save_vsync((tia)->frame_manager, out)
 #define tia_load_vsync(tia, in)  frame_manager_load_vsync((tia)->frame_manager, in)
+
+#ifdef DEBUGGER_SUPPORT
+system_access_flags_t tia_get_access_flags(const tia_t *tia, uint16_t address);
+void tia_set_access_flags(tia_t *tia, uint16_t address, system_access_flags_t flags);
+void tia_increase_access_counter(tia_t *tia, uint16_t address, bool is_write);
+#endif
 
 /* Room a state of the chip takes at most. */
 #define tia_save_room(tia) delay_queue_save_room(&(tia)->delay_queue)

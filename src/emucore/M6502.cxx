@@ -18,20 +18,7 @@
 #ifdef DEBUGGER_SUPPORT
   #include "Debugger.hxx"
   #include "Expression.hxx"
-  #include "Device.hxx"
   #include "Base.hxx"
-
-  // Flags for access types
-  #define DISASM_CODE  Device::CODE
-  #define DISASM_DATA  Device::DATA
-  #define DISASM_WRITE Device::WRITE
-  #define DISASM_NONE  Device::NONE
-#else
-  // Flags for access types
-  #define DISASM_CODE  0
-  #define DISASM_DATA  0
-  #define DISASM_WRITE 0
-  #define DISASM_NONE  0
 #endif
 #include "Settings.hxx"
 #include "Vec.hxx"
@@ -41,125 +28,84 @@
 #include "M6532.hxx"
 #include "System.hxx"
 #include "M6502.hxx"
-#include "DispatchResult.hxx"
-#include "exception/EmulationWarning.hxx"
-#include "exception/FatalEmulationError.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 M6502::M6502(const Settings& settings)
   : mySettings{settings}
 {
+  m6502_init(this);
+
+  host = this;
+  config = [] (void* self, m6502_config_t* cfg) {
+    const Settings& s = static_cast<M6502*>(self)->mySettings;
+    const bool devSettings = s.getBool("dev.settings");
+    const string& cpurandom = s.getString(devSettings ? "dev.cpurandom" : "plr.cpurandom");
+
+    cfg->random_sp = BSPF::containsIgnoreCase(cpurandom, "S");
+    cfg->random_a  = BSPF::containsIgnoreCase(cpurandom, "A");
+    cfg->random_x  = BSPF::containsIgnoreCase(cpurandom, "X");
+    cfg->random_y  = BSPF::containsIgnoreCase(cpurandom, "Y");
+    cfg->random_ps = BSPF::containsIgnoreCase(cpurandom, "P");
+
+    cfg->ghost_reads_trap = s.getBool("dbg.ghostreadstrap");
+    cfg->read_from_write_port_break = devSettings ? s.getBool("dev.rwportbreak") : false;
+    cfg->write_to_read_port_break = devSettings ? s.getBool("dev.wrportbreak") : false;
+    cfg->log_breaks = s.getBool("dbg.logbreaks");
+    cfg->log_trace = s.getBool("dbg.logtrace");
+  };
+
+#ifdef DEBUGGER_SUPPORT
+  before_instruction = [] (void* self, dispatch_result_t* result, uInt64 currentCycles) {
+    return static_cast<M6502*>(self)->beforeInstruction(
+        *static_cast<DispatchResult*>(result), currentCycles);
+  };
+  after_instruction = [] (void* self, dispatch_result_t* result, uInt64 currentCycles,
+                          uInt16 oldPC) {
+    return static_cast<M6502*>(self)->afterInstruction(
+        *static_cast<DispatchResult*>(result), currentCycles, oldPC);
+  };
+  m6502_t::peeked = [] (void* self, uInt16 address, system_access_flags_t flags) {
+    static_cast<M6502*>(self)->peeked(address, flags);
+  };
+  m6502_t::poked = [] (void* self, uInt16 address) {
+    static_cast<M6502*>(self)->poked(address);
+  };
+#endif
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void M6502::install(System& system)
 {
-  // Remember which system I'm installed in
-  mySystem = &system;
+  m6502_install(this, &system);
 }
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void M6502::reset()
-{
-  // Clear the execution status flags
-  myExecutionStatus = 0;
-
-  // Set registers to random or default values
-  const bool devSettings = mySettings.getBool("dev.settings");
-  const string& cpurandom = mySettings.getString(devSettings ? "dev.cpurandom" : "plr.cpurandom");
-  SP = BSPF::containsIgnoreCase(cpurandom, "S") ?
-          rng_next(mySystem->randGenerator()) : 0xfd;
-  A  = BSPF::containsIgnoreCase(cpurandom, "A") ?
-          rng_next(mySystem->randGenerator()) : 0x00;
-  X  = BSPF::containsIgnoreCase(cpurandom, "X") ?
-          rng_next(mySystem->randGenerator()) : 0x00;
-  Y  = BSPF::containsIgnoreCase(cpurandom, "Y") ?
-          rng_next(mySystem->randGenerator()) : 0x00;
-  PS(BSPF::containsIgnoreCase(cpurandom, "P") ?
-          rng_next(mySystem->randGenerator()) : 0x20);
-
-  icycles = 0;
-
-  // Load PC from the reset vector
-  PC = static_cast<uInt16>(mySystem->peek(0xfffc)) | (static_cast<uInt16>(mySystem->peek(0xfffd)) << 8);
-
-  myLastAddress = myLastPeekAddress = myLastPokeAddress =
-    myLastPeekBaseAddress = myLastPokeBaseAddress = 0;
-  myLastSrcAddressS = myLastSrcAddressA =
-    myLastSrcAddressX = myLastSrcAddressY = -1;
-  myDataAddressForPoke = 0;
-  myFlags = DISASM_NONE;
-
-  myHaltRequested = false;
-  myGhostReadsTrap = mySettings.getBool("dbg.ghostreadstrap");
-  myReadFromWritePortBreak = devSettings ? mySettings.getBool("dev.rwportbreak") : false;
-  myWriteToReadPortBreak = devSettings ? mySettings.getBool("dev.wrportbreak") : false;
-  myLogBreaks = mySettings.getBool("dbg.logbreaks");
-  myLogTrace = mySettings.getBool("dbg.logtrace");
-
-  myLastBreakCycle = ULLONG_MAX;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-inline uInt8 M6502::peek(uInt16 address, Device::AccessFlags flags)
-{
-  handleHalt();
-
-  ////////////////////////////////////////////////
-  // TODO - move this logic directly into CartAR
-  if(address != myLastAddress)
-  {
-    ++myNumberOfDistinctAccesses;
-    myLastAddress = address;
-  }
-  ////////////////////////////////////////////////
-  mySystem->incrementCycles(SYSTEM_CYCLES_PER_CPU);
-  icycles += SYSTEM_CYCLES_PER_CPU;
-  myFlags = flags;
-  const uInt8 result = mySystem->peek(address, flags);
-  myLastPeekAddress = address;
 
 #ifdef DEBUGGER_SUPPORT
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void M6502::peeked(uInt16 address, Device::AccessFlags flags)
+{
   if(myReadTraps.isInitialized() && myReadTraps.isSet(address)
-     && (myGhostReadsTrap || flags != DISASM_NONE))
+     && (ghost_reads_trap || flags != Device::NONE))
   {
-    myLastPeekBaseAddress = Debugger::getBaseAddress(myLastPeekAddress, true); // mirror handling
+    last_peek_base_address = Debugger::getBaseAddress(last_peek_address, true); // mirror handling
     const int cond = evalCondTraps();
     if(cond > -1)
     {
       myJustHitReadTrapFlag = true;
       stringstream msg;
-      msg << "RTrap" << (flags == DISASM_NONE ? "G[" : "[") << Common::Base::HEX2 << cond << "]"
+      msg << "RTrap" << (flags == Device::NONE ? "G[" : "[") << Common::Base::HEX2 << cond << "]"
         << (myTrapCondNames[cond].empty() ? ": " : "If: {" + myTrapCondNames[cond] + "} ");
       myHitTrapInfo.message = msg.str();
       myHitTrapInfo.address = address;
     }
   }
-#endif  // DEBUGGER_SUPPORT
-
-  return result;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-inline void M6502::poke(uInt16 address, uInt8 value, Device::AccessFlags flags)
+void M6502::poked(uInt16 address)
 {
-  ////////////////////////////////////////////////
-  // TODO - move this logic directly into CartAR
-  if(address != myLastAddress)
-  {
-    ++myNumberOfDistinctAccesses;
-    myLastAddress = address;
-  }
-  ////////////////////////////////////////////////
-  mySystem->incrementCycles(SYSTEM_CYCLES_PER_CPU);
-  icycles += SYSTEM_CYCLES_PER_CPU;
-  mySystem->poke(address, value, flags);
-  myLastPokeAddress = address;
-
-#ifdef DEBUGGER_SUPPORT
   if(myWriteTraps.isInitialized() && myWriteTraps.isSet(address))
   {
-    myLastPokeBaseAddress = Debugger::getBaseAddress(myLastPokeAddress, false); // mirror handling
+    last_poke_base_address = Debugger::getBaseAddress(last_poke_address, false); // mirror handling
     const int cond = evalCondTraps();
     if(cond > -1)
     {
@@ -170,394 +116,156 @@ inline void M6502::poke(uInt16 address, uInt8 value, Device::AccessFlags flags)
       myHitTrapInfo.address = address;
     }
   }
-#endif  // DEBUGGER_SUPPORT
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void M6502::requestHalt()
+enum m6502_hook_result M6502::beforeInstruction(DispatchResult& result,
+                                                 uInt64 currentCycles)
 {
-  if (!myOnHaltCallback) throw runtime_error("onHaltCallback not configured");
-  myHaltRequested = true;
-}
+  System& mySystem = *static_cast<System*>(system);
+  const uInt16 PC = pc;
 
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-inline void M6502::handleHalt()
-{
-  if (myHaltRequested) {
-    myOnHaltCallback();
-    myHaltRequested = false;
-  }
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void M6502::execute(uInt64 cycles, DispatchResult& result)
-{
-  _execute(cycles, result);
-
-#ifdef DEBUGGER_SUPPORT
-  // Debugger hack: this ensures that stepping a "STA WSYNC" will actually end at the
-  // beginning of the next line (otherwise, the next instruction would be stepped in order for
-  // the halt to take effect). This is safe because as we know that the next cycle will be a read
-  // cycle anyway.
-  handleHalt();
-#endif
-
-  // Make sure that the hardware state matches the current system clock. This is necessary
-  // to maintain a consistent state for the debugger after stepping and to make sure
-  // that audio samples are generated for the whole timeslice.
-  tia_update_emulation(mySystem->tia().core());
-  mySystem->m6532().updateEmulation();
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool M6502::execute(uInt64 cycles)
-{
-  DispatchResult result;
-
-  execute(cycles, result);
-
-  return result.isSuccess();
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-// NOLINTNEXTLINE (readability-function-size)
-inline void M6502::_execute(uInt64 cycles, DispatchResult& result)
-{
-  myExecutionStatus = 0;
-
-#ifdef DEBUGGER_SUPPORT
-  tia_t* tia = mySystem->tia().core();
-  M6532& riot = mySystem->m6532();
-#endif
-
-  const uInt64 previousCycles = mySystem->cycles();
-  uInt64 currentCycles = 0;
-
-  // Loop until execution is stopped or a fatal error occurs
-  for(;;)
-  {
-    while (!myExecutionStatus && currentCycles < cycles * SYSTEM_CYCLES_PER_CPU)
+  // Don't break if we haven't actually executed anything yet
+  if (last_break_cycle != mySystem.cycles()) {
+    if(myJustHitReadTrapFlag || myJustHitWriteTrapFlag)
     {
-  #ifdef DEBUGGER_SUPPORT
-      // Don't break if we haven't actually executed anything yet
-      if (myLastBreakCycle != mySystem->cycles()) {
-        if(myJustHitReadTrapFlag || myJustHitWriteTrapFlag)
+      const bool read = myJustHitReadTrapFlag;
+      myJustHitReadTrapFlag = myJustHitWriteTrapFlag = false;
+
+      last_break_cycle = mySystem.cycles();
+
+      if(log_breaks)
+        myDebugger->log(myHitTrapInfo.message);
+      else
+      {
+        result.setDebugger(currentCycles, myHitTrapInfo.message + " ",
+                           read ? "Read trap" : "Write trap",
+                           myHitTrapInfo.address, read);
+        return M6502_HOOK_RETURN;
+      }
+    }
+
+    if(myBreakPoints.isInitialized())
+    {
+      const uInt8 bank = mySystem.cart().getBank(PC);
+
+      if(myBreakPoints.check(PC, bank))
+      {
+        last_break_cycle = mySystem.cycles();
+        const uInt32 flags = myBreakPoints.get(PC, bank);
+
+        // disable a one-shot breakpoint
+        if(flags & BreakpointMap::ONE_SHOT)
         {
-          const bool read = myJustHitReadTrapFlag;
-          myJustHitReadTrapFlag = myJustHitWriteTrapFlag = false;
-
-          myLastBreakCycle = mySystem->cycles();
-
-          if(myLogBreaks)
-            myDebugger->log(myHitTrapInfo.message);
-          else
-          {
-            result.setDebugger(currentCycles, myHitTrapInfo.message + " ",
-                               read ? "Read trap" : "Write trap",
-                               myHitTrapInfo.address, read);
-            return;
-          }
+          myBreakPoints.erase(PC, bank);
+          return M6502_HOOK_RETURN;
         }
-
-        if(myBreakPoints.isInitialized())
+        else
         {
-          const uInt8 bank = mySystem->cart().getBank(PC);
-
-          if(myBreakPoints.check(PC, bank))
+          if(log_breaks)
           {
-            myLastBreakCycle = mySystem->cycles();
-            const uInt32 flags = myBreakPoints.get(PC, bank);
-
-            // disable a one-shot breakpoint
-            if(flags & BreakpointMap::ONE_SHOT)
-            {
-              myBreakPoints.erase(PC, bank);
-              return;
-            }
-            else
-            {
-              if(myLogBreaks)
-              {
-                // Make sure that the TIA state matches the current system clock.
-                // Else Scanlines, Cycles and Pixels are not updated for logging.
-                tia_update_emulation(mySystem->tia().core());
-                myDebugger->log("BP:");
-              }
-              else
-              {
-                ostringstream msg;
-
-                msg << "BP: $" << Common::Base::HEX4 << PC << ", bank #"
-                    << std::dec << static_cast<int>(bank);
-                result.setDebugger(currentCycles, msg.str(), "Breakpoint");
-                return;
-              }
-            }
-          }
-        }
-
-        if(myTimer.isInitialized())
-          myTimer.update(PC, mySystem->cart().getBank(PC), mySystem->cycles());
-
-        const int cond = evalCondBreaks();
-        if(cond > -1)
-        {
-          ostringstream msg;
-
-          myLastBreakCycle = mySystem->cycles();
-
-          if(myLogBreaks)
-          {
-            msg << "CBP[" << Common::Base::HEX2 << cond << "]:";
-            myDebugger->log(msg.str());
+            // Make sure that the TIA state matches the current system clock.
+            // Else Scanlines, Cycles and Pixels are not updated for logging.
+            tia_update_emulation(mySystem.tia().core());
+            myDebugger->log("BP:");
           }
           else
           {
-            msg << "CBP[" << Common::Base::HEX2 << cond << "]: " << myCondBreakNames[cond];
-            result.setDebugger(currentCycles, msg.str(), "Conditional breakpoint");
-            return;
-          }
-        }
-
-        if(myLogTrace && myDebugger)
-        {
-          // Make sure that the TIA state matches the current system clock.
-          // Else Scanlines, Cycles and Pixels are not updated for logging.
-          tia_update_emulation(mySystem->tia().core());
-          myDebugger->log("trace");
-        }
-      }
-
-      const int cond = evalCondSaveStates();
-      if(cond > -1)
-      {
-        ostringstream msg;
-        msg << "conditional savestate [" << Common::Base::HEX2 << cond << "]";
-        myDebugger->addState(msg.str());
-      }
-
-      mySystem->cart().clearAllRAMAccesses();
-  #endif  // DEBUGGER_SUPPORT
-
-      // Reset the data poke address pointer
-      myDataAddressForPoke = 0;
-
-      try {
-        uInt16 operandAddress = 0, intermediateAddress = 0;
-        uInt8 operand = 0;
-
-        icycles = 0;
-    #ifdef DEBUGGER_SUPPORT
-        const uInt16 oldPC = PC;
-
-        // Only check for code in RAM execution if we have debugger support
-        if(!mySystem->cart().canExecute(PC))
-          FatalEmulationError::raise("cannot run code from cart RAM");
-    #endif
-
-        // Fetch instruction at the program counter
-        IR = peek(PC++, DISASM_CODE);  // This address represents a code section
-
-        // Call code to execute the instruction
-        switch(IR)
-        {
-          // 6502 instruction emulation is generated by an M4 macro file
-          #include "M6502.ins"
-
-          default:
-            FatalEmulationError::raise("invalid instruction");
-        }
-
-    #ifdef DEBUGGER_SUPPORT
-        if(myReadFromWritePortBreak)
-        {
-          const uInt16 rwpAddr = mySystem->cart().getIllegalRAMReadAccess();
-          if(rwpAddr)
-          {
             ostringstream msg;
-            msg << "RWP[@ $" << Common::Base::HEX4 << rwpAddr << "]: ";
-            result.setDebugger(currentCycles, msg.str(), "Read from write port", oldPC);
-            return;
-          }
-        }
 
-        if (myWriteToReadPortBreak)
-        {
-          const uInt16 wrpAddr = mySystem->cart().getIllegalRAMWriteAccess();
-          if (wrpAddr)
-          {
-            ostringstream msg;
-            msg << "WRP[@ $" << Common::Base::HEX4 << wrpAddr << "]: ";
-            result.setDebugger(currentCycles, msg.str(), "Write to read port", oldPC);
-            return;
+            msg << "BP: $" << Common::Base::HEX4 << PC << ", bank #"
+                << std::dec << static_cast<int>(bank);
+            result.setDebugger(currentCycles, msg.str(), "Breakpoint");
+            return M6502_HOOK_RETURN;
           }
         }
-    #endif  // DEBUGGER_SUPPORT
-      } catch (const FatalEmulationError& e) {
-        myExecutionStatus |= FatalErrorBit;
-        result.setMessage(e.what());
-      } catch (const EmulationWarning& e) {
-        result.setDebugger(currentCycles, e.what(), "Emulation exception", PC);
-        return;
       }
+    }
 
-      currentCycles = (mySystem->cycles() - previousCycles);
+    if(myTimer.isInitialized())
+      myTimer.update(PC, mySystem.cart().getBank(PC), mySystem.cycles());
 
-  #ifdef DEBUGGER_SUPPORT
-      if(myStepStateByInstruction)
+    const int cond = evalCondBreaks();
+    if(cond > -1)
+    {
+      ostringstream msg;
+
+      last_break_cycle = mySystem.cycles();
+
+      if(log_breaks)
       {
-        // Check out M6502::execute for an explanation.
-        handleHalt();
-
-        tia_update_emulation(tia);
-        riot.updateEmulation();
+        msg << "CBP[" << Common::Base::HEX2 << cond << "]:";
+        myDebugger->log(msg.str());
       }
-  #endif
+      else
+      {
+        msg << "CBP[" << Common::Base::HEX2 << cond << "]: " << myCondBreakNames[cond];
+        result.setDebugger(currentCycles, msg.str(), "Conditional breakpoint");
+        return M6502_HOOK_RETURN;
+      }
     }
 
-    // See if we need to handle an interrupt
-    if((myExecutionStatus & MaskableInterruptBit) ||
-        (myExecutionStatus & NonmaskableInterruptBit))
+    if(log_trace && myDebugger)
     {
-      // Yes, so handle the interrupt
-      interruptHandler();
-    }
-
-    // See if a fatal error has occurred
-    if(myExecutionStatus & FatalErrorBit)
-    {
-      // Yes, so answer that something when wrong. The message has already been set when
-      // the exception was handled.
-      result.setFatal(currentCycles);
-      return;
-    }
-
-    // See if execution has been stopped
-    if(myExecutionStatus & StopExecutionBit)
-    {
-      // Yes, so answer that everything finished fine
-      result.setOk(currentCycles);
-      return;
-    }
-
-    if (currentCycles >= cycles * SYSTEM_CYCLES_PER_CPU) {
-      result.setOk(currentCycles);
-      return;
+      // Make sure that the TIA state matches the current system clock.
+      // Else Scanlines, Cycles and Pixels are not updated for logging.
+      tia_update_emulation(mySystem.tia().core());
+      myDebugger->log("trace");
     }
   }
-}
 
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void M6502::interruptHandler()
-{
-  // Handle the interrupt
-  if((myExecutionStatus & MaskableInterruptBit) && !I)
+  const int cond = evalCondSaveStates();
+  if(cond > -1)
   {
-    mySystem->incrementCycles(7 * SYSTEM_CYCLES_PER_CPU);
-    mySystem->poke(0x0100 + SP--, (PC - 1) >> 8);
-    mySystem->poke(0x0100 + SP--, (PC - 1) & 0x00ff);
-    mySystem->poke(0x0100 + SP--, PS() & (~0x10));
-    D = false;
-    I = true;
-    PC = static_cast<uInt16>(mySystem->peek(0xFFFE)) | (static_cast<uInt16>(mySystem->peek(0xFFFF)) << 8);
+    ostringstream msg;
+    msg << "conditional savestate [" << Common::Base::HEX2 << cond << "]";
+    myDebugger->addState(msg.str());
   }
-  else if(myExecutionStatus & NonmaskableInterruptBit)
+
+  mySystem.cart().clearAllRAMAccesses();
+
+  if(!mySystem.cart().canExecute(PC))
   {
-    mySystem->incrementCycles(7 * SYSTEM_CYCLES_PER_CPU);
-    mySystem->poke(0x0100 + SP--, (PC - 1) >> 8);
-    mySystem->poke(0x0100 + SP--, (PC - 1) & 0x00ff);
-    mySystem->poke(0x0100 + SP--, PS() & (~0x10));
-    D = false;
-    PC = static_cast<uInt16>(mySystem->peek(0xFFFA)) | (static_cast<uInt16>(mySystem->peek(0xFFFB)) << 8);
+    result.setMessage("cannot run code from cart RAM");
+    return M6502_HOOK_FATAL;
   }
 
-  // Clear the interrupt bits in myExecutionStatus
-  myExecutionStatus &= ~(MaskableInterruptBit | NonmaskableInterruptBit);
+  return M6502_HOOK_CONTINUE;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool M6502::save(serializer_t* out) const
+bool M6502::afterInstruction(DispatchResult& result, uInt64 currentCycles,
+                             uInt16 oldPC)
 {
-  serializer_put_byte(out, A);    // Accumulator
-  serializer_put_byte(out, X);    // X index register
-  serializer_put_byte(out, Y);    // Y index register
-  serializer_put_byte(out, SP);   // Stack Pointer
-  serializer_put_byte(out, IR);   // Instruction register
-  serializer_put_short(out, PC);  // Program Counter
+  System& mySystem = *static_cast<System*>(system);
 
-  serializer_put_bool(out, N);    // N flag for processor status register
-  serializer_put_bool(out, V);    // V flag for processor status register
-  serializer_put_bool(out, B);    // B flag for processor status register
-  serializer_put_bool(out, D);    // D flag for processor status register
-  serializer_put_bool(out, I);    // I flag for processor status register
-  serializer_put_bool(out, notZ); // Z flag complement for processor status register
-  serializer_put_bool(out, C);    // C flag for processor status register
+  if(read_from_write_port_break)
+  {
+    const uInt16 rwpAddr = mySystem.cart().getIllegalRAMReadAccess();
+    if(rwpAddr)
+    {
+      ostringstream msg;
+      msg << "RWP[@ $" << Common::Base::HEX4 << rwpAddr << "]: ";
+      result.setDebugger(currentCycles, msg.str(), "Read from write port", oldPC);
+      return true;
+    }
+  }
 
-  serializer_put_byte(out, myExecutionStatus);
+  if (write_to_read_port_break)
+  {
+    const uInt16 wrpAddr = mySystem.cart().getIllegalRAMWriteAccess();
+    if (wrpAddr)
+    {
+      ostringstream msg;
+      msg << "WRP[@ $" << Common::Base::HEX4 << wrpAddr << "]: ";
+      result.setDebugger(currentCycles, msg.str(), "Write to read port", oldPC);
+      return true;
+    }
+  }
 
-  // Indicates the number of distinct memory accesses
-  serializer_put_int(out, myNumberOfDistinctAccesses);
-  // Indicates the last addresses which were accessed
-  serializer_put_short(out, myLastAddress);
-  serializer_put_short(out, myLastPeekAddress);
-  serializer_put_short(out, myLastPokeAddress);
-  serializer_put_short(out, myDataAddressForPoke);
-  serializer_put_int(out, myLastSrcAddressS);
-  serializer_put_int(out, myLastSrcAddressA);
-  serializer_put_int(out, myLastSrcAddressX);
-  serializer_put_int(out, myLastSrcAddressY);
-  serializer_put_byte(out, myFlags);
-
-  serializer_put_bool(out, myHaltRequested);
-  serializer_put_long(out, myLastBreakCycle);
-
-  return serializer_ok(out);
+  return false;
 }
 
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool M6502::load(serializer_t* in)
-{
-  A = serializer_get_byte(in);    // Accumulator
-  X = serializer_get_byte(in);    // X index register
-  Y = serializer_get_byte(in);    // Y index register
-  SP = serializer_get_byte(in);   // Stack Pointer
-  IR = serializer_get_byte(in);   // Instruction register
-  PC = serializer_get_short(in);  // Program Counter
-
-  N = serializer_get_bool(in);    // N flag for processor status register
-  V = serializer_get_bool(in);    // V flag for processor status register
-  B = serializer_get_bool(in);    // B flag for processor status register
-  D = serializer_get_bool(in);    // D flag for processor status register
-  I = serializer_get_bool(in);    // I flag for processor status register
-  notZ = serializer_get_bool(in); // Z flag complement for processor status register
-  C = serializer_get_bool(in);    // C flag for processor status register
-
-  myExecutionStatus = serializer_get_byte(in);
-
-  // Indicates the number of distinct memory accesses
-  myNumberOfDistinctAccesses = serializer_get_int(in);
-  // Indicates the last addresses which were accessed
-  myLastAddress = serializer_get_short(in);
-  myLastPeekAddress = serializer_get_short(in);
-  myLastPokeAddress = serializer_get_short(in);
-  myDataAddressForPoke = serializer_get_short(in);
-  myLastSrcAddressS = serializer_get_int(in);
-  myLastSrcAddressA = serializer_get_int(in);
-  myLastSrcAddressX = serializer_get_int(in);
-  myLastSrcAddressY = serializer_get_int(in);
-  myFlags = serializer_get_byte(in);
-
-  myHaltRequested = serializer_get_bool(in);
-  myLastBreakCycle = serializer_get_long(in);
-
-  #ifdef DEBUGGER_SUPPORT
-  updateStepStateByInstruction();
-  #endif
-
-  return serializer_ok(in);
-}
-
-#ifdef DEBUGGER_SUPPORT
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void M6502::attach(Debugger& debugger)
 {
@@ -691,7 +399,7 @@ const StringList& M6502::getCondTrapNames() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void M6502::updateStepStateByInstruction()
 {
-  myStepStateByInstruction =
+  step_state_by_instruction =
     !myCondBreaks.empty() || !myCondSaveStates.empty() || !myTrapConds.empty();
 }
 

@@ -90,7 +90,7 @@ uInt8 CartridgeUA::peek(uInt16 address)
   // Because of the way accessing is set up, we will only get here
   // when doing a TIA read
   const int hotspot = ((address & 0x80) >> 7);
-  return myHotSpotPageAccess[hotspot].device->peek(address);
+  return myHotSpotPageAccess[hotspot].device->peek(myHotSpotPageAccess[hotspot].device->data, address);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -105,7 +105,7 @@ bool CartridgeUA::poke(uInt16 address, uInt8 value)
   if (!(address & 0x1000))
   {
     const int hotspot = ((address & 0x80) >> 7);
-    myHotSpotPageAccess[hotspot].device->poke(address, value);
+    myHotSpotPageAccess[hotspot].device->poke(myHotSpotPageAccess[hotspot].device->data, address, value);
   }
 
   return false;

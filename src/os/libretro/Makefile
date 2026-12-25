@@ -659,7 +659,14 @@ ifeq ($(STATIC_LINKING), 1)
       tia_set_pl_inverted_phase_clock tia_set_pl_swap_delay \
       tia_take_audio_frame tia_toggle_bit tia_toggle_bits tia_toggle_collision \
       tia_toggle_collisions tia_toggle_jitter tia_update_analog_readout \
-      tia_update_emulation,\
+      tia_update_emulation \
+      m6502_execute m6502_init m6502_load m6502_ps m6502_raise_fatal \
+      m6502_reset m6502_save m6502_set_ps m6532_init m6532_load m6532_peek \
+      m6532_poke m6532_reset m6532_save m6532_update m6532_update_emulation \
+      system_clear_dirty_pages system_console_changed system_init \
+      system_initialize system_install_riot system_install_tia \
+      system_is_page_dirty system_load system_peek system_poke system_reset \
+      system_save,\
       -D$(f)=$(TARGET_NAME)_$(f))
 endif
 

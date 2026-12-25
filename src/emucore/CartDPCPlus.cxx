@@ -22,7 +22,7 @@
 #include "Settings.hxx"
 #include "System.hxx"
 #include "CartDPCPlus.hxx"
-#include "exception/FatalEmulationError.hxx"
+#include "m6502.h"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartridgeDPCPlus::CartridgeDPCPlus(const ByteBuffer& image, size_t size,
@@ -215,7 +215,7 @@ inline void CartridgeDPCPlus::callFunction(uInt8 value)
       catch(const runtime_error& e) {
         if(!mySystem->autodetectMode())
         {
-          FatalEmulationError::raise(e.what());
+          m6502_raise_fatal(mySystem->cpu, e.what());
         }
       }
       break;
@@ -628,9 +628,9 @@ bool CartridgeDPCPlus::bank(uInt16 bank, uInt16)
   // Map Program ROM image into the system
   for(uInt16 addr = 0x1080; addr < 0x2000; addr += System::PAGE_SIZE)
   {
-    access.romAccessBase = &myRomAccessBase[myBankOffset + (addr & 0x0FFF)];
-    access.romPeekCounter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFF)];
-    access.romPokeCounter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFF) + 24_KB];
+    access.rom_access_base = &myRomAccessBase[myBankOffset + (addr & 0x0FFF)];
+    access.rom_peek_counter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFF)];
+    access.rom_poke_counter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFF) + 24_KB];
     mySystem->setPageAccess(addr, access);
   }
   return myBankChanged = true;

@@ -99,15 +99,15 @@ void CartridgeEnhanced::install(System& system)
     System::PageAccess access(this, System::PageAccessType::READ);
 
     // Set the page accessing method for the RAM writing pages
-    // Note: Writes are mapped to poke() (NOT using directPokeBase) to check for read from write port (RWP)
+    // Note: Writes are mapped to poke() (NOT using direct_poke_base) to check for read from write port (RWP)
     access.type = System::PageAccessType::WRITE;
     for(size_t addr = ROM_OFFSET + myWriteOffset; addr < ROM_OFFSET + myWriteOffset + myRamSize; addr += System::PAGE_SIZE)
     {
       const uInt16 offset = addr & myRamMask;
 
-      access.romAccessBase = &myRomAccessBase[myWriteOffset + offset];
-      access.romPeekCounter = &myRomAccessCounter[myWriteOffset + offset];
-      access.romPokeCounter = &myRomAccessCounter[myWriteOffset + offset + myAccessSize];
+      access.rom_access_base = &myRomAccessBase[myWriteOffset + offset];
+      access.rom_peek_counter = &myRomAccessCounter[myWriteOffset + offset];
+      access.rom_poke_counter = &myRomAccessCounter[myWriteOffset + offset + myAccessSize];
       mySystem->setPageAccess(static_cast<uInt16>(addr), access);
     }
 
@@ -117,10 +117,10 @@ void CartridgeEnhanced::install(System& system)
     {
       const size_t offset = addr & myRamMask;
 
-      access.directPeekBase = &myRAM[offset];
-      access.romAccessBase = &myRomAccessBase[myReadOffset + offset];
-      access.romPeekCounter = &myRomAccessCounter[myReadOffset + offset];
-      access.romPokeCounter = &myRomAccessCounter[myReadOffset + offset + myAccessSize];
+      access.direct_peek_base = &myRAM[offset];
+      access.rom_access_base = &myRomAccessBase[myReadOffset + offset];
+      access.rom_peek_counter = &myRomAccessCounter[myReadOffset + offset];
+      access.rom_poke_counter = &myRomAccessCounter[myReadOffset + offset + myAccessSize];
       mySystem->setPageAccess(static_cast<uInt16>(addr), access);
     }
   }
@@ -261,12 +261,12 @@ bool CartridgeEnhanced::bank(uInt16 bank, uInt16 segment)
       const uInt32 offset = bankOffset + (addr & myBankMask);
 
       if(myDirectPeek && addr != hotSpotAddr && addr != plusROMAddr)
-        access.directPeekBase = &myImage[offset];
+        access.direct_peek_base = &myImage[offset];
       else
-        access.directPeekBase = nullptr;
-      access.romAccessBase = &myRomAccessBase[offset];
-      access.romPeekCounter = &myRomAccessCounter[offset];
-      access.romPokeCounter = &myRomAccessCounter[offset + myAccessSize];
+        access.direct_peek_base = nullptr;
+      access.rom_access_base = &myRomAccessBase[offset];
+      access.rom_peek_counter = &myRomAccessCounter[offset];
+      access.rom_poke_counter = &myRomAccessCounter[offset + myAccessSize];
       mySystem->setPageAccess(addr, access);
     }
   }
@@ -283,7 +283,7 @@ bool CartridgeEnhanced::bank(uInt16 bank, uInt16 segment)
       (ramBank << myBankShift);
 
     // Set the page accessing method for the RAM writing pages
-    // Note: Writes are mapped to poke() (NOT using directPokeBase) to check for read from write port (RWP)
+    // Note: Writes are mapped to poke() (NOT using direct_poke_base) to check for read from write port (RWP)
     uInt16 fromAddr = (ROM_OFFSET + segmentOffset + myWriteOffset) & ~System::PAGE_MASK;
     uInt16 toAddr   = (ROM_OFFSET + segmentOffset + myWriteOffset
       + (myBankSize >> (myBankShift - myRamBankShift))) & ~System::PAGE_MASK;
@@ -293,9 +293,9 @@ bool CartridgeEnhanced::bank(uInt16 bank, uInt16 segment)
     {
       const uInt32 offset = bankOffset + (addr & myRamMask);
 
-      access.romAccessBase = &myRomAccessBase[offset];
-      access.romPeekCounter = &myRomAccessCounter[offset];
-      access.romPokeCounter = &myRomAccessCounter[offset + myAccessSize];
+      access.rom_access_base = &myRomAccessBase[offset];
+      access.rom_peek_counter = &myRomAccessCounter[offset];
+      access.rom_poke_counter = &myRomAccessCounter[offset + myAccessSize];
       mySystem->setPageAccess(addr, access);
     }
 
@@ -309,10 +309,10 @@ bool CartridgeEnhanced::bank(uInt16 bank, uInt16 segment)
     {
       const uInt32 offset = bankOffset + (addr & myRamMask);
 
-      access.directPeekBase = &myRAM[offset - mySize];
-      access.romAccessBase = &myRomAccessBase[offset];
-      access.romPeekCounter = &myRomAccessCounter[offset];
-      access.romPokeCounter = &myRomAccessCounter[offset + myAccessSize];
+      access.direct_peek_base = &myRAM[offset - mySize];
+      access.rom_access_base = &myRomAccessBase[offset];
+      access.rom_peek_counter = &myRomAccessCounter[offset];
+      access.rom_poke_counter = &myRomAccessCounter[offset + myAccessSize];
       mySystem->setPageAccess(addr, access);
     }
   }

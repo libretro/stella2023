@@ -19,75 +19,61 @@
 #define DISPATCH_RESULT_HXX
 
 #include "bspf.hxx"
+#include "dispatch_result.h"
 
-class DispatchResult
+/**
+  The dispatch_result_t with the names its methods used to have, for the
+  classes that are still C++.
+*/
+class DispatchResult : public dispatch_result_t
 {
   public:
-    enum class Status { invalid, ok, debugger, fatal };
+    enum class Status {
+      invalid = DISPATCH_INVALID, ok = DISPATCH_OK,
+      debugger = DISPATCH_DEBUGGER, fatal = DISPATCH_FATAL
+    };
 
   public:
+    DispatchResult() { dispatch_result_init(this); }
 
-    Status getStatus() const { return myStatus; }
+    Status getStatus() const { return static_cast<Status>(status); }
 
-    uInt64 getCycles() const { return myCycles; }
+    uInt64 getCycles() const { return cycles; }
 
-    const string& getMessage() const {
-      assertStatus(Status::debugger, Status::fatal);
-      return myMessage;
+    string getMessage() const { return message; }
+
+    int getAddress() const { return address; }
+
+    bool wasReadTrap() const { return was_read_trap; }
+
+    string getToolTip() const { return tooltip; }
+
+    bool isSuccess() const { return dispatch_result_is_success(this); }
+
+    void setOk(uInt64 used) { dispatch_result_set_ok(this, used); }
+
+    void setDebugger(uInt64 used, string_view text = "",
+                     string_view tip = "", int addr = -1,
+                     bool readTrap = true)
+    {
+      status = DISPATCH_DEBUGGER;
+      cycles = used;
+      setMessage(text);
+      const size_t length = std::min(tip.size(), sizeof(tooltip) - 1);
+      memcpy(tooltip, tip.data(), length);
+      tooltip[length] = '\0';
+      address = addr;
+      was_read_trap = readTrap;
     }
 
-    int getAddress() const {
-      assertStatus(Status::debugger);
-      return myAddress;
+    void setFatal(uInt64 used) { dispatch_result_set_fatal(this, used); }
+
+    void setMessage(string_view text)
+    {
+      const size_t length = std::min(text.size(), sizeof(message) - 1);
+      memcpy(message, text.data(), length);
+      message[length] = '\0';
     }
-
-    bool wasReadTrap() const {
-      assertStatus(Status::debugger);
-      return myWasReadTrap;
-    }
-
-    const string& getToolTip() const {
-      assertStatus(Status::debugger, Status::fatal);
-      return myToolTip;
-    }
-
-    bool isSuccess() const;
-
-    void setOk(uInt64 cycles);
-
-    void setDebugger(uInt64 cycles, string_view message = "",
-                     string_view tooltip = "", int address = -1,
-                     bool wasReadTrap = true);
-
-    void setFatal(uInt64 cycles);
-
-    void setMessage(string_view message);
-
-  private:
-
-    void assertStatus(Status status) const {
-      if (myStatus != status) throw runtime_error("invalid status for operation");
-    }
-
-    template<typename ...Ts> void assertStatus(Status status, Ts... more) const {
-      if (myStatus == status) return;
-
-      assertStatus(more...);
-    }
-
-  private:
-
-    Status myStatus{Status::invalid};
-
-    uInt64 myCycles{0};
-
-    string myMessage;
-
-    int myAddress{0};
-
-    bool myWasReadTrap{false};
-
-    string myToolTip;
 };
 
 #endif // DISPATCH_RESULT_HXX

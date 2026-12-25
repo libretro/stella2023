@@ -256,9 +256,9 @@ bool CartridgeCTY::bank(uInt16 bank, uInt16)
   System::PageAccess access(this, System::PageAccessType::READ);
   for(uInt16 addr = 0x1080; addr < 0x2000; addr += System::PAGE_SIZE)
   {
-    access.romAccessBase = &myRomAccessBase[myBankOffset + (addr & 0x0FFF)];
-    access.romPeekCounter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFF)];
-    access.romPokeCounter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFF) + myAccessSize];
+    access.rom_access_base = &myRomAccessBase[myBankOffset + (addr & 0x0FFF)];
+    access.rom_peek_counter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFF)];
+    access.rom_poke_counter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFF) + myAccessSize];
     mySystem->setPageAccess(addr, access);
   }
   return myBankChanged = true;

@@ -193,6 +193,15 @@
     <ClCompile Include="..\..\emucore\tia\tia.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
+    <ClCompile Include="..\..\emucore\system.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\m6502.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\m6532.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
     <ClCompile Include="..\..\common\json_text.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
@@ -225,7 +234,6 @@
     <ClCompile Include="..\..\emucore\CartWD.cxx" />
     <ClCompile Include="..\..\emucore\CompuMate.cxx" />
     <ClCompile Include="..\..\emucore\ControllerDetector.cxx" />
-    <ClCompile Include="..\..\emucore\DispatchResult.cxx" />
     <ClCompile Include="..\..\emucore\EmulationTiming.cxx" />
     <ClCompile Include="..\..\emucore\FBSurface.cxx" />
     <ClCompile Include="..\..\emucore\MindLink.cxx" />
@@ -356,8 +364,6 @@
     <ClInclude Include="..\..\emucore\DispatchResult.hxx" />
     <ClInclude Include="..\..\emucore\EmulationTiming.hxx" />
     <ClInclude Include="..\..\emucore\EventHandlerConstants.hxx" />
-    <ClInclude Include="..\..\emucore\exception\EmulationWarning.hxx" />
-    <ClInclude Include="..\..\emucore\exception\FatalEmulationError.hxx" />
     <ClInclude Include="..\..\emucore\FBSurface.hxx" />
     <ClInclude Include="..\..\emucore\FrameBufferConstants.hxx" />
     <ClInclude Include="..\..\emucore\Lightgun.hxx" />
@@ -421,7 +427,6 @@
     <ClInclude Include="..\..\emucore\md5_text.h" />
     <ClInclude Include="..\..\emucore\rng.h" />
     <ClInclude Include="..\..\emucore\MT24LC256.hxx" />
-    <ClInclude Include="..\..\emucore\NullDev.hxx" />
     <ClInclude Include="..\..\emucore\OSystem.hxx" />
     <ClInclude Include="..\..\emucore\Paddles.hxx" />
     <ClInclude Include="..\..\emucore\Props.hxx" />
@@ -429,6 +434,10 @@
     <ClInclude Include="..\..\emucore\SaveKey.hxx" />
     <ClInclude Include="..\..\emucore\Serializable.hxx" />
     <ClInclude Include="..\..\emucore\serializer.h" />
+    <ClInclude Include="..\..\emucore\system.h" />
+    <ClInclude Include="..\..\emucore\m6502.h" />
+    <ClInclude Include="..\..\emucore\m6532.h" />
+    <ClInclude Include="..\..\emucore\dispatch_result.h" />
     <ClInclude Include="..\..\emucore\tia\tia.h" />
     <ClInclude Include="..\..\emucore\tia\tia_constants.h" />
     <ClInclude Include="..\..\emucore\tia\delay_queue.h" />

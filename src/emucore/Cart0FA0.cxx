@@ -85,7 +85,7 @@ uInt8 Cartridge0FA0::peek(uInt16 address)
 
   // Because of the way accessing is set up, we will only get here
   // when doing a TIA read
-  return myHotSpotPageAccess.device->peek(address);
+  return myHotSpotPageAccess.device->peek(myHotSpotPageAccess.device->data, address);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -99,7 +99,7 @@ bool Cartridge0FA0::poke(uInt16 address, uInt8 value)
   // doing a write to TIA or cart; we ignore the cart write
   if (!(address & 0x1000))
   {
-    myHotSpotPageAccess.device->poke(address, value);
+    myHotSpotPageAccess.device->poke(myHotSpotPageAccess.device->data, address, value);
   }
 
   return false;

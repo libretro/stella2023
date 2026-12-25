@@ -16,8 +16,7 @@
 //============================================================================
 
 #include "TIA.hxx"
-#include "M6502.hxx"
-#include "M6532.hxx"
+#include "m6502.h"
 #include "Control.hxx"
 #ifndef __LIB_RETRO__
   #include "AudioQueue.hxx"
@@ -36,7 +35,6 @@ TIA::TIA(ConsoleIO& console, const ConsoleTimingProvider& timingProvider,
 {
   tia_host_t host;
 
-  memset(&host, 0, sizeof(host));
   host.data = this;
 
   host.trigger = [] (void* data, unsigned port) -> bool {
@@ -61,40 +59,13 @@ TIA::TIA(ConsoleIO& console, const ConsoleTimingProvider& timingProvider,
   host.phosphor = [] (void* data, bool enable) {
     static_cast<TIA*>(data)->myPhosphorCallback(enable);
   };
-  host.halt = [] (void* data) {
-    static_cast<TIA*>(data)->mySystem->m6502().requestHalt();
-  };
-  host.resume = [] (void* data) {
-    static_cast<TIA*>(data)->mySystem->m6502().clearHaltRequest();
-  };
-  host.stop = [] (void* data) {
-    static_cast<TIA*>(data)->mySystem->m6502().stop();
-  };
-#ifdef DEBUGGER_SUPPORT
-  host.data_used = [] (void* data, unsigned kind) {
-    System* system = static_cast<TIA*>(data)->mySystem;
-    const uInt16 dataAddr = system->m6502().lastDataAddressForPoke();
-    if(dataAddr)
-      system->setAccessFlags(dataAddr,
-          kind == TIA_DATA_GFX  ? Device::GFX  :
-          kind == TIA_DATA_PGFX ? Device::PGFX :
-          kind == TIA_DATA_COL  ? Device::COL  :
-          kind == TIA_DATA_PCOL ? Device::PCOL :
-          kind == TIA_DATA_BCOL ? Device::BCOL : Device::AUD);
-  };
-  host.frame_started = [] (void* data) {
-    static_cast<TIA*>(data)->mySystem->m6532().resetTimReadCylces();
-  };
-#endif
-
-  tia_init(&myCore, &host);
-  createAccessArrays();
+  tia_init(this, &host);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 TIA::~TIA()
 {
-  tia_free(&myCore);
+  tia_free(this);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -158,43 +129,10 @@ void TIA::readConfig(tia_config_t& config) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void TIA::reset()
-{
-  tia_reset(&myCore, !mySystem->autodetectMode());
-  createAccessArrays();
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void TIA::install(System& system)
-{
-  installDelegate(system, *this);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIA::installDelegate(System& system, Device& device)
 {
-  // Remember which system I'm installed in
-  mySystem = &system;
-
-  myCore.host.cycles   = mySystem->cyclesPointer();
-  myCore.host.data_bus = mySystem->dataBusPointer();
-  myCore.host.rng      = mySystem->randGenerator();
-
-  // All accesses are to the given device
-  const System::PageAccess access(&device, System::PageAccessType::READWRITE);
-
-  // Map all peek/poke to mirrors of TIA address space to this class
-  // That is, all mirrors of ($00 - $3F) in the lower 4K of the 2600
-  // address space are mapped here
-  for(uInt16 addr = 0; addr < 0x1000; addr += System::PAGE_SIZE)
-    if((addr & TIA_BIT) == 0x0000)
-      mySystem->setPageAccess(addr, access);
-
-  mySystem->m6502().setOnHaltCallback(
-    [this] () {
-      tia_on_halt(&myCore);
-    }
-  );
+  tia_install(this, &system);
+  system_install_tia(&system, device.device());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -202,27 +140,27 @@ void TIA::bindToControllers()
 {
   myConsole.leftController().setOnAnalogPinUpdateCallback(
     [this] (Controller::AnalogPin pin) {
-      tia_update_emulation(&myCore);
-      tia_update_analog_readout(&myCore, pin == Controller::AnalogPin::Five ? 1 : 0);
+      tia_update_emulation(this);
+      tia_update_analog_readout(this, pin == Controller::AnalogPin::Five ? 1 : 0);
     }
   );
 
   myConsole.rightController().setOnAnalogPinUpdateCallback(
     [this] (Controller::AnalogPin pin) {
-      tia_update_emulation(&myCore);
-      tia_update_analog_readout(&myCore, pin == Controller::AnalogPin::Five ? 3 : 2);
+      tia_update_emulation(this);
+      tia_update_analog_readout(this, pin == Controller::AnalogPin::Five ? 3 : 2);
     }
   );
 
   for (uInt8 i = 0; i < 4; ++i)
-    tia_update_analog_readout(&myCore, i);
+    tia_update_analog_readout(this, i);
 }
 
 #ifndef __LIB_RETRO__
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIA::setAudioQueue(const shared_ptr<AudioQueue>& queue)
 {
-  tia_audio_set_queue(&myCore.audio,
+  tia_audio_set_queue(&audio,
     [] (void* q, Int16* fragment) { return static_cast<AudioQueue*>(q)->enqueue(fragment); },
     queue.get(), queue->enqueue(), queue->fragmentSize(), queue->isStereo());
 }
@@ -231,9 +169,9 @@ void TIA::setAudioQueue(const shared_ptr<AudioQueue>& queue)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIA::update(DispatchResult& result, uInt64 maxCycles)
 {
-  mySystem->m6502().execute(maxCycles, result);
+  m6502_execute(system->cpu, maxCycles, &result);
 
-  tia_update_emulation(&myCore);
+  tia_update_emulation(this);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -248,64 +186,18 @@ void TIA::update(uInt64 maxCycles)
 void TIA::updateScanline()
 {
   // Update frame by one scanline at a time
-  const uInt32 line = tia_scanlines(&myCore);
-  while (line == tia_scanlines(&myCore) && mySystem->m6502().execute(1));
+  const uInt32 line = tia_scanlines(this);
+  while (line == tia_scanlines(this) && m6502_execute(system->cpu, 1, nullptr));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIA::updateScanlineByStep()
 {
   // Update frame by one CPU instruction/color clock
-  mySystem->m6502().execute(1);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void TIA::createAccessArrays()
-{
-#ifdef DEBUGGER_SUPPORT
-  myAccessBase.fill(Device::NONE);
-  myAccessCounter.fill(0);
-  myAccessDelay.fill(TIA_DELAY);
-#endif
+  m6502_execute(system->cpu, 1, nullptr);
 }
 
 #ifdef DEBUGGER_SUPPORT
-Device::AccessFlags TIA::getAccessFlags(uInt16 address) const
-{
-  return myAccessBase[address & TIA_MASK];
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void TIA::setAccessFlags(uInt16 address, Device::AccessFlags flags)
-{
-  // ignore none flag
-  if (flags != Device::NONE) {
-    if (flags == Device::WRITE) {
-      // the first two write accesses are assumed as initialization
-      if (myAccessDelay[address & TIA_MASK])
-        myAccessDelay[address & TIA_MASK]--;
-      else
-        myAccessBase[address & TIA_MASK] |= flags;
-    } else
-      myAccessBase[address & TIA_READ_MASK] |= flags;
-  }
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void TIA::increaseAccessCounter(uInt16 address, bool isWrite)
-{
-  if(isWrite)
-  {
-    // the first two write accesses are assumed as initialization
-    if(myAccessDelay[address & TIA_MASK])
-      myAccessDelay[address & TIA_MASK]--;
-    else
-      myAccessCounter[address & TIA_MASK]++;
-  }
-  else
-    myAccessCounter[TIA_SIZE + (address & TIA_READ_MASK)]++;
-}
-
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string TIA::getAccessCounters() const
 {
@@ -314,12 +206,12 @@ string TIA::getAccessCounters() const
   out << "TIA reads:\n";
   for(uInt16 addr = 0x00; addr < TIA_READ_SIZE; ++addr)
     out << Common::Base::HEX4 << addr << ","
-    << Common::Base::toString(myAccessCounter[TIA_SIZE + addr], Common::Base::Fmt::_10_8) << ", ";
+    << Common::Base::toString(access_counter[TIA_SIZE + addr], Common::Base::Fmt::_10_8) << ", ";
   out << "\n";
   out << "TIA writes:\n";
   for(uInt16 addr = 0x00; addr < TIA_SIZE; ++addr)
     out << Common::Base::HEX4 << addr << ","
-    << Common::Base::toString(myAccessCounter[addr], Common::Base::Fmt::_10_8) << ", ";
+    << Common::Base::toString(access_counter[addr], Common::Base::Fmt::_10_8) << ", ";
   out << "\n";
 
   return out.str();

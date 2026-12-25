@@ -91,7 +91,6 @@ SOURCES_CXX := \
 	$(CORE_DIR)/emucore/Console.cxx \
 	$(CORE_DIR)/emucore/Control.cxx \
 	$(CORE_DIR)/emucore/ControllerDetector.cxx \
-	$(CORE_DIR)/emucore/DispatchResult.cxx \
 	$(CORE_DIR)/emucore/Driving.cxx \
 	$(CORE_DIR)/emucore/EmulationTiming.cxx \
 	$(CORE_DIR)/emucore/EventHandler.cxx \
@@ -126,8 +125,11 @@ SOURCES_CXX := \
 
 SOURCES_C := \
 	$(CORE_DIR)/common/json_text.c \
+	$(CORE_DIR)/emucore/m6502.c \
+	$(CORE_DIR)/emucore/m6532.c \
 	$(CORE_DIR)/emucore/md5_text.c \
 	$(CORE_DIR)/emucore/serializer.c \
+	$(CORE_DIR)/emucore/system.c \
 	$(CORE_DIR)/emucore/tia/delay_queue.c \
 	$(CORE_DIR)/emucore/tia/draw_counter_decodes.c \
 	$(CORE_DIR)/emucore/tia/frame-manager/frame_manager.c \

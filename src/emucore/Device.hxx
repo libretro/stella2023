@@ -23,6 +23,7 @@ class System;
 #include "bspf.hxx"
 #include "ConsoleTiming.hxx"
 #include "Serializable.hxx"
+#include "system.h"
 
 /**
   Abstract base class for devices which can be attached to a 6502
@@ -34,40 +35,34 @@ class Device : public Serializable
 {
   public:
     enum AccessType {
-      NONE        = 0,
-      REFERENCED  = 1 << 0, /* 0x01, code somewhere in the program references it,
-                               i.e. LDA $F372 referenced $F372 */
-      VALID_ENTRY = 1 << 1, /* 0x02, addresses that can have a label placed in front of it.
-                               A good counterexample would be "FF00: LDA $FE00"; $FF01
-                               would be in the middle of a multi-byte instruction, and
-                               therefore cannot be labelled. */
-
-      // The following correspond to specific types that can be set within the
-      // debugger, or specified in a Distella cfg file, and are listed in order
-      // of increasing hierarchy
-      //
-      ROW   = 1 << 2,  // 0x004, all other addresses
-      DATA  = 1 << 3,  // 0x008, addresses loaded into registers other than GRPx / PFx / COLUxx, AUDxx
-      AUD   = 1 << 4,  // 0x010, addresses loaded into audio registers
-      BCOL  = 1 << 5,  // 0x020, addresses loaded into COLUBK register
-      PCOL  = 1 << 6,  // 0x040, addresses loaded into COLUPF register
-      COL   = 1 << 7,  // 0x080, addresses loaded into COLUPx registers
-      PGFX  = 1 << 8,  // 0x100, addresses loaded into PFx registers
-      GFX   = 1 << 9,  // 0x200, addresses loaded into GRPx registers
-      TCODE = 1 << 10, // 0x400, (tentative) disassemble-able code segments
-      CODE  = 1 << 11, // 0x800, disassemble-able code segments
-      // special bits for address
-      HADDR = 1 << 13 | 1 << 14 | 1 << 15, // 0xe000, // highest 3 address bits
-      // special type for poke()
-      WRITE = TCODE    // 0x200, address written to
+      NONE        = SYSTEM_ACCESS_NONE,
+      REFERENCED  = SYSTEM_ACCESS_REFERENCED,
+      VALID_ENTRY = SYSTEM_ACCESS_VALID_ENTRY,
+      ROW   = SYSTEM_ACCESS_ROW,
+      DATA  = SYSTEM_ACCESS_DATA,
+      AUD   = SYSTEM_ACCESS_AUD,
+      BCOL  = SYSTEM_ACCESS_BCOL,
+      PCOL  = SYSTEM_ACCESS_PCOL,
+      COL   = SYSTEM_ACCESS_COL,
+      PGFX  = SYSTEM_ACCESS_PGFX,
+      GFX   = SYSTEM_ACCESS_GFX,
+      TCODE = SYSTEM_ACCESS_TCODE,
+      CODE  = SYSTEM_ACCESS_CODE,
+      HADDR = SYSTEM_ACCESS_HADDR,
+      WRITE = SYSTEM_ACCESS_WRITE
     };
     using AccessFlags = uInt16;
 
     using AccessCounter = uInt32;
 
   public:
-    Device() = default;
+    Device();
     ~Device() override = default;
+
+    /**
+      The device as the system, which is written in C, sees it.
+    */
+    system_device_t* device() { return &myDevice; }
 
   public:
     /**
@@ -164,6 +159,9 @@ class Device : public Serializable
   protected:
     /// Pointer to the system the device is installed in or the null pointer
     System* mySystem{nullptr};
+
+  private:
+    system_device_t myDevice;
 
   private:
     // Following constructors and assignment operators not supported

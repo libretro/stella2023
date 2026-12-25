@@ -59,7 +59,6 @@ MODULE_OBJS := \
 	src/emucore/Console.o \
 	src/emucore/Control.o \
 	src/emucore/ControllerDetector.o \
-	src/emucore/DispatchResult.o \
 	src/emucore/Driving.o \
 	src/emucore/EventHandler.o \
 	src/emucore/EmulationTiming.o \
@@ -76,6 +75,9 @@ MODULE_OBJS := \
 	src/emucore/Lightgun.o \
 	src/emucore/MindLink.o \
 	src/emucore/M6502.o \
+	src/emucore/m6502.o \
+	src/emucore/m6532.o \
+	src/emucore/system.o \
 	src/emucore/M6532.o \
 	src/emucore/MT24LC256.o \
 	src/emucore/md5_text.o \

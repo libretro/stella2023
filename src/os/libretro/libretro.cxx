@@ -46,7 +46,7 @@ static int setting_crop_voverscan, crop_top;
 static NTSCFilter::Preset setting_filter;
 static const char* setting_palette;
 
-static bool system_reset;
+static bool reset_pending;
 
 // DC-blocking high-pass filter state.
 //
@@ -566,7 +566,7 @@ static void update_variables(bool init = false)
       stella.setConsoleFormat(value);
 
       setting_console = value;
-      system_reset = true;
+      reset_pending = true;
     }
   }
 
@@ -670,7 +670,7 @@ static void update_variables(bool init = false)
       stella_lightgun_crosshair = true;
   }
 
-  if(!init && !system_reset)
+  if(!init && !reset_pending)
   {
     crop_left = setting_crop_hoverscan ? (stella.getVideoZoom() == 2 ? 32 : 8) : 0;
     crop_top  = setting_crop_voverscan;
@@ -699,7 +699,7 @@ static bool reset_system()
   stella.setPaddleJoypadSensitivity(stella_paddle_joypad_sensitivity);
   stella.setPaddleAnalogSensitivity(stella_paddle_analog_sensitivity);
 
-  system_reset = false;
+  reset_pending = false;
 
   // reset the DC-blocker so cold-start audio output is reproducible
   dc_block_reset();
@@ -969,7 +969,7 @@ void retro_run()
   if(environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &updated) && updated)
     update_variables();
 
-  if(system_reset)
+  if(reset_pending)
   {
     if(!reset_system())
     {
