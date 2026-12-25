@@ -89,11 +89,11 @@ void CartridgeARMWidget::addCycleWidgets(int xpos, int ypos)
     - PopUpWidget::dropDownWidth(_font);
 
   items.clear();
-  VarList::push_back(items, "AUTO",                        static_cast<Int32>(Thumbulator::ChipType::AUTO));
-  VarList::push_back(items, "LPC2101" + ELLIPSIS + "3",    static_cast<Int32>(Thumbulator::ChipType::LPC2101));
-  VarList::push_back(items, "LPC2104" + ELLIPSIS + "6 OC", static_cast<Int32>(Thumbulator::ChipType::LPC2104_OC));
-  VarList::push_back(items, "LPC2104" + ELLIPSIS + "6",    static_cast<Int32>(Thumbulator::ChipType::LPC2104));
-  VarList::push_back(items, "LPC213x",                     static_cast<Int32>(Thumbulator::ChipType::LPC213x));
+  VarList::push_back(items, "AUTO",                        static_cast<Int32>(THUMB_CHIP_AUTO));
+  VarList::push_back(items, "LPC2101" + ELLIPSIS + "3",    static_cast<Int32>(THUMB_CHIP_LPC2101));
+  VarList::push_back(items, "LPC2104" + ELLIPSIS + "6 OC", static_cast<Int32>(THUMB_CHIP_LPC2104_OC));
+  VarList::push_back(items, "LPC2104" + ELLIPSIS + "6",    static_cast<Int32>(THUMB_CHIP_LPC2104));
+  VarList::push_back(items, "LPC213x",                     static_cast<Int32>(THUMB_CHIP_LPC213X));
   myChipType = new PopUpWidget(_boss, _font, xpos, ypos, pwidth, myLineHeight, items,
                                "Chip    ", 0, kChipChanged);
   myChipType->setToolTip("Select emulated ARM chip.");
@@ -107,10 +107,10 @@ void CartridgeARMWidget::addCycleWidgets(int xpos, int ypos)
   pwidth = myThumbInstructions->getRight() - myPrevThumbInstructions->getLeft()
     - PopUpWidget::dropDownWidth(_font);
   items.clear();
-  VarList::push_back(items, "Off (0)", static_cast<uInt32>(Thumbulator::MamModeType::mode0));
-  VarList::push_back(items, "Partial (1)", static_cast<uInt32>(Thumbulator::MamModeType::mode1));
-  VarList::push_back(items, "Full (2)", static_cast<uInt32>(Thumbulator::MamModeType::mode2));
-  VarList::push_back(items, "1 Cycle (X)", static_cast<uInt32>(Thumbulator::MamModeType::modeX));
+  VarList::push_back(items, "Off (0)", static_cast<uInt32>(THUMB_MAM_MODE0));
+  VarList::push_back(items, "Partial (1)", static_cast<uInt32>(THUMB_MAM_MODE1));
+  VarList::push_back(items, "Full (2)", static_cast<uInt32>(THUMB_MAM_MODE2));
+  VarList::push_back(items, "1 Cycle (X)", static_cast<uInt32>(THUMB_MAM_MODEX));
   myMamMode = new PopUpWidget(_boss, _font, myPrevThumbInstructions->getLeft(), ypos,
                               pwidth, myLineHeight, items, "", 0, kMamModeChanged);
   myMamMode->setToolTip("Select emulated Memory Accelerator Module (MAM) mode.");
@@ -148,7 +148,7 @@ void CartridgeARMWidget::loadConfig()
   BoolArray changed;
 
   myChipType->setSelectedIndex(static_cast<Int32>(instance().settings().getInt("dev.thumb.chiptype")
-    - static_cast<int>(Thumbulator::ChipType::AUTO)));
+    - static_cast<int>(THUMB_CHIP_AUTO)));
   handleChipType();
 
   const bool isChanged = static_cast<uInt32>(myCart.mamMode()) != myOldState.mamMode;
@@ -228,8 +228,8 @@ void CartridgeARMWidget::handleChipType()
     instance().settings().setValue("dev.thumb.chiptype",
       myChipType->getSelectedTag().toInt());
 
-    const Thumbulator::ChipPropsType chipProps =
-      myCart.setChipType(static_cast<Thumbulator::ChipType>
+    const thumb_chip_props_t chipProps =
+      myCart.setChipType(static_cast<int>
       (myChipType->getSelectedTag().toInt()));
 
     // update tooltip with currently selecte chip's properties
@@ -238,10 +238,10 @@ void CartridgeARMWidget::handleChipType()
     tip = tip.substr(0, 25);
 
     buf << tip << "\nCurrent: " << chipProps.name << "\n"
-      << chipProps.flashBanks << " flash bank"
-      << (chipProps.flashBanks > 1 ? "s" : "") << ", "
-      << chipProps.MHz << " MHz, "
-      << chipProps.flashCycles - 1 << " wait states";
+      << chipProps.flash_banks << " flash bank"
+      << (chipProps.flash_banks > 1 ? "s" : "") << ", "
+      << chipProps.mhz << " MHz, "
+      << chipProps.flash_cycles - 1 << " wait states";
     myChipType->setToolTip(buf.str());
   }
 }
@@ -265,7 +265,7 @@ void CartridgeARMWidget::handleMamMode()
   myMamMode->setSelectedName(name + "XXX");
 
   instance().settings().setValue("dev.thumb.mammode", mode);
-  myCart.setMamMode(static_cast<Thumbulator::MamModeType>(mode));
+  myCart.setMamMode(static_cast<enum thumb_mam>(mode));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

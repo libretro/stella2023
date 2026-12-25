@@ -119,7 +119,6 @@ SOURCES_CXX := \
 	$(CORE_DIR)/emucore/Settings.cxx \
 	$(CORE_DIR)/emucore/Switches.cxx \
 	$(CORE_DIR)/emucore/System.cxx \
-	$(CORE_DIR)/emucore/Thumbulator.cxx \
 	$(CORE_DIR)/emucore/TIASurface.cxx \
 	$(CORE_DIR)/emucore/tia/TIA.cxx
 
@@ -130,6 +129,7 @@ SOURCES_C := \
 	$(CORE_DIR)/emucore/md5_text.c \
 	$(CORE_DIR)/emucore/serializer.c \
 	$(CORE_DIR)/emucore/system.c \
+	$(CORE_DIR)/emucore/thumbulator.c \
 	$(CORE_DIR)/emucore/tia/delay_queue.c \
 	$(CORE_DIR)/emucore/tia/draw_counter_decodes.c \
 	$(CORE_DIR)/emucore/tia/frame-manager/frame_manager.c \

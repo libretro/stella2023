@@ -26,7 +26,6 @@
 #include "M6532.hxx"
 #include "TIA.hxx"
 #include "CartBUS.hxx"
-#include "m6502.h"
 
 namespace {
   // Location of data within the RAM copy of the BUS Driver.
@@ -60,8 +59,6 @@ CartridgeBUS::CartridgeBUS(const ByteBuffer& image, size_t size,
   // Pointer to BUS driver in RAM
   myDriverImage = myRAM.data();
 
-  const bool devSettings = settings.getBool("dev.settings");
-
   if (myBUSSubtype == BUSSubtype::BUS0)
   {
     // BUS0 driver is 3K, so configuration is different from others
@@ -74,18 +71,9 @@ CartridgeBUS::CartridgeBUS(const ByteBuffer& image, size_t size,
     myDisplayImage = myRAM.data() + 0x0C00;
 
     // Create Thumbulator ARM emulator
-    myThumbEmulator = make_unique<Thumbulator>(
-      reinterpret_cast<uInt16*>(myImage.get()),
-      reinterpret_cast<uInt16*>(myRAM.data()),
-      static_cast<uInt32>(32_KB),
-      0x00000C00,
-      0x00000C08,
-      0x40001FFC,
-      devSettings ? settings.getBool("dev.thumb.trapfatal") : false,
-      devSettings ? static_cast<double>(
-          settings.getFloat("dev.thumb.cyclefactor")) : 1.0,
-      Thumbulator::ConfigureFor::BUS,
-      this);
+    createThumbulator(reinterpret_cast<uInt16*>(myImage.get()),
+      reinterpret_cast<uInt16*>(myRAM.data()), static_cast<uInt32>(32_KB),
+      0x00000C00, 0x00000C08, 0x40001FFC, settings, THUMB_CONFIGURE_BUS);
   }
   else
   {
@@ -99,18 +87,9 @@ CartridgeBUS::CartridgeBUS(const ByteBuffer& image, size_t size,
     myDisplayImage = myRAM.data() + 0x0800;
 
     // Create Thumbulator ARM emulator
-    myThumbEmulator = make_unique<Thumbulator>(
-      reinterpret_cast<uInt16*>(myImage.get()),
-      reinterpret_cast<uInt16*>(myRAM.data()),
-      static_cast<uInt32>(32_KB),
-      0x00000800,
-      0x00000808,
-      0x40001FFC,
-      devSettings ? settings.getBool("dev.thumb.trapfatal") : false,
-      devSettings ? static_cast<double>(
-          settings.getFloat("dev.thumb.cyclefactor")) : 1.0,
-      Thumbulator::ConfigureFor::BUS,
-      this);
+    createThumbulator(reinterpret_cast<uInt16*>(myImage.get()),
+      reinterpret_cast<uInt16*>(myRAM.data()), static_cast<uInt32>(32_KB),
+      0x00000800, 0x00000808, 0x40001FFC, settings, THUMB_CONFIGURE_BUS);
   }
 
   this->setInitialState();  // NOLINT
@@ -214,19 +193,12 @@ inline void CartridgeBUS::callFunction(uInt8 value)
     case 254: // call with IRQ driven audio, no special handling needed at this
               // time for Stella as ARM code "runs in zero 6507 cycles".
     case 255: // call without IRQ driven audio
-      try {
-        auto cycles = static_cast<uInt32>(mySystem->cycles() - myARMCycles);
+    {
+      const auto cycles = static_cast<uInt32>(mySystem->cycles() - myARMCycles);
 
-        myARMCycles = mySystem->cycles();
-        myThumbEmulator->run(cycles, value == 254);
-        updateCycles(cycles);
-      }
-      catch(const runtime_error& e) {
-        if(!mySystem->autodetectMode())
-        {
-          m6502_raise_fatal(mySystem->cpu, e.what());
-        }
-      }
+      myARMCycles = mySystem->cycles();
+      runThumbulator(cycles, value == 254);
+    }
       break;
     default:
       break;

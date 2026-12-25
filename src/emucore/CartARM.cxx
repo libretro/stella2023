@@ -18,11 +18,47 @@
 #include "System.hxx"
 #include "Settings.hxx"
 #include "CartARM.hxx"
+#include "m6502.h"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartridgeARM::CartridgeARM(const Settings& settings, string_view md5)
   : Cartridge(settings, md5)
 {
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+CartridgeARM::~CartridgeARM()
+{
+  thumbulator_free(myThumbEmulator);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CartridgeARM::createThumbulator(const uInt16* rom, uInt16* ram, uInt32 romSize,
+                                     uInt32 cBase, uInt32 cStart, uInt32 cStack,
+                                     const Settings& settings,
+                                     enum thumb_configure configureFor)
+{
+  const bool devSettings = settings.getBool("dev.settings");
+
+  myThumbEmulator = thumbulator_new(rom, ram, romSize, cBase, cStart, cStack,
+    devSettings ? settings.getBool("dev.thumb.trapfatal") : false,
+    devSettings ? static_cast<double>(settings.getFloat("dev.thumb.cyclefactor")) : 1.0,
+    configureFor,
+    [] (void* self, uInt8 function, uInt32 value1, uInt32 value2) {
+      return static_cast<CartridgeARM*>(self)->thumbCallback(function, value1, value2);
+    }, this);
+
+  if(!myThumbEmulator)
+    throw runtime_error("out of memory");
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CartridgeARM::runThumbulator(uInt32 cycles, bool irqDrivenAudio)
+{
+  if(thumbulator_run(myThumbEmulator, &cycles, irqDrivenAudio))
+    updateCycles(cycles);
+  else if(!mySystem->autodetectMode())
+    m6502_raise_fatal(mySystem->cpu, thumbulator_message(myThumbEmulator));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -40,13 +76,13 @@ void CartridgeARM::setInitialState()
   if(devSettings)
   {
     myIncCycles = mySettings.getBool("dev.thumb.inccycles");
-    myThumbEmulator->setChipType(static_cast<Thumbulator::ChipType>(mySettings.getInt("dev.thumb.chiptype")));
-    myThumbEmulator->setMamMode(static_cast<Thumbulator::MamModeType>(mySettings.getInt("dev.thumb.mammode")));
+    thumbulator_set_chip_type(myThumbEmulator, mySettings.getInt("dev.thumb.chiptype"));
+    thumbulator_set_mam_mode(myThumbEmulator, mySettings.getInt("dev.thumb.mammode"));
   }
   else
   {
     myIncCycles = false;
-    myThumbEmulator->setChipType();
+    thumbulator_set_chip_type(myThumbEmulator, THUMB_CHIP_AUTO);
   }
   enableCycleCount(devSettings);
 }
@@ -54,7 +90,7 @@ void CartridgeARM::setInitialState()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeARM::consoleChanged(ConsoleTiming timing)
 {
-  myThumbEmulator->setConsoleTiming(timing);
+  thumbulator_set_console_timing(myThumbEmulator, static_cast<unsigned>(timing));
 
   constexpr double NTSC  = 1193191.66666667;  // NTSC  6507 clock rate
   constexpr double PAL   = 1182298;           // PAL   6507 clock rate
@@ -76,9 +112,9 @@ void CartridgeARM::updateCycles(int cycles)
     mySystem->incrementCycles(cycles);
 #ifdef DEBUGGER_SUPPORT
   myPrevStats = myStats;
-  myStats = myThumbEmulator->stats();
+  myStats = myThumbEmulator->stats;
   myPrevCycles = myCycles;
-  myCycles = myThumbEmulator->cycles();
+  myCycles = thumbulator_cycles(myThumbEmulator);
 #endif
 }
 
@@ -91,7 +127,7 @@ void CartridgeARM::incCycles(bool enable)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeARM::cycleFactor(double factor)
 {
-  myThumbEmulator->cycleFactor(factor);
+  thumbulator_set_cycle_factor(myThumbEmulator, factor);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

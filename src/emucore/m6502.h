@@ -86,7 +86,7 @@ typedef struct m6502
    uint64_t last_break_cycle;
 
    /* Why the program can't go on, if a device found out. */
-   char fatal_message[128];
+   char fatal_message[512];
 
    uint32_t number_of_distinct_accesses;
 

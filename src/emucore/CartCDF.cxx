@@ -26,7 +26,6 @@
 #include "Settings.hxx"
 #include "System.hxx"
 #include "CartCDF.hxx"
-#include "m6502.h"
 
 namespace {
   constexpr bool FAST_FETCH_ON(uInt8 mode)    { return (mode & 0x0F) == 0; }
@@ -39,20 +38,20 @@ namespace {
                               ((_array)[(_address) + 3] << 24));
   }
 
-  Thumbulator::ConfigureFor thumulatorConfiguration(CartridgeCDF::CDFSubtype subtype)
+  enum thumb_configure thumulatorConfiguration(CartridgeCDF::CDFSubtype subtype)
   {
     switch (subtype) {
       case CartridgeCDF::CDFSubtype::CDF0:
-        return Thumbulator::ConfigureFor::CDF;
+        return THUMB_CONFIGURE_CDF;
 
       case CartridgeCDF::CDFSubtype::CDF1:
-        return Thumbulator::ConfigureFor::CDF1;
+        return THUMB_CONFIGURE_CDF1;
 
       case CartridgeCDF::CDFSubtype::CDFJ:
-        return Thumbulator::ConfigureFor::CDFJ;
+        return THUMB_CONFIGURE_CDFJ;
 
       case CartridgeCDF::CDFSubtype::CDFJplus:
-        return Thumbulator::ConfigureFor::CDFJplus;
+        return THUMB_CONFIGURE_CDFJPLUS;
 
       default:
         throw runtime_error("unreachable");
@@ -99,17 +98,9 @@ CartridgeCDF::CartridgeCDF(const ByteBuffer& image, size_t size,
   }
 
   // Create Thumbulator ARM emulator
-  const bool devSettings = settings.getBool("dev.settings");
-  myThumbEmulator = make_unique<Thumbulator>(
-    reinterpret_cast<uInt16*>(myImage.get()),
-    reinterpret_cast<uInt16*>(myRAM.data()),
-    static_cast<uInt32>(mySize),
-    cBase, cStart, cStack,
-    devSettings ? settings.getBool("dev.thumb.trapfatal") : false,
-    devSettings ? static_cast<double>(
-      settings.getFloat("dev.thumb.cyclefactor")) : 1.0,
-    thumulatorConfiguration(myCDFSubtype),
-    this);
+  createThumbulator(reinterpret_cast<uInt16*>(myImage.get()),
+    reinterpret_cast<uInt16*>(myRAM.data()), static_cast<uInt32>(mySize),
+    cBase, cStart, cStack, settings, thumulatorConfiguration(myCDFSubtype));
 
   this->setInitialState();  // NOLINT
 
@@ -198,19 +189,12 @@ inline void CartridgeCDF::callFunction(uInt8 value)
     case 254: // call with IRQ driven audio, no special handling needed at this
               // time for Stella as ARM code "runs in zero 6507 cycles".
     case 255: // call without IRQ driven audio
-      try {
-        auto cycles = static_cast<uInt32>(mySystem->cycles() - myARMCycles);
+    {
+      const auto cycles = static_cast<uInt32>(mySystem->cycles() - myARMCycles);
 
-        myARMCycles = mySystem->cycles();
-        myThumbEmulator->run(cycles, value == 254);
-        updateCycles(cycles);
-      }
-      catch(const runtime_error& e) {
-        if(!mySystem->autodetectMode())
-        {
-          m6502_raise_fatal(mySystem->cpu, e.what());
-        }
-      }
+      myARMCycles = mySystem->cycles();
+      runThumbulator(cycles, value == 254);
+    }
       break;
     default:
       break;

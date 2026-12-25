@@ -202,6 +202,9 @@
     <ClCompile Include="..\..\emucore\m6532.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
+    <ClCompile Include="..\..\emucore\thumbulator.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
     <ClCompile Include="..\..\common\json_text.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
@@ -296,7 +299,6 @@
     <ClCompile Include="..\..\emucore\Settings.cxx" />
     <ClCompile Include="..\..\emucore\Switches.cxx" />
     <ClCompile Include="..\..\emucore\System.cxx" />
-    <ClCompile Include="..\..\emucore\Thumbulator.cxx" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\common\AudioSettings.hxx" />
@@ -434,6 +436,7 @@
     <ClInclude Include="..\..\emucore\SaveKey.hxx" />
     <ClInclude Include="..\..\emucore\Serializable.hxx" />
     <ClInclude Include="..\..\emucore\serializer.h" />
+    <ClInclude Include="..\..\emucore\thumbulator.h" />
     <ClInclude Include="..\..\emucore\system.h" />
     <ClInclude Include="..\..\emucore\m6502.h" />
     <ClInclude Include="..\..\emucore\m6532.h" />
@@ -449,7 +452,6 @@
     <ClInclude Include="..\..\emucore\Sound.hxx" />
     <ClInclude Include="..\..\emucore\Switches.hxx" />
     <ClInclude Include="..\..\emucore\System.hxx" />
-    <ClInclude Include="..\..\emucore\Thumbulator.hxx" />
     <ClInclude Include="FBBackendLIBRETRO.hxx" />
     <ClInclude Include="FBSurfaceLIBRETRO.hxx" />
     <ClInclude Include="SoundLIBRETRO.hxx" />

@@ -666,7 +666,9 @@ ifeq ($(STATIC_LINKING), 1)
       system_clear_dirty_pages system_console_changed system_init \
       system_initialize system_install_riot system_install_tia \
       system_is_page_dirty system_load system_peek system_poke system_reset \
-      system_save,\
+      system_save \
+      thumbulator_free thumbulator_new thumbulator_run \
+      thumbulator_set_chip_type thumbulator_set_console_timing,\
       -D$(f)=$(TARGET_NAME)_$(f))
 endif
 

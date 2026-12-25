@@ -96,7 +96,7 @@ MODULE_OBJS := \
 	src/emucore/Switches.o \
 	src/emucore/System.o \
 	src/emucore/TIASurface.o \
-	src/emucore/Thumbulator.o
+	src/emucore/thumbulator.o
 
 MODULE_DIRS += \
 	src/emucore

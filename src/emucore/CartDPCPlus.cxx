@@ -22,7 +22,6 @@
 #include "Settings.hxx"
 #include "System.hxx"
 #include "CartDPCPlus.hxx"
-#include "m6502.h"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartridgeDPCPlus::CartridgeDPCPlus(const ByteBuffer& image, size_t size,
@@ -48,19 +47,9 @@ CartridgeDPCPlus::CartridgeDPCPlus(const ByteBuffer& image, size_t size,
   myFrequencyImage = myDisplayImage + 4_KB;
 
   // Create Thumbulator ARM emulator
-  const bool devSettings = settings.getBool("dev.settings");
-  myThumbEmulator = make_unique<Thumbulator>
-      (reinterpret_cast<uInt16*>(myImage.get()),
-       reinterpret_cast<uInt16*>(myDPCRAM.data()),
-       static_cast<uInt32>(32_KB),
-      0x00000C00,
-      0x00000C08,
-      0x40001FFC,
-       devSettings ? settings.getBool("dev.thumb.trapfatal") : false,
-       devSettings ? static_cast<double>(
-          settings.getFloat("dev.thumb.cyclefactor")) : 1.0,
-       Thumbulator::ConfigureFor::DPCplus,
-       this);
+  createThumbulator(reinterpret_cast<uInt16*>(myImage.get()),
+    reinterpret_cast<uInt16*>(myDPCRAM.data()), static_cast<uInt32>(32_KB),
+    0x00000C00, 0x00000C08, 0x40001FFC, settings, THUMB_CONFIGURE_DPCPLUS);
 
   // Currently 4 DPC+ driver versions have been identified:
   //   17884ec14f9b1d06fe8d617a1fbdcf47  Jitter  Encore Compatible
@@ -205,19 +194,12 @@ inline void CartridgeDPCPlus::callFunction(uInt8 value)
     case 254: // call with IRQ driven audio, no special handling needed at this
               // time for Stella as ARM code "runs in zero 6507 cycles".
     case 255: // call without IRQ driven audio
-      try {
-        auto cycles = static_cast<uInt32>(mySystem->cycles() - myARMCycles);
+    {
+      const auto cycles = static_cast<uInt32>(mySystem->cycles() - myARMCycles);
 
-        myARMCycles = mySystem->cycles();
-        myThumbEmulator->run(cycles, value == 254);
-        updateCycles(cycles);
-      }
-      catch(const runtime_error& e) {
-        if(!mySystem->autodetectMode())
-        {
-          m6502_raise_fatal(mySystem->cpu, e.what());
-        }
-      }
+      myARMCycles = mySystem->cycles();
+      runThumbulator(cycles, value == 254);
+    }
       break;
     default:  // reserved
       break;
