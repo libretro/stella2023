@@ -266,6 +266,10 @@ Console::~Console()
   myRightControl->close();
 
 #ifndef __LIB_RETRO__
+  // The audio callback works with our timing and queue; it must not run
+  // again before another console has opened the sound device
+  myOSystem.sound().pause(true);
+
   // Close audio to prevent invalid access in the audio callback
   if(myAudioQueue)
   {

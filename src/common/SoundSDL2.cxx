@@ -155,6 +155,9 @@ void SoundSDL2::open(shared_ptr<AudioQueue> audioQueue,
      myAudioSettings.device() != myDeviceId)
     openDevice();
 
+  // No callback while the queue and the resampler are replaced
+  pause(true);
+
   myEmulationTiming = emulationTiming;
   myWavHandler.setSpeed(262 * 60 * 2. / myEmulationTiming->audioSampleRate());
 
