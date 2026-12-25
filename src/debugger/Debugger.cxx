@@ -30,12 +30,13 @@
 #include "RewindManager.hxx"
 
 #include "Console.hxx"
-#include "System.hxx"
-#include "M6502.hxx"
+#include "system.h"
+#include "m6502.h"
 #include "Cart.hxx"
 
 #include "CartDebug.hxx"
 #include "CpuDebug.hxx"
+#include "CpuHooks.hxx"
 #include "RiotDebug.hxx"
 #include "TIADebug.hxx"
 
@@ -46,9 +47,9 @@
 #include "Expression.hxx"
 #include "YaccParser.hxx"
 
-#include "TIA.hxx"
+#include "tia.h"
 #include "Debugger.hxx"
-#include "DispatchResult.hxx"
+#include "dispatch_result.h"
 
 using Common::Base;
 
@@ -62,6 +63,8 @@ Debugger::Debugger(OSystem& osystem, Console& console)
 {
   // Init parser
   myParser = make_unique<DebuggerParser>(*this, osystem.settings());
+
+  myCpuHooks = make_unique<CpuHooks>(*this, console.cpu(), console.cartridge());
 
   // Create debugger subsystems
   myCpuDebug  = make_unique<CpuDebug>(*this, myConsole);
@@ -196,19 +199,19 @@ string Debugger::autoExec(StringList* history)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 BreakpointMap& Debugger::breakPoints() const
 {
-  return mySystem.m6502().breakPoints();
+  return myCpuHooks->breakPoints();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 TrapArray& Debugger::readTraps() const
 {
-  return mySystem.m6502().readTraps();
+  return myCpuHooks->readTraps();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 TrapArray& Debugger::writeTraps() const
 {
-  return mySystem.m6502().writeTraps();
+  return myCpuHooks->writeTraps();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -234,7 +237,7 @@ string Debugger::invIfChanged(int reg, int oldReg)
 void Debugger::reset()
 {
   unlockSystem();
-  mySystem.reset();
+  system_reset(mySystem, false);
   lockSystem();
 }
 
@@ -249,7 +252,7 @@ string Debugger::setRAM(IntArray& args)
   const size_t count = args.size();
   int address = args[0];
   for(size_t i = 1; i < count; ++i)
-    mySystem.poke(address++, args[i]);
+    system_poke(mySystem, address++, args[i], SYSTEM_ACCESS_NONE);
 
   buf << "changed " << (count-1) << " location";
   if(count != 2)
@@ -277,7 +280,7 @@ void Debugger::saveAllStates()
 void Debugger::loadState(int state)
 {
   // We're loading a new state, so we start with a clean slate
-  mySystem.clearDirtyPages();
+  system_clear_dirty_pages(mySystem);
 
   // State loading could initiate a bankswitch, so we allow it temporarily
   unlockSystem();
@@ -289,7 +292,7 @@ void Debugger::loadState(int state)
 void Debugger::loadAllStates()
 {
   // We're loading new states, so we start with a clean slate
-  mySystem.clearDirtyPages();
+  system_clear_dirty_pages(mySystem);
 
   // State loading could initiate a bankswitch, so we allow it temporarily
   unlockSystem();
@@ -303,16 +306,16 @@ int Debugger::step(bool save)
   if(save)
     saveOldState();
 
-  const uInt64 startCycle = mySystem.cycles();
+  const uInt64 startCycle = mySystem->cycles;
 
   unlockSystem();
-  myOSystem.console().tiaDevice().updateScanlineByStep();
+  m6502_execute(myOSystem.console().cpu(), 1, nullptr);
   tia_flush_line_cache(myOSystem.console().tia());
   lockSystem();
 
   if(save)
     addState("step");
-  return static_cast<int>(mySystem.cycles() - startCycle);
+  return static_cast<int>(mySystem->cycles - startCycle);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -328,11 +331,11 @@ int Debugger::step(bool save)
 int Debugger::trace()
 {
   // 32 is the 6502 JSR instruction:
-  if(mySystem.peek(myCpuDebug->pc()) == 32)
+  if(system_peek(mySystem, myCpuDebug->pc(), SYSTEM_ACCESS_NONE) == 32)
   {
     saveOldState();
 
-    const uInt64 startCycle = mySystem.cycles();
+    const uInt64 startCycle = mySystem->cycles;
     const int targetPC = myCpuDebug->pc() + 3; // return address
 
     // set temporary breakpoint at target PC (if not existing already)
@@ -344,12 +347,12 @@ int Debugger::trace()
     }
 
     unlockSystem();
-    mySystem.m6502().execute(11900000); // max. ~10 seconds
+    m6502_execute(mySystem->cpu, 11900000, nullptr); // max. ~10 seconds
     tia_flush_line_cache(myOSystem.console().tia());
     lockSystem();
 
     addState("trace");
-    return static_cast<int>(mySystem.cycles() - startCycle);
+    return static_cast<int>(mySystem->cycles - startCycle);
   }
   else
     return step();
@@ -520,53 +523,47 @@ void Debugger::log(string_view triggerMsg)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt8 Debugger::peek(uInt16 addr, Device::AccessFlags flags)
+uInt8 Debugger::peek(uInt16 addr, system_access_flags_t flags)
 {
-  return mySystem.peek(addr, flags);
+  return system_peek(mySystem, addr, flags);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt16 Debugger::dpeek(uInt16 addr, Device::AccessFlags flags)
+uInt16 Debugger::dpeek(uInt16 addr, system_access_flags_t flags)
 {
-  return static_cast<uInt16>(mySystem.peek(addr, flags) |
-                            (mySystem.peek(addr+1, flags) << 8));
+  return static_cast<uInt16>(system_peek(mySystem, addr, flags) |
+                            (system_peek(mySystem, addr+1, flags) << 8));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Debugger::poke(uInt16 addr, uInt8 value, Device::AccessFlags flags)
+void Debugger::poke(uInt16 addr, uInt8 value, system_access_flags_t flags)
 {
-  mySystem.poke(addr, value, flags);
+  system_poke(mySystem, addr, value, flags);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-M6502& Debugger::m6502() const
+int Debugger::peekAsInt(int addr, system_access_flags_t flags)
 {
-  return mySystem.m6502();
+  return system_peek(mySystem, static_cast<uInt16>(addr), flags);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-int Debugger::peekAsInt(int addr, Device::AccessFlags flags)
+int Debugger::dpeekAsInt(int addr, system_access_flags_t flags)
 {
-  return mySystem.peek(static_cast<uInt16>(addr), flags);
+  return system_peek(mySystem, static_cast<uInt16>(addr), flags) |
+      (system_peek(mySystem, static_cast<uInt16>(addr+1), flags) << 8);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-int Debugger::dpeekAsInt(int addr, Device::AccessFlags flags)
+system_access_flags_t Debugger::getAccessFlags(uInt16 addr) const
 {
-  return mySystem.peek(static_cast<uInt16>(addr), flags) |
-      (mySystem.peek(static_cast<uInt16>(addr+1), flags) << 8);
+  return system_get_access_flags(mySystem, addr);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Device::AccessFlags Debugger::getAccessFlags(uInt16 addr) const
+void Debugger::setAccessFlags(uInt16 addr, system_access_flags_t flags)
 {
-  return mySystem.getAccessFlags(addr);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Debugger::setAccessFlags(uInt16 addr, Device::AccessFlags flags)
-{
-  mySystem.setAccessFlags(addr, flags);
+  system_set_access_flags(mySystem, addr, flags);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -624,7 +621,7 @@ void Debugger::nextScanline(int lines)
   unlockSystem();
   while(lines)
   {
-    myOSystem.console().tiaDevice().updateScanline();
+    machine_run_scanline(myOSystem.console().machine());
     --lines;
   }
   lockSystem();
@@ -642,12 +639,13 @@ void Debugger::nextFrame(int frames)
   saveOldState();
 
   unlockSystem();
-  DispatchResult dispatchResult;
+  dispatch_result_t dispatchResult;
   while(frames)
   {
     do
-      myOSystem.console().tiaDevice().update(dispatchResult, myOSystem.console().emulationTiming().maxCyclesPerTimeslice());
-    while (dispatchResult.getStatus() == DispatchResult::Status::debugger);
+      machine_run(myOSystem.console().machine(), &dispatchResult,
+        myOSystem.console().emulationTiming().maxCyclesPerTimeslice());
+    while (dispatchResult.status == DISPATCH_DEBUGGER);
     --frames;
   }
   lockSystem();
@@ -728,7 +726,7 @@ bool Debugger::patchROM(uInt16 addr, uInt8 value)
 void Debugger::saveOldState(bool clearDirtyPages)
 {
   if(clearDirtyPages)
-    mySystem.clearDirtyPages();
+    system_clear_dirty_pages(mySystem);
 
   lockSystem();
   myCartDebug->saveOldState();
@@ -778,7 +776,7 @@ void Debugger::setQuitState()
   // execute one instruction on quit. If we're
   // sitting at a breakpoint/trap, this will get us past it.
   // Somehow this feels like a hack to me, but I don't know why
-  mySystem.m6502().execute(1);
+  m6502_execute(mySystem->cpu, 1, nullptr);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -907,14 +905,14 @@ void Debugger::getCompletions(string_view in, StringList& list) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Debugger::lockSystem()
 {
-  mySystem.lockDataBus();
+  system_lock_data_bus(mySystem);
   myConsole.cartridge().lockHotspots();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Debugger::unlockSystem()
 {
-  mySystem.unlockDataBus();
+  system_unlock_data_bus(mySystem);
   myConsole.cartridge().unlockHotspots();
 }
 

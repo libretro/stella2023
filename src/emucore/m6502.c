@@ -85,8 +85,7 @@ void m6502_reset(m6502_t *cpu)
    m6502_config_t config;
 
    memset(&config, 0, sizeof(config));
-   if (cpu->config)
-      cpu->config(cpu->host, &config);
+   system->host.cpu_config(system->host.data, &config);
 
    /* Clear the execution status flags */
    cpu->execution_status = 0;
@@ -151,7 +150,7 @@ CPU_INLINE uint8_t cpu_peek(m6502_t *cpu, uint16_t address, system_access_flags_
 
 #ifdef DEBUGGER_SUPPORT
    if (cpu->peeked)
-      cpu->peeked(cpu->host, address, flags);
+      cpu->peeked(cpu->hook_data, address, flags);
 #endif
 
    return result;
@@ -172,7 +171,7 @@ CPU_INLINE void cpu_poke(m6502_t *cpu, uint16_t address, uint8_t value,
 
 #ifdef DEBUGGER_SUPPORT
    if (cpu->poked)
-      cpu->poked(cpu->host, address);
+      cpu->poked(cpu->hook_data, address);
 #endif
 }
 
@@ -268,7 +267,7 @@ CPU_INLINE void execute(m6502_t *cpu, uint64_t cycles, dispatch_result_t *result
          if (cpu->before_instruction)
          {
             const enum m6502_hook_result hooked =
-               cpu->before_instruction(cpu->host, result, current_cycles);
+               cpu->before_instruction(cpu->hook_data, result, current_cycles);
 
             if (hooked == M6502_HOOK_RETURN)
                return;
@@ -311,7 +310,7 @@ CPU_INLINE void execute(m6502_t *cpu, uint64_t cycles, dispatch_result_t *result
 
 #ifdef DEBUGGER_SUPPORT
          if (!(cpu->execution_status & M6502_FATAL_ERROR_BIT) && cpu->after_instruction
-               && cpu->after_instruction(cpu->host, result, current_cycles, old_pc))
+               && cpu->after_instruction(cpu->hook_data, result, current_cycles, old_pc))
             return;
 #endif
 

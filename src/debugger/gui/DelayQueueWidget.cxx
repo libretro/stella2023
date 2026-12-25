@@ -23,7 +23,7 @@
 #include "FBSurface.hxx"
 #include "Font.hxx"
 #include "Base.hxx"
-#include "TIA.hxx"
+#include "tia.h"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 DelayQueueWidget::DelayQueueWidget(

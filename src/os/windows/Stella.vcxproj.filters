@@ -138,11 +138,8 @@
     <ClCompile Include="..\..\emucore\FSNode.cxx">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\emucore\M6502View.cxx">
-      <Filter>Source Files\emucore</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\emucore\M6532View.cxx">
-      <Filter>Source Files\emucore</Filter>
+    <ClCompile Include="..\..\debugger\CpuHooks.cxx">
+      <Filter>Source Files\debugger</Filter>
     </ClCompile>
     <ClCompile Include="..\..\emucore\md5_text.c">
       <Filter>Source Files\emucore</Filter>
@@ -157,6 +154,12 @@
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
     <ClCompile Include="..\..\emucore\serializer.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\switches.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\machine.c">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
     <ClCompile Include="..\..\emucore\controller.c">
@@ -274,12 +277,6 @@
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
     <ClCompile Include="..\..\emucore\Settings.cxx">
-      <Filter>Source Files\emucore</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\emucore\Switches.cxx">
-      <Filter>Source Files\emucore</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\emucore\SystemView.cxx">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
     <ClCompile Include="..\..\cheat\BankRomCheat.cxx">
@@ -434,9 +431,6 @@
     </ClCompile>
     <ClCompile Include="..\..\gui\JoystickDialog.cxx">
       <Filter>Source Files\gui</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\emucore\tia\TIAView.cxx">
-      <Filter>Source Files\emucore\tia</Filter>
     </ClCompile>
     <ClCompile Include="..\..\gui\ColorWidget.cxx">
       <Filter>Source Files\gui</Filter>
@@ -1085,9 +1079,6 @@
     <ClInclude Include="..\..\emucore\DefProps.hxx">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\emucore\Device.hxx">
-      <Filter>Header Files\emucore</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\emucore\Event.hxx">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
@@ -1100,11 +1091,8 @@
     <ClInclude Include="..\..\emucore\FSNode.hxx">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\emucore\M6502.hxx">
-      <Filter>Header Files\emucore</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\M6532.hxx">
-      <Filter>Header Files\emucore</Filter>
+    <ClInclude Include="..\..\debugger\CpuHooks.hxx">
+      <Filter>Header Files\debugger</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\md5_text.h">
       <Filter>Header Files\emucore</Filter>
@@ -1121,10 +1109,13 @@
     <ClInclude Include="..\..\emucore\rng.h">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\emucore\Serializable.hxx">
+    <ClInclude Include="..\..\emucore\serializer.h">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\emucore\serializer.h">
+    <ClInclude Include="..\..\emucore\switches.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\emucore\machine.h">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\controller.h">
@@ -1236,12 +1227,6 @@
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\Sound.hxx">
-      <Filter>Header Files\emucore</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\Switches.hxx">
-      <Filter>Header Files\emucore</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\System.hxx">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\debugger\CartDebug.hxx">
@@ -1433,9 +1418,6 @@
     <ClInclude Include="..\..\gui\JoystickDialog.hxx">
       <Filter>Header Files\gui</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\emucore\tia\TIA.hxx">
-      <Filter>Header Files\emucore\tia</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\gui\ColorWidget.hxx">
       <Filter>Header Files\gui</Filter>
     </ClInclude>
@@ -1477,9 +1459,6 @@
     </ClInclude>
     <ClInclude Include="..\..\common\audio\LanczosResampler.hxx">
       <Filter>Header Files\common\audio</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\DispatchResult.hxx">
-      <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\EmulationWorker.hxx">
       <Filter>Header Files\emucore</Filter>
@@ -1639,12 +1618,6 @@
     </ClInclude>
     <ClInclude Include="..\..\gui\NavigationWidget.hxx">
       <Filter>Header Files\gui</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\ConsoleIO.hxx">
-      <Filter>Header Files\emucore</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\ConsoleTiming.hxx">
-      <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\gui\RomImageWidget.hxx">
       <Filter>Header Files\gui</Filter>

@@ -17,12 +17,12 @@
 
 #include "Console.hxx"
 #include "EventHandler.hxx"
-#include "M6502.hxx"
+#include "m6502.h"
 #include "OSystem.hxx"
 #include "RewindManager.hxx"
 #include "Settings.hxx"
 #include "StateManager.hxx"
-#include "TIA.hxx"
+#include "tia.h"
 #include "Cart.hxx"
 
 #include "DevSettingsHandler.hxx"
@@ -183,8 +183,8 @@ void DevSettingsHandler::applySettings(SettingsSet set)
   // Read from write ports and write to read ports breaks
   if(myOSystem.hasConsole())
   {
-    myOSystem.console().system().m6502().setReadFromWritePortBreak(myRWPortBreak[set]);
-    myOSystem.console().system().m6502().setWriteToReadPortBreak(myWRPortBreak[set]);
+    myOSystem.console().system()->cpu->read_from_write_port_break = myRWPortBreak[set];
+    myOSystem.console().system()->cpu->write_to_read_port_break = myWRPortBreak[set];
   }
 #endif
 

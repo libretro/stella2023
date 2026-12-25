@@ -15,85 +15,31 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#ifndef M6502_HXX
-#define M6502_HXX
+#ifndef CPU_HOOKS_HXX
+#define CPU_HOOKS_HXX
 
-class Settings;
-class System;
-
-#ifdef DEBUGGER_SUPPORT
-  class Debugger;
-  class CpuDebug;
-
-  #include "Expression.hxx"
-  #include "TrapArray.hxx"
-  #include "BreakpointMap.hxx"
-  #include "TimerMap.hxx"
-#endif
+class Cartridge;
+class Debugger;
 
 #include "bspf.hxx"
-#include "Device.hxx"
-#include "DispatchResult.hxx"
+#include "Expression.hxx"
+#include "TrapArray.hxx"
+#include "BreakpointMap.hxx"
+#include "TimerMap.hxx"
 #include "m6502.h"
 
 /**
-  The CPU as the classes that are still C++ see it: the m6502_t itself with
-  the names its methods used to have, the settings it reads on reset, and
-  what the debugger hangs on it (break points, traps, timers), which is
-  called from the CPU through its hooks.
+  What the debugger hangs on the CPU: break points, traps and timers.  The CPU
+  calls it through its hooks, so it must not run any more once this is gone.
 
   @author  Bradford W. Mott
 */
-class M6502 : public m6502_t
+class CpuHooks
 {
   public:
-    explicit M6502(const Settings& settings);
+    CpuHooks(Debugger& debugger, m6502_t* cpu, Cartridge& cart);
 
   public:
-    void install(System& system);
-
-    void reset() { m6502_reset(this); }
-
-    void irq() { m6502_irq(this); }
-    void nmi() { m6502_nmi(this); }
-
-    void requestHalt() { m6502_request_halt(this); }
-    void clearHaltRequest() { m6502_clear_halt_request(this); }
-
-    void execute(uInt64 cycles, DispatchResult& result) {
-      m6502_execute(this, cycles, &result);
-    }
-    bool execute(uInt64 cycles) { return m6502_execute(this, cycles, nullptr); }
-
-    void stop() { m6502_stop(this); }
-
-    bool fatalError() const { return m6502_fatal_error(this); }
-
-    bool lastWasGhostPeek() const { return m6502_last_was_ghost_peek(this); }
-
-    uInt16 lastReadAddress() const { return last_peek_address; }
-    uInt16 lastWriteAddress() const { return last_poke_address; }
-    uInt16 lastReadBaseAddress() const { return last_peek_base_address; }
-    uInt16 lastWriteBaseAddress() const { return last_poke_base_address; }
-    uInt16 lastDataAddressForPoke() const { return data_address_for_poke; }
-
-    Int32 lastSrcAddressS() const { return last_src_address_s; }
-    Int32 lastSrcAddressA() const { return last_src_address_a; }
-    Int32 lastSrcAddressX() const { return last_src_address_x; }
-    Int32 lastSrcAddressY() const { return last_src_address_y; }
-
-    uInt32 distinctAccesses() const { return number_of_distinct_accesses; }
-
-    bool save(serializer_t* out) const { return m6502_save(this, out); }
-    bool load(serializer_t* in) { return m6502_load(this, in); }
-
-    uInt8 PS() const { return m6502_ps(this); }
-    void PS(uInt8 ps) { m6502_set_ps(this, ps); }
-
-#ifdef DEBUGGER_SUPPORT
-  public:
-    void attach(Debugger& debugger);
-
     TrapArray& readTraps() { return myReadTraps; }
     TrapArray& writeTraps() { return myWriteTraps; }
 
@@ -127,19 +73,11 @@ class M6502 : public m6502_t
     uInt32 numTimers() const { return myTimer.size(); }
     const TimerMap::Timer& getTimer(uInt32 idx) const { return myTimer.get(idx); }
 
-    void setGhostReadsTrap(bool enable) { ghost_reads_trap = enable; }
-    void setReadFromWritePortBreak(bool enable) { read_from_write_port_break = enable; }
-    void setWriteToReadPortBreak(bool enable) { write_to_read_port_break = enable; }
-    void setLogBreaks(bool enable) { log_breaks = enable; }
-    bool getLogBreaks() const { return log_breaks; }
-    void setLogTrace(bool enable) { log_trace = enable; }
-    bool getLogTrace() const { return log_trace; }
-
   private:
     // What the CPU calls before and after each instruction and bus access
-    enum m6502_hook_result beforeInstruction(DispatchResult& result, uInt64 currentCycles);
-    bool afterInstruction(DispatchResult& result, uInt64 currentCycles, uInt16 oldPC);
-    void peeked(uInt16 address, Device::AccessFlags flags);
+    enum m6502_hook_result beforeInstruction(dispatch_result_t* result, uInt64 currentCycles);
+    bool afterInstruction(dispatch_result_t* result, uInt64 currentCycles, uInt16 oldPC);
+    void peeked(uInt16 address, system_access_flags_t flags);
     void poked(uInt16 address);
 
     void updateStepStateByInstruction();
@@ -170,8 +108,9 @@ class M6502 : public m6502_t
       return -1; // no trapif hit
     }
 
-    /// Pointer to the debugger for this processor or the null pointer
-    Debugger* myDebugger{nullptr};
+    Debugger& myDebugger;
+    m6502_t* const myCPU;
+    Cartridge& myCart;
 
     // Addresses for which the specified action should occur
     TrapArray myReadTraps, myWriteTraps;
@@ -194,19 +133,14 @@ class M6502 : public m6502_t
     StringList myTrapCondNames;
 
     TimerMap myTimer;
-#endif  // DEBUGGER_SUPPORT
-
-  private:
-    /// Reference to the settings
-    const Settings& mySettings;
 
   private:
     // Following constructors and assignment operators not supported
-    M6502() = delete;
-    M6502(const M6502&) = delete;
-    M6502(M6502&&) = delete;
-    M6502& operator=(const M6502&) = delete;
-    M6502& operator=(M6502&&) = delete;
+    CpuHooks() = delete;
+    CpuHooks(const CpuHooks&) = delete;
+    CpuHooks(CpuHooks&&) = delete;
+    CpuHooks& operator=(const CpuHooks&) = delete;
+    CpuHooks& operator=(CpuHooks&&) = delete;
 };
 
 #endif

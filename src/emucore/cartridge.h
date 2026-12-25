@@ -117,7 +117,7 @@ typedef struct cartridge_ops
 
    const cartridge_segments_t *segments;   /* or NULL */
    /* Has the system call something quicker than the operations, or NULL */
-   void (*device)(struct cartridge *cart, system_device_t *device);
+   void (*device)(struct cartridge *cart);
 } cartridge_ops_t;
 
 typedef struct cartridge
@@ -125,7 +125,7 @@ typedef struct cartridge
    const cartridge_ops_t *ops;
    const char *name;          /* that of 'ops', or of its version of it */
    system_t *system;
-   system_device_t *device;   /* what the pages of the cartridge point to */
+   system_device_t device;    /* what the system and the pages of it call */
 
    /* One flag and two counters, of reads and of writes, for each ROM byte */
    system_access_flags_t *rom_access_base;
@@ -151,8 +151,8 @@ typedef struct cartridge
    bool random_hotspots;
 } cartridge_t;
 
-void cartridge_init(cartridge_t *cart, uint32_t seed, system_device_t *device,
-                    const cartridge_host_t *host, const plus_rom_host_t *plus_host);
+void cartridge_init(cartridge_t *cart, uint32_t seed, const cartridge_host_t *host,
+                    const plus_rom_host_t *plus_host);
 
 /* The kind for a bankswitch scheme, or NULL if it isn't one of these */
 const cartridge_ops_t *cartridge_ops_for(enum bankswitch_type type);
@@ -161,8 +161,6 @@ const cartridge_ops_t *cartridge_ops_for(enum bankswitch_type type);
 cartridge_t *cartridge_new(enum bankswitch_type type);
 /* Takes it back, with all it has */
 void cartridge_delete(cartridge_t *cart);
-/* Fills in what the system calls */
-void cartridge_device(cartridge_t *cart, system_device_t *device);
 
 /* False if there is no memory for them */
 bool cartridge_create_access_arrays(cartridge_t *cart, size_t size);
@@ -181,7 +179,7 @@ uint16_t cartridge_initialize_start_bank(cartridge_t *cart, uint16_t default_ban
                                          uint16_t bank_count, bool may_be_random);
 
 /* A page that asks the cartridge for everything */
-void cartridge_page_init(const cartridge_t *cart, system_page_access_t *page, uint8_t type);
+void cartridge_page_init(cartridge_t *cart, system_page_access_t *page, uint8_t type);
 /* Its accesses are recorded from 'offset' of the ROM on */
 #define cartridge_page_records(cart, page, offset) \
    ((page)->rom_access_base  = (cart)->rom_access_base + (offset), \

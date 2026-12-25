@@ -23,15 +23,14 @@
 
 #include "Cart.hxx"
 #include "Console.hxx"
-#include "ConsoleTiming.hxx"
+#include "system.h"
 #include "Control.hxx"
 #include "EmulationTiming.hxx"
 #include "EventHandler.hxx"
-#include "M6532.hxx"
+#include "m6532.h"
 #include "eeprom.h"
 #include "PaletteHandler.hxx"
-#include "System.hxx"
-#include "TIA.hxx"
+#include "tia.h"
 #include "TIASurface.hxx"
 
 /**
@@ -88,7 +87,7 @@ class StellaLIBRETRO
     uInt8* lendSaveRAM() { save_ram_lent = true; return save_ram; }
     void   clearSaveRAM() { memset(save_ram, EEPROM_INITIAL_VALUE, sizeof(save_ram)); }
 
-    bool   getConsoleNTSC() const { return console_timing == ConsoleTiming::ntsc; }
+    bool   getConsoleNTSC() const { return timing == CONSOLE_NTSC; }
 
     float  getVideoAspectPar() const;
     float  getVideoAspect() const;
@@ -193,7 +192,7 @@ class StellaLIBRETRO
     uInt32 rom_size{0};
     string rom_path;
 
-    ConsoleTiming console_timing{ConsoleTiming::ntsc};
+    console_timing timing{CONSOLE_NTSC};
     string console_format{"AUTO"};
     string right_controller;  // empty: detect from the ROM
 

@@ -16,7 +16,9 @@
 //==========================================================================*/
 #include <string.h>
 
+#include "controller.h"
 #include "m6532.h"
+#include "switches.h"
 
 /* Number of the first accesses of a zero page address that aren't tracked. */
 #define ZP_DELAY (1 * 2)
@@ -33,10 +35,9 @@ static const uint8_t ram_7800[M6532_RAM_SIZE] = {
      0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF
    };
 
-void m6532_init(m6532_t *riot, const m6532_host_t *host)
+void m6532_init(m6532_t *riot)
 {
    memset(riot, 0, sizeof(*riot));
-   riot->host    = *host;
    riot->divider = 1;
 }
 
@@ -44,9 +45,10 @@ void m6532_reset(m6532_t *riot)
 {
    bool console_7800 = false;
    bool ram_random   = false;
-   rng_t *rng        = riot->system->rng;
+   system_t *system  = riot->system;
+   rng_t *rng        = system->rng;
 
-   riot->host.config(riot->host.data, &console_7800, &ram_random);
+   system->host.ram_config(system->host.data, &console_7800, &ram_random);
 
    /* Initialize the 128 bytes of memory */
    if (console_7800)
@@ -85,7 +87,8 @@ void m6532_reset(m6532_t *riot)
    riot->edge_detect_positive = false;
 
    /* Let the controllers know about the reset */
-   riot->host.reset_controllers(riot->host.data);
+   controller_reset(system->left);
+   controller_reset(system->right);
 
 #ifdef DEBUGGER_SUPPORT
    memset(riot->ram_access_base, 0, sizeof(riot->ram_access_base));
@@ -100,19 +103,17 @@ void m6532_reset(m6532_t *riot)
 
 void m6532_update(m6532_t *riot)
 {
-   /* Get current PA7 state */
-   const bool prev_pa7 = riot->host.pa7(riot->host.data);
-   bool curr_pa7;
+   const system_t *system = riot->system;
+   /* Pin four of the left controller is wired to PA7 */
+   const bool *pa7        = &system->left->digital[CONTROLLER_PIN_FOUR];
+   const bool prev_pa7    = *pa7;
 
-   /* Update entire port state */
-   riot->host.update_inputs(riot->host.data);
-
-   /* Get new PA7 state */
-   curr_pa7 = riot->host.pa7(riot->host.data);
+   controller_update(system->left);
+   controller_update(system->right);
+   switches_update(system->switches);
 
    /* PA7 Flag is set on active transition in appropriate direction */
-   if ((!riot->edge_detect_positive && prev_pa7 && !curr_pa7) ||
-       (riot->edge_detect_positive && !prev_pa7 && curr_pa7))
+   if (prev_pa7 != *pa7 && *pa7 == riot->edge_detect_positive)
       riot->interrupt_flag |= M6532_PA7_BIT;
 }
 
@@ -163,6 +164,13 @@ void m6532_update_emulation(m6532_t *riot)
 #endif
 }
 
+static uint8_t read_port_a(const system_t *system)
+{
+   const uint8_t left = controller_read_port(system->left);
+
+   return (uint8_t)((left << 4) | controller_read_port(system->right));
+}
+
 uint8_t m6532_peek(m6532_t *riot, uint16_t address)
 {
    m6532_update_emulation(riot);
@@ -174,14 +182,14 @@ uint8_t m6532_peek(m6532_t *riot, uint16_t address)
    switch (address & 0x07)
    {
       case 0x00:    /* SWCHA - Port A I/O Register (Joystick) */
-         return (riot->out_a | ~riot->ddra) & riot->host.read_port_a(riot->host.data);
+         return (riot->out_a | ~riot->ddra) & read_port_a(riot->system);
 
       case 0x01:    /* SWACNT - Port A Data Direction Register */
          return riot->ddra;
 
       case 0x02:    /* SWCHB - Port B I/O Register (Console switches) */
          return (riot->out_b | ~riot->ddrb)
-            & (riot->host.read_port_b(riot->host.data) | riot->ddrb);
+            & (riot->system->switches->value | riot->ddrb);
 
       case 0x03:    /* SWBCNT - Port B Data Direction Register */
          return riot->ddrb;
@@ -238,8 +246,13 @@ static void set_timer_register(m6532_t *riot, uint8_t value, uint8_t interval)
   SWCHA) will be placed on the output pin. The standard macros for the
   AtariVox and SaveKey use this fact to send data to the port.
 */
-#define set_pin_state(riot, swcha) \
-   (riot)->host.write_port_a((riot)->host.data, (uint8_t)((riot)->out_a | ~(riot)->ddra), swcha)
+static void set_pin_state(const m6532_t *riot)
+{
+   const uint8_t pins = (uint8_t)(riot->out_a | ~riot->ddra);
+
+   controller_write_port(riot->system->left, pins >> 4);
+   controller_write_port(riot->system->right, pins & 0xf);
+}
 
 bool m6532_poke(m6532_t *riot, uint16_t address, uint8_t value)
 {
@@ -268,12 +281,14 @@ bool m6532_poke(m6532_t *riot, uint16_t address, uint8_t value)
       {
          case 0:     /* SWCHA - Port A I/O Register (Joystick) */
             riot->out_a = value;
-            set_pin_state(riot, true);
+            set_pin_state(riot);
+            controller_port_written(riot->system->left);
+            controller_port_written(riot->system->right);
             break;
 
          case 1:     /* SWACNT - Port A Data Direction Register */
             riot->ddra = value;
-            set_pin_state(riot, false);
+            set_pin_state(riot);
             break;
 
          case 2:     /* SWCHB - Port B I/O Register (Console switches) */

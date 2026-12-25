@@ -19,11 +19,6 @@
 #define CONSOLE_HXX
 
 class Event;
-class Switches;
-class System;
-#include "TIA.hxx"
-class M6502;
-class M6532;
 class Cartridge;
 class Debugger;
 class AudioQueue;
@@ -31,17 +26,13 @@ class AudioSettings;
 class DevSettingsHandler;
 
 #include "bspf.hxx"
-#include "ConsoleIO.hxx"
 #include "Control.hxx"
 #include "Props.hxx"
-#include "tia_constants.h"
+#include "machine.h"
 #include "FrameBuffer.hxx"
 #include "FrameBufferConstants.hxx"
-#include "Serializable.hxx"
 #include "EventHandlerConstants.hxx"
 #include "EmulationTiming.hxx"
-#include "ConsoleTiming.hxx"
-#include "frame-manager/frame_manager.h"
 
 /**
   Contains detailed info about a console.
@@ -61,7 +52,7 @@ struct ConsoleInfo
 
   @author  Bradford W. Mott
 */
-class Console : public Serializable, public ConsoleIO
+class Console
 {
   public:
     /**
@@ -74,7 +65,7 @@ class Console : public Serializable, public ConsoleIO
     */
     Console(OSystem& osystem, unique_ptr<Cartridge>& cart,
             const Properties& props, AudioSettings& audioSettings);
-    ~Console() override;
+    ~Console();
 
   public:
     /**
@@ -87,8 +78,8 @@ class Console : public Serializable, public ConsoleIO
 
       @return The specified controller
     */
-    Controller& leftController() const override { return *myLeftControl;  }
-    Controller& rightController() const override { return *myRightControl; }
+    Controller& leftController() const { return *myLeftControl;  }
+    Controller& rightController() const { return *myRightControl; }
 
     /**
       Change to next or previous controller type
@@ -97,18 +88,20 @@ class Console : public Serializable, public ConsoleIO
     void changeRightController(int direction = +1);
 
     /**
-      Get the TIA for this console
-
-      @return The TIA
+      The emulated machine, and its parts
     */
-    tia_t* tia() const { return myTIA->core(); }
+    machine_t* machine() const   { return myMachine.get(); }
+    system_t* system() const     { return &myMachine->system; }
+    m6502_t* cpu() const         { return &myMachine->cpu; }
+    m6532_t* riot() const        { return &myMachine->riot; }
+    tia_t* tia() const           { return &myMachine->tia; }
+    switches_t* switches() const { return &myMachine->switches; }
 
     /**
-      Get the TIA as the device the system and the CPU loop see
-
-      @return The TIA device
+      What the chips ask for when they are reset, from these settings. The
+      settings have to live longer than the machine.
     */
-    TIA& tiaDevice() const { return *myTIA; }
+    static system_host_t systemHost(const Settings& settings);
 
     /**
       Get the properties being used by the game
@@ -118,20 +111,6 @@ class Console : public Serializable, public ConsoleIO
     const Properties& properties() const { return myProperties; }
 
     /**
-      Get the console switches
-
-      @return The console switches
-    */
-    Switches& switches() const override { return *mySwitches; }
-
-    /**
-      Get the 6502 based system used by the console to emulate the game
-
-      @return The 6502 based system
-    */
-    System& system() const { return *mySystem; }
-
-    /**
       Get the cartridge used by the console which contains the ROM code
 
       @return The cartridge for this console
@@ -139,19 +118,12 @@ class Console : public Serializable, public ConsoleIO
     Cartridge& cartridge() const { return *myCart; }
 
     /**
-      Get the 6532 used by the console
-
-      @return The 6532 for this console
-    */
-    M6532& riot() const { return *myRiot; }
-
-    /**
       Saves the current state of this console class to the given Serializer.
 
       @param out The serializer device to save to.
       @return The result of the save.  True on success, false on failure.
     */
-    bool save(serializer_t* out) const override;
+    bool save(serializer_t* out) const;
 
     /**
       Loads the current state of this console class from the given Serializer.
@@ -159,7 +131,7 @@ class Console : public Serializable, public ConsoleIO
       @param in The Serializer device to load from.
       @return The result of the load.  True on success, false on failure.
     */
-    bool load(serializer_t* in) override;
+    bool load(serializer_t* in);
 
     /**
       Set the properties to those given
@@ -176,12 +148,14 @@ class Console : public Serializable, public ConsoleIO
     /**
       Timing information for this console.
     */
-    ConsoleTiming timing() const { return myConsoleTiming; }
+    console_timing timing() const { return myMachine->system.timing; }
 
     /**
-      Set up the console to use the debugger.
+      Toggle between 2600 and 7800 mode depending on settings.
+
+      @return  True if 7800 mode enabled, else false
     */
-    void attachDebugger(Debugger& dbg);
+    bool check7800Mode();
 
     /**
       Informs the Console of a change in EventHandler state.
@@ -381,7 +355,7 @@ class Console : public Serializable, public ConsoleIO
     /**
       Return whether vertical sync length is according to spec.
     */
-    bool vsyncCorrect() const { return frame_manager_vsync_correct(&myFrameManager); }
+    bool vsyncCorrect() const { return frame_manager_vsync_correct(&myMachine->frame_manager); }
 
     /**
      * Update vcenter
@@ -474,21 +448,11 @@ class Console : public Serializable, public ConsoleIO
     // Properties for the game
     Properties myProperties;
 
-    // Pointer to the 6502 based system being emulated
-    unique_ptr<System> mySystem;
-
-    // Pointer to the M6502 CPU
-    unique_ptr<M6502> my6502;
-
-    // Pointer to the 6532 (aka RIOT) (the debugger needs it)
-    // A RIOT of my own! (...with apologies to The Clash...)
-    unique_ptr<M6532> myRiot;
-
-    // Pointer to the TIA object
-    unique_ptr<TIA> myTIA;
-
-    // The frame manager instance that is used during emulation
-    frame_manager_t myFrameManager;
+    // The emulated machine
+    struct MachineDelete {
+      void operator()(machine_t* machine) const { machine_delete(machine); }
+    };
+    unique_ptr<machine_t, MachineDelete> myMachine;
 
   #ifndef __LIB_RETRO__
     // The audio fragment queue that connects TIA and audio driver
@@ -497,9 +461,6 @@ class Console : public Serializable, public ConsoleIO
 
     // Pointer to the Cartridge (the debugger needs it)
     unique_ptr<Cartridge> myCart;
-
-    // Pointer to the switches on the front of the console
-    unique_ptr<Switches> mySwitches;
 
     // Pointers to the left and right controllers
     unique_ptr<Controller> myLeftControl, myRightControl;
@@ -518,9 +479,6 @@ class Console : public Serializable, public ConsoleIO
 
     // Contains detailed info about this console
     ConsoleInfo myConsoleInfo;
-
-    // Contains timing information for this console
-    ConsoleTiming myConsoleTiming{ConsoleTiming::ntsc};
 
     // Emulation timing provider. This ties together the timing of the core emulation loop
     // and the parameters that govern audio synthesis

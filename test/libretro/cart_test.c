@@ -55,7 +55,8 @@
 
 static int failures;
 static system_t sys;
-static system_device_t device;
+static cartridge_t *inserted;
+#define bus (inserted->device)
 static system_device_t other;
 static rng_t rng;
 static m6502_t cpu;
@@ -216,7 +217,8 @@ static void prepare(cartridge_t *cart)
    for (i = 0; i < SYSTEM_NUM_PAGES; i++)
       sys.page_access_table[i].device = &other;
 
-   cartridge_init(cart, 1, &device, &host, &plus_host);
+   inserted = cart;
+   cartridge_init(cart, 1, &host, &plus_host);
 }
 
 static cartridge_t *insert(enum bankswitch_type type, size_t size)
@@ -228,9 +230,8 @@ static cartridge_t *insert(enum bankswitch_type type, size_t size)
    prepare(cart);
    if (!cart->ops->setup(cart, image, size))
       exit(1);
-   cartridge_device(cart, &device);
-   device.install(cart, &sys);
-   device.reset(cart);
+   bus.install(cart, &sys);
+   bus.reset(cart);
    return cart;
 }
 
@@ -273,13 +274,13 @@ static void test_all(void)
       }
 
       serializer_init_write(&s, state, sizeof(state));
-      check(device.save(device.data, &s), info->name, "a state can be saved");
+      check(bus.save(bus.data, &s), info->name, "a state can be saved");
       written = serializer_size(&s);
       memcpy(offsets, cart->segment_offset, sizeof(offsets));
 
-      device.reset(device.data);
+      bus.reset(bus.data);
       serializer_init_read(&s, state, written);
-      check(device.load(device.data, &s), info->name, "and loaded");
+      check(bus.load(bus.data, &s), info->name, "and loaded");
       check(!memcmp(offsets, cart->segment_offset, sizeof(offsets)), info->name,
             "with the same banks");
 
@@ -332,16 +333,16 @@ static void test_kinds(void)
       }
 
       serializer_init_write(&s, before, sizeof(before));
-      check(device.save(cart, &s), cart->ops->name, "a state can be saved");
+      check(bus.save(cart, &s), cart->ops->name, "a state can be saved");
       size = serializer_size(&s);
 
-      device.reset(cart);
+      bus.reset(cart);
       for (i = 0; i < 1000; i++)
          cpu_read((uint16_t)rng_next(&rng) & 0x1fff);
       serializer_init_read(&s, before, size);
-      check(device.load(cart, &s), cart->ops->name, "and loaded");
+      check(bus.load(cart, &s), cart->ops->name, "and loaded");
       serializer_init_write(&s, after, sizeof(after));
-      device.save(cart, &s);
+      bus.save(cart, &s);
       size_after = serializer_size(&s);
       check(size == size_after && !memcmp(before, after, size), cart->ops->name,
             "after which it is the same");
@@ -621,7 +622,7 @@ static void test_film(void)
    fclose(film);
 
    cart_mvc_set_path(cart, FILM_NAME);
-   device.reset(base);
+   bus.reset(base);
    for (i = 0; i < 1000002; i++)
       cpu_read(0x1880);
    play(cart, 0, 4);
@@ -710,7 +711,7 @@ static void test_ram(void)
    cpu_write(0xfc10, 0x78);
    check(cart->base.ops->patch(&cart->base, 0x1310, 0x79) && cpu_read(0x1310) == 0x79, "3E",
          "the debugger can change the ROM");
-   check(device.peek(device.data, 0x1610) == cart->image[0x0e10], "3E",
+   check(bus.peek(bus.data, 0x1610) == cart->image[0x0e10], "3E",
          "the ROM is read, not RAM");
    cpu_write(0x003e, 0);
    check(cpu_read(0x1010) == 0x5a && cart->ram[0x310] == 0, "3E", "none of that went into RAM");

@@ -27,12 +27,12 @@
 #include "Widget.hxx"
 #include "Font.hxx"
 #include "Console.hxx"
-#include "TIA.hxx"
+#include "tia.h"
 #include "frame-manager/frame_manager.h"
 #include "EventHandler.hxx"
 #include "StateManager.hxx"
 #include "RewindManager.hxx"
-#include "M6502.hxx"
+#include "m6502.h"
 #ifdef DEBUGGER_SUPPORT
   #include "Debugger.hxx"
   #include "DebuggerDialog.hxx"
@@ -901,7 +901,7 @@ void DeveloperDialog::saveConfig()
   // Ghost reads trap
   instance().settings().setValue("dbg.ghostreadstrap", myGhostReadsTrapWidget->getState());
   if(instance().hasConsole())
-    instance().console().system().m6502().setGhostReadsTrap(myGhostReadsTrapWidget->getState());
+    instance().console().system()->cpu->ghost_reads_trap = myGhostReadsTrapWidget->getState();
 #endif
 }
 
@@ -1376,8 +1376,8 @@ void DeveloperDialog::handleDebugColours(int idx, int color)
     }
   }};
 
-  const int timing = instance().console().timing() == ConsoleTiming::ntsc ? 0
-    : instance().console().timing() == ConsoleTiming::pal ? 1 : 2;
+  const int timing = instance().console().timing() == CONSOLE_NTSC ? 0
+    : instance().console().timing() == CONSOLE_PAL ? 1 : 2;
 
   myDbgColourSwatch[idx]->setColor(dbg_color[timing][color]);
   myDbgColour[idx]->setSelectedIndex(color);

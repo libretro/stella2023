@@ -110,8 +110,7 @@ static void reset(cartridge_t *base)
 static void install(cartridge_t *base)
 {
    /* The port is in the RIOT, which only sees what is passed on to it */
-   m6532_install(base->system->riot, base->system);
-   system_install_riot(base->system, base->device);
+   system_install_riot(base->system, &base->device);
    bank(base, base->start_bank, 0);
 }
 

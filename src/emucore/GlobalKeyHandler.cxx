@@ -280,7 +280,7 @@ bool GlobalKeyHandler::skipInputSetting() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool GlobalKeyHandler::skipDebugSetting() const
 {
-  const bool isPAL = myOSystem.console().timing() == ConsoleTiming::pal;
+  const bool isPAL = myOSystem.console().timing() == CONSOLE_PAL;
 
   return (mySetting == Setting::COLOR_LOSS && !isPAL);
 }

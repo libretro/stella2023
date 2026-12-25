@@ -16,8 +16,8 @@
 //============================================================================
 
 #include "bspf.hxx"
-#include "System.hxx"
-#include "M6502.hxx"
+#include "system.h"
+#include "m6502.h"
 #include "FSNode.hxx"
 #include "DiStella.hxx"
 #include "Debugger.hxx"
@@ -32,9 +32,8 @@
 #include "CartRamWidget.hxx"
 #include "RomWidget.hxx"
 #include "Base.hxx"
-#include "Device.hxx"
-#include "TIA.hxx"
-#include "M6532.hxx"
+#include "tia.h"
+#include "m6532.h"
 
 using Common::Base;
 using std::hex;
@@ -91,7 +90,7 @@ CartDebug::CartDebug(Debugger& dbg, Console& console, const OSystem& osystem)
   // We know the address for the startup bank right now
   myBankInfo[myConsole.cartridge().startBank()].addressList.push_front(
     myDebugger.dpeek(0xfffc));
-  addLabel("Start", myDebugger.dpeek(0xfffc, Device::DATA)); // TODO: ::CODE???
+  addLabel("Start", myDebugger.dpeek(0xfffc, SYSTEM_ACCESS_DATA)); // TODO: ::CODE???
 
   // Add system equates
   for(uInt16 addr = 0x00; addr <= 0x0F; ++addr)
@@ -162,25 +161,25 @@ void CartDebug::saveOldState()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int CartDebug::lastReadAddress()
 {
-  return mySystem.m6502().lastReadAddress();
+  return mySystem->cpu->last_peek_address;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int CartDebug::lastWriteAddress()
 {
-  return mySystem.m6502().lastWriteAddress();
+  return mySystem->cpu->last_poke_address;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int CartDebug::lastReadBaseAddress()
 {
-  return mySystem.m6502().lastReadBaseAddress();
+  return mySystem->cpu->last_peek_base_address;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int CartDebug::lastWriteBaseAddress()
 {
-  return mySystem.m6502().lastWriteBaseAddress();
+  return mySystem->cpu->last_poke_base_address;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -313,9 +312,9 @@ bool CartDebug::disassemble(int bank, uInt16 PC, Disassembly& disassembly,
   const int pcline = addressToLine(PC);
   const bool pcfound = (pcline != -1) && (static_cast<uInt32>(pcline) < disassembly.list.size()) &&
                        (disassembly.list[pcline].disasm[0] != '.');
-  const bool pagedirty = (PC & 0x1000) ? mySystem.isPageDirty(0x1000, 0x1FFF) :
-                                         mySystem.isPageDirty(0x80, 0xFF);
-  const bool changed = !mySystem.autodetectMode() &&
+  const bool pagedirty = (PC & 0x1000) ? system_is_page_dirty(mySystem, 0x1000, 0x1FFF) :
+                                         system_is_page_dirty(mySystem, 0x80, 0xFF);
+  const bool changed = !mySystem->autodetect &&
                        (force || bankChanged || !pcfound || pagedirty);
   if(changed)
   {
@@ -347,7 +346,7 @@ bool CartDebug::disassemble(int bank, uInt16 PC, Disassembly& disassembly,
       {
         addresses.push_back(PC);
         if(!DiStella::settings.resolveCode)
-          addDirective(Device::AccessType::CODE, PC, PC, bank);
+          addDirective(SYSTEM_ACCESS_CODE, PC, PC, bank);
       }
     }
     // Always attempt to resolve code sections unless it's been
@@ -390,8 +389,8 @@ bool CartDebug::fillDisassemblyList(BankInfo& info, Disassembly& disassembly,
     const DisassemblyTag& tag = disassembly.list[i];
     const uInt16 address = tag.address & 0xFFF;
 
-    // Exclude 'Device::ROW|NONE'; they don't have a valid address
-    if(tag.type != Device::ROW && tag.type != Device::NONE)
+    // Exclude 'SYSTEM_ACCESS_ROW|NONE'; they don't have a valid address
+    if(tag.type != SYSTEM_ACCESS_ROW && tag.type != SYSTEM_ACCESS_NONE)
     {
       // Create a mapping from addresses to line numbers
       addrToLineList.emplace(address, i + lineOfs);
@@ -432,7 +431,7 @@ string CartDebug::disassembleLines(uInt16 start, uInt16 lines) const
     if((tag.address & 0xfff) >= start)
     {
       if(begin == list_size) begin = end;
-      if(tag.type != Device::ROW)
+      if(tag.type != SYSTEM_ACCESS_ROW)
         length = std::max(length, tag.disasm.length());
 
       --lines;
@@ -443,7 +442,7 @@ string CartDebug::disassembleLines(uInt16 start, uInt16 lines) const
   for(size_t i = begin; i < end; ++i)
   {
     const CartDebug::DisassemblyTag& tag = myDisassembly.list[i];
-    if(tag.type == Device::NONE)
+    if(tag.type == SYSTEM_ACCESS_NONE)
       continue;
     else if(tag.address)
       buffer << std::uppercase << std::hex << std::setw(4)
@@ -460,7 +459,7 @@ string CartDebug::disassembleLines(uInt16 start, uInt16 lines) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartDebug::addDirective(Device::AccessType type,
+bool CartDebug::addDirective(system_access_type type,
                              uInt16 start, uInt16 end, int bank)
 {
   if(end < start || start == 0 || end == 0)
@@ -621,7 +620,7 @@ bool CartDebug::addLabel(const string& label, uInt16 address)
       myUserAddresses.emplace(label, address);
       myUserLabels.emplace(address, label);
       myLabelLength = std::max(myLabelLength, static_cast<uInt16>(label.size()));
-      mySystem.setDirtyPage(address);
+      system_set_dirty_page(mySystem, address);
       return true;
   }
 }
@@ -639,7 +638,7 @@ bool CartDebug::removeLabel(const string& label)
       myUserLabels.erase(iter2);
 
     // Erase the label itself
-    mySystem.setDirtyPage(iter->second);
+    system_set_dirty_page(mySystem, iter->second);
     myUserAddresses.erase(iter);
 
     return true;
@@ -971,48 +970,48 @@ string CartDebug::loadConfigFile()
       else if(BSPF::startsWithIgnoreCase(directive, "CODE"))
       {
         buf >> hex >> start >> hex >> end;
-        addDirective(Device::CODE, start, end, currentbank);
+        addDirective(SYSTEM_ACCESS_CODE, start, end, currentbank);
       }
       else if(BSPF::startsWithIgnoreCase(directive, "GFX"))
       {
         buf >> hex >> start >> hex >> end;
-        addDirective(Device::GFX, start, end, currentbank);
+        addDirective(SYSTEM_ACCESS_GFX, start, end, currentbank);
       }
       else if(BSPF::startsWithIgnoreCase(directive, "PGFX"))
       {
         buf >> hex >> start >> hex >> end;
-        addDirective(Device::PGFX, start, end, currentbank);
+        addDirective(SYSTEM_ACCESS_PGFX, start, end, currentbank);
       }
       else if(BSPF::startsWithIgnoreCase(directive, "COL"))
       {
         buf >> hex >> start >> hex >> end;
-        addDirective(Device::COL, start, end, currentbank);
+        addDirective(SYSTEM_ACCESS_COL, start, end, currentbank);
       }
       else if(BSPF::startsWithIgnoreCase(directive, "PCOL"))
       {
         buf >> hex >> start >> hex >> end;
-        addDirective(Device::PCOL, start, end, currentbank);
+        addDirective(SYSTEM_ACCESS_PCOL, start, end, currentbank);
       }
       else if(BSPF::startsWithIgnoreCase(directive, "BCOL"))
       {
         buf >> hex >> start >> hex >> end;
-        addDirective(Device::BCOL, start, end, currentbank);
+        addDirective(SYSTEM_ACCESS_BCOL, start, end, currentbank);
       }
       else if(BSPF::startsWithIgnoreCase(directive, "AUD"))
       {
         buf >> hex >> start >> hex >> end;
-        addDirective(Device::AUD, start, end, currentbank);
+        addDirective(SYSTEM_ACCESS_AUD, start, end, currentbank);
       }
       else if(BSPF::startsWithIgnoreCase(directive, "DATA"))
       {
         buf >> hex >> start >> hex >> end;
-        addDirective(Device::DATA, start, end, currentbank);
+        addDirective(SYSTEM_ACCESS_DATA, start, end, currentbank);
       }
       else if(BSPF::startsWithIgnoreCase(directive, "ROW"))
       {
         buf >> hex >> start;
         buf >> hex >> end;
-        addDirective(Device::ROW, start, end, currentbank);
+        addDirective(SYSTEM_ACCESS_ROW, start, end, currentbank);
       }
     }
   }
@@ -1147,17 +1146,17 @@ string CartDebug::saveDisassembly(string path)
 
       switch(tag.type)
       {
-        case Device::CODE:
+        case SYSTEM_ACCESS_CODE:
           buf << ALIGN(32) << tag.disasm << tag.ccount.substr(0, 5) << tag.ctotal << tag.ccount.substr(5, 2);
           if (tag.disasm.find("WSYNC") != std::string::npos)
             buf << "\n;---------------------------------------";
           break;
 
-        case Device::ROW:
+        case SYSTEM_ACCESS_ROW:
           buf << ".byte   " << ALIGN(32) << tag.disasm.substr(6, 8*4-1) << "; $" << Base::HEX4 << tag.address << " (*)";
           break;
 
-        case Device::GFX:
+        case SYSTEM_ACCESS_GFX:
           buf << ".byte   " << (settings.gfxFormat == Base::Fmt::_2 ? "%" : "$")
               << tag.bytes << " ; |";
           for(int c = 12; c < 20; ++c)
@@ -1165,7 +1164,7 @@ string CartDebug::saveDisassembly(string path)
           buf << ALIGN(13) << "|" << "$" << Base::HEX4 << tag.address << " (G)";
           break;
 
-        case Device::PGFX:
+        case SYSTEM_ACCESS_PGFX:
           buf << ".byte   " << (settings.gfxFormat == Base::Fmt::_2 ? "%" : "$")
               << tag.bytes << " ; |";
           for(int c = 12; c < 20; ++c)
@@ -1173,27 +1172,27 @@ string CartDebug::saveDisassembly(string path)
           buf << ALIGN(13) << "|" << "$" << Base::HEX4 << tag.address << " (P)";
           break;
 
-        case Device::COL:
+        case SYSTEM_ACCESS_COL:
           buf << ".byte   " << ALIGN(32) << tag.disasm.substr(6, 15) << "; $" << Base::HEX4 << tag.address << " (C)";
           break;
 
-        case Device::PCOL:
+        case SYSTEM_ACCESS_PCOL:
           buf << ".byte   " << ALIGN(32) << tag.disasm.substr(6, 15) << "; $" << Base::HEX4 << tag.address << " (CP)";
           break;
 
-        case Device::BCOL:
+        case SYSTEM_ACCESS_BCOL:
           buf << ".byte   " << ALIGN(32) << tag.disasm.substr(6, 15) << "; $" << Base::HEX4 << tag.address << " (CB)";
           break;
 
-        case Device::AUD:
+        case SYSTEM_ACCESS_AUD:
           buf << ".byte   " << ALIGN(32) << tag.disasm.substr(6, 8 * 4 - 1) << "; $" << Base::HEX4 << tag.address << " (A)";
           break;
 
-        case Device::DATA:
+        case SYSTEM_ACCESS_DATA:
           buf << ".byte   " << ALIGN(32) << tag.disasm.substr(6, 8 * 4 - 1) << "; $" << Base::HEX4 << tag.address << " (D)";
           break;
 
-        case Device::NONE:
+        case SYSTEM_ACCESS_NONE:
         default:
           break;
       } // switch
@@ -1231,7 +1230,7 @@ string CartDebug::saveDisassembly(string path)
       << ";      Color constants\n"
       << ";-----------------------------------------------------------\n\n";
 
-  if(myConsole.timing() == ConsoleTiming::ntsc)
+  if(myConsole.timing() == CONSOLE_NTSC)
   {
     const string NTSC_COLOR[16] = {
       "BLACK", "YELLOW", "BROWN", "ORANGE",
@@ -1243,7 +1242,7 @@ string CartDebug::saveDisassembly(string path)
     for(int i = 0; i < 16; ++i)
       out << ALIGN(16) << NTSC_COLOR[i] << " = $" << Base::HEX2 << (i << 4) << "\n";
   }
-  else if(myConsole.timing() == ConsoleTiming::pal)
+  else if(myConsole.timing() == CONSOLE_PAL)
   {
     const string PAL_COLOR[16] = {
       "BLACK0", "BLACK1", "YELLOW", "GREEN_YELLOW",
@@ -1269,9 +1268,9 @@ string CartDebug::saveDisassembly(string path)
 
   bool addrUsed = false;
   for(uInt16 addr = 0x00; addr <= 0x0F; ++addr)
-    addrUsed = addrUsed || myReserved.TIARead[addr] || (mySystem.getAccessFlags(addr) & Device::WRITE);
+    addrUsed = addrUsed || myReserved.TIARead[addr] || (system_get_access_flags(mySystem, addr) & SYSTEM_ACCESS_WRITE);
   for(uInt16 addr = 0x00; addr <= 0x3F; ++addr)
-    addrUsed = addrUsed || myReserved.TIAWrite[addr] || (mySystem.getAccessFlags(addr) & Device::DATA);
+    addrUsed = addrUsed || myReserved.TIAWrite[addr] || (system_get_access_flags(mySystem, addr) & SYSTEM_ACCESS_DATA);
   for(uInt16 addr = 0x00; addr <= 0x17; ++addr)
     addrUsed = addrUsed || myReserved.IOReadWrite[addr];
 
@@ -1286,7 +1285,7 @@ string CartDebug::saveDisassembly(string path)
       if(myReserved.TIARead[addr])
         out << ALIGN(16) << ourTIAMnemonicR[addr] << "= $"
             << Base::HEX2 << right << addr << "  ; (R)\n";
-      else if (mySystem.getAccessFlags(addr) & Device::DATA)
+      else if (system_get_access_flags(mySystem, addr) & SYSTEM_ACCESS_DATA)
         out << ";" << ALIGN(16-1) << ourTIAMnemonicR[addr] << "= $"
         << Base::HEX2 << right << addr << "  ; (Ri)\n";
     out << "\n";
@@ -1296,7 +1295,7 @@ string CartDebug::saveDisassembly(string path)
       if(myReserved.TIAWrite[addr])
         out << ALIGN(16) << ourTIAMnemonicW[addr] << "= $"
             << Base::HEX2 << right << addr << "  ; (W)\n";
-      else if (mySystem.getAccessFlags(addr) & Device::WRITE)
+      else if (system_get_access_flags(mySystem, addr) & SYSTEM_ACCESS_WRITE)
         out << ";" << ALIGN(16-1) << ourTIAMnemonicW[addr] << "= $"
         << Base::HEX2 << right << addr << "  ; (Wi)\n";
     out << "\n";
@@ -1311,8 +1310,8 @@ string CartDebug::saveDisassembly(string path)
   addrUsed = false;
   for(uInt16 addr = 0x80; addr <= 0xFF; ++addr)
     addrUsed = addrUsed || myReserved.ZPRAM[addr-0x80]
-      || (mySystem.getAccessFlags(addr) & (Device::DATA | Device::WRITE))
-      || (mySystem.getAccessFlags(addr|0x100) & (Device::DATA | Device::WRITE));
+      || (system_get_access_flags(mySystem, addr) & (SYSTEM_ACCESS_DATA | SYSTEM_ACCESS_WRITE))
+      || (system_get_access_flags(mySystem, addr|0x100) & (SYSTEM_ACCESS_DATA | SYSTEM_ACCESS_WRITE));
   if(addrUsed)
   {
     bool addLine = false;
@@ -1321,9 +1320,9 @@ string CartDebug::saveDisassembly(string path)
         << ";-----------------------------------------------------------\n\n";
 
     for (uInt16 addr = 0x80; addr <= 0xFF; ++addr) {
-      const bool ramUsed = (mySystem.getAccessFlags(addr) & (Device::DATA | Device::WRITE));
-      const bool codeUsed = (mySystem.getAccessFlags(addr) & Device::CODE);
-      const bool stackUsed = (mySystem.getAccessFlags(addr|0x100) & (Device::DATA | Device::WRITE));
+      const bool ramUsed = (system_get_access_flags(mySystem, addr) & (SYSTEM_ACCESS_DATA | SYSTEM_ACCESS_WRITE));
+      const bool codeUsed = (system_get_access_flags(mySystem, addr) & SYSTEM_ACCESS_CODE);
+      const bool stackUsed = (system_get_access_flags(mySystem, addr|0x100) & (SYSTEM_ACCESS_DATA | SYSTEM_ACCESS_WRITE));
 
       if (myReserved.ZPRAM[addr - 0x80] &&
           myUserLabels.find(addr) == myUserLabels.end()) {
@@ -1421,12 +1420,33 @@ string CartDebug::saveRom(string path)
     return DebuggerParser::red("failed to save ROM");
 }
 
+namespace {
+  void listAccesses(ostream& out, const char* title, uInt16 first,
+                    const system_access_counter_t* counters, uInt16 count)
+  {
+    out << title << ":\n";
+    for(uInt16 addr = 0; addr < count; ++addr)
+      out << Common::Base::HEX4 << (addr | first) << ","
+          << Common::Base::toString(counters[addr], Common::Base::Fmt::_10_8) << ", ";
+    out << "\n";
+  }
+} // namespace
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string CartDebug::saveAccessFile(string path)
 {
   stringstream out;
-  out << myConsole.tiaDevice().getAccessCounters();
-  out << myConsole.riot().getAccessCounters();
+  const tia_t* const tia = myConsole.tia();
+  const m6532_t* const riot = myConsole.riot();
+
+  listAccesses(out, "TIA reads", 0x00, &tia->access_counter[TIA_SIZE], TIA_READ_SIZE);
+  listAccesses(out, "TIA writes", 0x00, tia->access_counter, TIA_SIZE);
+  listAccesses(out, "RAM reads", 0x80, riot->ram_access_counter, M6532_RAM_SIZE);
+  listAccesses(out, "RAM writes", 0x80, &riot->ram_access_counter[M6532_RAM_SIZE], M6532_RAM_SIZE);
+  listAccesses(out, "Stack reads", 0x180, riot->stack_access_counter, M6532_STACK_SIZE);
+  listAccesses(out, "Stack writes", 0x180, &riot->stack_access_counter[M6532_STACK_SIZE], M6532_STACK_SIZE);
+  listAccesses(out, "IO reads", 0x280, riot->io_access_counter, M6532_IO_SIZE);
+  listAccesses(out, "IO writes", 0x280, &riot->io_access_counter[M6532_IO_SIZE], M6532_IO_SIZE);
   out << myConsole.cartridge().getAccessCounters();
 
   try
@@ -1468,7 +1488,7 @@ string CartDebug::listConfig(int bank)
     buf << "Bank [" << b << "]\n";
     for(const auto& i: info.directiveList)
     {
-      if(i.type != Device::NONE)
+      if(i.type != SYSTEM_ACCESS_NONE)
       {
         buf << "(*) ";
         AccessTypeAsString(buf, i.type);
@@ -1572,10 +1592,10 @@ void CartDebug::getBankDirectives(ostream& buf, const BankInfo& info) const
 
   // Now consider each byte
   uInt32 prev = info.offset, addr = prev + 1;
-  Device::AccessType prevType = accessTypeAbsolute(mySystem.getAccessFlags(prev));
+  system_access_type prevType = accessTypeAbsolute(system_get_access_flags(mySystem, prev));
   for( ; addr < info.offset + info.size; ++addr)
   {
-    const Device::AccessType currType = accessTypeAbsolute(mySystem.getAccessFlags(addr));
+    const system_access_type currType = accessTypeAbsolute(system_get_access_flags(mySystem, addr));
 
     // Have we changed to a new type?
     if(currType != prevType)
@@ -1619,79 +1639,79 @@ void CartDebug::accessTypeAsString(ostream& buf, uInt16 addr) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Device::AccessType CartDebug::accessTypeAbsolute(Device::AccessFlags flags)
+system_access_type CartDebug::accessTypeAbsolute(system_access_flags_t flags)
 {
-  if(flags & Device::CODE)
-    return Device::CODE;
-  else if(flags & Device::TCODE)
-    return Device::CODE;          // TODO - should this be separate??
-  else if(flags & Device::GFX)
-    return Device::GFX;
-  else if(flags & Device::PGFX)
-    return Device::PGFX;
-  else if(flags & Device::COL)
-    return Device::COL;
-  else if(flags & Device::PCOL)
-    return Device::PCOL;
-  else if(flags & Device::BCOL)
-    return Device::BCOL;
-  else if(flags & Device::AUD)
-    return Device::AUD;
-  else if(flags & Device::DATA)
-    return Device::DATA;
-  else if(flags & Device::ROW)
-    return Device::ROW;
+  if(flags & SYSTEM_ACCESS_CODE)
+    return SYSTEM_ACCESS_CODE;
+  else if(flags & SYSTEM_ACCESS_TCODE)
+    return SYSTEM_ACCESS_CODE;          // TODO - should this be separate??
+  else if(flags & SYSTEM_ACCESS_GFX)
+    return SYSTEM_ACCESS_GFX;
+  else if(flags & SYSTEM_ACCESS_PGFX)
+    return SYSTEM_ACCESS_PGFX;
+  else if(flags & SYSTEM_ACCESS_COL)
+    return SYSTEM_ACCESS_COL;
+  else if(flags & SYSTEM_ACCESS_PCOL)
+    return SYSTEM_ACCESS_PCOL;
+  else if(flags & SYSTEM_ACCESS_BCOL)
+    return SYSTEM_ACCESS_BCOL;
+  else if(flags & SYSTEM_ACCESS_AUD)
+    return SYSTEM_ACCESS_AUD;
+  else if(flags & SYSTEM_ACCESS_DATA)
+    return SYSTEM_ACCESS_DATA;
+  else if(flags & SYSTEM_ACCESS_ROW)
+    return SYSTEM_ACCESS_ROW;
   else
-    return Device::NONE;
+    return SYSTEM_ACCESS_NONE;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void CartDebug::AccessTypeAsString(ostream& buf, Device::AccessType type)
+void CartDebug::AccessTypeAsString(ostream& buf, system_access_type type)
 {
   switch(type)
   {
-    case Device::CODE:   buf << "CODE";   break;
-    case Device::TCODE:  buf << "TCODE";  break;
-    case Device::GFX:    buf << "GFX";    break;
-    case Device::PGFX:   buf << "PGFX";   break;
-    case Device::COL:    buf << "COL";    break;
-    case Device::PCOL:   buf << "PCOL";   break;
-    case Device::BCOL:   buf << "BCOL";   break;
-    case Device::AUD:    buf << "AUD";    break;
-    case Device::DATA:   buf << "DATA";   break;
-    case Device::ROW:    buf << "ROW";    break;
+    case SYSTEM_ACCESS_CODE:   buf << "CODE";   break;
+    case SYSTEM_ACCESS_TCODE:  buf << "TCODE";  break;
+    case SYSTEM_ACCESS_GFX:    buf << "GFX";    break;
+    case SYSTEM_ACCESS_PGFX:   buf << "PGFX";   break;
+    case SYSTEM_ACCESS_COL:    buf << "COL";    break;
+    case SYSTEM_ACCESS_PCOL:   buf << "PCOL";   break;
+    case SYSTEM_ACCESS_BCOL:   buf << "BCOL";   break;
+    case SYSTEM_ACCESS_AUD:    buf << "AUD";    break;
+    case SYSTEM_ACCESS_DATA:   buf << "DATA";   break;
+    case SYSTEM_ACCESS_ROW:    buf << "ROW";    break;
     default:                              break;
   }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void CartDebug::AccessTypeAsString(ostream& buf, Device::AccessFlags flags)
+void CartDebug::AccessTypeAsString(ostream& buf, system_access_flags_t flags)
 {
   if(flags)
   {
-    if(flags & Device::CODE)
+    if(flags & SYSTEM_ACCESS_CODE)
       buf << "CODE ";
-    if(flags & Device::TCODE)
+    if(flags & SYSTEM_ACCESS_TCODE)
       buf << "TCODE ";
-    if(flags & Device::GFX)
+    if(flags & SYSTEM_ACCESS_GFX)
       buf << "GFX ";
-    if(flags & Device::PGFX)
+    if(flags & SYSTEM_ACCESS_PGFX)
       buf << "PGFX ";
-    if(flags & Device::COL)
+    if(flags & SYSTEM_ACCESS_COL)
       buf << "COL ";
-    if(flags & Device::PCOL)
+    if(flags & SYSTEM_ACCESS_PCOL)
       buf << "PCOL ";
-    if(flags & Device::BCOL)
+    if(flags & SYSTEM_ACCESS_BCOL)
       buf << "BCOL ";
-    if(flags & Device::AUD)
+    if(flags & SYSTEM_ACCESS_AUD)
       buf << "AUD ";
-    if(flags & Device::DATA)
+    if(flags & SYSTEM_ACCESS_DATA)
       buf << "DATA ";
-    if(flags & Device::ROW)
+    if(flags & SYSTEM_ACCESS_ROW)
       buf << "ROW ";
-    if(flags & Device::REFERENCED)
+    if(flags & SYSTEM_ACCESS_REFERENCED)
       buf << "*REFERENCED ";
-    if(flags & Device::VALID_ENTRY)
+    if(flags & SYSTEM_ACCESS_VALID_ENTRY)
       buf << "*VALID_ENTRY ";
   }
   else

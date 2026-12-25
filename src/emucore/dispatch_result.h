@@ -20,6 +20,7 @@
 #include <stdint.h>
 
 #include <boolean.h>
+#include <compat/strl.h>
 
 /**
   How a run of the CPU ended: with the cycles used up or the frame complete
@@ -56,5 +57,12 @@ typedef struct dispatch_result
 
 #define dispatch_result_set_fatal(result, used) \
    ((void)((result)->cycles = (used), (result)->status = DISPATCH_FATAL))
+
+/* Something the debugger was told to stop at; the texts are cut to fit */
+#define dispatch_result_set_debugger(result, used, text, tip, addr, read_trap) \
+   ((void)((result)->status = DISPATCH_DEBUGGER, (result)->cycles = (used), \
+           (result)->address = (addr), (result)->was_read_trap = (read_trap), \
+           strlcpy((result)->message, text, sizeof((result)->message)), \
+           strlcpy((result)->tooltip, tip, sizeof((result)->tooltip))))
 
 #endif /* DISPATCH_RESULT_H */

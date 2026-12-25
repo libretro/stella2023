@@ -32,9 +32,8 @@ class TrapArray;
 class PromptWidget;
 class ButtonWidget;
 
-class M6502;
-class System;
 class CartDebug;
+class CpuHooks;
 class CpuDebug;
 class RiotDebug;
 class TIADebug;
@@ -64,7 +63,7 @@ class Debugger : public DialogContainer
   // directly, and not touch the instance variables
   friend class DebuggerParser;
   friend class EventHandler;
-  friend class M6502;
+  friend class CpuHooks;
 
   public:
     using FunctionMap = std::map<string, unique_ptr<Expression>, std::less<>>;
@@ -248,18 +247,18 @@ class Debugger : public DialogContainer
     static Debugger& debugger() { return *myStaticDebugger; }
 
     /** Convenience methods to access peek/poke from System */
-    uInt8 peek(uInt16 addr, Device::AccessFlags flags = Device::NONE);
-    uInt16 dpeek(uInt16 addr, Device::AccessFlags flags = Device::NONE);
-    void poke(uInt16 addr, uInt8 value, Device::AccessFlags flags = Device::NONE);
+    uInt8 peek(uInt16 addr, system_access_flags_t flags = SYSTEM_ACCESS_NONE);
+    uInt16 dpeek(uInt16 addr, system_access_flags_t flags = SYSTEM_ACCESS_NONE);
+    void poke(uInt16 addr, uInt8 value, system_access_flags_t flags = SYSTEM_ACCESS_NONE);
 
     /** Convenience method to access the 6502 from System */
-    M6502& m6502() const;
+    CpuHooks& cpuHooks() const { return *myCpuHooks; }
 
     /** These are now exposed so Expressions can use them. */
-    int peekAsInt(int addr, Device::AccessFlags flags = Device::NONE);
-    int dpeekAsInt(int addr, Device::AccessFlags flags = Device::NONE);
-    Device::AccessFlags getAccessFlags(uInt16 addr) const;
-    void setAccessFlags(uInt16 addr, Device::AccessFlags flags);
+    int peekAsInt(int addr, system_access_flags_t flags = SYSTEM_ACCESS_NONE);
+    int dpeekAsInt(int addr, system_access_flags_t flags = SYSTEM_ACCESS_NONE);
+    system_access_flags_t getAccessFlags(uInt16 addr) const;
+    void setAccessFlags(uInt16 addr, system_access_flags_t flags);
 
     static uInt32 getBaseAddress(uInt32 addr, bool read);
 
@@ -340,11 +339,12 @@ class Debugger : public DialogContainer
 
   private:
     Console& myConsole;
-    System&  mySystem;
+    system_t* const mySystem;
 
     DebuggerDialog* myDialog{nullptr};
     unique_ptr<DebuggerParser> myParser;
     unique_ptr<CartDebug>      myCartDebug;
+    unique_ptr<CpuHooks>       myCpuHooks;
     unique_ptr<CpuDebug>       myCpuDebug;
     unique_ptr<RiotDebug>      myRiotDebug;
     unique_ptr<TIADebug>       myTiaDebug;

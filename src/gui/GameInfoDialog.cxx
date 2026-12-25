@@ -38,7 +38,7 @@
 #include "repository/KeyValueRepositoryPropertyFile.hxx"
 #include "FrameBuffer.hxx"
 #include "TIASurface.hxx"
-#include "Switches.hxx"
+#include "switches.h"
 #include "AudioSettings.hxx"
 #include "bspf.hxx"
 #include "MediaFactory.hxx"
@@ -1062,9 +1062,9 @@ void GameInfoDialog::saveConfig()
     instance().console().initializeAudio();
 
     // update 'Console' tab settings immediately
-    instance().console().switches().setTvColor(myTVTypeGroup->getSelected() == 0);
-    instance().console().switches().setLeftDifficultyA(myLeftDiffGroup->getSelected() == 0);
-    instance().console().switches().setRightDifficultyA(myRightDiffGroup->getSelected() == 0);
+    switches_set(instance().console().switches(), SWITCH_COLOR, myTVTypeGroup->getSelected() == 0);
+    switches_set(instance().console().switches(), SWITCH_LEFT_A, myLeftDiffGroup->getSelected() == 0);
+    switches_set(instance().console().switches(), SWITCH_RIGHT_A, myRightDiffGroup->getSelected() == 0);
 
     // update 'Controllers' tab settings immediately
     instance().console().setControllers(myGameProperties.get(PropType::Cart_MD5));

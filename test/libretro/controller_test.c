@@ -42,6 +42,7 @@
 #include "ctrl_savekey.h"
 #include "logger.h"
 #include "rng.h"
+#include "switches.h"
 #include "tia.h"
 
 #define MD5_SMURFS "a204cd4fb1944c86e800120706512a64"
@@ -62,7 +63,7 @@ static uint8_t sent[16];
 static unsigned num_sent;
 static uint32_t song_left;
 static unsigned songs_played;
-static unsigned switches;
+static switches_t switches;
 static int analog_changes;
 
 static void check(bool ok, const char *what)
@@ -126,7 +127,6 @@ static void play_wav(void *data, const char *file, uint32_t position, uint32_t l
 
 static void stop_wav(void *data)      { (void)data; song_left = 0; }
 static uint32_t wav_size(void *data)  { (void)data; return song_left; }
-static unsigned get_switches(void *data) { (void)data; return switches; }
 
 static bool file_exists(void *data, const char *file)
 {
@@ -166,7 +166,6 @@ static controller_config_t config_for(enum controller_type type, enum controller
    config.host.stop_wav     = stop_wav;
    config.host.wav_size     = wav_size;
    config.host.file_exists  = file_exists;
-   config.host.switches     = get_switches;
    config.host.picture      = picture;
    config.host.serial_open  = serial_open;
    config.host.serial_close = serial_close;
@@ -464,7 +463,7 @@ static unsigned play_tape(const char *md5, unsigned key)
 
    config.rom_md5 = md5;
    controller     = controller_new(&config);
-   switches       = CONTROLLER_SWITCHES_VALID | CONTROLLER_SWITCH_COLOR;
+   switches.value = 0xff;
    songs_played   = 0;
    song_left      = 0;
 
@@ -606,6 +605,7 @@ int main(void)
 
    sys.rng                          = &rng;
    sys.tia                          = &tia;
+   sys.switches                     = &switches;
    tia.system                       = &sys;
    tia.frame_manager                = &frames;
    frames.height                    = 210;

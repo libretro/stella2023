@@ -16,8 +16,6 @@
 //============================================================================
 
 #include "EmulationWorker.hxx"
-#include "DispatchResult.hxx"
-#include "TIA.hxx"
 #include "logger.h"
 
 #include <rthreads/rthreads.h>
@@ -59,9 +57,9 @@ EmulationWorker::~EmulationWorker()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EmulationWorker::start(uInt32 cyclesPerSecond, uInt64 maxCycles, uInt64 minCycles, DispatchResult* dispatchResult, TIA* tia)
+void EmulationWorker::start(uInt32 cyclesPerSecond, uInt64 maxCycles, uInt64 minCycles, dispatch_result_t* dispatchResult, machine_t* machine)
 {
-  myTia = tia;
+  myMachine = machine;
   myCyclesPerSecond = cyclesPerSecond;
   myMaxCycles = maxCycles;
   myMinCycles = minCycles;
@@ -165,15 +163,15 @@ void EmulationWorker::emulate(int run)
 
     do
     {
-      myTia->update(*myDispatchResult, cycles > 0 ? myMinCycles - cycles : myMaxCycles);
-      cycles += myDispatchResult->getCycles();
+      machine_run(myMachine, myDispatchResult, cycles > 0 ? myMinCycles - cycles : myMaxCycles);
+      cycles += myDispatchResult->cycles;
     }
-    while(cycles < myMinCycles && myDispatchResult->getStatus() == DispatchResult::Status::ok);
+    while(cycles < myMinCycles && myDispatchResult->status == DISPATCH_OK);
 
     myTotalCycles += cycles;
 
     // Go on only if the main thread is still busy once the timeslice has passed
-    if(myDispatchResult->getStatus() != DispatchResult::Status::ok ||
+    if(myDispatchResult->status != DISPATCH_OK ||
        waitForStop(run, static_cast<Int64>(cycles * 1000000 / myCyclesPerSecond)))
       return;
 

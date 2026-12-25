@@ -35,9 +35,40 @@ RETRO_BEGIN_DECLS
 */
 
 struct m6502;
+struct m6502_config;
 struct m6532;
 struct tia;
+struct tia_config;
+struct controller;
+struct switches;
 struct system;
+
+enum console_timing
+{
+   CONSOLE_NTSC,
+   CONSOLE_PAL,
+   CONSOLE_SECAM,
+   CONSOLE_NUM_TIMINGS
+};
+
+/**
+  The settings that the chips ask for, all but the first when they are reset,
+  and the TIA also when a state is loaded.
+*/
+typedef struct system_host
+{
+   void *data;
+   void *phosphor_data;
+
+   /* The picture started or stopped to flicker. May be NULL, and gets
+      'phosphor_data'. */
+   void (*phosphor)(void *data, bool enable);
+   void (*cpu_config)(void *data, struct m6502_config *config);
+   void (*tia_config)(void *data, struct tia_config *config);
+   /* Whether the RAM starts as a 7800 leaves it, or else with random
+      contents. */
+   void (*ram_config)(void *data, bool *console_7800, bool *ram_random);
+} system_host_t;
 
 #define SYSTEM_ADDRESS_MASK ((1 << 13) - 1)
 #define SYSTEM_PAGE_SHIFT   6
@@ -87,7 +118,7 @@ typedef struct system_device
 
    void (*install)(void *data, struct system *system);
    void (*reset)(void *data);
-   /* 0 for NTSC, 1 for PAL, 2 for SECAM. */
+   /* enum console_timing */
    void (*console_changed)(void *data, unsigned timing);
    bool (*save)(void *data, serializer_t *out);
    bool (*load)(void *data, serializer_t *in);
@@ -131,12 +162,21 @@ typedef struct system
    struct tia *tia;
    system_device_t *cart;
 
+   /* What is plugged in, and the switches of the console. */
+   struct controller *left;
+   struct controller *right;
+   struct switches *switches;
+
+   system_host_t host;
+
    system_device_t tia_device;
    system_device_t riot_device;
    system_device_t null_device;
 
    system_page_access_t page_access_table[SYSTEM_NUM_PAGES];
    bool page_is_dirty_table[SYSTEM_NUM_PAGES];
+
+   enum console_timing timing;
 
    /* The last value on the data bus; what undriven bits read as. */
    uint8_t data_bus_state;
@@ -147,14 +187,14 @@ typedef struct system
 } system_t;
 
 void system_init(system_t *system, rng_t *rng, struct m6502 *cpu, struct m6532 *riot,
-                 struct tia *tia, system_device_t *cart);
+                 struct tia *tia, system_device_t *cart, const system_host_t *host);
 
 /* Put the devices on the bus. */
 void system_initialize(system_t *system);
 
 void system_reset(system_t *system, bool autodetect);
 
-void system_console_changed(system_t *system, unsigned timing);
+void system_console_changed(system_t *system, enum console_timing timing);
 
 /* Put the TIA or the RIOT at their addresses, with 'device' answering. */
 void system_install_tia(system_t *system, system_device_t *device);
@@ -166,13 +206,14 @@ void system_poke(system_t *system, uint16_t address, uint8_t value,
 
 #define system_page_of(address) (((address) & SYSTEM_ADDRESS_MASK) >> SYSTEM_PAGE_SHIFT)
 
-
 #define system_set_page_access(system, address, access) \
    ((void)((system)->page_access_table[system_page_of(address)] = *(access)))
 #define system_get_page_access(system, address) \
    (&(system)->page_access_table[system_page_of(address)])
 #define system_set_dirty_page(system, address) \
    ((void)((system)->page_is_dirty_table[system_page_of(address)] = true))
+#define system_lock_data_bus(system)   ((void)((system)->data_bus_locked = true))
+#define system_unlock_data_bus(system) ((void)((system)->data_bus_locked = false))
 
 bool system_is_page_dirty(const system_t *system, uint16_t start_address,
                           uint16_t end_address);

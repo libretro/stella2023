@@ -21,6 +21,7 @@
 #include "Debugger.hxx"
 #include "CartDebug.hxx"
 #include "CpuDebug.hxx"
+#include "CpuHooks.hxx"
 #include "RiotDebug.hxx"
 #include "ControlLowLevel.hxx"
 #include "TIADebug.hxx"
@@ -29,8 +30,8 @@
 #include "Expression.hxx"
 #include "FSNode.hxx"
 #include "OSystem.hxx"
-#include "System.hxx"
-#include "M6502.hxx"
+#include "system.h"
+#include "m6502.h"
 #include "Settings.hxx"
 #include "PromptWidget.hxx"
 #include "RomWidget.hxx"
@@ -580,13 +581,13 @@ const string& DebuggerParser::cartName() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void DebuggerParser::printTimer(uInt32 idx, bool showHeader)
 {
-  if(idx >= debugger.m6502().numTimers())
+  if(idx >= debugger.cpuHooks().numTimers())
   {
     commandResult << red("invalid timer");
     return;
   }
 
-  const TimerMap::Timer& timer = debugger.m6502().getTimer(idx);
+  const TimerMap::Timer& timer = debugger.cpuHooks().getTimer(idx);
   const bool banked = debugger.cartDebug().romBankCount() > 1;
   ostringstream buf;
 
@@ -653,14 +654,14 @@ void DebuggerParser::listTimers()
 {
   commandResult << "timers:\n";
 
-  for(uInt32 i = 0; i < debugger.m6502().numTimers(); ++i)
+  for(uInt32 i = 0; i < debugger.cpuHooks().numTimers(); ++i)
     printTimer(i, i == 0);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void DebuggerParser::listTraps(bool listCond)
 {
-  StringList names = debugger.m6502().getCondTrapNames();
+  StringList names = debugger.cpuHooks().getCondTrapNames();
 
   commandResult << (listCond ? "trapifs:" : "traps:") << '\n';
   for(uInt32 i = 0; i < names.size(); ++i)
@@ -734,15 +735,15 @@ string DebuggerParser::saveScriptFile(string file)
   for(const auto& bp: debugger.breakPoints().getBreakpoints())
     out << "break " << Base::toString(bp.addr) << " " << Base::toString(bp.bank) << '\n';
 
-  StringList conds = debugger.m6502().getCondBreakNames();
+  StringList conds = debugger.cpuHooks().getCondBreakNames();
   for(const auto& cond : conds)
     out << "breakIf {" << cond << "}\n";
 
-  conds = debugger.m6502().getCondSaveStateNames();
+  conds = debugger.cpuHooks().getCondSaveStateNames();
   for(const auto& cond : conds)
     out << "saveStateIf {" << cond << "}\n";
 
-  StringList names = debugger.m6502().getCondTrapNames();
+  StringList names = debugger.cpuHooks().getCondTrapNames();
   for(uInt32 i = 0; i < myTraps.size(); ++i)
   {
     const bool read = myTraps[i]->read,
@@ -806,7 +807,7 @@ void DebuggerParser::saveDump(const FSNode& node, const stringstream& out,
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void DebuggerParser::executeDirective(Device::AccessType type)
+void DebuggerParser::executeDirective(system_access_type type)
 {
   if(argCount != 2)
   {
@@ -843,7 +844,7 @@ void DebuggerParser::executeA()
 // "aud"
 void DebuggerParser::executeAud()
 {
-  executeDirective(Device::AUD);
+  executeDirective(SYSTEM_ACCESS_AUD);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -891,7 +892,7 @@ void DebuggerParser::executeBase()
 // "bCol"
 void DebuggerParser::executeBCol()
 {
-  executeDirective(Device::BCOL);
+  executeDirective(SYSTEM_ACCESS_BCOL);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -955,16 +956,16 @@ void DebuggerParser::executeBreakIf()
   if(res == 0)
   {
     const string condition = argStrings[0];
-    for(uInt32 i = 0; i < debugger.m6502().getCondBreakNames().size(); ++i)
+    for(uInt32 i = 0; i < debugger.cpuHooks().getCondBreakNames().size(); ++i)
     {
-      if(condition == debugger.m6502().getCondBreakNames()[i])
+      if(condition == debugger.cpuHooks().getCondBreakNames()[i])
       {
         args[0] = i;
         executeDelBreakIf();
         return;
       }
     }
-    const uInt32 ret = debugger.m6502().addCondBreak(
+    const uInt32 ret = debugger.cpuHooks().addCondBreak(
                           YaccParser::getResult(), argStrings[0]);
     commandResult << "added breakIf " << Base::toString(ret);
   }
@@ -1023,7 +1024,7 @@ void DebuggerParser::executeCheat()
 void DebuggerParser::executeClearBreaks()
 {
   debugger.clearAllBreakPoints();
-  debugger.m6502().clearCondBreaks();
+  debugger.cpuHooks().clearCondBreaks();
   commandResult << "all breakpoints cleared";
 }
 
@@ -1049,7 +1050,7 @@ void DebuggerParser::executeClearHistory()
 // "clearBreaks"
 void DebuggerParser::executeClearSaveStateIfs()
 {
-  debugger.m6502().clearCondSaveStates();
+  debugger.cpuHooks().clearCondSaveStates();
   commandResult << "all saveState points cleared";
 }
 
@@ -1057,7 +1058,7 @@ void DebuggerParser::executeClearSaveStateIfs()
 // "clearTimers"
 void DebuggerParser::executeClearTimers()
 {
-  debugger.m6502().clearTimers();
+  debugger.cpuHooks().clearTimers();
   commandResult << "all timers cleared";
 }
 
@@ -1066,7 +1067,7 @@ void DebuggerParser::executeClearTimers()
 void DebuggerParser::executeClearTraps()
 {
   debugger.clearAllTraps();
-  debugger.m6502().clearCondTraps();
+  debugger.cpuHooks().clearCondTraps();
   myTraps.clear();
   commandResult << "all traps cleared";
 }
@@ -1091,14 +1092,14 @@ void DebuggerParser::executeCls()
 // "code"
 void DebuggerParser::executeCode()
 {
-  executeDirective(Device::CODE);
+  executeDirective(SYSTEM_ACCESS_CODE);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 // "col"
 void DebuggerParser::executeCol()
 {
-  executeDirective(Device::COL);
+  executeDirective(SYSTEM_ACCESS_COL);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1124,7 +1125,7 @@ void DebuggerParser::executeD()
 // "data"
 void DebuggerParser::executeData()
 {
-  executeDirective(Device::DATA);
+  executeDirective(SYSTEM_ACCESS_DATA);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1147,7 +1148,7 @@ void DebuggerParser::executeDefine()
 // "delBreakIf"
 void DebuggerParser::executeDelBreakIf()
 {
-  if (debugger.m6502().delCondBreak(args[0]))
+  if (debugger.cpuHooks().delCondBreak(args[0]))
     commandResult << "removed breakIf " << Base::toString(args[0]);
   else
     commandResult << red("no such breakIf");
@@ -1167,7 +1168,7 @@ void DebuggerParser::executeDelFunction()
 // "delSaveStateIf"
 void DebuggerParser::executeDelSaveStateIf()
 {
-  if(debugger.m6502().delCondSaveState(args[0]))
+  if(debugger.cpuHooks().delCondSaveState(args[0]))
     commandResult << "removed saveStateIf " << Base::toString(args[0]);
   else
     commandResult << red("no such saveStateIf");
@@ -1178,7 +1179,7 @@ void DebuggerParser::executeDelSaveStateIf()
 void DebuggerParser::executeDelTimer()
 {
   const int index = args[0];
-  if(debugger.m6502().delTimer(index))
+  if(debugger.cpuHooks().delTimer(index))
     commandResult << "removed timer " << Base::toString(index);
   else
     commandResult << red("no such timer");
@@ -1190,7 +1191,7 @@ void DebuggerParser::executeDelTrap()
 {
   const int index = args[0];
 
-  if(debugger.m6502().delCondTrap(index))
+  if(debugger.cpuHooks().delCondTrap(index))
   {
     for(uInt32 addr = myTraps[index]->begin; addr <= myTraps[index]->end; ++addr)
       executeTrapRW(addr, myTraps[index]->read, myTraps[index]->write, false);
@@ -1463,7 +1464,7 @@ void DebuggerParser::executeFunction()
 // "gfx"
 void DebuggerParser::executeGfx()
 {
-  executeDirective(Device::GFX);
+  executeDirective(SYSTEM_ACCESS_GFX);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1662,7 +1663,7 @@ void DebuggerParser::executeListBreaks()
   if(count)
     commandResult << "breaks:\n" << buf.str();
 
-  StringList conds = debugger.m6502().getCondBreakNames();
+  StringList conds = debugger.cpuHooks().getCondBreakNames();
 
   if(!conds.empty())
   {
@@ -1707,7 +1708,7 @@ void DebuggerParser::executeListFunctions()
 // "listSaveStateIfs"
 void DebuggerParser::executeListSaveStateIfs()
 {
-  StringList conds = debugger.m6502().getCondSaveStateNames();
+  StringList conds = debugger.cpuHooks().getCondSaveStateNames();
   if(!conds.empty())
   {
     commandResult << "saveStateIf:\n";
@@ -1726,7 +1727,7 @@ void DebuggerParser::executeListSaveStateIfs()
 // "listTimers"
 void DebuggerParser::executeListTimers()
 {
-  if(debugger.m6502().numTimers())
+  if(debugger.cpuHooks().numTimers())
     listTimers();
   else
     commandResult << "no timers set";
@@ -1736,7 +1737,7 @@ void DebuggerParser::executeListTimers()
 // "listTraps"
 void DebuggerParser::executeListTraps()
 {
-  const StringList names = debugger.m6502().getCondTrapNames();
+  const StringList names = debugger.cpuHooks().getCondTrapNames();
 
   if(myTraps.size() != names.size())
   {
@@ -1789,9 +1790,9 @@ void DebuggerParser::executeLoadState()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void DebuggerParser::executeLogBreaks()
 {
-  const bool enable = !debugger.mySystem.m6502().getLogBreaks();
+  const bool enable = !debugger.mySystem->cpu->log_breaks;
 
-  debugger.mySystem.m6502().setLogBreaks(enable);
+  debugger.mySystem->cpu->log_breaks = enable;
   settings.setValue("dbg.logbreaks", enable);
   commandResult << "logBreaks " << (enable ? "enabled" : "disabled");
 }
@@ -1799,9 +1800,9 @@ void DebuggerParser::executeLogBreaks()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void DebuggerParser::executeLogTrace()
 {
-  const bool enable = !debugger.mySystem.m6502().getLogTrace();
+  const bool enable = !debugger.mySystem->cpu->log_trace;
 
-  debugger.mySystem.m6502().setLogTrace(enable);
+  debugger.mySystem->cpu->log_trace = enable;
   settings.setValue("dbg.logtrace", enable);
   commandResult << "logTrace " << (enable ? "enabled" : "disabled");
 }
@@ -1838,14 +1839,14 @@ void DebuggerParser::executePc()
 // "pCol"
 void DebuggerParser::executePCol()
 {
-  executeDirective(Device::PCOL);
+  executeDirective(SYSTEM_ACCESS_PCOL);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 // "pGfx"
 void DebuggerParser::executePGfx()
 {
-  executeDirective(Device::PGFX);
+  executeDirective(SYSTEM_ACCESS_PGFX);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1891,7 +1892,7 @@ void DebuggerParser::executeReset()
 // "resetTimers"
 void DebuggerParser::executeResetTimers()
 {
-  debugger.m6502().resetTimers();
+  debugger.cpuHooks().resetTimers();
   commandResult << "all timers reset";
 }
 
@@ -1937,7 +1938,7 @@ void DebuggerParser::executeRom()
 // "row"
 void DebuggerParser::executeRow()
 {
-  executeDirective(Device::ROW);
+  executeDirective(SYSTEM_ACCESS_ROW);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -2231,16 +2232,16 @@ void DebuggerParser::executeSaveStateIf()
   if(res == 0)
   {
     const string condition = argStrings[0];
-    for(uInt32 i = 0; i < debugger.m6502().getCondSaveStateNames().size(); ++i)
+    for(uInt32 i = 0; i < debugger.cpuHooks().getCondSaveStateNames().size(); ++i)
     {
-      if(condition == debugger.m6502().getCondSaveStateNames()[i])
+      if(condition == debugger.cpuHooks().getCondSaveStateNames()[i])
       {
         args[0] = i;
         executeDelSaveStateIf();
         return;
       }
     }
-    const uInt32 ret = debugger.m6502().addCondSaveState(
+    const uInt32 ret = debugger.cpuHooks().addCondSaveState(
       YaccParser::getResult(), argStrings[0]);
     commandResult << "added saveStateIf " << Base::toString(ret);
   }
@@ -2390,20 +2391,20 @@ void DebuggerParser::executeTimer()
   uInt32 idx = 0;
   if(numAddrs < 2)
   {
-    idx = debugger.m6502().addTimer(addr[0], bank[0], mirrors, anyBank);
+    idx = debugger.cpuHooks().addTimer(addr[0], bank[0], mirrors, anyBank);
   }
   else
   {
-    idx = debugger.m6502().addTimer(addr[0], addr[1],
+    idx = debugger.cpuHooks().addTimer(addr[0], addr[1],
                                     bank[0], numBanks < 2 ? bank[0] : bank[1],
                                     mirrors, anyBank);
   }
 
-  const bool isPartial = debugger.m6502().getTimer(idx).isPartial;
+  const bool isPartial = debugger.cpuHooks().getTimer(idx).isPartial;
   if(numAddrs < 2 && !isPartial)
   {
-    mirrors |= debugger.m6502().getTimer(idx).mirrors;
-    anyBank |= debugger.m6502().getTimer(idx).anyBank;
+    mirrors |= debugger.cpuHooks().getTimer(idx).mirrors;
+    anyBank |= debugger.cpuHooks().getTimer(idx).anyBank;
   }
   commandResult << "set timer " << Base::toString(idx)
     << (numAddrs < 2 ? (isPartial ? " start" : " end") : "")
@@ -2549,7 +2550,7 @@ void DebuggerParser::executeTraps(bool read, bool write, string_view command,
          myTraps[i]->read == read && myTraps[i]->write == write &&
          myTraps[i]->condition == condition)
       {
-        if(debugger.m6502().delCondTrap(i))
+        if(debugger.cpuHooks().delCondTrap(i))
         {
           add = false;
           // @sa666666: please check this:
@@ -2563,7 +2564,7 @@ void DebuggerParser::executeTraps(bool read, bool write, string_view command,
     }
     if(add)
     {
-      const uInt32 ret = debugger.m6502().addCondTrap(
+      const uInt32 ret = debugger.cpuHooks().addCondTrap(
         YaccParser::getResult(), hasCond ? argStrings[0] : "");
       commandResult << "added trap " << Base::toString(ret);
 

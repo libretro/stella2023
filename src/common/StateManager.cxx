@@ -19,7 +19,7 @@
 #include "Settings.hxx"
 #include "Console.hxx"
 #include "Cart.hxx"
-#include "Switches.hxx"
+#include "switches.h"
 #include "RewindManager.hxx"
 
 #include "StateManager.hxx"

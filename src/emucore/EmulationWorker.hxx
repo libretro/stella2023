@@ -44,9 +44,9 @@
 #include <rthreads/retro_eventcount.h>
 
 #include "bspf.hxx"
+#include "machine.h"
+#include "machine.h"
 
-class TIA;
-class DispatchResult;
 struct sthread;
 
 /**
@@ -77,7 +77,7 @@ class EmulationWorker
     /**
       Wake up the worker and start emulation with the specified parameters.
      */
-    void start(uInt32 cyclesPerSecond, uInt64 maxCycles, uInt64 minCycles, DispatchResult* dispatchResult, TIA* tia);
+    void start(uInt32 cyclesPerSecond, uInt64 maxCycles, uInt64 minCycles, dispatch_result_t* dispatchResult, machine_t* machine);
 
     /**
       Stop emulation and return the number of 6507 cycles emulated. An exception
@@ -121,8 +121,8 @@ class EmulationWorker
     std::exception_ptr myPendingException;
 
     // Emulation parameters
-    TIA* myTia{nullptr};
-    DispatchResult* myDispatchResult{nullptr};
+    machine_t* myMachine{nullptr};
+    dispatch_result_t* myDispatchResult{nullptr};
     uInt64 myCyclesPerSecond{0};
     uInt64 myMaxCycles{0};
     uInt64 myMinCycles{0};

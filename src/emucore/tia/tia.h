@@ -39,8 +39,7 @@ RETRO_BEGIN_DECLS
   a ball drawn one colour clock at a time, their collisions, the paddle and
   trigger inputs and two channels of sound.
 
-  The chip knows nothing about the machine around it; what it needs from
-  there it gets through a tia_host_t.
+  What it needs from the machine around it, it gets from its system.
 */
 
 /* Number of frames the automatic phosphor compares: this one and four back. */
@@ -279,25 +278,6 @@ typedef struct tia_config
    bool auto_phosphor_auto_on;
 } tia_config_t;
 
-/**
-  The machine around the chip. The pointers have to stay valid for as long
-  as the chip is used.
-*/
-typedef struct tia_host
-{
-   void *data;
-
-   /* The trigger (pin six) of the controller in port 0 or 1. */
-   bool (*trigger)(void *data, unsigned port);
-   /* What paddle input 0 to 3 is connected to. */
-   analog_connection_t (*analog)(void *data, unsigned index);
-   /* 0 for NTSC, 1 for PAL, 2 for SECAM. */
-   unsigned (*timing)(void *data);
-   void (*config)(void *data, tia_config_t *config);
-   /* The picture started or stopped to flicker. */
-   void (*phosphor)(void *data, bool enable);
-} tia_host_t;
-
 #define TIA_SIZE      0x40
 #define TIA_MASK      (TIA_SIZE - 1)
 #define TIA_READ_SIZE 0x10
@@ -305,7 +285,6 @@ typedef struct tia_host
 
 typedef struct tia
 {
-   tia_host_t host;
    /* The system the chip is installed in, with its CPU and cycle counter. */
    system_t *system;
 
@@ -405,12 +384,9 @@ typedef struct tia
 #endif
 } tia_t;
 
-/* Set the chip up in its reset state. */
-void tia_init(tia_t *tia, const tia_host_t *host);
+/* Set the chip up in its reset state, for a system that has its host. */
+void tia_init(tia_t *tia, system_t *system);
 void tia_free(tia_t *tia);
-
-/* The system whose CPU the chip follows. */
-#define tia_install(tia, sys) ((void)((tia)->system = (sys)))
 
 /**
   Back to the reset state. With 'randomize', and if the settings ask for it,
@@ -448,8 +424,11 @@ void tia_flush_line_cache(tia_t *tia);
 void tia_render_to_frame_buffer(tia_t *tia);
 void tia_clear_frame_buffer(tia_t *tia);
 
-/* Read paddle input 0 to 3 of the host again. */
+/* Read paddle input 0 to 3 again; 0 and 1 are pins nine and five of the left
+   controller. */
 void tia_update_analog_readout(tia_t *tia, unsigned index);
+/* Have the controllers of the system tell when that is needed. */
+void tia_bind_controllers(tia_t *tia);
 
 /* Returns whether colour loss is possible at all (PAL only). */
 bool tia_enable_color_loss(tia_t *tia, bool enabled);

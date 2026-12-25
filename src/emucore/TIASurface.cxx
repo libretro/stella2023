@@ -19,7 +19,7 @@
 #include "Settings.hxx"
 #include "OSystem.hxx"
 #include "Console.hxx"
-#include "TIA.hxx"
+#include "tia.h"
 #include "PNGLibrary.hxx"
 #include "PaletteHandler.hxx"
 #include "TIASurface.hxx"

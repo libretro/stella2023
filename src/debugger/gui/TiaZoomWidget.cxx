@@ -21,7 +21,7 @@
 #include "Console.hxx"
 #include "Debugger.hxx"
 #include "DebuggerParser.hxx"
-#include "TIA.hxx"
+#include "tia.h"
 #include "FrameBuffer.hxx"
 #include "FBSurface.hxx"
 #include "Widget.hxx"

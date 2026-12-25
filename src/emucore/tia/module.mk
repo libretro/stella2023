@@ -1,7 +1,6 @@
 MODULE := src/emucore/tia
 
 MODULE_OBJS := \
-	src/emucore/tia/TIAView.o \
 	src/emucore/tia/tia.o \
 	src/emucore/tia/delay_queue.o \
 	src/emucore/tia/draw_counter_decodes.o \

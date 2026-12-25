@@ -73,12 +73,6 @@ enum controller_analog_pin
    CONTROLLER_NUM_ANALOG_PINS
 };
 
-/* What controller_host_t.switches answers */
-#define CONTROLLER_SWITCHES_VALID (1 << 0)   /* there is a console */
-#define CONTROLLER_SWITCH_COLOR   (1 << 1)
-#define CONTROLLER_SWITCH_LEFT_A  (1 << 2)
-#define CONTROLLER_SWITCH_RIGHT_A (1 << 3)
-
 /* What some controllers need from outside of the console. A program that never
    plugs them in can leave it NULL. */
 typedef struct controller_host
@@ -94,7 +88,6 @@ typedef struct controller_host
    void (*stop_wav)(void *data);
    uint32_t (*wav_size)(void *data);   /* what is left to play */
    bool (*file_exists)(void *data, const char *file);
-   unsigned (*switches)(void *data);
 
    /* Light gun: x, y, width and height of the picture in the window */
    void (*picture)(void *data, int rect[4]);

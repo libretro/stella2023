@@ -31,32 +31,6 @@
 #include "cartridge.h"
 #include "rng.h"
 
-void cartridge_init(cartridge_t *cart, uint32_t seed, system_device_t *device,
-                    const cartridge_host_t *host, const plus_rom_host_t *plus_host)
-{
-   rng_t rand;
-   int i;
-
-   cart->system             = NULL;
-   cart->device             = device;
-   cart->rom_access_base    = NULL;
-   cart->rom_access_counter = NULL;
-   cart->host               = *host;
-   cart->access_size        = 0;
-   cart->start_bank         = 0;
-   cart->ram_write_access   = 0;
-   cart->ram_read_count     = 0;
-   cart->bank_changed       = true;
-   cart->hotspots_locked    = false;
-   cart->random_hotspots    = false;
-
-   rng_seed(&rand, seed);
-   for (i = 0; i < 256; i++)
-      cart->write_port_values[i] = (uint8_t)rng_next(&rand);
-
-   plus_rom_init(&cart->plus_rom, plus_host);
-}
-
 bool cartridge_create_access_arrays(cartridge_t *cart, size_t size)
 {
    size_t i;
@@ -154,14 +128,14 @@ uint16_t cartridge_initialize_start_bank(cartridge_t *cart, uint16_t default_ban
 
 const double cartridge_clock_rates[3] = { 1193191.66666667, 1182298.0, 1187500.0 };
 
-void cartridge_page_init(const cartridge_t *cart, system_page_access_t *page, uint8_t type)
+void cartridge_page_init(cartridge_t *cart, system_page_access_t *page, uint8_t type)
 {
    page->direct_peek_base = NULL;
    page->direct_poke_base = NULL;
    page->rom_access_base  = NULL;
    page->rom_peek_counter = NULL;
    page->rom_poke_counter = NULL;
-   page->device           = cart->device;
+   page->device           = &cart->device;
    page->type             = type;
 }
 
@@ -286,22 +260,42 @@ static void device_set_access_flags(void *data, uint16_t address, system_access_
       *flags |= add;
 }
 
-void cartridge_device(cartridge_t *cart, system_device_t *device)
+void cartridge_init(cartridge_t *cart, uint32_t seed, const cartridge_host_t *host,
+                    const plus_rom_host_t *plus_host)
 {
+   rng_t rand;
+   int i;
    const bool has_flags = cart->ops->access_flags != NULL;
 
-   device->data                    = cart;
-   device->peek                    = device_peek;
-   device->poke                    = device_poke;
-   device->install                 = device_install;
-   device->reset                   = device_reset;
-   device->console_changed         = device_console_changed;
-   device->save                    = device_save;
-   device->load                    = device_load;
-   device->get_access_flags        = has_flags ? device_get_access_flags : NULL;
-   device->set_access_flags        = has_flags ? device_set_access_flags : NULL;
-   device->increase_access_counter = NULL;
+   cart->system             = NULL;
+   cart->rom_access_base    = NULL;
+   cart->rom_access_counter = NULL;
+   cart->host               = *host;
+   cart->access_size        = 0;
+   cart->start_bank         = 0;
+   cart->ram_write_access   = 0;
+   cart->ram_read_count     = 0;
+   cart->bank_changed       = true;
+   cart->hotspots_locked    = false;
+   cart->random_hotspots    = false;
 
+   rng_seed(&rand, seed);
+   for (i = 0; i < 256; i++)
+      cart->write_port_values[i] = (uint8_t)rng_next(&rand);
+
+   plus_rom_init(&cart->plus_rom, plus_host);
+
+   cart->device.data                    = cart;
+   cart->device.peek                    = device_peek;
+   cart->device.poke                    = device_poke;
+   cart->device.install                 = device_install;
+   cart->device.reset                   = device_reset;
+   cart->device.console_changed         = device_console_changed;
+   cart->device.save                    = device_save;
+   cart->device.load                    = device_load;
+   cart->device.get_access_flags        = has_flags ? device_get_access_flags : NULL;
+   cart->device.set_access_flags        = has_flags ? device_set_access_flags : NULL;
+   cart->device.increase_access_counter = NULL;
    if (cart->ops->device)
-      cart->ops->device(cart, device);
+      cart->ops->device(cart);
 }

@@ -84,7 +84,7 @@ static void riot_device_increase_access_counter(void *data, uint16_t address, bo
 #endif
 
 void system_init(system_t *system, rng_t *rng, m6502_t *cpu, m6532_t *riot, tia_t *tia,
-                 system_device_t *cart)
+                 system_device_t *cart, const system_host_t *host)
 {
    unsigned page;
 
@@ -95,6 +95,10 @@ void system_init(system_t *system, rng_t *rng, m6502_t *cpu, m6532_t *riot, tia_
    system->riot = riot;
    system->tia  = tia;
    system->cart = cart;
+   system->host = *host;
+
+   cpu->system  = system;
+   riot->system = system;
 
    system->null_device.peek = null_peek;
 
@@ -158,16 +162,11 @@ void system_install_riot(system_t *system, system_device_t *device)
 void system_initialize(system_t *system)
 {
    /* Install all devices */
-   m6532_install(system->riot, system);
    system_install_riot(system, &system->riot_device);
-
-   tia_install(system->tia, system);
    system_install_tia(system, &system->tia_device);
 
    if (system->cart->install)
       system->cart->install(system->cart->data, system);
-
-   m6502_install(system->cpu, system);  /* Must always be installed last */
 }
 
 void system_reset(system_t *system, bool autodetect)
@@ -187,8 +186,9 @@ void system_reset(system_t *system, bool autodetect)
    system_clear_dirty_pages(system);
 }
 
-void system_console_changed(system_t *system, unsigned timing)
+void system_console_changed(system_t *system, enum console_timing timing)
 {
+   system->timing = timing;
    if (system->cart->console_changed)
       system->cart->console_changed(system->cart->data, timing);
 }

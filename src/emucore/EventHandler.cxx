@@ -34,8 +34,8 @@
 #ifdef GUI_SUPPORT
 #include "HighScoresManager.hxx"
 #endif
-#include "Switches.hxx"
-#include "M6532.hxx"
+#include "switches.h"
+#include "m6532.h"
 #include "MouseControl.hxx"
 #include "jsonDefinitions.hxx"
 #include "PNGLibrary.hxx"
@@ -229,7 +229,7 @@ void EventHandler::toggleSAPortOrder(bool toggle)
 void EventHandler::set7800Mode()
 {
   if(myOSystem.hasConsole())
-    myIs7800 = myOSystem.console().switches().check7800Mode(myOSystem.settings());
+    myIs7800 = myOSystem.console().check7800Mode();
   else
     myIs7800 = false;
 }
@@ -270,7 +270,7 @@ void EventHandler::poll(uInt64 time)
     if(myFramesToClear && --myFramesToClear == 0)
       myEvent.clear();
 
-    myOSystem.console().riot().update();
+    m6532_update(myOSystem.console().riot());
 
     // Now check if the StateManager should be saving or loading state
     // (for rewind and/or movies
@@ -1669,7 +1669,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
         myEvent.set(Event::ConsoleBlackWhite, 0);
         myEvent.set(Event::ConsoleColor, 1);
         myOSystem.frameBuffer().showTextMessage(myIs7800 ? "Pause released" : "Color Mode");
-        myOSystem.console().switches().update();
+        switches_update(myOSystem.console().switches());
       }
       return;
     case Event::ConsoleBlackWhite:
@@ -1678,13 +1678,13 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
         myEvent.set(Event::ConsoleBlackWhite, 1);
         myEvent.set(Event::ConsoleColor, 0);
         myOSystem.frameBuffer().showTextMessage(myIs7800 ? "Pause pushed" : "B/W Mode");
-        myOSystem.console().switches().update();
+        switches_update(myOSystem.console().switches());
       }
       return;
     case Event::ConsoleColorToggle:
       if(pressed && !repeated)
       {
-        if(myOSystem.console().switches().tvColor())
+        if(switches_is_set(myOSystem.console().switches(), SWITCH_COLOR))
         {
           myEvent.set(Event::ConsoleBlackWhite, 1);
           myEvent.set(Event::ConsoleColor, 0);
@@ -1696,7 +1696,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
           myEvent.set(Event::ConsoleColor, 1);
           myOSystem.frameBuffer().showTextMessage(myIs7800 ? "Pause released" : "Color Mode");
         }
-        myOSystem.console().switches().update();
+        switches_update(myOSystem.console().switches());
       }
       return;
     case Event::Console7800Pause: // only works in 7800 mode
@@ -1706,7 +1706,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
         if(pressed)
           myOSystem.frameBuffer().showTextMessage("Pause pressed");
         myEvent.set(Event::Console7800Pause, pressed);
-        myOSystem.console().switches().update();
+        switches_update(myOSystem.console().switches());
       }
       return;
 
@@ -1716,7 +1716,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
         myEvent.set(Event::ConsoleLeftDiffA, 1);
         myEvent.set(Event::ConsoleLeftDiffB, 0);
         myOSystem.frameBuffer().showTextMessage(GUI::LEFT_DIFFICULTY + " A");
-        myOSystem.console().switches().update();
+        switches_update(myOSystem.console().switches());
       }
       return;
     case Event::ConsoleLeftDiffB:
@@ -1725,13 +1725,13 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
         myEvent.set(Event::ConsoleLeftDiffA, 0);
         myEvent.set(Event::ConsoleLeftDiffB, 1);
         myOSystem.frameBuffer().showTextMessage(GUI::LEFT_DIFFICULTY + " B");
-        myOSystem.console().switches().update();
+        switches_update(myOSystem.console().switches());
       }
       return;
     case Event::ConsoleLeftDiffToggle:
       if(pressed && !repeated)
       {
-        if(myOSystem.console().switches().leftDifficultyA())
+        if(switches_is_set(myOSystem.console().switches(), SWITCH_LEFT_A))
         {
           myEvent.set(Event::ConsoleLeftDiffA, 0);
           myEvent.set(Event::ConsoleLeftDiffB, 1);
@@ -1743,7 +1743,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
           myEvent.set(Event::ConsoleLeftDiffB, 0);
           myOSystem.frameBuffer().showTextMessage(GUI::LEFT_DIFFICULTY + " A");
         }
-        myOSystem.console().switches().update();
+        switches_update(myOSystem.console().switches());
       }
       return;
 
@@ -1753,7 +1753,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
         myEvent.set(Event::ConsoleRightDiffA, 1);
         myEvent.set(Event::ConsoleRightDiffB, 0);
         myOSystem.frameBuffer().showTextMessage(GUI::RIGHT_DIFFICULTY + " A");
-        myOSystem.console().switches().update();
+        switches_update(myOSystem.console().switches());
       }
       return;
     case Event::ConsoleRightDiffB:
@@ -1762,13 +1762,13 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
         myEvent.set(Event::ConsoleRightDiffA, 0);
         myEvent.set(Event::ConsoleRightDiffB, 1);
         myOSystem.frameBuffer().showTextMessage(GUI::RIGHT_DIFFICULTY + " B");
-        myOSystem.console().switches().update();
+        switches_update(myOSystem.console().switches());
       }
       return;
     case Event::ConsoleRightDiffToggle:
       if(pressed && !repeated)
       {
-        if(myOSystem.console().switches().rightDifficultyA())
+        if(switches_is_set(myOSystem.console().switches(), SWITCH_RIGHT_A))
         {
           myEvent.set(Event::ConsoleRightDiffA, 0);
           myEvent.set(Event::ConsoleRightDiffB, 1);
@@ -1780,7 +1780,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
           myEvent.set(Event::ConsoleRightDiffB, 0);
           myOSystem.frameBuffer().showTextMessage(GUI::RIGHT_DIFFICULTY + " A");
         }
-        myOSystem.console().switches().update();
+        switches_update(myOSystem.console().switches());
       }
       return;
 

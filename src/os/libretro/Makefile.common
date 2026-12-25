@@ -42,19 +42,15 @@ SOURCES_CXX := \
 	$(CORE_DIR)/emucore/FrameBuffer.cxx \
 	$(CORE_DIR)/emucore/FSNode.cxx \
 	$(CORE_DIR)/emucore/GlobalKeyHandler.cxx \
-	$(CORE_DIR)/emucore/M6502View.cxx \
-	$(CORE_DIR)/emucore/M6532View.cxx \
 	$(CORE_DIR)/emucore/OSystem.cxx \
 	$(CORE_DIR)/emucore/Props.cxx \
 	$(CORE_DIR)/emucore/PropsSet.cxx \
 	$(CORE_DIR)/emucore/Settings.cxx \
-	$(CORE_DIR)/emucore/Switches.cxx \
-	$(CORE_DIR)/emucore/SystemView.cxx \
-	$(CORE_DIR)/emucore/TIASurface.cxx \
-	$(CORE_DIR)/emucore/tia/TIAView.cxx
+	$(CORE_DIR)/emucore/TIASurface.cxx
 
 SOURCES_C := \
 	$(CORE_DIR)/common/json_text.c \
+	$(CORE_DIR)/emucore/machine.c \
 	$(CORE_DIR)/emucore/m6502.c \
 	$(CORE_DIR)/emucore/m6532.c \
 	$(CORE_DIR)/emucore/md5_text.c \
@@ -87,6 +83,7 @@ SOURCES_C := \
 	$(CORE_DIR)/emucore/rom_detect.c \
 	$(CORE_DIR)/emucore/plus_rom.c \
 	$(CORE_DIR)/emucore/serializer.c \
+	$(CORE_DIR)/emucore/switches.c \
 	$(CORE_DIR)/emucore/system.c \
 	$(CORE_DIR)/emucore/thumbulator.c \
 	$(CORE_DIR)/emucore/tia/delay_queue.c \

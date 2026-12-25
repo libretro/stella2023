@@ -23,7 +23,7 @@
 #include "GuiObject.hxx"
 #include "OSystem.hxx"
 #include "Debugger.hxx"
-#include "TIA.hxx"
+#include "tia.h"
 #include "TIADebug.hxx"
 #include "TogglePixelWidget.hxx"
 #include "Widget.hxx"

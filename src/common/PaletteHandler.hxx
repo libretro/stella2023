@@ -20,7 +20,7 @@
 
 #include "bspf.hxx"
 #include "OSystem.hxx"
-#include "ConsoleTiming.hxx"
+#include "system.h"
 #include "EventHandlerConstants.hxx"
 
 class PaletteHandler
@@ -208,7 +208,7 @@ class PaletteHandler
 
       @param timing  Use NTSC or PAL phase shift and generate according palette
     */
-    void generateCustomPalette(ConsoleTiming timing) const;
+    void generateCustomPalette(console_timing timing) const;
 
     /**
       Create new palette by applying palette adjustments on given palette.

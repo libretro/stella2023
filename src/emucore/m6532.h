@@ -44,31 +44,8 @@ RETRO_BEGIN_DECLS
 #define M6532_IO_MASK    (M6532_IO_SIZE - 1)
 #define M6532_IO_BIT     0x200
 
-/* What is plugged into the chip. */
-typedef struct m6532_host
-{
-   void *data;
-
-   /* Whether the RAM starts as a 7800 leaves it, or else with random
-      contents; called on reset. */
-   void (*config)(void *data, bool *console_7800, bool *ram_random);
-
-   void (*reset_controllers)(void *data);
-   /* Read the input devices again, once per frame. */
-   void (*update_inputs)(void *data);
-   /* Pin four of the left controller, which is wired to PA7. */
-   bool (*pa7)(void *data);
-
-   /* Port A, left controller in the upper four bits; port B. */
-   uint8_t (*read_port_a)(void *data);
-   uint8_t (*read_port_b)(void *data);
-   /* The pins of port A changed; 'swcha' if it was the output register. */
-   void (*write_port_a)(void *data, uint8_t pins, bool swcha);
-} m6532_host_t;
-
 typedef struct m6532
 {
-   m6532_host_t host;
    system_t *system;
 
    /* Cycle the timer was last set at, and the one it is updated to. */
@@ -114,9 +91,7 @@ typedef struct m6532
 #endif
 } m6532_t;
 
-void m6532_init(m6532_t *riot, const m6532_host_t *host);
-
-#define m6532_install(riot, sys) ((void)((riot)->system = (sys)))
+void m6532_init(m6532_t *riot);
 
 void m6532_reset(m6532_t *riot);
 

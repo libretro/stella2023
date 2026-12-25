@@ -19,6 +19,7 @@
 #include <string.h>
 
 #include "controller.h"
+#include "switches.h"
 
 /*
   The Kid Vid voice module by Coleco: a tape recorder that the game starts and
@@ -358,9 +359,13 @@ static void next_song(kidvid_t *kidvid)
    kidvid->song++;
 }
 
+/* Not while it is only looked at for its picture */
+#define has_switches(kidvid)  (!(kidvid)->base.system->autodetect)
+#define is_set(kidvid, which) switches_is_set((kidvid)->base.system->switches, which)
+
 /* The keys of a keyboard controller choose a tape, or Select with the switches
    as they are for the Smurfs without a Kid Vid */
-static void choose_tape(kidvid_t *kidvid, unsigned switches)
+static void choose_tape(kidvid_t *kidvid)
 {
    static const uint8_t game_numbers[4] = { 3, 1, 2, 3 };
    static const char *const game_names[6] = {
@@ -383,11 +388,11 @@ static void choose_tape(kidvid_t *kidvid, unsigned switches)
    else if (controller_event(controller, EVENT_RightKeyboard3))
       kidvid->tape = kidvid->bears ? 4 : 1;
    else if (controller_event(controller, EVENT_ConsoleSelect)
-         && (switches & CONTROLLER_SWITCHES_VALID))
+         && has_switches(kidvid))
    {
       /* A B is the first game, B A the second and B B the third */
-      kidvid->tape = 1 + (switches & CONTROLLER_SWITCH_LEFT_A ? 1 : 0)
-                       + (switches & CONTROLLER_SWITCH_RIGHT_A ? 2 : 0);
+      kidvid->tape = 1 + (is_set(kidvid, SWITCH_LEFT_A) ? 1 : 0)
+                       + (is_set(kidvid, SWITCH_RIGHT_A) ? 2 : 0);
       if (kidvid->tape == 4)
          kidvid->tape = 0;
       else if (kidvid->tape == 1 && kidvid->bears)
@@ -448,14 +453,11 @@ static void write(controller_t *controller, unsigned pin, bool value)
 
 static void update(controller_t *controller)
 {
-   unsigned switches             = 0;
    kidvid_t *kidvid              = (kidvid_t*)controller;
    const controller_host_t *host = &controller->host;
 
    if (!kidvid->enabled)
       return;
-   if (host->switches)
-      switches = host->switches(host->data);
 
    if (kidvid->continue_song)
    {
@@ -474,7 +476,7 @@ static void update(controller_t *controller)
    }
    else if (controller_event(controller, EVENT_RightKeyboard6)
          || controller_event(controller, EVENT_ConsoleSelect)
-         || ((switches & CONTROLLER_SWITCHES_VALID) && !(switches & CONTROLLER_SWITCH_COLOR)))
+         || (has_switches(kidvid) && !is_set(kidvid, SWITCH_COLOR)))
    {
       /* Skip a song, but not the first one of the Bears or of Harmony Smurf,
          which the game keeps time with */
@@ -484,7 +486,7 @@ static void update(controller_t *controller)
    }
 
    if (!kidvid->tape)
-      choose_tape(kidvid, switches);
+      choose_tape(kidvid);
 
    if (kidvid->tape && controller->digital[CONTROLLER_PIN_ONE] && !kidvid->busy)
       send_bit(kidvid);

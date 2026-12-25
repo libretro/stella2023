@@ -70,18 +70,15 @@ typedef struct m6502
 {
    system_t *system;
 
-   /* Called with 'host' on reset; may be NULL. */
-   void (*config)(void *host, m6502_config_t *config);
-   void *host;
-
-   /* Debugger hooks, called with 'host'; all may be NULL. */
-   enum m6502_hook_result (*before_instruction)(void *host, dispatch_result_t *result,
+   /* Debugger hooks, called with 'hook_data'; all may be NULL. */
+   void *hook_data;
+   enum m6502_hook_result (*before_instruction)(void *data, dispatch_result_t *result,
                                                 uint64_t current_cycles);
    /* Returns whether to leave m6502_execute. */
-   bool (*after_instruction)(void *host, dispatch_result_t *result,
+   bool (*after_instruction)(void *data, dispatch_result_t *result,
                              uint64_t current_cycles, uint16_t old_pc);
-   void (*peeked)(void *host, uint16_t address, system_access_flags_t flags);
-   void (*poked)(void *host, uint16_t address);
+   void (*peeked)(void *data, uint16_t address, system_access_flags_t flags);
+   void (*poked)(void *data, uint16_t address);
 
    uint64_t last_break_cycle;
 
@@ -137,8 +134,6 @@ typedef struct m6502
 } m6502_t;
 
 void m6502_init(m6502_t *cpu);
-
-#define m6502_install(cpu, sys) ((void)((cpu)->system = (sys)))
 
 void m6502_reset(m6502_t *cpu);
 

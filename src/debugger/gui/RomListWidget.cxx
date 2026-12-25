@@ -577,10 +577,10 @@ void RomListWidget::drawWidget(bool hilite)
 
     // Bytes are only editable if they represent code, graphics, or accessible data
     // Otherwise, the disassembly should get all remaining space
-    if(dlist[pos].type & (Device::CODE | Device::GFX | Device::PGFX |
-       Device::COL | Device::PCOL | Device::BCOL | Device::DATA))
+    if(dlist[pos].type & (SYSTEM_ACCESS_CODE | SYSTEM_ACCESS_GFX | SYSTEM_ACCESS_PGFX |
+       SYSTEM_ACCESS_COL | SYSTEM_ACCESS_PCOL | SYSTEM_ACCESS_BCOL | SYSTEM_ACCESS_DATA))
     {
-      if(dlist[pos].type == Device::CODE)
+      if(dlist[pos].type == SYSTEM_ACCESS_CODE)
       {
         // Draw mnemonic
         s.drawString(_font, dlist[pos].disasm.substr(0, 7), xpos + _labelWidth, ypos,
@@ -665,8 +665,8 @@ void RomListWidget::startEditMode()
     dialog().tooltip().hide();
     switch(myDisasm->list[_selectedItem].type)
     {
-      case Device::GFX:
-      case Device::PGFX:
+      case SYSTEM_ACCESS_GFX:
+      case SYSTEM_ACCESS_PGFX:
         _base = DiStella::settings.gfxFormat;
         break;
       default:

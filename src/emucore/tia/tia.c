@@ -20,6 +20,7 @@
 #include <retro_inline.h>
 
 #include "tia.h"
+#include "controller.h"
 #include "m6502.h"
 #include "m6532.h"
 #include "draw_counter_decodes.h"
@@ -1607,7 +1608,7 @@ static void apply_color_loss(tia_t *tia)
 
 bool tia_enable_color_loss(tia_t *tia, bool enabled)
 {
-   const bool allow_color_loss = tia->host.timing(tia->host.data) == 1;
+   const bool allow_color_loss = tia->system->timing == CONSOLE_PAL;
 
    if (allow_color_loss && enabled)
    {
@@ -1704,12 +1705,7 @@ static void apply_developer_settings(tia_t *tia, const tia_config_t *config)
 
 bool tia_enable_fixed_colors(tia_t *tia, bool enable)
 {
-   const uint8_t *palette;
-   unsigned timing = tia->host.timing(tia->host.data);
-
-   if (timing > 2)
-      timing = 2;
-   palette = tia->fixed_color_palette[timing];
+   const uint8_t *palette = tia->fixed_color_palette[tia->system->timing];
 
    missile_set_debug_color(tia, &tia->missile0, palette[TIA_FIXED_M0]);
    missile_set_debug_color(tia, &tia->missile1, palette[TIA_FIXED_M1]);
@@ -1856,7 +1852,7 @@ static void initialize(tia_t *tia)
    tia->frame_end = 0;
 
    memset(&config, 0, sizeof(config));
-   tia->host.config(tia->host.data, &config);
+   tia->system->host.tia_config(tia->system->host.data, &config);
    config.fixed_color_letters[sizeof(config.fixed_color_letters) - 1] = '\0';
 
    apply_developer_settings(tia, &config);
@@ -1910,12 +1906,12 @@ void tia_increase_access_counter(tia_t *tia, uint16_t address, bool is_write)
 }
 #endif
 
-void tia_init(tia_t *tia, const tia_host_t *host)
+void tia_init(tia_t *tia, system_t *system)
 {
    unsigned i;
 
    memset(tia, 0, sizeof(*tia));
-   tia->host = *host;
+   tia->system = system;
 
    tia->playfield.collision_mask_disabled = ~TIA_COLLISION_PLAYFIELD & 0x7FFF;
    tia->missile0.collision_mask_disabled  = ~TIA_COLLISION_MISSILE0 & 0x7FFF;
@@ -2452,6 +2448,14 @@ static void on_frame_start(void *data)
 #define MIN_FLICKER_DIFF  4
 #define PHOSPHOR_FRAMES   8
 
+static void set_phosphor(const tia_t *tia, bool enable)
+{
+   const system_host_t *host = &tia->system->host;
+
+   if (host->phosphor)
+      host->phosphor(host->phosphor_data, enable);
+}
+
 #define count_flicker(count, positions, y, a, b) \
    do { \
       const int delta = abs((int)(positions)[y][a] - (int)(positions)[y][b]); \
@@ -2498,7 +2502,7 @@ static void detect_flicker(tia_t *tia)
          if (tia->flicker_count >= PHOSPHOR_FRAMES && !tia->auto_phosphor_active)
          {
             tia->auto_phosphor_active = true;
-            tia->host.phosphor(tia->host.data, true);
+            set_phosphor(tia, true);
             /* If auto-on, disable phosphor automatic (always on) */
             if (tia->auto_phosphor_auto_on)
                tia->auto_phosphor_enabled = false;
@@ -2510,7 +2514,7 @@ static void detect_flicker(tia_t *tia)
       if (--tia->flicker_count == 0 && tia->auto_phosphor_active)
       {
          tia->auto_phosphor_active = false;
-         tia->host.phosphor(tia->host.data, false);
+         set_phosphor(tia, false);
       }
    }
 
@@ -2639,9 +2643,39 @@ bool tia_electron_beam_pos(const tia_t *tia, uint32_t *x, uint32_t *y)
 
 void tia_update_analog_readout(tia_t *tia, unsigned index)
 {
+   const system_t *system         = tia->system;
+   const controller_t *controller = index & 2 ? system->right : system->left;
+
    analog_readout_update(&tia->analog_readouts[index & 3],
-      tia->host.analog(tia->host.data, index & 3), tia->timestamp,
-      tia->host.timing(tia->host.data));
+      controller->analog[index & 1 ? CONTROLLER_PIN_FIVE : CONTROLLER_PIN_NINE],
+      tia->timestamp, system->timing);
+}
+
+static void left_analog_changed(void *tia, unsigned pin)
+{
+   tia_update_emulation((tia_t*)tia);
+   tia_update_analog_readout((tia_t*)tia, pin == CONTROLLER_PIN_FIVE ? 1 : 0);
+}
+
+static void right_analog_changed(void *tia, unsigned pin)
+{
+   tia_update_emulation((tia_t*)tia);
+   tia_update_analog_readout((tia_t*)tia, pin == CONTROLLER_PIN_FIVE ? 3 : 2);
+}
+
+void tia_bind_controllers(tia_t *tia)
+{
+   unsigned index;
+   controller_t *left  = tia->system->left;
+   controller_t *right = tia->system->right;
+
+   left->analog_data     = tia;
+   left->analog_changed  = left_analog_changed;
+   right->analog_data    = tia;
+   right->analog_changed = right_analog_changed;
+
+   for (index = 0; index < 4; index++)
+      tia_update_analog_readout(tia, index);
 }
 
 #define collision_of(tia, a, b) (((tia)->collision_mask & (a) & (b)) != 0)
@@ -2747,12 +2781,12 @@ uint8_t tia_peek(tia_t *tia, uint16_t address)
 
       case INPT4:
          result = latched_input_inpt(&tia->input0,
-            !tia->host.trigger(tia->host.data, 0)) & 0x80;
+            !controller_read(tia->system->left, CONTROLLER_PIN_SIX)) & 0x80;
          break;
 
       case INPT5:
          result = latched_input_inpt(&tia->input1,
-            !tia->host.trigger(tia->host.data, 1)) & 0x80;
+            !controller_read(tia->system->right, CONTROLLER_PIN_SIX)) & 0x80;
          break;
 
       default:
@@ -3329,7 +3363,7 @@ bool tia_load(tia_t *tia, serializer_t *in)
 
    /* The settings of this machine win over those of the state. */
    memset(&config, 0, sizeof(config));
-   tia->host.config(tia->host.data, &config);
+   tia->system->host.tia_config(tia->system->host.data, &config);
    apply_developer_settings(tia, &config);
 
    return serializer_ok(in);

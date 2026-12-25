@@ -431,10 +431,8 @@ static void install(cartridge_t *base)
    system_t *system = base->system;
 
    /* All that goes to the TIA and the RIOT comes by here */
-   tia_install(system->tia, system);
-   system_install_tia(system, base->device);
-   m6532_install(system->riot, system);
-   system_install_riot(system, base->device);
+   system_install_tia(system, &base->device);
+   system_install_riot(system, &base->device);
    cart_arm_install(base);
 }
 

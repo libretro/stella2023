@@ -17,8 +17,8 @@
 
 #include "Console.hxx"
 #include "PaletteHandler.hxx"
-#include "TIA.hxx"
-#include "Switches.hxx"
+#include "tia.h"
+#include "switches.h"
 #include "Dialog.hxx"
 #include "Font.hxx"
 #include "EventHandler.hxx"
@@ -118,9 +118,9 @@ CommandDialog::CommandDialog(OSystem& osystem, DialogContainer& parent)
 void CommandDialog::loadConfig()
 {
   // Column 1
-  myColorButton->setLabel(instance().console().switches().tvColor() ? "Color Mode" : "B/W Mode");
-  myLeftDiffButton->setLabel(GUI::LEFT_DIFF + (instance().console().switches().leftDifficultyA() ? " A" : " B"));
-  myRightDiffButton->setLabel(GUI::RIGHT_DIFF + (instance().console().switches().rightDifficultyA() ? " A" : " B"));
+  myColorButton->setLabel(switches_is_set(instance().console().switches(), SWITCH_COLOR) ? "Color Mode" : "B/W Mode");
+  myLeftDiffButton->setLabel(GUI::LEFT_DIFF + (switches_is_set(instance().console().switches(), SWITCH_LEFT_A) ? " A" : " B"));
+  myRightDiffButton->setLabel(GUI::RIGHT_DIFF + (switches_is_set(instance().console().switches(), SWITCH_RIGHT_A) ? " A" : " B"));
   // Column 2
   updateSlot(instance().state().currentSlot());
   myTimeMachineButton->setLabel(instance().state().mode() == StateManager::Mode::TimeMachine ?
@@ -237,8 +237,8 @@ void CommandDialog::handleCommand(CommandSender* sender, int cmd,
   {
     instance().eventHandler().leaveMenuMode();
     instance().eventHandler().handleEvent(event);
-    instance().console().switches().update();
-    instance().console().tiaDevice().update();
+    switches_update(instance().console().switches());
+    machine_run(instance().console().machine(), nullptr, MACHINE_FRAME_CYCLES);
     instance().eventHandler().handleEvent(event, false);
   }
   else if(stateCmd)

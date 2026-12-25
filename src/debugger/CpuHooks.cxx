@@ -15,84 +15,48 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#ifdef DEBUGGER_SUPPORT
-  #include "Debugger.hxx"
-  #include "Expression.hxx"
-  #include "Base.hxx"
-#endif
-#include "Settings.hxx"
-#include "Vec.hxx"
-
+#include "Base.hxx"
 #include "Cart.hxx"
-#include "TIA.hxx"
-#include "M6532.hxx"
-#include "System.hxx"
-#include "M6502.hxx"
+#include "Debugger.hxx"
+#include "Vec.hxx"
+#include "tia.h"
+#include "CpuHooks.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-M6502::M6502(const Settings& settings)
-  : mySettings{settings}
+CpuHooks::CpuHooks(Debugger& debugger, m6502_t* cpu, Cartridge& cart)
+  : myDebugger{debugger},
+    myCPU{cpu},
+    myCart{cart}
 {
-  m6502_init(this);
-
-  host = this;
-  config = [] (void* self, m6502_config_t* cfg) {
-    const Settings& s = static_cast<M6502*>(self)->mySettings;
-    const bool devSettings = s.getBool("dev.settings");
-    const string& cpurandom = s.getString(devSettings ? "dev.cpurandom" : "plr.cpurandom");
-
-    cfg->random_sp = BSPF::containsIgnoreCase(cpurandom, "S");
-    cfg->random_a  = BSPF::containsIgnoreCase(cpurandom, "A");
-    cfg->random_x  = BSPF::containsIgnoreCase(cpurandom, "X");
-    cfg->random_y  = BSPF::containsIgnoreCase(cpurandom, "Y");
-    cfg->random_ps = BSPF::containsIgnoreCase(cpurandom, "P");
-
-    cfg->ghost_reads_trap = s.getBool("dbg.ghostreadstrap");
-    cfg->read_from_write_port_break = devSettings ? s.getBool("dev.rwportbreak") : false;
-    cfg->write_to_read_port_break = devSettings ? s.getBool("dev.wrportbreak") : false;
-    cfg->log_breaks = s.getBool("dbg.logbreaks");
-    cfg->log_trace = s.getBool("dbg.logtrace");
+  cpu->hook_data = this;
+  cpu->before_instruction = [] (void* self, dispatch_result_t* result, uint64_t currentCycles) {
+    return static_cast<CpuHooks*>(self)->beforeInstruction(result, currentCycles);
   };
-
-#ifdef DEBUGGER_SUPPORT
-  before_instruction = [] (void* self, dispatch_result_t* result, uInt64 currentCycles) {
-    return static_cast<M6502*>(self)->beforeInstruction(
-        *static_cast<DispatchResult*>(result), currentCycles);
+  cpu->after_instruction = [] (void* self, dispatch_result_t* result, uint64_t currentCycles,
+                               uint16_t oldPC) {
+    return static_cast<CpuHooks*>(self)->afterInstruction(result, currentCycles, oldPC);
   };
-  after_instruction = [] (void* self, dispatch_result_t* result, uInt64 currentCycles,
-                          uInt16 oldPC) {
-    return static_cast<M6502*>(self)->afterInstruction(
-        *static_cast<DispatchResult*>(result), currentCycles, oldPC);
+  cpu->peeked = [] (void* self, uint16_t address, system_access_flags_t flags) {
+    static_cast<CpuHooks*>(self)->peeked(address, flags);
   };
-  m6502_t::peeked = [] (void* self, uInt16 address, system_access_flags_t flags) {
-    static_cast<M6502*>(self)->peeked(address, flags);
+  cpu->poked = [] (void* self, uint16_t address) {
+    static_cast<CpuHooks*>(self)->poked(address);
   };
-  m6502_t::poked = [] (void* self, uInt16 address) {
-    static_cast<M6502*>(self)->poked(address);
-  };
-#endif
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void M6502::install(System& system)
-{
-  m6502_install(this, &system);
-}
-
-#ifdef DEBUGGER_SUPPORT
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void M6502::peeked(uInt16 address, Device::AccessFlags flags)
+void CpuHooks::peeked(uInt16 address, system_access_flags_t flags)
 {
   if(myReadTraps.isInitialized() && myReadTraps.isSet(address)
-     && (ghost_reads_trap || flags != Device::NONE))
+     && (myCPU->ghost_reads_trap || flags != SYSTEM_ACCESS_NONE))
   {
-    last_peek_base_address = Debugger::getBaseAddress(last_peek_address, true); // mirror handling
+    myCPU->last_peek_base_address = Debugger::getBaseAddress(myCPU->last_peek_address, true); // mirror handling
     const int cond = evalCondTraps();
     if(cond > -1)
     {
       myJustHitReadTrapFlag = true;
       stringstream msg;
-      msg << "RTrap" << (flags == Device::NONE ? "G[" : "[") << Common::Base::HEX2 << cond << "]"
+      msg << "RTrap" << (flags == SYSTEM_ACCESS_NONE ? "G[" : "[") << Common::Base::HEX2 << cond << "]"
         << (myTrapCondNames[cond].empty() ? ": " : "If: {" + myTrapCondNames[cond] + "} ");
       myHitTrapInfo.message = msg.str();
       myHitTrapInfo.address = address;
@@ -101,11 +65,11 @@ void M6502::peeked(uInt16 address, Device::AccessFlags flags)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void M6502::poked(uInt16 address)
+void CpuHooks::poked(uInt16 address)
 {
   if(myWriteTraps.isInitialized() && myWriteTraps.isSet(address))
   {
-    last_poke_base_address = Debugger::getBaseAddress(last_poke_address, false); // mirror handling
+    myCPU->last_poke_base_address = Debugger::getBaseAddress(myCPU->last_poke_address, false); // mirror handling
     const int cond = evalCondTraps();
     if(cond > -1)
     {
@@ -119,39 +83,38 @@ void M6502::poked(uInt16 address)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-enum m6502_hook_result M6502::beforeInstruction(DispatchResult& result,
-                                                 uInt64 currentCycles)
+enum m6502_hook_result CpuHooks::beforeInstruction(dispatch_result_t* result,
+                                                   uInt64 currentCycles)
 {
-  System& mySystem = *static_cast<System*>(system);
-  const uInt16 PC = pc;
+  const uInt64 cycles = myCPU->system->cycles;
+  const uInt16 PC = myCPU->pc;
 
   // Don't break if we haven't actually executed anything yet
-  if (last_break_cycle != mySystem.cycles()) {
+  if (myCPU->last_break_cycle != cycles) {
     if(myJustHitReadTrapFlag || myJustHitWriteTrapFlag)
     {
       const bool read = myJustHitReadTrapFlag;
       myJustHitReadTrapFlag = myJustHitWriteTrapFlag = false;
 
-      last_break_cycle = mySystem.cycles();
+      myCPU->last_break_cycle = cycles;
 
-      if(log_breaks)
-        myDebugger->log(myHitTrapInfo.message);
+      if(myCPU->log_breaks)
+        myDebugger.log(myHitTrapInfo.message);
       else
       {
-        result.setDebugger(currentCycles, myHitTrapInfo.message + " ",
-                           read ? "Read trap" : "Write trap",
-                           myHitTrapInfo.address, read);
+        dispatch_result_set_debugger(result, currentCycles, (myHitTrapInfo.message + " ").c_str(),
+                                     read ? "Read trap" : "Write trap", myHitTrapInfo.address, read);
         return M6502_HOOK_RETURN;
       }
     }
 
     if(myBreakPoints.isInitialized())
     {
-      const uInt8 bank = mySystem.cart().getBank(PC);
+      const uInt8 bank = myCart.getBank(PC);
 
       if(myBreakPoints.check(PC, bank))
       {
-        last_break_cycle = mySystem.cycles();
+        myCPU->last_break_cycle = cycles;
         const uInt32 flags = myBreakPoints.get(PC, bank);
 
         // disable a one-shot breakpoint
@@ -162,12 +125,12 @@ enum m6502_hook_result M6502::beforeInstruction(DispatchResult& result,
         }
         else
         {
-          if(log_breaks)
+          if(myCPU->log_breaks)
           {
             // Make sure that the TIA state matches the current system clock.
             // Else Scanlines, Cycles and Pixels are not updated for logging.
-            tia_update_emulation(mySystem.tia().core());
-            myDebugger->log("BP:");
+            tia_update_emulation(myCPU->system->tia);
+            myDebugger.log("BP:");
           }
           else
           {
@@ -175,7 +138,8 @@ enum m6502_hook_result M6502::beforeInstruction(DispatchResult& result,
 
             msg << "BP: $" << Common::Base::HEX4 << PC << ", bank #"
                 << std::dec << static_cast<int>(bank);
-            result.setDebugger(currentCycles, msg.str(), "Breakpoint");
+            dispatch_result_set_debugger(result, currentCycles, msg.str().c_str(),
+                                         "Breakpoint", -1, true);
             return M6502_HOOK_RETURN;
           }
         }
@@ -183,34 +147,35 @@ enum m6502_hook_result M6502::beforeInstruction(DispatchResult& result,
     }
 
     if(myTimer.isInitialized())
-      myTimer.update(PC, mySystem.cart().getBank(PC), mySystem.cycles());
+      myTimer.update(PC, myCart.getBank(PC), cycles);
 
     const int cond = evalCondBreaks();
     if(cond > -1)
     {
       ostringstream msg;
 
-      last_break_cycle = mySystem.cycles();
+      myCPU->last_break_cycle = cycles;
 
-      if(log_breaks)
+      if(myCPU->log_breaks)
       {
         msg << "CBP[" << Common::Base::HEX2 << cond << "]:";
-        myDebugger->log(msg.str());
+        myDebugger.log(msg.str());
       }
       else
       {
         msg << "CBP[" << Common::Base::HEX2 << cond << "]: " << myCondBreakNames[cond];
-        result.setDebugger(currentCycles, msg.str(), "Conditional breakpoint");
+        dispatch_result_set_debugger(result, currentCycles, msg.str().c_str(),
+                                     "Conditional breakpoint", -1, true);
         return M6502_HOOK_RETURN;
       }
     }
 
-    if(log_trace && myDebugger)
+    if(myCPU->log_trace)
     {
       // Make sure that the TIA state matches the current system clock.
       // Else Scanlines, Cycles and Pixels are not updated for logging.
-      tia_update_emulation(mySystem.tia().core());
-      myDebugger->log("trace");
+      tia_update_emulation(myCPU->system->tia);
+      myDebugger.log("trace");
     }
   }
 
@@ -219,14 +184,14 @@ enum m6502_hook_result M6502::beforeInstruction(DispatchResult& result,
   {
     ostringstream msg;
     msg << "conditional savestate [" << Common::Base::HEX2 << cond << "]";
-    myDebugger->addState(msg.str());
+    myDebugger.addState(msg.str());
   }
 
-  mySystem.cart().clearAllRAMAccesses();
+  myCart.clearAllRAMAccesses();
 
-  if(!mySystem.cart().canExecute(PC))
+  if(!myCart.canExecute(PC))
   {
-    result.setMessage("cannot run code from cart RAM");
+    strlcpy(result->message, "cannot run code from cart RAM", sizeof(result->message));
     return M6502_HOOK_FATAL;
   }
 
@@ -234,31 +199,31 @@ enum m6502_hook_result M6502::beforeInstruction(DispatchResult& result,
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool M6502::afterInstruction(DispatchResult& result, uInt64 currentCycles,
-                             uInt16 oldPC)
+bool CpuHooks::afterInstruction(dispatch_result_t* result, uInt64 currentCycles,
+                                uInt16 oldPC)
 {
-  System& mySystem = *static_cast<System*>(system);
-
-  if(read_from_write_port_break)
+  if(myCPU->read_from_write_port_break)
   {
-    const uInt16 rwpAddr = mySystem.cart().getIllegalRAMReadAccess();
+    const uInt16 rwpAddr = myCart.getIllegalRAMReadAccess();
     if(rwpAddr)
     {
       ostringstream msg;
       msg << "RWP[@ $" << Common::Base::HEX4 << rwpAddr << "]: ";
-      result.setDebugger(currentCycles, msg.str(), "Read from write port", oldPC);
+      dispatch_result_set_debugger(result, currentCycles, msg.str().c_str(),
+                                   "Read from write port", oldPC, true);
       return true;
     }
   }
 
-  if (write_to_read_port_break)
+  if (myCPU->write_to_read_port_break)
   {
-    const uInt16 wrpAddr = mySystem.cart().getIllegalRAMWriteAccess();
+    const uInt16 wrpAddr = myCart.getIllegalRAMWriteAccess();
     if (wrpAddr)
     {
       ostringstream msg;
       msg << "WRP[@ $" << Common::Base::HEX4 << wrpAddr << "]: ";
-      result.setDebugger(currentCycles, msg.str(), "Write to read port", oldPC);
+      dispatch_result_set_debugger(result, currentCycles, msg.str().c_str(),
+                                   "Write to read port", oldPC, true);
       return true;
     }
   }
@@ -267,14 +232,7 @@ bool M6502::afterInstruction(DispatchResult& result, uInt64 currentCycles,
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void M6502::attach(Debugger& debugger)
-{
-  // Remember the debugger for this microprocessor
-  myDebugger = &debugger;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt32 M6502::addCondBreak(Expression* e, string_view name, bool oneShot)
+uInt32 CpuHooks::addCondBreak(Expression* e, string_view name, bool oneShot)
 {
   myCondBreaks.emplace_back(e);
   myCondBreakNames.emplace_back(name);
@@ -285,7 +243,7 @@ uInt32 M6502::addCondBreak(Expression* e, string_view name, bool oneShot)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool M6502::delCondBreak(uInt32 idx)
+bool CpuHooks::delCondBreak(uInt32 idx)
 {
   if(idx < myCondBreaks.size())
   {
@@ -300,7 +258,7 @@ bool M6502::delCondBreak(uInt32 idx)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void M6502::clearCondBreaks()
+void CpuHooks::clearCondBreaks()
 {
   myCondBreaks.clear();
   myCondBreakNames.clear();
@@ -309,13 +267,13 @@ void M6502::clearCondBreaks()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-const StringList& M6502::getCondBreakNames() const
+const StringList& CpuHooks::getCondBreakNames() const
 {
   return myCondBreakNames;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt32 M6502::addCondSaveState(Expression* e, string_view name)
+uInt32 CpuHooks::addCondSaveState(Expression* e, string_view name)
 {
   myCondSaveStates.emplace_back(e);
   myCondSaveStateNames.emplace_back(name);
@@ -326,7 +284,7 @@ uInt32 M6502::addCondSaveState(Expression* e, string_view name)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool M6502::delCondSaveState(uInt32 idx)
+bool CpuHooks::delCondSaveState(uInt32 idx)
 {
   if(idx < myCondSaveStates.size())
   {
@@ -341,7 +299,7 @@ bool M6502::delCondSaveState(uInt32 idx)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void M6502::clearCondSaveStates()
+void CpuHooks::clearCondSaveStates()
 {
   myCondSaveStates.clear();
   myCondSaveStateNames.clear();
@@ -350,13 +308,13 @@ void M6502::clearCondSaveStates()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-const StringList& M6502::getCondSaveStateNames() const
+const StringList& CpuHooks::getCondSaveStateNames() const
 {
   return myCondSaveStateNames;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt32 M6502::addCondTrap(Expression* e, string_view name)
+uInt32 CpuHooks::addCondTrap(Expression* e, string_view name)
 {
   myTrapConds.emplace_back(e);
   myTrapCondNames.emplace_back(name);
@@ -367,7 +325,7 @@ uInt32 M6502::addCondTrap(Expression* e, string_view name)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool M6502::delCondTrap(uInt32 idx)
+bool CpuHooks::delCondTrap(uInt32 idx)
 {
   if(idx < myTrapConds.size())
   {
@@ -382,7 +340,7 @@ bool M6502::delCondTrap(uInt32 idx)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void M6502::clearCondTraps()
+void CpuHooks::clearCondTraps()
 {
   myTrapConds.clear();
   myTrapCondNames.clear();
@@ -391,20 +349,20 @@ void M6502::clearCondTraps()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-const StringList& M6502::getCondTrapNames() const
+const StringList& CpuHooks::getCondTrapNames() const
 {
   return myTrapCondNames;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void M6502::updateStepStateByInstruction()
+void CpuHooks::updateStepStateByInstruction()
 {
-  step_state_by_instruction =
+  myCPU->step_state_by_instruction =
     !myCondBreaks.empty() || !myCondSaveStates.empty() || !myTrapConds.empty();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt32 M6502::addTimer(uInt16 fromAddr, uInt16 toAddr,
+uInt32 CpuHooks::addTimer(uInt16 fromAddr, uInt16 toAddr,
                        uInt8 fromBank, uInt8 toBank,
                        bool mirrors, bool anyBank)
 {
@@ -412,28 +370,27 @@ uInt32 M6502::addTimer(uInt16 fromAddr, uInt16 toAddr,
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt32 M6502::addTimer(uInt16 addr, uInt8 bank,
+uInt32 CpuHooks::addTimer(uInt16 addr, uInt8 bank,
                        bool mirrors, bool anyBank)
 {
   return myTimer.add(addr, bank, mirrors, anyBank);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool M6502::delTimer(uInt32 idx)
+bool CpuHooks::delTimer(uInt32 idx)
 {
   return myTimer.erase(idx);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void M6502::clearTimers()
+void CpuHooks::clearTimers()
 {
   myTimer.clear();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void M6502::resetTimers()
+void CpuHooks::resetTimers()
 {
   myTimer.reset();
 }
 
-#endif  // DEBUGGER_SUPPORT

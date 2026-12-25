@@ -29,7 +29,7 @@ namespace {
 } // namespace
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-EmulationTiming::EmulationTiming(enum frame_layout frameLayout, ConsoleTiming consoleTiming)
+EmulationTiming::EmulationTiming(enum frame_layout frameLayout, console_timing consoleTiming)
   : myFrameLayout{frameLayout},
     myConsoleTiming{consoleTiming}
 {
@@ -46,7 +46,7 @@ EmulationTiming& EmulationTiming::updateFrameLayout(enum frame_layout frameLayou
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-EmulationTiming& EmulationTiming::updateConsoleTiming(ConsoleTiming consoleTiming)
+EmulationTiming& EmulationTiming::updateConsoleTiming(console_timing consoleTiming)
 {
   myConsoleTiming = consoleTiming;
   recalculate();
@@ -170,12 +170,12 @@ void EmulationTiming::recalculate()
   }
 
   switch (myConsoleTiming) {
-    case ConsoleTiming::ntsc:
+    case CONSOLE_NTSC:
       myAudioSampleRate = static_cast<uInt32>(round(mySpeedFactor * 262 * 76 * 60) / 38);
       break;
 
-    case ConsoleTiming::pal:
-    case ConsoleTiming::secam:
+    case CONSOLE_PAL:
+    case CONSOLE_SECAM:
       myAudioSampleRate = static_cast<uInt32>(round(mySpeedFactor * 312 * 76 * 50) / 38);
       break;
 

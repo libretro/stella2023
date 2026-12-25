@@ -17,7 +17,7 @@
 
 #include "bspf.hxx"
 #include "Debugger.hxx"
-#include "Device.hxx"
+#include "system.h"
 #include "DiStella.hxx"
 using Common::Base;
 
@@ -74,7 +74,7 @@ DiStella::DiStella(const CartDebug& dbg, CartDebug::DisassemblyList& list,
   // Add reserved line equates
   ostringstream reservedLabel;
   for (int k = 0; k <= myAppData.end; k++) {
-    if ((myLabels[k] & (Device::REFERENCED | Device::VALID_ENTRY)) == Device::REFERENCED) {
+    if ((myLabels[k] & (SYSTEM_ACCESS_REFERENCED | SYSTEM_ACCESS_VALID_ENTRY)) == SYSTEM_ACCESS_REFERENCED) {
       // If we have a piece of code referenced somewhere else, but cannot
       // locate the label in code (i.e because the address is inside of a
       // multi-byte instruction, then we make note of that address for reference
@@ -111,7 +111,7 @@ void DiStella::disasm(uInt32 distart, int pass)
   AddressType labelFound = AddressType::INVALID;
   stringstream nextLine, nextLineBytes;
 
-  mySegType = Device::NONE; // create extra lines between code and data
+  mySegType = SYSTEM_ACCESS_NONE; // create extra lines between code and data
 
   myDisasmBuf.str("");
 
@@ -125,57 +125,57 @@ void DiStella::disasm(uInt32 distart, int pass)
     if(myPC == myAppData.end)
       goto FIX_LAST;  // NOLINT
 
-    if(checkBits(myPC, Device::GFX | Device::PGFX,
-       Device::CODE))
+    if(checkBits(myPC, SYSTEM_ACCESS_GFX | SYSTEM_ACCESS_PGFX,
+       SYSTEM_ACCESS_CODE))
     {
       if(pass == 2)
-        mark(myPC + myOffset, Device::VALID_ENTRY);
+        mark(myPC + myOffset, SYSTEM_ACCESS_VALID_ENTRY);
       if(pass == 3)
         outputGraphics();
       ++myPC;
     }
-    else if(checkBits(myPC, Device::COL | Device::PCOL | Device::BCOL,
-            Device::CODE | Device::GFX | Device::PGFX))
+    else if(checkBits(myPC, SYSTEM_ACCESS_COL | SYSTEM_ACCESS_PCOL | SYSTEM_ACCESS_BCOL,
+            SYSTEM_ACCESS_CODE | SYSTEM_ACCESS_GFX | SYSTEM_ACCESS_PGFX))
     {
       if(pass == 2)
-        mark(myPC + myOffset, Device::VALID_ENTRY);
+        mark(myPC + myOffset, SYSTEM_ACCESS_VALID_ENTRY);
       if(pass == 3)
         outputColors();
       ++myPC;
     }
-    else if(checkBits(myPC, Device::AUD,
-            Device::CODE | Device::GFX | Device::PGFX |
-            Device::COL | Device::PCOL | Device::BCOL))
+    else if(checkBits(myPC, SYSTEM_ACCESS_AUD,
+            SYSTEM_ACCESS_CODE | SYSTEM_ACCESS_GFX | SYSTEM_ACCESS_PGFX |
+            SYSTEM_ACCESS_COL | SYSTEM_ACCESS_PCOL | SYSTEM_ACCESS_BCOL))
     {
       if(pass == 2)
-        mark(myPC + myOffset, Device::VALID_ENTRY);
+        mark(myPC + myOffset, SYSTEM_ACCESS_VALID_ENTRY);
       if(pass == 3)
-        outputBytes(Device::AUD);
+        outputBytes(SYSTEM_ACCESS_AUD);
       else
         ++myPC;
     }
-    else if(checkBits(myPC, Device::DATA,
-            Device::CODE | Device::GFX | Device::PGFX |
-            Device::COL | Device::PCOL | Device::BCOL |
-            Device::AUD))
+    else if(checkBits(myPC, SYSTEM_ACCESS_DATA,
+            SYSTEM_ACCESS_CODE | SYSTEM_ACCESS_GFX | SYSTEM_ACCESS_PGFX |
+            SYSTEM_ACCESS_COL | SYSTEM_ACCESS_PCOL | SYSTEM_ACCESS_BCOL |
+            SYSTEM_ACCESS_AUD))
     {
       if(pass == 2)
-        mark(myPC + myOffset, Device::VALID_ENTRY);
+        mark(myPC + myOffset, SYSTEM_ACCESS_VALID_ENTRY);
       if(pass == 3)
-        outputBytes(Device::DATA);
+        outputBytes(SYSTEM_ACCESS_DATA);
       else
         ++myPC;
     }
-    else if(checkBits(myPC, Device::ROW,
-            Device::CODE | Device::GFX | Device::PGFX |
-            Device::COL | Device::PCOL | Device::BCOL |
-            Device::AUD | Device::DATA)) {
+    else if(checkBits(myPC, SYSTEM_ACCESS_ROW,
+            SYSTEM_ACCESS_CODE | SYSTEM_ACCESS_GFX | SYSTEM_ACCESS_PGFX |
+            SYSTEM_ACCESS_COL | SYSTEM_ACCESS_PCOL | SYSTEM_ACCESS_BCOL |
+            SYSTEM_ACCESS_AUD | SYSTEM_ACCESS_DATA)) {
     FIX_LAST:
       if(pass == 2)
-        mark(myPC + myOffset, Device::VALID_ENTRY);
+        mark(myPC + myOffset, SYSTEM_ACCESS_VALID_ENTRY);
 
       if(pass == 3)
-        outputBytes(Device::ROW);
+        outputBytes(SYSTEM_ACCESS_ROW);
       else
         ++myPC;
     }
@@ -183,16 +183,16 @@ void DiStella::disasm(uInt32 distart, int pass)
    // The following sections must be CODE
 
    // add extra spacing line when switching from non-code to code
-      if(pass == 3 && mySegType != Device::CODE && mySegType != Device::NONE) {
+      if(pass == 3 && mySegType != SYSTEM_ACCESS_CODE && mySegType != SYSTEM_ACCESS_NONE) {
         myDisasmBuf << "    '     ' ";
-        addEntry(Device::NONE);
-        mark(myPC + myOffset, Device::REFERENCED); // add label when switching
+        addEntry(SYSTEM_ACCESS_NONE);
+        mark(myPC + myOffset, SYSTEM_ACCESS_REFERENCED); // add label when switching
       }
-      mySegType = Device::CODE;
+      mySegType = SYSTEM_ACCESS_CODE;
 
       /* version 2.1 bug fix */
       if(pass == 2)
-        mark(myPC + myOffset, Device::VALID_ENTRY);
+        mark(myPC + myOffset, SYSTEM_ACCESS_VALID_ENTRY);
 
       // get opcode
       opcode = Debugger::debugger().peek(myPC + myOffset);
@@ -200,7 +200,7 @@ void DiStella::disasm(uInt32 distart, int pass)
       addrMode = ourLookup[opcode].addr_mode;
 
       if(pass == 3) {
-        if(checkBit(myPC, Device::REFERENCED))
+        if(checkBit(myPC, SYSTEM_ACCESS_REFERENCED))
           myDisasmBuf << Base::HEX4 << myPC + myOffset << "'L" << Base::HEX4 << myPC + myOffset << "'";
         else
           myDisasmBuf << Base::HEX4 << myPC + myOffset << "'     '";
@@ -210,7 +210,7 @@ void DiStella::disasm(uInt32 distart, int pass)
       // detect labels inside instructions (e.g. BIT masks)
       labelFound = AddressType::INVALID;
       for(uInt8 i = 0; i < ourLookup[opcode].bytes - 1; i++) {
-        if(checkBit(myPC + i, Device::REFERENCED)) {
+        if(checkBit(myPC + i, SYSTEM_ACCESS_REFERENCED)) {
           labelFound = AddressType::ROM;
           break;
         }
@@ -234,7 +234,7 @@ void DiStella::disasm(uInt32 distart, int pass)
 
             nextLine.str("");
             cycles = 0;
-            addEntry(Device::CODE); // add the new found CODE entry
+            addEntry(SYSTEM_ACCESS_CODE); // add the new found CODE entry
           }
           // continue with the label's opcode
           continue;
@@ -273,17 +273,17 @@ void DiStella::disasm(uInt32 distart, int pass)
                  binary file */
               myDisasmBuf << ".byte $" << Base::HEX2 << static_cast<int>(opcode)
                 << " ;" << ourLookup[opcode].mnemonic;
-              addEntry(Device::DATA);
+              addEntry(SYSTEM_ACCESS_DATA);
 
               if(myPC == myAppData.end) {
-                if(checkBit(myPC, Device::REFERENCED))
+                if(checkBit(myPC, SYSTEM_ACCESS_REFERENCED))
                   myDisasmBuf << Base::HEX4 << myPC + myOffset << "'L" << Base::HEX4 << myPC + myOffset << "'";
                 else
                   myDisasmBuf << Base::HEX4 << myPC + myOffset << "'     '";
 
                 opcode = Debugger::debugger().peek(myPC + myOffset);  ++myPC;
                 myDisasmBuf << ".byte $" << Base::HEX2 << static_cast<int>(opcode);
-                addEntry(Device::DATA);
+                addEntry(SYSTEM_ACCESS_DATA);
               }
             }
             myPCEnd = myAppData.end + myOffset;
@@ -300,7 +300,7 @@ void DiStella::disasm(uInt32 distart, int pass)
               /* Line information is already printed, but we can remove the
                   Instruction (i.e. BMI) by simply clearing the buffer to print */
               myDisasmBuf << ".byte $" << Base::HEX2 << static_cast<int>(opcode);
-              addEntry(Device::ROW);
+              addEntry(SYSTEM_ACCESS_ROW);
               nextLine.str("");
               nextLineBytes.str("");
             }
@@ -328,7 +328,7 @@ void DiStella::disasm(uInt32 distart, int pass)
         case AddressingMode::ABSOLUTE:
         {
           ad = Debugger::debugger().dpeek(myPC + myOffset);  myPC += 2;
-          labelFound = mark(ad, Device::REFERENCED);
+          labelFound = mark(ad, SYSTEM_ACCESS_REFERENCED);
           if(pass == 3) {
             if(ad < 0x100 && mySettings.fFlag)
               nextLine << ".w   ";
@@ -365,7 +365,7 @@ void DiStella::disasm(uInt32 distart, int pass)
         case AddressingMode::ZERO_PAGE:
         {
           d1 = Debugger::debugger().peek(myPC + myOffset);  ++myPC;
-          labelFound = mark(d1, Device::REFERENCED);
+          labelFound = mark(d1, SYSTEM_ACCESS_REFERENCED);
           if(pass == 3) {
             nextLine << "     ";
             LABEL_A12_LOW(int(d1));
@@ -387,13 +387,13 @@ void DiStella::disasm(uInt32 distart, int pass)
         case AddressingMode::ABSOLUTE_X:
         {
           ad = Debugger::debugger().dpeek(myPC + myOffset);  myPC += 2;
-          labelFound = mark(ad, Device::REFERENCED);
-          if(pass == 2 && !checkBit(ad & myAppData.end, Device::CODE)) {
+          labelFound = mark(ad, SYSTEM_ACCESS_REFERENCED);
+          if(pass == 2 && !checkBit(ad & myAppData.end, SYSTEM_ACCESS_CODE)) {
             // Since we can't know what address is being accessed unless we also
             // know the current X value, this is marked as ROW instead of DATA
             // The processing is left here, however, in case future versions of
             // the code can somehow track access to CPU registers
-            mark(ad, Device::ROW);
+            mark(ad, SYSTEM_ACCESS_ROW);
           }
           else if(pass == 3) {
             if(ad < 0x100 && mySettings.fFlag)
@@ -434,13 +434,13 @@ void DiStella::disasm(uInt32 distart, int pass)
         case AddressingMode::ABSOLUTE_Y:
         {
           ad = Debugger::debugger().dpeek(myPC + myOffset);  myPC += 2;
-          labelFound = mark(ad, Device::REFERENCED);
-          if(pass == 2 && !checkBit(ad & myAppData.end, Device::CODE)) {
+          labelFound = mark(ad, SYSTEM_ACCESS_REFERENCED);
+          if(pass == 2 && !checkBit(ad & myAppData.end, SYSTEM_ACCESS_CODE)) {
             // Since we can't know what address is being accessed unless we also
             // know the current Y value, this is marked as ROW instead of DATA
             // The processing is left here, however, in case future versions of
             // the code can somehow track access to CPU registers
-            mark(ad, Device::ROW);
+            mark(ad, SYSTEM_ACCESS_ROW);
           }
           else if(pass == 3) {
             if(ad < 0x100 && mySettings.fFlag)
@@ -507,7 +507,7 @@ void DiStella::disasm(uInt32 distart, int pass)
         case AddressingMode::ZERO_PAGE_X:
         {
           d1 = Debugger::debugger().peek(myPC + myOffset);  ++myPC;
-          labelFound = mark(d1, Device::REFERENCED);
+          labelFound = mark(d1, SYSTEM_ACCESS_REFERENCED);
           if(pass == 3) {
             nextLine << "     ";
             LABEL_A12_LOW(d1);
@@ -520,7 +520,7 @@ void DiStella::disasm(uInt32 distart, int pass)
         case AddressingMode::ZERO_PAGE_Y:
         {
           d1 = Debugger::debugger().peek(myPC + myOffset);  ++myPC;
-          labelFound = mark(d1, Device::REFERENCED);
+          labelFound = mark(d1, SYSTEM_ACCESS_REFERENCED);
           if(pass == 3) {
             nextLine << "     ";
             LABEL_A12_LOW(d1);
@@ -538,7 +538,7 @@ void DiStella::disasm(uInt32 distart, int pass)
           d1 = Debugger::debugger().peek(myPC + myOffset);  ++myPC;
           ad = ((myPC + static_cast<Int8>(d1)) & 0xfff) + myOffset;
 
-          labelFound = mark(ad, Device::REFERENCED);
+          labelFound = mark(ad, SYSTEM_ACCESS_REFERENCED);
           if(pass == 3) {
             if(labelFound == AddressType::ROM) {
               nextLine << "     ";
@@ -555,13 +555,13 @@ void DiStella::disasm(uInt32 distart, int pass)
         case AddressingMode::ABS_INDIRECT:
         {
           ad = Debugger::debugger().dpeek(myPC + myOffset);  myPC += 2;
-          labelFound = mark(ad, Device::REFERENCED);
-          if(pass == 2 && !checkBit(ad & myAppData.end, Device::CODE)) {
+          labelFound = mark(ad, SYSTEM_ACCESS_REFERENCED);
+          if(pass == 2 && !checkBit(ad & myAppData.end, SYSTEM_ACCESS_CODE)) {
             // Since we can't know what address is being accessed unless we also
             // know the current X value, this is marked as ROW instead of DATA
             // The processing is left here, however, in case future versions of
             // the code can somehow track access to CPU registers
-            mark(ad, Device::ROW);
+            mark(ad, SYSTEM_ACCESS_ROW);
           }
           else if(pass == 3) {
             if(ad < 0x100 && mySettings.fFlag)
@@ -607,7 +607,7 @@ void DiStella::disasm(uInt32 distart, int pass)
           << ";" << std::dec << static_cast<int>(ourLookup[opcode].cycles)
           << (addrMode == AddressingMode::RELATIVE ? (ad & 0xf00) != ((myPC + myOffset) & 0xf00) ? "/3!" : "/3 " : "   ");
         if((opcode == 0x40 || opcode == 0x60 || opcode == 0x4c || opcode == 0x00 // code block end
-           || checkBit(myPC, Device::REFERENCED)                              // referenced address
+           || checkBit(myPC, SYSTEM_ACCESS_REFERENCED)                              // referenced address
            || (ourLookup[opcode].rw_mode == RWMode::WRITE && d1 == WSYNC))       // strobe WSYNC
            && cycles > 0) {
          // output cycles for previous code block
@@ -619,11 +619,11 @@ void DiStella::disasm(uInt32 distart, int pass)
         }
         myDisasmBuf << "'" << nextLineBytes.str();
 
-        addEntry(Device::CODE);
+        addEntry(SYSTEM_ACCESS_CODE);
         if(opcode == 0x40 || opcode == 0x60 || opcode == 0x4c || opcode == 0x00) {
           myDisasmBuf << "    '     ' ";
-          addEntry(Device::NONE);
-          mySegType = Device::NONE; // prevent extra lines if data follows
+          addEntry(SYSTEM_ACCESS_NONE);
+          mySegType = SYSTEM_ACCESS_NONE; // prevent extra lines if data follows
         }
 
         nextLine.str("");
@@ -672,17 +672,17 @@ void DiStella::disasmPass1(CartDebug::AddressList& debuggerAddresses)
       // in the emulation core indicate that the CODE range has finished
       // Therefore, we stop at the first such address encountered
       for (uInt32 k = pcBeg; k <= myPCEnd; ++k) {
-        if (checkBits(k, Device::Device::DATA | Device::GFX | Device::PGFX |
-            Device::COL | Device::PCOL | Device::BCOL | Device::AUD,
-            Device::CODE)) {
+        if (checkBits(k, SYSTEM_ACCESS_DATA | SYSTEM_ACCESS_GFX | SYSTEM_ACCESS_PGFX |
+            SYSTEM_ACCESS_COL | SYSTEM_ACCESS_PCOL | SYSTEM_ACCESS_BCOL | SYSTEM_ACCESS_AUD,
+            SYSTEM_ACCESS_CODE)) {
           //if (Debugger::debugger().getAccessFlags(k) &
-          //    (Device::DATA | Device::GFX | Device::PGFX)) {
+          //    (SYSTEM_ACCESS_DATA | SYSTEM_ACCESS_GFX | SYSTEM_ACCESS_PGFX)) {
           // TODO: this should never happen, remove when we are sure
           // TODO: NOT USED: uInt16 flags = Debugger::debugger().getAccessFlags(k);
           myPCEnd = k - 1;
           break;
         }
-        mark(k, Device::CODE);
+        mark(k, SYSTEM_ACCESS_CODE);
       }
     }
 
@@ -704,7 +704,7 @@ void DiStella::disasmPass1(CartDebug::AddressList& debuggerAddresses)
     while (myAddressQueue.empty() && it != debuggerAddresses.end()) {
       const uInt16 addr = *it;
 
-      if (!checkBit(addr - myOffset, Device::CODE)) {
+      if (!checkBit(addr - myOffset, SYSTEM_ACCESS_CODE)) {
         myAddressQueue.push(addr);
         ++it;
       } else // remove this address, it is redundant
@@ -714,8 +714,8 @@ void DiStella::disasmPass1(CartDebug::AddressList& debuggerAddresses)
     // Stella itself can provide hints on whether an address has ever
     // been referenced as CODE
     while (myAddressQueue.empty() && codeAccessPoint <= myAppData.end) {
-      if ((Debugger::debugger().getAccessFlags(codeAccessPoint + myOffset) & Device::CODE)
-          && !(myLabels[codeAccessPoint & myAppData.end] & Device::CODE)) {
+      if ((Debugger::debugger().getAccessFlags(codeAccessPoint + myOffset) & SYSTEM_ACCESS_CODE)
+          && !(myLabels[codeAccessPoint & myAppData.end] & SYSTEM_ACCESS_CODE)) {
         myAddressQueue.push(codeAccessPoint + myOffset);
         ++codeAccessPoint;
         break;
@@ -727,17 +727,17 @@ void DiStella::disasmPass1(CartDebug::AddressList& debuggerAddresses)
 
   for (int k = 0; k <= myAppData.end; k++) {
     // Let the emulation core know about tentative code
-    if (checkBit(k, Device::CODE) &&
-      !(Debugger::debugger().getAccessFlags(k + myOffset) & Device::CODE)
+    if (checkBit(k, SYSTEM_ACCESS_CODE) &&
+      !(Debugger::debugger().getAccessFlags(k + myOffset) & SYSTEM_ACCESS_CODE)
       && myOffset != 0) {
-      Debugger::debugger().setAccessFlags(k + myOffset, Device::TCODE);
+      Debugger::debugger().setAccessFlags(k + myOffset, SYSTEM_ACCESS_TCODE);
     }
 
     // Must be ROW / unused bytes
-    if (!checkBit(k, Device::CODE | Device::GFX | Device::PGFX |
-        Device::COL | Device::PCOL | Device::BCOL | Device::AUD |
-        Device::DATA))
-      mark(k + myOffset, Device::ROW);
+    if (!checkBit(k, SYSTEM_ACCESS_CODE | SYSTEM_ACCESS_GFX | SYSTEM_ACCESS_PGFX |
+        SYSTEM_ACCESS_COL | SYSTEM_ACCESS_PCOL | SYSTEM_ACCESS_BCOL | SYSTEM_ACCESS_AUD |
+        SYSTEM_ACCESS_DATA))
+      mark(k + myOffset, SYSTEM_ACCESS_ROW);
   }
 }
 
@@ -753,10 +753,10 @@ void DiStella::disasmFromAddress(uInt32 distart)
   while (myPC <= myAppData.end) {
 
     // abort when we reach non-code areas
-    if (checkBits(myPC, Device::Device::DATA | Device::GFX | Device::PGFX |
-                        Device::COL | Device::PCOL | Device::BCOL |
-                        Device::AUD,
-                  Device::CODE)) {
+    if (checkBits(myPC, SYSTEM_ACCESS_DATA | SYSTEM_ACCESS_GFX | SYSTEM_ACCESS_PGFX |
+                        SYSTEM_ACCESS_COL | SYSTEM_ACCESS_PCOL | SYSTEM_ACCESS_BCOL |
+                        SYSTEM_ACCESS_AUD,
+                  SYSTEM_ACCESS_CODE)) {
       myPCEnd = (myPC - 1) + myOffset;
       return;
     }
@@ -800,22 +800,22 @@ void DiStella::disasmFromAddress(uInt32 distart)
     switch (addrMode) {
       case AddressingMode::ABSOLUTE:
         ad = Debugger::debugger().dpeek(myPC + myOffset);  myPC += 2;
-        mark(ad, Device::REFERENCED);
+        mark(ad, SYSTEM_ACCESS_REFERENCED);
         // handle JMP/JSR
         if (ourLookup[opcode].source == AccessMode::ADDR) {
           // do NOT use flags set by debugger, else known CODE will not analyzed statically.
-          if (!checkBit(ad & myAppData.end, Device::CODE | Device::ROW, false)) {
+          if (!checkBit(ad & myAppData.end, SYSTEM_ACCESS_CODE | SYSTEM_ACCESS_ROW, false)) {
             if (ad > 0xfff)
               myAddressQueue.push((ad & myAppData.end) + myOffset);
-            mark(ad, Device::CODE);
+            mark(ad, SYSTEM_ACCESS_CODE);
           }
         } else
-          mark(ad, Device::DATA);
+          mark(ad, SYSTEM_ACCESS_DATA);
         break;
 
       case AddressingMode::ZERO_PAGE:
         d1 = Debugger::debugger().peek(myPC + myOffset);  ++myPC;
-        mark(d1, Device::REFERENCED);
+        mark(d1, SYSTEM_ACCESS_REFERENCED);
         break;
 
       case AddressingMode::IMMEDIATE:
@@ -824,12 +824,12 @@ void DiStella::disasmFromAddress(uInt32 distart)
 
       case AddressingMode::ABSOLUTE_X:
         ad = Debugger::debugger().dpeek(myPC + myOffset);  myPC += 2;
-        mark(ad, Device::REFERENCED);
+        mark(ad, SYSTEM_ACCESS_REFERENCED);
         break;
 
       case AddressingMode::ABSOLUTE_Y:
         ad = Debugger::debugger().dpeek(myPC + myOffset);  myPC += 2;
-        mark(ad, Device::REFERENCED);
+        mark(ad, SYSTEM_ACCESS_REFERENCED);
         break;
 
       case AddressingMode::INDIRECT_X:
@@ -842,12 +842,12 @@ void DiStella::disasmFromAddress(uInt32 distart)
 
       case AddressingMode::ZERO_PAGE_X:
         d1 = Debugger::debugger().peek(myPC + myOffset);  ++myPC;
-        mark(d1, Device::REFERENCED);
+        mark(d1, SYSTEM_ACCESS_REFERENCED);
         break;
 
       case AddressingMode::ZERO_PAGE_Y:
         d1 = Debugger::debugger().peek(myPC + myOffset);  ++myPC;
-        mark(d1, Device::REFERENCED);
+        mark(d1, SYSTEM_ACCESS_REFERENCED);
         break;
 
       case AddressingMode::RELATIVE:
@@ -856,17 +856,17 @@ void DiStella::disasmFromAddress(uInt32 distart)
         // indexing into the labels array caused a crash
         d1 = Debugger::debugger().peek(myPC + myOffset);  ++myPC;
         ad = ((myPC + static_cast<Int8>(d1)) & 0xfff) + myOffset;
-        mark(ad, Device::REFERENCED);
+        mark(ad, SYSTEM_ACCESS_REFERENCED);
         // do NOT use flags set by debugger, else known CODE will not analyzed statically.
-        if (!checkBit(ad - myOffset, Device::CODE | Device::ROW, false)) {
+        if (!checkBit(ad - myOffset, SYSTEM_ACCESS_CODE | SYSTEM_ACCESS_ROW, false)) {
           myAddressQueue.push(ad);
-          mark(ad, Device::CODE);
+          mark(ad, SYSTEM_ACCESS_CODE);
         }
         break;
 
       case AddressingMode::ABS_INDIRECT:
         ad = Debugger::debugger().dpeek(myPC + myOffset);  myPC += 2;
-        mark(ad, Device::REFERENCED);
+        mark(ad, SYSTEM_ACCESS_REFERENCED);
         break;
 
       default:
@@ -875,10 +875,10 @@ void DiStella::disasmFromAddress(uInt32 distart)
 
     // mark BRK vector
     if (opcode == 0x00) {
-      ad = Debugger::debugger().dpeek(0xfffe, Device::DATA);
+      ad = Debugger::debugger().dpeek(0xfffe, SYSTEM_ACCESS_DATA);
       if (!myReserved.breakFound) {
         myAddressQueue.push(ad);
-        mark(ad, Device::CODE);
+        mark(ad, SYSTEM_ACCESS_CODE);
         myReserved.breakFound = true;
       }
     }
@@ -982,9 +982,9 @@ bool DiStella::checkBit(uInt16 address, uInt16 mask, bool useDebugger) const
   // Since they're set only in the labels array (as the lower two bits),
   // they must be included in the other bitfields
   const uInt16 label = myLabels[address & myAppData.end],
-    lastbits = label & (Device::REFERENCED | Device::VALID_ENTRY),
-    directive = myDirectives[address & myAppData.end] & ~(Device::REFERENCED | Device::VALID_ENTRY),
-    debugger = Debugger::debugger().getAccessFlags(address | myOffset) & ~(Device::REFERENCED | Device::VALID_ENTRY);
+    lastbits = label & (SYSTEM_ACCESS_REFERENCED | SYSTEM_ACCESS_VALID_ENTRY),
+    directive = myDirectives[address & myAppData.end] & ~(SYSTEM_ACCESS_REFERENCED | SYSTEM_ACCESS_VALID_ENTRY),
+    debugger = Debugger::debugger().getAccessFlags(address | myOffset) & ~(SYSTEM_ACCESS_REFERENCED | SYSTEM_ACCESS_VALID_ENTRY);
 
   // Any address marked by a manual directive always takes priority
   if (directive)
@@ -1023,7 +1023,7 @@ bool DiStella::check_range(uInt16 start, uInt16 end) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void DiStella::addEntry(Device::AccessType type)
+void DiStella::addEntry(system_access_type type)
 {
   CartDebug::DisassemblyTag tag;
 
@@ -1049,7 +1049,7 @@ void DiStella::addEntry(Device::AccessType type)
     if (tag.label == EmptyString) {
       if (myDisasmBuf.peek() != ' ')
         getline(myDisasmBuf, tag.label, '\'');
-      else if (mySettings.showAddresses && tag.type == Device::CODE) {
+      else if (mySettings.showAddresses && tag.type == SYSTEM_ACCESS_CODE) {
         // Have addresses indented, to differentiate from actual labels
         tag.label = " " + Base::toString(tag.address, Base::Fmt::_16_4);
         tag.hllabel = false;
@@ -1062,7 +1062,7 @@ void DiStella::addEntry(Device::AccessType type)
   // variable length labels, cycle counts, etc
   myDisasmBuf.seekg(11, std::ios::beg);
   switch (tag.type) {
-    case Device::CODE:
+    case SYSTEM_ACCESS_CODE:
       getline(myDisasmBuf, tag.disasm, '\'');
       getline(myDisasmBuf, tag.ccount, '\'');
       getline(myDisasmBuf, tag.ctotal, '\'');
@@ -1073,29 +1073,29 @@ void DiStella::addEntry(Device::AccessType type)
       // but it could also indicate that code will *never* be accessed
       // Since it is impossible to tell the difference, marking the address
       // in the disassembly at least tells the user about it
-      if (!(Debugger::debugger().getAccessFlags(tag.address) & Device::CODE)
+      if (!(Debugger::debugger().getAccessFlags(tag.address) & SYSTEM_ACCESS_CODE)
           && myOffset != 0) {
         tag.ccount += " *";
-        Debugger::debugger().setAccessFlags(tag.address, Device::TCODE);
+        Debugger::debugger().setAccessFlags(tag.address, SYSTEM_ACCESS_TCODE);
       }
       break;
 
-    case Device::GFX:
-    case Device::PGFX:
-    case Device::COL:
-    case Device::PCOL:
-    case Device::BCOL:
-    case Device::DATA:
-    case Device::AUD:
+    case SYSTEM_ACCESS_GFX:
+    case SYSTEM_ACCESS_PGFX:
+    case SYSTEM_ACCESS_COL:
+    case SYSTEM_ACCESS_PCOL:
+    case SYSTEM_ACCESS_BCOL:
+    case SYSTEM_ACCESS_DATA:
+    case SYSTEM_ACCESS_AUD:
       getline(myDisasmBuf, tag.disasm, '\'');
       getline(myDisasmBuf, tag.bytes);
       break;
 
-    case Device::ROW:
+    case SYSTEM_ACCESS_ROW:
       getline(myDisasmBuf, tag.disasm);
       break;
 
-    case Device::NONE:
+    case SYSTEM_ACCESS_NONE:
     default:  // should never happen
       tag.disasm = " ";
       break;
@@ -1110,18 +1110,18 @@ DONE_WITH_ADD:
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void DiStella::outputGraphics()
 {
-  const bool isPGfx = checkBit(myPC, Device::PGFX);
+  const bool isPGfx = checkBit(myPC, SYSTEM_ACCESS_PGFX);
   const string& bitString = isPGfx ? "\x1f" : "\x1e";
   const uInt8 byte = Debugger::debugger().peek(myPC + myOffset);
 
   // add extra spacing line when switching from non-graphics to graphics
-  if (mySegType != Device::GFX && mySegType != Device::NONE) {
+  if (mySegType != SYSTEM_ACCESS_GFX && mySegType != SYSTEM_ACCESS_NONE) {
     myDisasmBuf << "    '     ' ";
-    addEntry(Device::NONE);
+    addEntry(SYSTEM_ACCESS_NONE);
   }
-  mySegType = Device::GFX;
+  mySegType = SYSTEM_ACCESS_GFX;
 
-  if (checkBit(myPC, Device::REFERENCED))
+  if (checkBit(myPC, SYSTEM_ACCESS_REFERENCED))
     myDisasmBuf << Base::HEX4 << myPC + myOffset << "'L" << Base::HEX4 << myPC + myOffset << "'";
   else
     myDisasmBuf << Base::HEX4 << myPC + myOffset << "'     '";
@@ -1134,7 +1134,7 @@ void DiStella::outputGraphics()
   else
     myDisasmBuf << Base::HEX2 << static_cast<int>(byte);
 
-  addEntry(isPGfx ? Device::PGFX : Device::GFX);
+  addEntry(isPGfx ? SYSTEM_ACCESS_PGFX : SYSTEM_ACCESS_GFX);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1160,15 +1160,15 @@ void DiStella::outputColors()
   const uInt8 byte = Debugger::debugger().peek(myPC + myOffset);
 
   // add extra spacing line when switching from non-colors to colors
-  if(mySegType != Device::COL && mySegType != Device::NONE)
+  if(mySegType != SYSTEM_ACCESS_COL && mySegType != SYSTEM_ACCESS_NONE)
   {
     myDisasmBuf << "    '     ' ";
-    addEntry(Device::NONE);
+    addEntry(SYSTEM_ACCESS_NONE);
   }
-  mySegType = Device::COL;
+  mySegType = SYSTEM_ACCESS_COL;
 
   // output label/address
-  if(checkBit(myPC, Device::REFERENCED))
+  if(checkBit(myPC, SYSTEM_ACCESS_REFERENCED))
     myDisasmBuf << Base::HEX4 << myPC + myOffset << "'L" << Base::HEX4 << myPC + myOffset << "'";
   else
     myDisasmBuf << Base::HEX4 << myPC + myOffset << "'     '";
@@ -1177,12 +1177,12 @@ void DiStella::outputColors()
   string color;
 
   myDisasmBuf << ".byte ";
-  if(myDbg.myConsole.timing() == ConsoleTiming::ntsc)
+  if(myDbg.myConsole.timing() == CONSOLE_NTSC)
   {
     color = NTSC_COLOR[byte >> 4];
     myDisasmBuf << color << "|$" << Base::HEX1 << (byte & 0xf);
   }
-  else if(myDbg.myConsole.timing() == ConsoleTiming::pal)
+  else if(myDbg.myConsole.timing() == CONSOLE_PAL)
   {
     color = PAL_COLOR[byte >> 4];
     myDisasmBuf << color << "|$" << Base::HEX1 << (byte & 0xf);
@@ -1196,29 +1196,29 @@ void DiStella::outputColors()
 
   // output address
   myDisasmBuf << "; $" << Base::HEX4 << myPC + myOffset << " "
-    << (checkBit(myPC, Device::COL) ? "(Px)" : checkBit(myPC, Device::PCOL) ? "(PF)" : "(BK)");
+    << (checkBit(myPC, SYSTEM_ACCESS_COL) ? "(Px)" : checkBit(myPC, SYSTEM_ACCESS_PCOL) ? "(PF)" : "(BK)");
 
   // output color value
   myDisasmBuf << "'" << Base::HEX2 << static_cast<int>(byte);
 
-  addEntry(checkBit(myPC, Device::COL) ? Device::COL :
-           checkBit(myPC, Device::PCOL) ? Device::PCOL : Device::BCOL);
+  addEntry(checkBit(myPC, SYSTEM_ACCESS_COL) ? SYSTEM_ACCESS_COL :
+           checkBit(myPC, SYSTEM_ACCESS_PCOL) ? SYSTEM_ACCESS_PCOL : SYSTEM_ACCESS_BCOL);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void DiStella::outputBytes(Device::AccessType type)
+void DiStella::outputBytes(system_access_type type)
 {
   bool isType = true;
-  bool referenced = checkBit(myPC, Device::REFERENCED);
+  bool referenced = checkBit(myPC, SYSTEM_ACCESS_REFERENCED);
   bool lineEmpty = true;
   int numBytes = 0;
 
   // add extra spacing line when switching from non-data to data
-  if (mySegType != Device::DATA && mySegType != Device::NONE) {
+  if (mySegType != SYSTEM_ACCESS_DATA && mySegType != SYSTEM_ACCESS_NONE) {
     myDisasmBuf << "    '     ' ";
-    addEntry(Device::NONE);
+    addEntry(SYSTEM_ACCESS_NONE);
   }
-  mySegType = Device::DATA;
+  mySegType = SYSTEM_ACCESS_DATA;
 
   while (isType && myPC <= myAppData.end) {
     if (referenced) {
@@ -1249,15 +1249,15 @@ void DiStella::outputBytes(Device::AccessType type)
       ++myPC;
     }
     isType = checkBits(myPC, type,
-                       Device::CODE | (type != Device::DATA ? Device::DATA : 0) |
-                       Device::GFX | Device::PGFX |
-                       Device::COL | Device::PCOL | Device::BCOL | Device::AUD);
-    referenced = checkBit(myPC, Device::REFERENCED);
+                       SYSTEM_ACCESS_CODE | (type != SYSTEM_ACCESS_DATA ? SYSTEM_ACCESS_DATA : 0) |
+                       SYSTEM_ACCESS_GFX | SYSTEM_ACCESS_PGFX |
+                       SYSTEM_ACCESS_COL | SYSTEM_ACCESS_PCOL | SYSTEM_ACCESS_BCOL | SYSTEM_ACCESS_AUD);
+    referenced = checkBit(myPC, SYSTEM_ACCESS_REFERENCED);
   }
   if (!lineEmpty)
     addEntry(type);
   /*myDisasmBuf << "    '     ' ";
-  addEntry(Device::NONE);*/
+  addEntry(SYSTEM_ACCESS_NONE);*/
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

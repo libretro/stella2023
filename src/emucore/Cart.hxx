@@ -28,7 +28,6 @@ class Settings;
 #include <functional>
 
 #include "bspf.hxx"
-#include "Device.hxx"
 #include "cartridge.h"
 #ifdef DEBUGGER_SUPPORT
   namespace GUI {
@@ -37,14 +36,14 @@ class Settings;
 #endif
 
 /**
-  A cartridge is a device which contains the machine code for a
+  A cartridge contains the machine code for a
   game and handles any bankswitching performed by the cartridge.
 
   This is how the C++ part of the program sees one. The cartridge itself is
   the 'cartridge_t' in core(), whatever its kind, and the system calls that
   directly.
 */
-class Cartridge : public Device
+class Cartridge
 {
   public:
     using StartBankFromPropsFunc = std::function<int()>;
@@ -70,7 +69,7 @@ class Cartridge : public Device
     */
     Cartridge(const ByteBuffer& image, size_t size, string_view md5,
               const Settings& settings, bankswitch_type type, string_view path);
-    ~Cartridge() override;
+    ~Cartridge();
 
     cartridge_t* core() const { return myCore; }
 
@@ -201,7 +200,7 @@ class Cartridge : public Device
 
       @return  The access counters as comma separated string
     */
-    string getAccessCounters() const override;
+    string getAccessCounters() const;
 
     /**
       Determine the bank's origin
@@ -214,19 +213,7 @@ class Cartridge : public Device
   #endif
 
   public:
-    void install(System& system) override;
-    void reset() override { ops().reset(myCore); }
-    void consoleChanged(ConsoleTiming timing) override {
-      device()->console_changed(myCore, static_cast<unsigned>(timing));
-    }
-
-    bool save(serializer_t* out) const override { return ops().save(myCore, out); }
-    bool load(serializer_t* in) override { return ops().load(myCore, in); }
-
-    uInt8 peek(uInt16 address) override { return ops().peek(myCore, address); }
-    bool poke(uInt16 address, uInt8 value) override {
-      return ops().poke(myCore, address, value);
-    }
+    uInt8 peek(uInt16 address) { return ops().peek(myCore, address); }
 
     /**
       Set the specified bank.

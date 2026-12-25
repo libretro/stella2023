@@ -952,6 +952,12 @@
     <ClCompile Include="..\..\emucore\eeprom.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
+    <ClCompile Include="..\..\emucore\switches.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\machine.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
     <ClCompile Include="..\..\common\json_text.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
@@ -1241,7 +1247,6 @@
     <ClCompile Include="..\..\emucore\OSystemStandalone.cxx" />
     <ClCompile Include="..\..\emucore\ProfilingRunner.cxx" />
     <ClCompile Include="..\..\emucore\TIASurface.cxx" />
-    <ClCompile Include="..\..\emucore\tia\TIAView.cxx" />
     <ClCompile Include="..\..\gui\ColorWidget.cxx" />
     <ClCompile Include="..\..\gui\DeveloperDialog.cxx" />
     <ClCompile Include="..\..\gui\EmulationDialog.cxx" />
@@ -1295,14 +1300,11 @@
     <ClCompile Include="..\..\emucore\EventHandler.cxx" />
     <ClCompile Include="..\..\emucore\FrameBuffer.cxx" />
     <ClCompile Include="..\..\emucore\FSNode.cxx" />
-    <ClCompile Include="..\..\emucore\M6502View.cxx" />
-    <ClCompile Include="..\..\emucore\M6532View.cxx" />
+    <ClCompile Include="..\..\debugger\CpuHooks.cxx" />
     <ClCompile Include="..\..\emucore\OSystem.cxx" />
     <ClCompile Include="..\..\emucore\Props.cxx" />
     <ClCompile Include="..\..\emucore\PropsSet.cxx" />
     <ClCompile Include="..\..\emucore\Settings.cxx" />
-    <ClCompile Include="..\..\emucore\Switches.cxx" />
-    <ClCompile Include="..\..\emucore\SystemView.cxx" />
     <ClCompile Include="..\..\cheat\BankRomCheat.cxx" />
     <ClCompile Include="..\..\cheat\CheatCodeDialog.cxx" />
     <ClCompile Include="..\..\cheat\CheatManager.cxx" />
@@ -1693,10 +1695,7 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug-NoDebugger|x64'">true</ExcludedFromBuild>
     </ClInclude>
     <ClInclude Include="..\..\emucore\CartCreator.hxx" />
-    <ClInclude Include="..\..\emucore\ConsoleIO.hxx" />
-    <ClInclude Include="..\..\emucore\ConsoleTiming.hxx" />
     <ClInclude Include="..\..\emucore\ControlLowLevel.hxx" />
-    <ClInclude Include="..\..\emucore\DispatchResult.hxx" />
     <ClInclude Include="..\..\emucore\EmulationTiming.hxx" />
     <ClInclude Include="..\..\emucore\EmulationWorker.hxx" />
     <ClInclude Include="..\..\emucore\EventHandlerConstants.hxx" />
@@ -1708,7 +1707,6 @@
     <ClInclude Include="..\..\emucore\ProfilingRunner.hxx" />
     <ClInclude Include="..\..\emucore\SerialPort.hxx" />
     <ClInclude Include="..\..\emucore\TIASurface.hxx" />
-    <ClInclude Include="..\..\emucore\tia\TIA.hxx" />
     <ClInclude Include="..\..\gui\ColorWidget.hxx" />
     <ClInclude Include="..\..\gui\ConsoleBFont.hxx" />
     <ClInclude Include="..\..\gui\ConsoleMediumBFont.hxx" />
@@ -1760,20 +1758,19 @@
     <ClInclude Include="..\..\emucore\Console.hxx" />
     <ClInclude Include="..\..\emucore\Control.hxx" />
     <ClInclude Include="..\..\emucore\DefProps.hxx" />
-    <ClInclude Include="..\..\emucore\Device.hxx" />
     <ClInclude Include="..\..\emucore\Event.hxx" />
     <ClInclude Include="..\..\emucore\EventHandler.hxx" />
     <ClInclude Include="..\..\emucore\FrameBuffer.hxx" />
     <ClInclude Include="..\..\emucore\FSNode.hxx" />
-    <ClInclude Include="..\..\emucore\M6502.hxx" />
-    <ClInclude Include="..\..\emucore\M6532.hxx" />
+    <ClInclude Include="..\..\debugger\CpuHooks.hxx" />
     <ClInclude Include="..\..\emucore\md5_text.h" />
     <ClInclude Include="..\..\emucore\OSystem.hxx" />
     <ClInclude Include="..\..\emucore\Props.hxx" />
     <ClInclude Include="..\..\emucore\PropsSet.hxx" />
     <ClInclude Include="..\..\emucore\rng.h" />
-    <ClInclude Include="..\..\emucore\Serializable.hxx" />
     <ClInclude Include="..\..\emucore\serializer.h" />
+    <ClInclude Include="..\..\emucore\switches.h" />
+    <ClInclude Include="..\..\emucore\machine.h" />
     <ClInclude Include="..\..\emucore\controller.h" />
     <ClInclude Include="..\..\emucore\ctrl_pointing.h" />
     <ClInclude Include="..\..\emucore\ctrl_savekey.h" />
@@ -1811,8 +1808,6 @@
     <ClInclude Include="..\..\emucore\tia\tia_input.h" />
     <ClInclude Include="..\..\emucore\Settings.hxx" />
     <ClInclude Include="..\..\emucore\Sound.hxx" />
-    <ClInclude Include="..\..\emucore\Switches.hxx" />
-    <ClInclude Include="..\..\emucore\System.hxx" />
     <ClInclude Include="..\..\debugger\gui\AudioWidget.hxx">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug-NoDebugger|x64'">true</ExcludedFromBuild>
     </ClInclude>

@@ -106,10 +106,10 @@ void PaletteHandler::showAdjustableMessage()
   msg << "Palette " << myAdjustables[myCurrentAdjustable].name;
   if(isPhaseShift())
   {
-    const ConsoleTiming timing = myOSystem.console().timing();
-    const bool isNTSC = timing == ConsoleTiming::ntsc;
+    const console_timing timing = myOSystem.console().timing();
+    const bool isNTSC = timing == CONSOLE_NTSC;
     const float value =
-        myOSystem.console().timing() == ConsoleTiming::pal ? myPhasePAL : myPhaseNTSC;
+        myOSystem.console().timing() == CONSOLE_PAL ? myPhasePAL : myPhaseNTSC;
     buf << std::fixed << std::setprecision(1) << value << DEGREE;
     myOSystem.frameBuffer().showGaugeMessage(
         "Palette phase shift", buf.str(), value,
@@ -198,12 +198,12 @@ void PaletteHandler::changeCurrentAdjustable(int direction)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void PaletteHandler::changeColorPhaseShift(int direction)
 {
-  const ConsoleTiming timing = myOSystem.console().timing();
+  const console_timing timing = myOSystem.console().timing();
 
   // SECAM is not supported
-  if(timing != ConsoleTiming::secam)
+  if(timing != CONSOLE_SECAM)
   {
-    const bool isNTSC = timing == ConsoleTiming::ntsc;
+    const bool isNTSC = timing == CONSOLE_NTSC;
     const float shift = isNTSC ? DEF_NTSC_SHIFT : DEF_PAL_SHIFT;
     float newPhase = isNTSC ? myPhaseNTSC : myPhasePAL;
 
@@ -323,14 +323,14 @@ void PaletteHandler::setPalette()
     // Look at all the palettes, since we don't know which one is
     // currently active
     static constexpr BSPF::array2D<const PaletteArray*, PaletteType::NumTypes,
-    static_cast<int>(ConsoleTiming::numTimings)> palettes = {{
+    CONSOLE_NUM_TIMINGS> palettes = {{
       { &ourNTSCPalette,       &ourPALPalette,       &ourSECAMPalette     },
       { &ourNTSCPaletteZ26,    &ourPALPaletteZ26,    &ourSECAMPaletteZ26  },
       { &ourUserNTSCPalette,   &ourUserPALPalette,   &ourUserSECAMPalette },
       { &ourCustomNTSCPalette, &ourCustomPALPalette, &ourSECAMPalette     }
     }};
     // See which format we should be using
-    const ConsoleTiming timing = myOSystem.console().timing();
+    const console_timing timing = myOSystem.console().timing();
     const PaletteType paletteType = toPaletteType(name);
     // Now consider the current display format
     const PaletteArray* palette = palettes[paletteType][static_cast<int>(timing)];
@@ -445,13 +445,13 @@ void PaletteHandler::loadUserPalette()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void PaletteHandler::generateCustomPalette(ConsoleTiming timing) const
+void PaletteHandler::generateCustomPalette(console_timing timing) const
 {
   constexpr int NUM_CHROMA = 16;
   constexpr int NUM_LUMA = 8;
   constexpr float SATURATION = 0.25F; // default saturation
 
-  if(timing == ConsoleTiming::ntsc)
+  if(timing == CONSOLE_NTSC)
   {
     vector2d IQ[NUM_CHROMA];
     // YIQ is YUV shifted by 33 degrees
@@ -494,7 +494,7 @@ void PaletteHandler::generateCustomPalette(ConsoleTiming timing) const
       }
     }
   }
-  else if(timing == ConsoleTiming::pal)
+  else if(timing == CONSOLE_PAL)
   {
     constexpr float offset = BSPF::PI_f;
     const float shift = myPhasePAL * BSPF::PI_f / 180;

@@ -29,7 +29,7 @@
 #include "ColorWidget.hxx"
 #include "Console.hxx"
 #include "PaletteHandler.hxx"
-#include "TIA.hxx"
+#include "tia.h"
 #include "Settings.hxx"
 #include "Sound.hxx"
 #include "AudioSettings.hxx"
@@ -713,7 +713,7 @@ void VideoAudioDialog::loadConfig()
 
   // Palette adjustables
   const bool isPAL = instance().hasConsole()
-    && instance().console().timing() == ConsoleTiming::pal;
+    && instance().console().timing() == CONSOLE_PAL;
 
   instance().frameBuffer().tiaSurface().paletteHandler().getAdjustables(myPaletteAdj);
   if(isPAL)
@@ -1014,7 +1014,7 @@ void VideoAudioDialog::setDefaults()
     case 1:  // Palettes
     {
       const bool isPAL = instance().hasConsole()
-        && instance().console().timing() == ConsoleTiming::pal;
+        && instance().console().timing() == CONSOLE_PAL;
 
       myTIAPalette->setSelected(PaletteHandler::SETTING_STANDARD);
       myPhaseShift->setValue(isPAL
@@ -1161,7 +1161,7 @@ void VideoAudioDialog::handlePaletteUpdate()
   // Palette adjustables
   PaletteHandler::Adjustable paletteAdj;
   const bool isPAL = instance().hasConsole()
-    && instance().console().timing() == ConsoleTiming::pal;
+    && instance().console().timing() == CONSOLE_PAL;
 
   if(isPAL)
   {
@@ -1438,7 +1438,7 @@ void VideoAudioDialog::colorPalette()
       {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15},
       {0, 1, 2, 4, 6, 8, 10, 12, 13, 11, 9, 7, 5, 3, 14, 15}
     };
-    const int type = instance().console().timing() == ConsoleTiming::pal ? 1 : 0;
+    const int type = instance().console().timing() == CONSOLE_PAL ? 1 : 0;
 
     for(int idx = 0; idx < NUM_CHROMA; ++idx)
     {

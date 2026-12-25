@@ -58,10 +58,10 @@
   #include "HighScoresManager.hxx"
 #endif
 #include "Version.hxx"
-#include "TIA.hxx"
-#include "DispatchResult.hxx"
+#include "tia.h"
+#include "dispatch_result.h"
 #include "AudioSettings.hxx"
-#include "M6532.hxx"
+#include "m6532.h"
 
 #ifndef __LIB_RETRO__
   #include <chrono>
@@ -492,7 +492,6 @@ string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom
   #ifdef DEBUGGER_SUPPORT
     myDebugger = make_unique<Debugger>(*this, *myConsole);
     myDebugger->initialize();
-    myConsole->attachDebugger(*myDebugger);
   #endif
   #ifdef CHEATCODE_SUPPORT
     myCheatManager->loadCheats(myRomMD5);
@@ -535,7 +534,7 @@ string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom
     myFrameBuffer->setCursorState();
 
     myEventHandler->handleConsoleStartupEvents();
-    myConsole->riot().update();
+    m6532_update(myConsole->riot());
 
   #ifdef DEBUGGER_SUPPORT
     if(mySettings->getBool("debug"))
@@ -913,7 +912,7 @@ double OSystem::dispatchEmulation(EmulationWorker& emulationWorker)
 
   tia_t* tia = myConsole->tia();
   const EmulationTiming& timing = myConsole->emulationTiming();
-  DispatchResult dispatchResult;
+  dispatch_result_t dispatchResult;
 
   // Check whether we have a frame pending for rendering...
   const bool framePending = tia_new_frame_pending(tia);
@@ -931,7 +930,7 @@ double OSystem::dispatchEmulation(EmulationWorker& emulationWorker)
     timing.maxCyclesPerTimeslice(),
     timing.minCyclesPerTimeslice(),
     &dispatchResult,
-    &myConsole->tiaDevice()
+    myConsole->machine()
   );
 
   // Render the frame. This may block, but emulation will continue to run on
@@ -942,27 +941,27 @@ double OSystem::dispatchEmulation(EmulationWorker& emulationWorker)
   const uInt64 totalCycles = emulationWorker.stop();
 
   // Handle the dispatch result
-  switch (dispatchResult.getStatus()) {
-    case DispatchResult::Status::ok:
+  switch (dispatchResult.status) {
+    case DISPATCH_OK:
       break;
 
-    case DispatchResult::Status::debugger:
+    case DISPATCH_DEBUGGER:
       #ifdef DEBUGGER_SUPPORT
        myDebugger->start(
-          dispatchResult.getMessage(),
-          dispatchResult.getAddress(),
-          dispatchResult.wasReadTrap(),
-          dispatchResult.getToolTip()
+          dispatchResult.message,
+          dispatchResult.address,
+          dispatchResult.was_read_trap,
+          dispatchResult.tooltip
         );
       #endif
 
       break;
 
-    case DispatchResult::Status::fatal:
+    case DISPATCH_FATAL:
       #ifdef DEBUGGER_SUPPORT
-        myDebugger->startWithFatalError(dispatchResult.getMessage());
+        myDebugger->startWithFatalError(dispatchResult.message);
       #else
-        cerr << dispatchResult.getMessage() << '\n';
+        cerr << dispatchResult.message << '\n';
       #endif
         break;
 
@@ -971,7 +970,7 @@ double OSystem::dispatchEmulation(EmulationWorker& emulationWorker)
   }
 
   // Handle frying
-  if (dispatchResult.getStatus() == DispatchResult::Status::ok &&
+  if (dispatchResult.status == DISPATCH_OK &&
       myEventHandler->frying())
     myConsole->fry();
 

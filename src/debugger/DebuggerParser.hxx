@@ -27,7 +27,7 @@ class FSNode;
 struct Command;
 
 #include "bspf.hxx"
-#include "Device.hxx"
+#include "system.h"
 
 class DebuggerParser
 {
@@ -148,7 +148,7 @@ class DebuggerParser
     // output the error with the example provided for the command
     void outputCommandError(string_view errorMsg, int command);
 
-    void executeDirective(Device::AccessType type);
+    void executeDirective(system_access_type type);
 
     // List of available command methods
     void executeA();

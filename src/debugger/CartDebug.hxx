@@ -31,7 +31,7 @@ using CartMethod = int (CartDebug::*)();
 
 #include "bspf.hxx"
 #include "DebuggerSystem.hxx"
-#include "Device.hxx"
+#include "system.h"
 
 class CartState : public DebuggerState
 {
@@ -49,7 +49,7 @@ class CartDebug : public DebuggerSystem
 
   public:
     struct DisassemblyTag {
-      Device::AccessType type{Device::NONE};
+      system_access_type type{SYSTEM_ACCESS_NONE};
       uInt16 address{0};
       string label;
       string disasm;
@@ -170,7 +170,7 @@ class CartDebug : public DebuggerSystem
 
       @return  True if directive was added, else false if it was removed
     */
-    bool addDirective(Device::AccessType type, uInt16 start, uInt16 end,
+    bool addDirective(system_access_type type, uInt16 start, uInt16 end,
                       int bank = -1);
 
     // The following are convenience methods that query the cartridge object
@@ -266,7 +266,7 @@ class CartDebug : public DebuggerSystem
     void accessTypeAsString(ostream& buf, uInt16 addr) const;
 
     // Convert access enum type to corresponding string and append to buf
-    static void AccessTypeAsString(ostream& buf, Device::AccessType type);
+    static void AccessTypeAsString(ostream& buf, system_access_type type);
 
   private:
     using AddrToLineList = std::map<uInt16, int>;
@@ -277,7 +277,7 @@ class CartDebug : public DebuggerSystem
     using AddrTypeArray = std::array<uInt16, 0x1000>;
 
     struct DirectiveTag {
-      Device::AccessType type{Device::NONE};
+      system_access_type type{SYSTEM_ACCESS_NONE};
       uInt16 start{0};
       uInt16 end{0};
     };
@@ -330,11 +330,11 @@ class CartDebug : public DebuggerSystem
     void getBankDirectives(ostream& buf, const BankInfo& info) const;
 
     // Get access enum type from 'flags', taking precendence into account
-    static Device::AccessType accessTypeAbsolute(Device::AccessFlags flags);
+    static system_access_type accessTypeAbsolute(system_access_flags_t flags);
 
     // Convert all access types in 'flags' to corresponding string and
     // append to buf
-    static void AccessTypeAsString(ostream& buf, Device::AccessFlags flags);
+    static void AccessTypeAsString(ostream& buf, system_access_flags_t flags);
 
   private:
     const OSystem& myOSystem;

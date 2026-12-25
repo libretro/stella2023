@@ -19,14 +19,14 @@
 #include "StellaLIBRETRO.hxx"
 #include "FBBackendLIBRETRO.hxx"
 #include "FBSurfaceLIBRETRO.hxx"
-#include "M6502.hxx"
+#include "m6502.h"
 
 #include "AtariNTSC.hxx"
 #include "AudioSettings.hxx"
 #include "serializer.h"
 #include "StateManager.hxx"
-#include "Switches.hxx"
-#include "TIA.hxx"
+#include "switches.h"
+#include "tia.h"
 #include "TIASurface.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -99,7 +99,7 @@ bool StellaLIBRETRO::create(bool logging)
 
   // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-  console_timing = myOSystem->console().timing();
+  timing = myOSystem->console().timing();
   phosphor_default = myOSystem->frameBuffer().tiaSurface().phosphorEnabled();
 
   // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -137,10 +137,10 @@ void StellaLIBRETRO::destroy()
 void StellaLIBRETRO::reset()
 {
   cpu_jammed = false;
-  myOSystem->console().system().reset();
+  system_reset(myOSystem->console().system(), false);
 
   // The next frame writes this back, it must not undo the reset
-  memcpy(system_ram, myOSystem->console().system().m6532().getRAM(), 128);
+  memcpy(system_ram, myOSystem->console().system()->riot->ram, 128);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -148,7 +148,7 @@ void StellaLIBRETRO::runFrame()
 {
   // write ram updates
   for(int lcv = 0; lcv <= 127; lcv++)
-    myOSystem->console().system().m6532().poke(lcv | 0x80, system_ram[lcv]);
+    m6532_poke(myOSystem->console().system()->riot, lcv | 0x80, system_ram[lcv]);
 
   // poll input right at vsync
   updateInput();
@@ -160,7 +160,7 @@ void StellaLIBRETRO::runFrame()
   updateAudio();
 
   // refresh ram copy
-  memcpy(system_ram, myOSystem->console().system().m6532().getRAM(), 128);
+  memcpy(system_ram, myOSystem->console().system()->riot->ram, 128);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -171,7 +171,7 @@ void StellaLIBRETRO::updateInput()
   console.leftController().update();
   console.rightController().update();
 
-  console.switches().update();
+  switches_update(console.switches());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -179,25 +179,25 @@ void StellaLIBRETRO::updateVideo()
 {
   tia_t* tia = myOSystem->console().tia();
 
-  System& system = myOSystem->console().system();
+  machine_t* const machine = myOSystem->console().machine();
 
   // Run until the TV has a complete frame.  Its first line may start within the
   // same instruction, so the current line doesn't tell.  No program may take
   // longer than that, whatever it does.
-  const uInt64 end = system.cycles() + static_cast<uInt64>(76) * 1000;
+  const uInt64 end = machine->system.cycles + static_cast<uInt64>(76) * 1000;
 
   tia_clear_pending_frame(tia);
 
-  while (!tia_new_frame_pending(tia) && system.cycles() < end)
+  while (!tia_new_frame_pending(tia) && machine->system.cycles < end)
   {
     if (!cpu_jammed)
-      cpu_jammed = !system.m6502().execute(1);
+      cpu_jammed = !m6502_execute(&machine->cpu, 1, nullptr);
     else
     {
       // An invalid instruction stops the CPU for good, but nothing else
-      system.incrementCycles(1);
+      machine->system.cycles++;
       tia_update_emulation(tia);
-      system.m6532().updateEmulation();
+      m6532_update_emulation(&machine->riot);
     }
   }
 
@@ -234,7 +234,7 @@ bool StellaLIBRETRO::loadState(serializer_t* in)
 
   cpu_jammed = false;
 
-  memcpy(system_ram, myOSystem->console().system().m6532().getRAM(), 128);
+  memcpy(system_ram, myOSystem->console().system()->riot->ram, 128);
   return true;
 }
 

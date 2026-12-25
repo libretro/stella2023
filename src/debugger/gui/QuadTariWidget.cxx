@@ -17,7 +17,7 @@
 
 #include "OSystem.hxx"
 #include "Console.hxx"
-#include "TIA.hxx"
+#include "tia.h"
 #include "AtariVoxWidget.hxx"
 #include "DrivingWidget.hxx"
 #include "JoystickWidget.hxx"

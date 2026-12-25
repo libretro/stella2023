@@ -3,7 +3,7 @@ SILENT := 0
 HAVE_EXCEPTIONS = 1
 HAVE_STRINGS_H = 1
 
-LTO ?= -flto
+LTO ?=
 SPACE :=
 SPACE := $(SPACE) $(SPACE)
 BACKSLASH :=
@@ -682,7 +682,7 @@ ifeq ($(STATIC_LINKING), 1)
       cart_4a50_map cart_4a50_ops cart_ar_ops cart_cm_ops cart_cty_ops \
       cart_e7_bank_ram cart_e7_ops cart_mvc_ops cart_mvc_set_path \
       cartridge_claim_pages cartridge_clock_rates cartridge_delete \
-      cartridge_device cartridge_new cartridge_ops_for cartridge_page_init \
+      cartridge_new cartridge_ops_for cartridge_page_init \
       cart_arm_bank cart_arm_bank_count cart_arm_call \
       cart_arm_console_changed cart_arm_free cart_arm_get_bank \
       cart_arm_image cart_arm_initial_state cart_arm_install cart_arm_load \
@@ -705,7 +705,10 @@ ifeq ($(STATIC_LINKING), 1)
       paddles_set_dejitter_base paddles_set_dejitter_diff \
       paddles_set_digital_sensitivity paddles_set_linearity paddles_set_range \
       paddles_set_sensitivity pointing_set_sensitivity quadtari_ops savekey_close \
-      savekey_erase_current savekey_is_page_used savekey_ops trak_ball_ops,\
+      savekey_erase_current savekey_is_page_used savekey_ops trak_ball_ops \
+      machine_delete machine_load machine_new machine_plug machine_run \
+      machine_run_scanline machine_save switches_init switches_update \
+      tia_bind_controllers,\
       -D$(f)=$(TARGET_NAME)_$(f))
 endif
 

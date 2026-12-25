@@ -21,7 +21,7 @@
 #include "Console.hxx"
 #include "serializer.h"
 #include "StateManager.hxx"
-#include "TIA.hxx"
+#include "tia.h"
 #include "EventHandler.hxx"
 
 #include "RewindManager.hxx"

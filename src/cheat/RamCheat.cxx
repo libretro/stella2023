@@ -16,7 +16,7 @@
 //============================================================================
 
 #include "Console.hxx"
-#include "System.hxx"
+#include "system.h"
 #include "OSystem.hxx"
 #include "CheatManager.hxx"
 
@@ -55,5 +55,5 @@ bool RamCheat::disable()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void RamCheat::evaluate()
 {
-  myOSystem.console().system().poke(address, value);
+  system_poke(myOSystem.console().system(), address, value, SYSTEM_ACCESS_NONE);
 }

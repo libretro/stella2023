@@ -15,8 +15,8 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "M6502.hxx"
-#include "System.hxx"
+#include "m6502.h"
+#include "system.h"
 #include "Debugger.hxx"
 #include "TIADebug.hxx"
 
@@ -25,25 +25,25 @@
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CpuDebug::CpuDebug(Debugger& dbg, Console& console)
   : DebuggerSystem(dbg, console),
-    my6502{mySystem.m6502()}
+    my6502{console.cpu()}
 {
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 const DebuggerState& CpuDebug::getState()
 {
-  myState.PC = my6502.pc;
-  myState.SP = my6502.sp;
-  myState.PS = my6502.PS();
-  myState.A  = my6502.a;
-  myState.X  = my6502.x;
-  myState.Y  = my6502.y;
+  myState.PC = my6502->pc;
+  myState.SP = my6502->sp;
+  myState.PS = m6502_ps(my6502);
+  myState.A  = my6502->a;
+  myState.X  = my6502->x;
+  myState.Y  = my6502->y;
 
-  myState.srcS = my6502.lastSrcAddressS();
-  myState.srcA = my6502.lastSrcAddressA();
-  myState.srcX = my6502.lastSrcAddressX();
-  myState.srcY = my6502.lastSrcAddressY();
-  myState.dest = my6502.lastWriteAddress();
+  myState.srcS = my6502->last_src_address_s;
+  myState.srcA = my6502->last_src_address_a;
+  myState.srcX = my6502->last_src_address_x;
+  myState.srcY = my6502->last_src_address_y;
+  myState.dest = my6502->last_poke_address;
 
   Debugger::set_bits(myState.PS, myState.PSbits);
 
@@ -53,18 +53,18 @@ const DebuggerState& CpuDebug::getState()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CpuDebug::saveOldState()
 {
-  myOldState.PC = my6502.pc;
-  myOldState.SP = my6502.sp;
-  myOldState.PS = my6502.PS();
-  myOldState.A  = my6502.a;
-  myOldState.X  = my6502.x;
-  myOldState.Y  = my6502.y;
+  myOldState.PC = my6502->pc;
+  myOldState.SP = my6502->sp;
+  myOldState.PS = m6502_ps(my6502);
+  myOldState.A  = my6502->a;
+  myOldState.X  = my6502->x;
+  myOldState.Y  = my6502->y;
 
-  myOldState.srcS = my6502.lastSrcAddressS();
-  myOldState.srcA = my6502.lastSrcAddressA();
-  myOldState.srcX = my6502.lastSrcAddressX();
-  myOldState.srcY = my6502.lastSrcAddressY();
-  myOldState.dest = my6502.lastWriteAddress();
+  myOldState.srcS = my6502->last_src_address_s;
+  myOldState.srcA = my6502->last_src_address_a;
+  myOldState.srcX = my6502->last_src_address_x;
+  myOldState.srcY = my6502->last_src_address_y;
+  myOldState.dest = my6502->last_poke_address;
 
   Debugger::set_bits(myOldState.PS, myOldState.PSbits);
 }
@@ -72,127 +72,127 @@ void CpuDebug::saveOldState()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int CpuDebug::pc() const
 {
-  return mySystem.m6502().pc;
+  return mySystem->cpu->pc;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int CpuDebug::sp() const
 {
-  return mySystem.m6502().sp;
+  return mySystem->cpu->sp;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int CpuDebug::a() const
 {
-  return mySystem.m6502().a;
+  return mySystem->cpu->a;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int CpuDebug::x() const
 {
-  return mySystem.m6502().x;
+  return mySystem->cpu->x;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int CpuDebug::y() const
 {
-  return mySystem.m6502().y;
+  return mySystem->cpu->y;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int CpuDebug::n() const
 {
-  return mySystem.m6502().n;
+  return mySystem->cpu->n;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int CpuDebug::v() const
 {
-  return mySystem.m6502().v;
+  return mySystem->cpu->v;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int CpuDebug::b() const
 {
-  return mySystem.m6502().b;
+  return mySystem->cpu->b;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int CpuDebug::d() const
 {
-  return mySystem.m6502().d;
+  return mySystem->cpu->d;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int CpuDebug::i() const
 {
-  return mySystem.m6502().i;
+  return mySystem->cpu->i;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int CpuDebug::z() const
 {
-  return !mySystem.m6502().not_z;
+  return !mySystem->cpu->not_z;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int CpuDebug::c() const
 {
-  return mySystem.m6502().c;
+  return mySystem->cpu->c;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int CpuDebug::icycles() const
 {
-  return mySystem.m6502().icycles;
+  return mySystem->cpu->icycles;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CpuDebug::setPC(int pc)
 {
-  my6502.pc = static_cast<uInt16>(pc);
+  my6502->pc = static_cast<uInt16>(pc);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CpuDebug::setSP(int sp)
 {
-  my6502.sp = static_cast<uInt8>(sp);
+  my6502->sp = static_cast<uInt8>(sp);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CpuDebug::setPS(int ps)
 {
-  my6502.PS(ps);
+  m6502_set_ps(my6502, ps);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CpuDebug::setA(int a)
 {
-  my6502.a = static_cast<uInt8>(a);
+  my6502->a = static_cast<uInt8>(a);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CpuDebug::setX(int x)
 {
-  my6502.x = static_cast<uInt8>(x);
+  my6502->x = static_cast<uInt8>(x);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CpuDebug::setY(int y)
 {
-  my6502.y = static_cast<uInt8>(y);
+  my6502->y = static_cast<uInt8>(y);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CpuDebug::setN(bool on)
 {
-  my6502.n = on;
+  my6502->n = on;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CpuDebug::setV(bool on)
 {
-  my6502.v = on;
+  my6502->v = on;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -204,43 +204,43 @@ void CpuDebug::setB(bool)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CpuDebug::setD(bool on)
 {
-  my6502.d = on;
+  my6502->d = on;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CpuDebug::setI(bool on)
 {
-  my6502.i = on;
+  my6502->i = on;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CpuDebug::setZ(bool on)
 {
-  my6502.not_z = !on;
+  my6502->not_z = !on;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CpuDebug::setC(bool on)
 {
-  my6502.c = on;
+  my6502->c = on;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CpuDebug::setCycles(int cycles)
 {
-  my6502.icycles = cycles;
+  my6502->icycles = cycles;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CpuDebug::toggleN()
 {
-  my6502.n = !my6502.n;
+  my6502->n = !my6502->n;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CpuDebug::toggleV()
 {
-  my6502.v = !my6502.v;
+  my6502->v = !my6502->v;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -252,23 +252,23 @@ void CpuDebug::toggleB()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CpuDebug::toggleD()
 {
-  my6502.d = !my6502.d;
+  my6502->d = !my6502->d;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CpuDebug::toggleI()
 {
-  my6502.i = !my6502.i;
+  my6502->i = !my6502->i;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CpuDebug::toggleZ()
 {
-  my6502.not_z = !my6502.not_z;
+  my6502->not_z = !my6502->not_z;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CpuDebug::toggleC()
 {
-  my6502.c = !my6502.c;
+  my6502->c = !my6502->c;
 }

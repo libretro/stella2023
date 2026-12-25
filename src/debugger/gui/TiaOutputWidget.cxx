@@ -30,7 +30,7 @@
 #include "PNGLibrary.hxx"
 #include "TIADebug.hxx"
 #include "TIASurface.hxx"
-#include "TIA.hxx"
+#include "tia.h"
 #include "TimerManager.hxx"
 #include "frame-manager/frame_manager.h"
 

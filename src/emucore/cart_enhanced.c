@@ -1881,11 +1881,10 @@ static bool device_poke(void *data, uint16_t address, uint8_t value)
    return enhanced_poke((cartridge_t*)data, address, value);
 }
 
-static void enhanced_device(cartridge_t *base, system_device_t *device)
+static void enhanced_device(cartridge_t *base)
 {
-   (void)base;
-   device->peek = device_peek;
-   device->poke = device_poke;
+   base->device.peek = device_peek;
+   base->device.poke = device_poke;
 }
 
 const cartridge_ops_t cart_enhanced_ops = {

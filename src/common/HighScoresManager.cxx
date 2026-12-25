@@ -44,7 +44,7 @@
 
 #include "OSystem.hxx"
 #include "PropsSet.hxx"
-#include "System.hxx"
+#include "system.h"
 #include "Cart.hxx"
 #include "Console.hxx"
 #include "Launcher.hxx"
@@ -136,7 +136,7 @@ Int16 HighScoresManager::peek(uInt16 addr) const
   if (myOSystem.hasConsole())
   {
     if(addr < 0x100U || myOSystem.console().cartridge().internalRamSize() == 0)
-      return myOSystem.console().system().peek(addr);
+      return system_peek(myOSystem.console().system(), addr, SYSTEM_ACCESS_NONE);
     else
       return myOSystem.console().cartridge().internalRamGetValue(addr);
   }

@@ -28,8 +28,8 @@
 #include "TIASurface.hxx"
 
 #include "Console.hxx"
-#include "TIA.hxx"
-#include "System.hxx"
+#include "tia.h"
+#include "system.h"
 
 #include "TimeMachineDialog.hxx"
 #include "Base.hxx"

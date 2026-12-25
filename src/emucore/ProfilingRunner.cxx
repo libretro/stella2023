@@ -20,19 +20,13 @@
 #include "ProfilingRunner.hxx"
 #include "FSNode.hxx"
 #include "Cart.hxx"
+#include "Console.hxx"
 #include "CartCreator.hxx"
 #include "md5_text.h"
 #include "Control.hxx"
 #include "Event.hxx"
-#include "M6502.hxx"
-#include "M6532.hxx"
-#include "TIA.hxx"
-#include "ConsoleTiming.hxx"
-#include "frame-manager/frame_manager.h"
 #include "EmulationTiming.hxx"
-#include "System.hxx"
 #include "rng.h"
-#include "DispatchResult.hxx"
 
 using namespace std::chrono;
 
@@ -120,52 +114,52 @@ bool ProfilingRunner::runOne(const ProfilingRun& run)
     return false;
   }
 
-  IO consoleIO;
   rng_t rng = { 0 };
   const Event event;
+  const system_host_t host = Console::systemHost(mySettings);
 
-  M6502 cpu(mySettings);
-  M6532 riot(consoleIO, mySettings);
-
-  const TIA::onPhosphorCallback callback = [] (bool enable) {};
-
-  TIA tia(consoleIO, []() { return ConsoleTiming::ntsc; }, mySettings, callback);
-  System system(&rng, cpu, riot, tia, *cartridge);
+  machine_t* const machine = machine_new(&rng, &cartridge->core()->device, &host);
+  if (!machine) {
+    cout << "ERROR: no memory for the emulation\n";
+    return false;
+  }
+  const unique_ptr<machine_t, void (*)(machine_t*)> owner(machine, machine_delete);
+  tia_t* const tia = &machine->tia;
 
   controller_config_t joystick{};
   joystick.events = &event;
-  joystick.system = &system;
+  joystick.system = &machine->system;
   joystick.type = CONTROLLER_JOYSTICK;
   joystick.jack = CONTROLLER_JACK_LEFT;
-  consoleIO.myLeftControl = make_unique<Controller>(joystick);
+  const Controller left(joystick);
   joystick.jack = CONTROLLER_JACK_RIGHT;
-  consoleIO.myRightControl = make_unique<Controller>(joystick);
-  consoleIO.mySwitches = make_unique<Switches>(event, myProps, mySettings);
+  const Controller right(joystick);
+  switches_init(&machine->switches, &event, SWITCH_COLOR | SWITCH_LEFT_A | SWITCH_RIGHT_A, false);
 
-  tia.bindToControllers();
+  machine_plug(machine, left.core(), right.core());
   cartridge->setStartBankFromPropsFunc([]() { return -1; });
-  system.initialize();
+  system_initialize(&machine->system);
 
   frame_manager_t frameLayoutDetector;
   frame_manager_init(&frameLayoutDetector, FRAME_MANAGER_DETECTOR);
-  tia_set_frame_manager(tia.core(), &frameLayoutDetector, false);
-  system.reset();
+  tia_set_frame_manager(tia, &frameLayoutDetector, false);
+  system_reset(&machine->system, false);
 
   (cout << "detecting frame layout... ").flush();
-  for(int i = 0; i < 60; ++i) tia.update();
+  for(int i = 0; i < 60; ++i) machine_run(machine, nullptr, MACHINE_FRAME_CYCLES);
 
   const enum frame_layout frameLayout = frame_manager_detected_layout(&frameLayoutDetector, false, false);
-  ConsoleTiming consoleTiming = ConsoleTiming::ntsc;
+  console_timing consoleTiming = CONSOLE_NTSC;
 
   switch (frameLayout) {
     case FRAME_LAYOUT_NTSC:
       cout << "NTSC";
-      consoleTiming = ConsoleTiming::ntsc;
+      consoleTiming = CONSOLE_NTSC;
       break;
 
     case FRAME_LAYOUT_PAL:
       cout << "PAL";
-      consoleTiming = ConsoleTiming::pal;
+      consoleTiming = CONSOLE_PAL;
       break;
 
     default:  // TODO: add other layouts here
@@ -174,30 +168,29 @@ bool ProfilingRunner::runOne(const ProfilingRun& run)
 
   (cout << '\n').flush();
 
-  frame_manager_t frameManager;
-  frame_manager_init(&frameManager, FRAME_MANAGER_DISPLAY);
-  tia_set_frame_manager(tia.core(), &frameManager, false);
-  tia_set_layout(tia.core(), frameLayout);
+  tia_set_frame_manager(tia, &machine->frame_manager, false);
+  tia_set_layout(tia, frameLayout);
 
-  system.reset();
+  system_reset(&machine->system, false);
 
   const EmulationTiming emulationTiming(frameLayout, consoleTiming);
   uInt64 cycles = 0;
   const uInt64 cyclesTarget = static_cast<uInt64>(run.runtime) * emulationTiming.cyclesPerSecond();
 
-  DispatchResult dispatchResult;
-  dispatchResult.setOk(0);
+  dispatch_result_t dispatchResult;
+  dispatch_result_init(&dispatchResult);
+  dispatch_result_set_ok(&dispatchResult, 0);
 
   uInt32 percent = 0;
   (cout << "0%").flush();
 
   const time_point<high_resolution_clock> tp = high_resolution_clock::now();
 
-  while (cycles < cyclesTarget && dispatchResult.getStatus() == DispatchResult::Status::ok) {
-    tia.update(dispatchResult);
-    cycles += dispatchResult.getCycles();
+  while (cycles < cyclesTarget && dispatchResult.status == DISPATCH_OK) {
+    machine_run(machine, &dispatchResult, MACHINE_FRAME_CYCLES);
+    cycles += dispatchResult.cycles;
 
-    if (tia_new_frame_pending(tia.core())) tia_render_to_frame_buffer(tia.core());
+    if (tia_new_frame_pending(tia)) tia_render_to_frame_buffer(tia);
 
     const uInt32 percentNow = static_cast<uInt32>(std::min((100 * cycles) /
       cyclesTarget, static_cast<uInt64>(100)));
@@ -208,7 +201,7 @@ bool ProfilingRunner::runOne(const ProfilingRun& run)
 
   const double realtimeUsed = duration_cast<duration<double>>(high_resolution_clock::now () - tp).count();
 
-  if (dispatchResult.getStatus() != DispatchResult::Status::ok) {
+  if (dispatchResult.status != DISPATCH_OK) {
     cout << "\nERROR: emulation failed after " << cycles << " cycles";
     return false;
   }

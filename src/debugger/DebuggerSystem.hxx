@@ -60,7 +60,7 @@ class DebuggerSystem
   protected:
     Debugger& myDebugger;
     Console& myConsole;
-    System& mySystem;
+    system_t* const mySystem;
 
   private:
     // Following constructors and assignment operators not supported

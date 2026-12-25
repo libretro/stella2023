@@ -15,11 +15,11 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "System.hxx"
-#include "TIA.hxx"
-#include "M6532.hxx"
+#include "system.h"
+#include "tia.h"
+#include "m6532.h"
 #include "Debugger.hxx"
-#include "Switches.hxx"
+#include "switches.h"
 
 #include "RiotDebug.hxx"
 
@@ -34,10 +34,10 @@ const DebuggerState& RiotDebug::getState()
 {
   // Port A & B registers
   myState.SWCHA_R = swcha();
-  myState.SWCHA_W = mySystem.m6532().out_a;
+  myState.SWCHA_W = mySystem->riot->out_a;
   myState.SWACNT  = swacnt();
   myState.SWCHB_R = swchb();
-  myState.SWCHB_W = mySystem.m6532().out_b;
+  myState.SWCHB_W = mySystem->riot->out_b;
   myState.SWBCNT  = swbcnt();
   Debugger::set_bits(myState.SWCHA_R, myState.swchaReadBits);
   Debugger::set_bits(myState.SWCHA_W, myState.swchaWriteBits);
@@ -79,10 +79,10 @@ void RiotDebug::saveOldState()
   // Port A & B registers
   // read from myState where other widgets can update pins directly
   myOldState.SWCHA_R = myState.SWCHA_R; // swcha();
-  myOldState.SWCHA_W = mySystem.m6532().out_a;
+  myOldState.SWCHA_W = mySystem->riot->out_a;
   myOldState.SWACNT  = swacnt();
   myOldState.SWCHB_R = myState.SWCHB_R; // swchb();
-  myOldState.SWCHB_W = mySystem.m6532().out_b;
+  myOldState.SWCHB_W = mySystem->riot->out_b;
   myOldState.SWBCNT  = swbcnt();
   Debugger::set_bits(myOldState.SWCHA_R, myOldState.swchaReadBits);
   Debugger::set_bits(myOldState.SWCHA_W, myOldState.swchaWriteBits);
@@ -121,36 +121,36 @@ void RiotDebug::saveOldState()
 uInt8 RiotDebug::swcha(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(0x280, newVal);
+    system_poke(mySystem, 0x280, newVal, SYSTEM_ACCESS_NONE);
 
-  return mySystem.peek(0x280);
+  return system_peek(mySystem, 0x280, SYSTEM_ACCESS_NONE);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 RiotDebug::swchb(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(0x282, newVal);
+    system_poke(mySystem, 0x282, newVal, SYSTEM_ACCESS_NONE);
 
-  return mySystem.peek(0x282);
+  return system_peek(mySystem, 0x282, SYSTEM_ACCESS_NONE);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 RiotDebug::swacnt(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(0x281, newVal);
+    system_poke(mySystem, 0x281, newVal, SYSTEM_ACCESS_NONE);
 
-  return mySystem.m6532().ddra;
+  return mySystem->riot->ddra;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 RiotDebug::swbcnt(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(0x283, newVal);
+    system_poke(mySystem, 0x283, newVal, SYSTEM_ACCESS_NONE);
 
-  return mySystem.m6532().ddrb;
+  return mySystem->riot->ddrb;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -159,7 +159,7 @@ uInt8 RiotDebug::inpt(int x)
   static constexpr std::array<enum tia_register, 6> _inpt = {
     INPT0, INPT1, INPT2, INPT3, INPT4, INPT5
   };
-  return mySystem.peek(_inpt[x]);
+  return system_peek(mySystem, _inpt[x], SYSTEM_ACCESS_NONE);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -177,90 +177,90 @@ bool RiotDebug::vblank(int bit)
 uInt8 RiotDebug::tim1T(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(0x294, newVal);
+    system_poke(mySystem, 0x294, newVal, SYSTEM_ACCESS_NONE);
 
-  return mySystem.m6532().out_timer[0];
+  return mySystem->riot->out_timer[0];
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 RiotDebug::tim8T(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(0x295, newVal);
+    system_poke(mySystem, 0x295, newVal, SYSTEM_ACCESS_NONE);
 
-  return mySystem.m6532().out_timer[1];
+  return mySystem->riot->out_timer[1];
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 RiotDebug::tim64T(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(0x296, newVal);
+    system_poke(mySystem, 0x296, newVal, SYSTEM_ACCESS_NONE);
 
-  return mySystem.m6532().out_timer[2];
+  return mySystem->riot->out_timer[2];
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 RiotDebug::tim1024T(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(0x297, newVal);
+    system_poke(mySystem, 0x297, newVal, SYSTEM_ACCESS_NONE);
 
-  return mySystem.m6532().out_timer[3];
+  return mySystem->riot->out_timer[3];
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 RiotDebug::intim() const
 {
-  return mySystem.m6532().intim();
+  return m6532_intim(mySystem->riot);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 RiotDebug::timint() const
 {
-  return mySystem.m6532().timint();
+  return m6532_timint(mySystem->riot);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Int32 RiotDebug::timClocks() const
 {
-  return mySystem.m6532().timerClocks();
+  return m6532_timer_clocks(mySystem->riot);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Int32 RiotDebug::intimClocks() const
 {
-  return mySystem.m6532().intimClocks();
+  return m6532_intim_clocks(mySystem->riot);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Int32 RiotDebug::timDivider() const
 {
-  return mySystem.m6532().divider;
+  return mySystem->riot->divider;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int RiotDebug::timWrappedOnRead() const
 {
-  return mySystem.m6532().tim_wrapped_on_read;
+  return mySystem->riot->tim_wrapped_on_read;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int RiotDebug::timWrappedOnWrite() const
 {
-  return mySystem.m6532().tim_wrapped_on_write;
+  return mySystem->riot->tim_wrapped_on_write;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int RiotDebug::timReadCycles() const
 {
-  return mySystem.m6532().tim_read_cycles;
+  return mySystem->riot->tim_read_cycles;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool RiotDebug::switches(int newVal)
 {
-  uInt8& switches = myConsole.switches().mySwitches;
+  uInt8& switches = myConsole.switches()->value;
   if(newVal > -1)
     switches = newVal;
 
@@ -270,7 +270,7 @@ bool RiotDebug::switches(int newVal)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool RiotDebug::diffP0(int newVal)
 {
-  uInt8& switches = myConsole.switches().mySwitches;
+  uInt8& switches = myConsole.switches()->value;
   if(newVal > -1)
     switches = Debugger::set_bit(switches, 6, newVal > 0);
 
@@ -280,7 +280,7 @@ bool RiotDebug::diffP0(int newVal)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool RiotDebug::diffP1(int newVal)
 {
-  uInt8& switches = myConsole.switches().mySwitches;
+  uInt8& switches = myConsole.switches()->value;
   if(newVal > -1)
     switches = Debugger::set_bit(switches, 7, newVal > 0);
 
@@ -290,7 +290,7 @@ bool RiotDebug::diffP1(int newVal)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool RiotDebug::tvType(int newVal)
 {
-  uInt8& switches = myConsole.switches().mySwitches;
+  uInt8& switches = myConsole.switches()->value;
   if(newVal > -1)
     switches = Debugger::set_bit(switches, 3, newVal > 0);
 
@@ -300,7 +300,7 @@ bool RiotDebug::tvType(int newVal)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool RiotDebug::select(int newVal)
 {
-  uInt8& switches = myConsole.switches().mySwitches;
+  uInt8& switches = myConsole.switches()->value;
   if(newVal > -1)
     switches = Debugger::set_bit(switches, 1, newVal > 0);
 
@@ -310,7 +310,7 @@ bool RiotDebug::select(int newVal)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool RiotDebug::reset(int newVal)
 {
-  uInt8& switches = myConsole.switches().mySwitches;
+  uInt8& switches = myConsole.switches()->value;
   if(newVal > -1)
     switches = Debugger::set_bit(switches, 0, newVal > 0);
 
@@ -410,10 +410,10 @@ string RiotDebug::toString()
       // Yes, the fire buttons are in the TIA, but we might as well
       // show them here for convenience.
       << "Left/P0 stick:  " << dirP0String()
-      << ((mySystem.peek(0x03c) & 0x80) ? "" : "(button) ")
+      << ((system_peek(mySystem, 0x03c, SYSTEM_ACCESS_NONE) & 0x80) ? "" : "(button) ")
       << '\n'
       << "Right/P1 stick: " << dirP1String()
-      << ((mySystem.peek(0x03d) & 0x80) ? "" : "(button) ");
+      << ((system_peek(mySystem, 0x03d, SYSTEM_ACCESS_NONE) & 0x80) ? "" : "(button) ");
 
   return buf.str();
 }

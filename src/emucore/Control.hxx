@@ -21,7 +21,6 @@
 class OSystem;
 
 #include "bspf.hxx"
-#include "Serializable.hxx"
 #include "controller.h"
 
 /**
@@ -30,7 +29,7 @@ class OSystem;
 
   @author  Bradford W. Mott
 */
-class Controller : public Serializable
+class Controller
 {
   public:
     /**
@@ -48,7 +47,7 @@ class Controller : public Serializable
       Create what the configuration says.
     */
     explicit Controller(const controller_config_t& config);
-    ~Controller() override;
+    ~Controller();
 
     /**
       What a controller can use of Stella: messages, sound, files, the serial
@@ -118,8 +117,8 @@ class Controller : public Serializable
     Controller& firstController() const  { return *myFirst;  }
     Controller& secondController() const { return *mySecond; }
 
-    bool save(serializer_t* out) const override { return controller_save(myCore, out); }
-    bool load(serializer_t* in) override        { return controller_load(myCore, in);  }
+    bool save(serializer_t* out) const { return controller_save(myCore, out); }
+    bool load(serializer_t* in)        { return controller_load(myCore, in);  }
 
     /**
       Saves or loads where the player has moved the controller to, see

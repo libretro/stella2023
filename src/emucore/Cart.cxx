@@ -20,7 +20,6 @@
 #include "FSNode.hxx"
 #include "Settings.hxx"
 #include "logger.h"
-#include "System.hxx"
 #ifdef DEBUGGER_SUPPORT
   #include "Debugger.hxx"
   #include "Base.hxx"
@@ -121,7 +120,7 @@ Cartridge::Cartridge(const ByteBuffer& image, size_t size, string_view md5,
   host.error = [] (void*, const char* text) {
     logger_error(text);
   };
-  cartridge_init(myCore, seed, device(), &config, &host);
+  cartridge_init(myCore, seed, &config, &host);
   myCore->random_hotspots = mySettings.getBool("dev.settings") && mySettings.getBool("dev.randomhs");
 
   if(!ops().setup(myCore, image.get(), size) ||
@@ -131,7 +130,6 @@ Cartridge::Cartridge(const ByteBuffer& image, size_t size, string_view md5,
     cartridge_delete(myCore);
     throw std::bad_alloc();
   }
-  cartridge_device(myCore, device());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -205,13 +203,6 @@ uInt8 Cartridge::internalRamGetValue(uInt16 addr) const
   return addr < size ? ram[addr] : 0;
 }
 
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Cartridge::install(System& system)
-{
-  mySystem = &system;
-  device()->install(myCore, &system);
-}
-
 #ifdef DEBUGGER_SUPPORT
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string Cartridge::getAccessCounters() const
@@ -268,12 +259,12 @@ uInt16 Cartridge::bankOrigin(uInt16 bank, uInt16 PC) const
     count[PC >> 13]++;
   for(uInt16 addr = 0x0000; addr < bankSize(bank); ++addr)
   {
-    const Device::AccessFlags flags = myCore->rom_access_base[offset + addr];
+    const system_access_flags_t flags = myCore->rom_access_base[offset + addr];
     // only count really accessed addresses
-    if(flags & ~Device::ROW)
+    if(flags & ~SYSTEM_ACCESS_ROW)
     {
       //uInt16 addrBit = addr >> addrShift;
-      count[(flags & Device::HADDR) >> 13]++;
+      count[(flags & SYSTEM_ACCESS_HADDR) >> 13]++;
     }
   }
   uInt16 max = 0, maxIdx = 0;

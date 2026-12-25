@@ -16,9 +16,9 @@
 //============================================================================
 
 #include "Base.hxx"
-#include "System.hxx"
+#include "system.h"
 #include "Debugger.hxx"
-#include "TIA.hxx"
+#include "tia.h"
 #include "RiotDebug.hxx"
 
 #include "TIADebug.hxx"
@@ -41,8 +41,8 @@ const DebuggerState& TIADebug::getState()
   myState.coluRegs.push_back(coluBK());
 
   // Debug Colors
-  const int timing = myConsole.timing() == ConsoleTiming::ntsc ? 0
-    : myConsole.timing() == ConsoleTiming::pal ? 1 : 2;
+  const int timing = myConsole.timing() == CONSOLE_NTSC ? 0
+    : myConsole.timing() == CONSOLE_PAL ? 1 : 2;
 
   myState.fixedCols.clear();
   myState.fixedCols.push_back(myTIA->fixed_color_palette[timing][TIA_FIXED_P0]);
@@ -292,7 +292,7 @@ void TIADebug::saveOldState()
 bool TIADebug::vdelP0(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(VDELP0, static_cast<bool>(newVal));
+    system_poke(mySystem, VDELP0, static_cast<bool>(newVal), SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, VDELP0) & 0x01;
 }
@@ -301,7 +301,7 @@ bool TIADebug::vdelP0(int newVal)
 bool TIADebug::vdelP1(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(VDELP1, static_cast<bool>(newVal));
+    system_poke(mySystem, VDELP1, static_cast<bool>(newVal), SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, VDELP1) & 0x01;
 }
@@ -310,7 +310,7 @@ bool TIADebug::vdelP1(int newVal)
 bool TIADebug::vdelBL(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(VDELBL, static_cast<bool>(newVal));
+    system_poke(mySystem, VDELBL, static_cast<bool>(newVal), SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, VDELBL) & 0x01;
 }
@@ -319,7 +319,7 @@ bool TIADebug::vdelBL(int newVal)
 bool TIADebug::enaM0(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(ENAM0, static_cast<bool>(newVal) << 1);
+    system_poke(mySystem, ENAM0, static_cast<bool>(newVal) << 1, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, ENAM0) & 0x02;
 }
@@ -328,7 +328,7 @@ bool TIADebug::enaM0(int newVal)
 bool TIADebug::enaM1(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(ENAM1, static_cast<bool>(newVal) << 1);
+    system_poke(mySystem, ENAM1, static_cast<bool>(newVal) << 1, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, ENAM1) & 0x02;
 }
@@ -337,7 +337,7 @@ bool TIADebug::enaM1(int newVal)
 bool TIADebug::enaBL(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(ENABL, static_cast<bool>(newVal) << 1);
+    system_poke(mySystem, ENABL, static_cast<bool>(newVal) << 1, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, ENABL) & 0x02;
 }
@@ -346,7 +346,7 @@ bool TIADebug::enaBL(int newVal)
 bool TIADebug::resMP0(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(RESMP0, static_cast<bool>(newVal) << 1);
+    system_poke(mySystem, RESMP0, static_cast<bool>(newVal) << 1, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, RESMP0) & 0x02;
 }
@@ -355,7 +355,7 @@ bool TIADebug::resMP0(int newVal)
 bool TIADebug::resMP1(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(RESMP1, static_cast<bool>(newVal) << 1);
+    system_poke(mySystem, RESMP1, static_cast<bool>(newVal) << 1, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, RESMP1) & 0x02;
 }
@@ -364,7 +364,7 @@ bool TIADebug::resMP1(int newVal)
 bool TIADebug::refP0(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(REFP0, static_cast<bool>(newVal) << 3);
+    system_poke(mySystem, REFP0, static_cast<bool>(newVal) << 3, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, REFP0) & 0x08;
 }
@@ -373,7 +373,7 @@ bool TIADebug::refP0(int newVal)
 bool TIADebug::refP1(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(REFP1, static_cast<bool>(newVal) << 3);
+    system_poke(mySystem, REFP1, static_cast<bool>(newVal) << 3, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, REFP1) & 0x08;
 }
@@ -388,7 +388,7 @@ bool TIADebug::refPF(int newVal)
       tmp |= 0x01;
     else
       tmp &= ~0x01;
-    mySystem.poke(CTRLPF, tmp);
+    system_poke(mySystem, CTRLPF, tmp, SYSTEM_ACCESS_NONE);
   }
 
   return tia_register_value(myTIA, CTRLPF) & 0x01;
@@ -404,7 +404,7 @@ bool TIADebug::scorePF(int newVal)
       tmp |= 0x02;
     else
       tmp &= ~0x02;
-    mySystem.poke(CTRLPF, tmp);
+    system_poke(mySystem, CTRLPF, tmp, SYSTEM_ACCESS_NONE);
   }
 
   return tia_register_value(myTIA, CTRLPF) & 0x02;
@@ -420,7 +420,7 @@ bool TIADebug::priorityPF(int newVal)
       tmp |= 0x04;
     else
       tmp &= ~0x04;
-    mySystem.poke(CTRLPF, tmp);
+    system_poke(mySystem, CTRLPF, tmp, SYSTEM_ACCESS_NONE);
   }
 
   return tia_register_value(myTIA, CTRLPF) & 0x04;
@@ -512,7 +512,7 @@ bool TIADebug::collision(enum tia_collision_bit id, bool toggle) const
 uInt8 TIADebug::audC0(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(AUDC0, newVal);
+    system_poke(mySystem, AUDC0, newVal, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, AUDC0) & 0x0f;
 }
@@ -521,7 +521,7 @@ uInt8 TIADebug::audC0(int newVal)
 uInt8 TIADebug::audC1(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(AUDC1, newVal);
+    system_poke(mySystem, AUDC1, newVal, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, AUDC1) & 0x0f;
 }
@@ -530,7 +530,7 @@ uInt8 TIADebug::audC1(int newVal)
 uInt8 TIADebug::audV0(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(AUDV0, newVal);
+    system_poke(mySystem, AUDV0, newVal, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, AUDV0) & 0x0f;
 }
@@ -539,7 +539,7 @@ uInt8 TIADebug::audV0(int newVal)
 uInt8 TIADebug::audV1(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(AUDV1, newVal);
+    system_poke(mySystem, AUDV1, newVal, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, AUDV1) & 0x0f;
 }
@@ -548,7 +548,7 @@ uInt8 TIADebug::audV1(int newVal)
 uInt8 TIADebug::audF0(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(AUDF0, newVal);
+    system_poke(mySystem, AUDF0, newVal, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, AUDF0) & 0x1f;
 }
@@ -557,7 +557,7 @@ uInt8 TIADebug::audF0(int newVal)
 uInt8 TIADebug::audF1(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(AUDF1, newVal);
+    system_poke(mySystem, AUDF1, newVal, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, AUDF1) & 0x1f;
 }
@@ -566,7 +566,7 @@ uInt8 TIADebug::audF1(int newVal)
 uInt8 TIADebug::pf0(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(PF0, newVal << 4);
+    system_poke(mySystem, PF0, newVal << 4, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, PF0) >> 4;
 }
@@ -575,7 +575,7 @@ uInt8 TIADebug::pf0(int newVal)
 uInt8 TIADebug::pf1(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(PF1, newVal);
+    system_poke(mySystem, PF1, newVal, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, PF1);
 }
@@ -584,7 +584,7 @@ uInt8 TIADebug::pf1(int newVal)
 uInt8 TIADebug::pf2(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(PF2, newVal);
+    system_poke(mySystem, PF2, newVal, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, PF2);
 }
@@ -593,7 +593,7 @@ uInt8 TIADebug::pf2(int newVal)
 uInt8 TIADebug::coluP0(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(COLUP0, newVal);
+    system_poke(mySystem, COLUP0, newVal, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, COLUP0);
 }
@@ -602,7 +602,7 @@ uInt8 TIADebug::coluP0(int newVal)
 uInt8 TIADebug::coluP1(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(COLUP1, newVal);
+    system_poke(mySystem, COLUP1, newVal, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, COLUP1);
 }
@@ -611,7 +611,7 @@ uInt8 TIADebug::coluP1(int newVal)
 uInt8 TIADebug::coluPF(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(COLUPF, newVal);
+    system_poke(mySystem, COLUPF, newVal, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, COLUPF);
 }
@@ -620,7 +620,7 @@ uInt8 TIADebug::coluPF(int newVal)
 uInt8 TIADebug::coluBK(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(COLUBK, newVal);
+    system_poke(mySystem, COLUBK, newVal, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, COLUBK);
 }
@@ -629,7 +629,7 @@ uInt8 TIADebug::coluBK(int newVal)
 uInt8 TIADebug::nusiz0(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(NUSIZ0, newVal);
+    system_poke(mySystem, NUSIZ0, newVal, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, NUSIZ0);
 }
@@ -638,7 +638,7 @@ uInt8 TIADebug::nusiz0(int newVal)
 uInt8 TIADebug::nusiz1(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(NUSIZ1, newVal);
+    system_poke(mySystem, NUSIZ1, newVal, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, NUSIZ1);
 }
@@ -650,7 +650,7 @@ uInt8 TIADebug::nusizP0(int newVal)
   {
     uInt8 tmp = tia_register_value(myTIA, NUSIZ0) & ~0x07;
     tmp |= (newVal & 0x07);
-    mySystem.poke(NUSIZ0, tmp);
+    system_poke(mySystem, NUSIZ0, tmp, SYSTEM_ACCESS_NONE);
   }
 
   return tia_register_value(myTIA, NUSIZ0) & 0x07;
@@ -663,7 +663,7 @@ uInt8 TIADebug::nusizP1(int newVal)
   {
     uInt8 tmp = tia_register_value(myTIA, NUSIZ1) & ~0x07;
     tmp |= newVal & 0x07;
-    mySystem.poke(NUSIZ1, tmp);
+    system_poke(mySystem, NUSIZ1, tmp, SYSTEM_ACCESS_NONE);
   }
 
   return tia_register_value(myTIA, NUSIZ1) & 0x07;
@@ -676,7 +676,7 @@ uInt8 TIADebug::nusizM0(int newVal)
   {
     uInt8 tmp = tia_register_value(myTIA, NUSIZ0) & ~0x30;
     tmp |= (newVal & 0x04) << 4;
-    mySystem.poke(NUSIZ0, tmp);
+    system_poke(mySystem, NUSIZ0, tmp, SYSTEM_ACCESS_NONE);
   }
 
   return (tia_register_value(myTIA, NUSIZ0) & 0x30) >> 4;
@@ -689,7 +689,7 @@ uInt8 TIADebug::nusizM1(int newVal)
   {
     uInt8 tmp = tia_register_value(myTIA, NUSIZ1) & ~0x30;
     tmp |= (newVal & 0x04) << 4;
-    mySystem.poke(NUSIZ1, tmp);
+    system_poke(mySystem, NUSIZ1, tmp, SYSTEM_ACCESS_NONE);
   }
 
   return (tia_register_value(myTIA, NUSIZ1) & 0x30) >> 4;
@@ -699,7 +699,7 @@ uInt8 TIADebug::nusizM1(int newVal)
 uInt8 TIADebug::grP0(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(GRP0, newVal);
+    system_poke(mySystem, GRP0, newVal, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, GRP0);
 }
@@ -708,7 +708,7 @@ uInt8 TIADebug::grP0(int newVal)
 uInt8 TIADebug::grP1(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(GRP1, newVal);
+    system_poke(mySystem, GRP1, newVal, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, GRP1);
 }
@@ -762,7 +762,7 @@ uInt8 TIADebug::posBL(int newVal)
 uInt8 TIADebug::ctrlPF(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(CTRLPF, newVal);
+    system_poke(mySystem, CTRLPF, newVal, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, CTRLPF);
 }
@@ -774,7 +774,7 @@ uInt8 TIADebug::sizeBL(int newVal)
   {
     uInt8 tmp = tia_register_value(myTIA, CTRLPF) & ~0x30;
     tmp |= (newVal & 0x04) << 4;
-    mySystem.poke(CTRLPF, tmp);
+    system_poke(mySystem, CTRLPF, tmp, SYSTEM_ACCESS_NONE);
   }
 
   return (tia_register_value(myTIA, CTRLPF) & 0x30) >> 4;
@@ -784,7 +784,7 @@ uInt8 TIADebug::sizeBL(int newVal)
 uInt8 TIADebug::hmP0(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(HMP0, newVal << 4);
+    system_poke(mySystem, HMP0, newVal << 4, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, HMP0) >> 4;
 }
@@ -793,7 +793,7 @@ uInt8 TIADebug::hmP0(int newVal)
 uInt8 TIADebug::hmP1(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(HMP1, newVal << 4);
+    system_poke(mySystem, HMP1, newVal << 4, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, HMP1) >> 4;
 }
@@ -802,7 +802,7 @@ uInt8 TIADebug::hmP1(int newVal)
 uInt8 TIADebug::hmM0(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(HMM0, newVal << 4);
+    system_poke(mySystem, HMM0, newVal << 4, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, HMM0) >> 4;
 }
@@ -811,7 +811,7 @@ uInt8 TIADebug::hmM0(int newVal)
 uInt8 TIADebug::hmM1(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(HMM1, newVal << 4);
+    system_poke(mySystem, HMM1, newVal << 4, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, HMM1) >> 4;
 }
@@ -820,7 +820,7 @@ uInt8 TIADebug::hmM1(int newVal)
 uInt8 TIADebug::hmBL(int newVal)
 {
   if(newVal > -1)
-    mySystem.poke(HMBL, newVal << 4);
+    system_poke(mySystem, HMBL, newVal << 4, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, HMBL) >> 4;
 }
@@ -846,61 +846,61 @@ void TIADebug::setENABLOld(bool b)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIADebug::strobeWsync()
 {
-  mySystem.poke(WSYNC, 0);
+  system_poke(mySystem, WSYNC, 0, SYSTEM_ACCESS_NONE);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIADebug::strobeRsync()
 {
-  mySystem.poke(RSYNC, 0);
+  system_poke(mySystem, RSYNC, 0, SYSTEM_ACCESS_NONE);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIADebug::strobeResP0()
 {
-  mySystem.poke(RESP0, 0);
+  system_poke(mySystem, RESP0, 0, SYSTEM_ACCESS_NONE);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIADebug::strobeResP1()
 {
-  mySystem.poke(RESP1, 0);
+  system_poke(mySystem, RESP1, 0, SYSTEM_ACCESS_NONE);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIADebug::strobeResM0()
 {
-  mySystem.poke(RESM0, 0);
+  system_poke(mySystem, RESM0, 0, SYSTEM_ACCESS_NONE);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIADebug::strobeResM1()
 {
-  mySystem.poke(RESM1, 0);
+  system_poke(mySystem, RESM1, 0, SYSTEM_ACCESS_NONE);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIADebug::strobeResBL()
 {
-  mySystem.poke(RESBL, 0);
+  system_poke(mySystem, RESBL, 0, SYSTEM_ACCESS_NONE);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIADebug::strobeHmove()
 {
-  mySystem.poke(HMOVE, 0);
+  system_poke(mySystem, HMOVE, 0, SYSTEM_ACCESS_NONE);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIADebug::strobeHmclr()
 {
-  mySystem.poke(HMCLR, 0);
+  system_poke(mySystem, HMCLR, 0, SYSTEM_ACCESS_NONE);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIADebug::strobeCxclr()
 {
-  mySystem.poke(CXCLR, 0);
+  system_poke(mySystem, CXCLR, 0, SYSTEM_ACCESS_NONE);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -961,7 +961,7 @@ int TIADebug::cyclesThisLine() const
 bool TIADebug::vsync(int newVal)
 {
   if (newVal > -1)
-    mySystem.poke(VSYNC, newVal);
+    system_poke(mySystem, VSYNC, newVal, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, VSYNC) & 0x02;
 }
@@ -976,7 +976,7 @@ bool TIADebug::vsync() const
 bool TIADebug::vblank(int newVal)
 {
   if (newVal > -1)
-    mySystem.poke(VBLANK, newVal);
+    system_poke(mySystem, VBLANK, newVal, SYSTEM_ACCESS_NONE);
 
   return tia_register_value(myTIA, VBLANK) & 0x02;
 }
@@ -1025,7 +1025,7 @@ string TIADebug::audFreq(uInt8 dist, uInt8 div) const
     511, 31,  31,   1, 6, 6, 93, 93
   };
   const double hz =
-    (myConsole.timing() == ConsoleTiming::ntsc ? 31440.0 : 31200.0)
+    (myConsole.timing() == CONSOLE_NTSC ? 31440.0 : 31200.0)
     / dist_div[dist] / (div + 1);
   ostringstream buf;
 
@@ -1129,8 +1129,8 @@ string TIADebug::debugColors() const
 {
   ostringstream buf;
 
-  const int timing = myConsole.timing() == ConsoleTiming::ntsc ? 0
-    : myConsole.timing() == ConsoleTiming::pal ? 1 : 2;
+  const int timing = myConsole.timing() == CONSOLE_NTSC ? 0
+    : myConsole.timing() == CONSOLE_PAL ? 1 : 2;
 
   buf << " " << myTIA->fixed_color_names[TIA_FIXED_P0] << " " << colorSwatch(myTIA->fixed_color_palette[timing][TIA_FIXED_P0])
       << " Player 0\n"

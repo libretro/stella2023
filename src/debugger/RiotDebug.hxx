@@ -18,7 +18,6 @@
 #ifndef RIOT_DEBUG_HXX
 #define RIOT_DEBUG_HXX
 
-class M6532;
 class Debugger;
 class RiotDebug;
 

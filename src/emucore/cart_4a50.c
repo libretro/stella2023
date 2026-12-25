@@ -123,10 +123,8 @@ static void install(cartridge_t *base)
 
    /* The hotspots are among the addresses of the TIA and the RIOT, which only
       see what is passed on to them */
-   tia_install(base->system->tia, base->system);
-   m6532_install(base->system->riot, base->system);
-   system_install_tia(base->system, base->device);
-   system_install_riot(base->system, base->device);
+   system_install_tia(base->system, &base->device);
+   system_install_riot(base->system, &base->device);
 }
 
 /* Some hotspots only count after one of the instructions from $60 to $7F that

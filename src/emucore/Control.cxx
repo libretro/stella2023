@@ -17,7 +17,6 @@
 
 #include <fstream>
 
-#include "Console.hxx"
 #include "ctrl_savekey.h"
 #include "FrameBuffer.hxx"
 #include "FSNode.hxx"
@@ -26,7 +25,6 @@
 #include "SerialPort.hxx"
 #include "Settings.hxx"
 #include "Sound.hxx"
-#include "Switches.hxx"
 #include "Control.hxx"
 
 #ifdef __LIB_RETRO__
@@ -110,15 +108,6 @@ controller_host_t Controller::host(const OSystem& os)
   h.wav_size = [] (void* data) -> uint32_t { return osystem(data).sound().wavSize(); };
   h.file_exists = [] (void* data, const char* file) {
     return FSNode(osystem(data).baseDir().getPath() + file).exists();
-  };
-  h.switches = [] (void* data) -> unsigned {
-    if(!osystem(data).hasConsole())
-      return 0;
-    const Switches& switches = osystem(data).console().switches();
-    return CONTROLLER_SWITCHES_VALID
-      | (switches.tvColor()          ? CONTROLLER_SWITCH_COLOR   : 0)
-      | (switches.leftDifficultyA()  ? CONTROLLER_SWITCH_LEFT_A  : 0)
-      | (switches.rightDifficultyA() ? CONTROLLER_SWITCH_RIGHT_A : 0);
   };
 
   h.picture = [] (void* data, int rect[4]) {
