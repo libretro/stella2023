@@ -17,6 +17,7 @@
 
 #include "FSNode.hxx"
 #include "Settings.hxx"
+#include "Logger.hxx"
 #include "System.hxx"
 #ifdef DEBUGGER_SUPPORT
   #include "Debugger.hxx"
@@ -40,6 +41,38 @@ Cartridge::Cartridge(const Settings& settings, string_view md5)
   const bool devSettings = mySettings.getBool("dev.settings");
   myRandomHotspots = devSettings ? mySettings.getBool("dev.randomhs") : false;
   myRamReadAccesses.reserve(5);
+
+  plus_rom_host_t host;
+
+  host.data = this;
+  host.hotspots_locked = [] (void* self) {
+    return static_cast<Cartridge*>(self)->hotspotsLocked();
+  };
+  host.identity = [] (void* self, char* id, char* nick, size_t size) {
+    const Settings& s = static_cast<Cartridge*>(self)->mySettings;
+    string value = s.getString("plusroms.id");
+
+    if(value == EmptyString)
+      value = s.getString("plusroms.fixedid");
+    snprintf(id, size, "%s", value.c_str());
+    snprintf(nick, size, "%s", s.getString("plusroms.nick").c_str());
+  };
+  host.message = [] (void* self, const char* text) {
+    const Cartridge* cart = static_cast<Cartridge*>(self);
+
+    if(cart->myMsgCallback)
+      cart->myMsgCallback(text);
+  };
+  host.error = [] (void*, const char* text) {
+    Logger::error(text);
+  };
+  plus_rom_init(&myPlusROM, &host);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Cartridge::~Cartridge()
+{
+  plus_rom_free(&myPlusROM);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

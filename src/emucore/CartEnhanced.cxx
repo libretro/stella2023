@@ -17,7 +17,6 @@
 
 #include "Logger.hxx"
 #include "System.hxx"
-#include "PlusROM.hxx"
 #include "CartEnhanced.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -56,10 +55,9 @@ CartridgeEnhanced::CartridgeEnhanced(const ByteBuffer& image, size_t size,
   // space will be filled with 0's from above
   std::copy_n(image.get(), std::min(mySize, size), myImage.get());
 
-  myPlusROM = make_unique<PlusROM>(mySettings, *this);
 
   // Determine whether we have a PlusROM cart
-  myPlusROM->initialize(myImage, mySize);
+  plus_rom_initialize(&myPlusROM, myImage.get(), mySize);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -143,7 +141,7 @@ void CartridgeEnhanced::reset()
   // Upon reset we switch to the reset bank
   bank(startBank());
 
-  if (myPlusROM->isValid()) myPlusROM->reset();
+  if (plus_rom_is_valid(&myPlusROM)) plus_rom_reset(&myPlusROM);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -152,10 +150,10 @@ uInt8 CartridgeEnhanced::peek(uInt16 address)
   const uInt16 peekAddress = address;
 
   // Is this a PlusROM?
-  if(myPlusROM->isValid())
+  if(plus_rom_is_valid(&myPlusROM))
   {
     uInt8 value = 0;
-    if(myPlusROM->peekHotspot(address, value))
+    if(plus_rom_peek_hotspot(&myPlusROM, address, &value))
       return value;
   }
 
@@ -190,7 +188,7 @@ uInt8 CartridgeEnhanced::peek(uInt16 address)
 bool CartridgeEnhanced::poke(uInt16 address, uInt8 value)
 {
   // Is this a PlusROM?
-  if(myPlusROM->isValid() && myPlusROM->pokeHotspot(address, value))
+  if(plus_rom_is_valid(&myPlusROM) && plus_rom_poke_hotspot(&myPlusROM, address, value))
     return true;
 
   // Switch banks if necessary
@@ -247,7 +245,7 @@ bool CartridgeEnhanced::bank(uInt16 bank, uInt16 segment)
     const uInt32 bankOffset = myCurrentSegOffset[segment] = romBank << myBankShift;
     const uInt16 hotspot = this->hotspot();
     const uInt16 hotSpotAddr = (hotspot & 0x1000) ? (hotspot & ~System::PAGE_MASK) : 0xFFFF;
-    const uInt16 plusROMAddr = (myPlusROM->isValid()) ? (0x1FF0 & ~System::PAGE_MASK) : 0xFFFF;
+    const uInt16 plusROMAddr = (plus_rom_is_valid(&myPlusROM)) ? (0x1FF0 & ~System::PAGE_MASK) : 0xFFFF;
 
     // Skip extra RAM; if existing it is only mapped into first segment
     const uInt16 fromAddr = (ROM_OFFSET + segmentOffset + (segment == 0 ? myRomOffset : 0)) & ~System::PAGE_MASK;
@@ -397,7 +395,7 @@ bool CartridgeEnhanced::save(serializer_t* out) const
   if(myRamSize > 0)
     serializer_put_byte_array(out, myRAM.get(), myRamSize);
 
-  if(myPlusROM->isValid() && !myPlusROM->save(out))
+  if(plus_rom_is_valid(&myPlusROM) && !plus_rom_save(&myPlusROM, out))
     return false;
 
   return serializer_ok(out);
@@ -412,7 +410,7 @@ bool CartridgeEnhanced::load(serializer_t* in)
     if(myRamSize > 0)
       serializer_get_byte_array(in, myRAM.get(), myRamSize);
 
-    if(myPlusROM->isValid() && !myPlusROM->load(in))
+    if(plus_rom_is_valid(&myPlusROM) && !plus_rom_load(&myPlusROM, in))
       return false;
   }
   catch(...)

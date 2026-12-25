@@ -668,7 +668,9 @@ ifeq ($(STATIC_LINKING), 1)
       system_is_page_dirty system_load system_peek system_poke system_reset \
       system_save \
       thumbulator_free thumbulator_new thumbulator_run \
-      thumbulator_set_chip_type thumbulator_set_console_timing,\
+      thumbulator_set_chip_type thumbulator_set_console_timing \
+      plus_rom_free plus_rom_init plus_rom_initialize plus_rom_is_probable \
+      plus_rom_load plus_rom_peek_hotspot plus_rom_poke_hotspot plus_rom_reset plus_rom_save,\
       -D$(f)=$(TARGET_NAME)_$(f))
 endif
 

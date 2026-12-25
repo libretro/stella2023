@@ -110,7 +110,6 @@ SOURCES_CXX := \
 	$(CORE_DIR)/emucore/MT24LC256.cxx \
 	$(CORE_DIR)/emucore/OSystem.cxx \
 	$(CORE_DIR)/emucore/Paddles.cxx \
-	$(CORE_DIR)/emucore/PlusROM.cxx \
 	$(CORE_DIR)/emucore/PointingDevice.cxx \
 	$(CORE_DIR)/emucore/Props.cxx \
 	$(CORE_DIR)/emucore/PropsSet.cxx \
@@ -127,6 +126,7 @@ SOURCES_C := \
 	$(CORE_DIR)/emucore/m6502.c \
 	$(CORE_DIR)/emucore/m6532.c \
 	$(CORE_DIR)/emucore/md5_text.c \
+	$(CORE_DIR)/emucore/plus_rom.c \
 	$(CORE_DIR)/emucore/serializer.c \
 	$(CORE_DIR)/emucore/system.c \
 	$(CORE_DIR)/emucore/thumbulator.c \

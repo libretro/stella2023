@@ -64,8 +64,8 @@ void CartridgeARM::runThumbulator(uInt32 cycles, bool irqDrivenAudio)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeARM::reset()
 {
-  if(myPlusROM->isValid())
-    myPlusROM->reset();
+  if(plus_rom_is_valid(&myPlusROM))
+    plus_rom_reset(&myPlusROM);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -141,7 +141,7 @@ bool CartridgeARM::save(serializer_t* out) const
     serializer_put_int(out, myCycles);
     serializer_put_int(out, myStats.instructions);
 
-    if(myPlusROM->isValid() && !myPlusROM->save(out))
+    if(plus_rom_is_valid(&myPlusROM) && !plus_rom_save(&myPlusROM, out))
       return false;
   }
   catch(...)
@@ -164,7 +164,7 @@ bool CartridgeARM::load(serializer_t* in)
     myCycles = serializer_get_int(in);
     myStats.instructions = serializer_get_int(in);
 
-    if(myPlusROM->isValid() && !myPlusROM->load(in))
+    if(plus_rom_is_valid(&myPlusROM) && !plus_rom_load(&myPlusROM, in))
       return false;
   }
   catch(...)

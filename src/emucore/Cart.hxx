@@ -29,6 +29,7 @@ class Settings;
 
 #include "bspf.hxx"
 #include "Device.hxx"
+#include "plus_rom.h"
 #ifdef DEBUGGER_SUPPORT
   namespace GUI {
     class Font;
@@ -64,7 +65,7 @@ class Cartridge : public Device
       @param md5       The md5sum of the cart image
     */
     Cartridge(const Settings& settings, string_view md5);
-    ~Cartridge() override = default;
+    ~Cartridge() override;
 
     /**
       Set/query some information about this cartridge.
@@ -147,7 +148,7 @@ class Cartridge : public Device
 
       @return  Whether this is actually a PlusROM cart
     */
-    virtual bool isPlusROM() const { return false; }
+    bool isPlusROM() const { return plus_rom_is_valid(&myPlusROM); }
 
     /**
       Set the callback for displaying messages
@@ -442,6 +443,9 @@ class Cartridge : public Device
 
     // Callback to output messages
     messageCallback myMsgCallback{nullptr};
+
+    // Handle PlusROM functionality, if available
+    plus_rom_t myPlusROM;
 
     // Semi-random values to use when a read from write port occurs
     std::array<uInt8, 256> myRWPRandomValues;

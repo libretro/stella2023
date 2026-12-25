@@ -42,10 +42,9 @@ void CartridgeE7::initialize(const ByteBuffer& image, size_t size)
 
   myRAMBank = romBankCount() - 1;  // NOLINT
 
-  myPlusROM = make_unique<PlusROM>(mySettings, *this);
 
   // Determine whether we have a PlusROM cart
-  myPlusROM->initialize(myImage, mySize);
+  plus_rom_initialize(&myPlusROM, myImage.get(), mySize);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -63,8 +62,8 @@ void CartridgeE7::reset()
 
   myBankChanged = true;
 
-  if (myPlusROM->isValid())
-      myPlusROM->reset();
+  if (plus_rom_is_valid(&myPlusROM))
+      plus_rom_reset(&myPlusROM);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -152,10 +151,10 @@ uInt8 CartridgeE7::peek(uInt16 address)
   const uInt16 peekAddress = address;
 
   // Is this a PlusROM?
-  if (myPlusROM->isValid())
+  if (plus_rom_is_valid(&myPlusROM))
   {
       uInt8 value = 0;
-      if (myPlusROM->peekHotspot(address, value))
+      if (plus_rom_peek_hotspot(&myPlusROM, address, &value))
           return value;
   }
 
@@ -182,7 +181,7 @@ uInt8 CartridgeE7::peek(uInt16 address)
 bool CartridgeE7::poke(uInt16 address, uInt8 value)
 {
   // Is this a PlusROM?
-  if (myPlusROM->isValid() && myPlusROM->pokeHotspot(address, value))
+  if (plus_rom_is_valid(&myPlusROM) && plus_rom_poke_hotspot(&myPlusROM, address, value))
     return true;
 
   const uInt16 pokeAddress = address;
@@ -328,7 +327,7 @@ bool CartridgeE7::save(serializer_t* out) const
   serializer_put_short_array(out, myCurrentBank.data(), myCurrentBank.size());
   serializer_put_short(out, myCurrentRAM);
   serializer_put_byte_array(out, myRAM.data(), myRAM.size());
-  if (myPlusROM->isValid() && !myPlusROM->save(out))
+  if (plus_rom_is_valid(&myPlusROM) && !plus_rom_save(&myPlusROM, out))
       return false;
 
   return serializer_ok(out);
@@ -342,7 +341,7 @@ bool CartridgeE7::load(serializer_t* in)
     serializer_get_short_array(in, myCurrentBank.data(), myCurrentBank.size());
     myCurrentRAM = serializer_get_short(in);
     serializer_get_byte_array(in, myRAM.data(), myRAM.size());
-    if (myPlusROM->isValid() && !myPlusROM->load(in))
+    if (plus_rom_is_valid(&myPlusROM) && !plus_rom_load(&myPlusROM, in))
         return false;
   }
   catch(...)

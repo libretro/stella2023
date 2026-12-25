@@ -71,10 +71,9 @@ CartridgeDPCPlus::CartridgeDPCPlus(const ByteBuffer& image, size_t size,
 
   this->setInitialState();  // NOLINT
 
-  myPlusROM = make_unique<PlusROM>(mySettings, *this);
 
   // Determine whether we have a PlusROM cart
-  myPlusROM->initialize(myImage, mySize);
+  plus_rom_initialize(&myPlusROM, myImage.get(), mySize);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -210,10 +209,10 @@ inline void CartridgeDPCPlus::callFunction(uInt8 value)
 uInt8 CartridgeDPCPlus::peek(uInt16 address)
 {
   // Is this a PlusROM?
-  if(myPlusROM->isValid())
+  if(plus_rom_is_valid(&myPlusROM))
   {
     uInt8 value = 0;
-    if(myPlusROM->peekHotspot(address, value))
+    if(plus_rom_peek_hotspot(&myPlusROM, address, &value))
       return value;
   }
 
@@ -405,7 +404,7 @@ uInt8 CartridgeDPCPlus::peek(uInt16 address)
 bool CartridgeDPCPlus::poke(uInt16 address, uInt8 value)
 {
   // Is this a PlusROM?
-  if(myPlusROM->isValid() && myPlusROM->pokeHotspot(address, value))
+  if(plus_rom_is_valid(&myPlusROM) && plus_rom_poke_hotspot(&myPlusROM, address, value))
     return true;
 
   address &= 0x0FFF;

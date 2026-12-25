@@ -84,7 +84,7 @@ MODULE_OBJS := \
 	src/emucore/OSystem.o \
 	src/emucore/OSystemStandalone.o \
 	src/emucore/Paddles.o \
-	src/emucore/PlusROM.o \
+	src/emucore/plus_rom.o \
 	src/emucore/PointingDevice.o \
 	src/emucore/ProfilingRunner.o \
 	src/emucore/Props.o \

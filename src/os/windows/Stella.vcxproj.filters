@@ -264,6 +264,9 @@
     <ClCompile Include="..\..\emucore\serializer.c">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\emucore\plus_rom.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\emucore\thumbulator.c">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
@@ -617,9 +620,6 @@
     </ClCompile>
     <ClCompile Include="..\..\gui\ToolTip.cxx">
       <Filter>Source Files\gui</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\emucore\PlusROM.cxx">
-      <Filter>Source Files\emucore</Filter>
     </ClCompile>
     <ClCompile Include="..\..\common\repository\sqlite\KeyValueRepositorySqlite.cxx">
       <Filter>Source Files\common\repository\sqlite</Filter>
@@ -1355,6 +1355,9 @@
     <ClInclude Include="..\..\emucore\serializer.h">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\emucore\plus_rom.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\emucore\thumbulator.h">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
@@ -1801,9 +1804,6 @@
     </ClInclude>
     <ClInclude Include="..\..\gui\ToolTip.hxx">
       <Filter>Header Files\gui</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\PlusROM.hxx">
-      <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\repository\sqlite\KeyValueRepositorySqlite.hxx">
       <Filter>Header Files\common\repository\sqlite</Filter>

@@ -19,7 +19,6 @@
 #define CARTRIDGE_ARM_HXX
 
 #include "thumbulator.h"
-#include "PlusROM.hxx"
 #include "Cart.hxx"
 
 /**
@@ -91,15 +90,6 @@ class CartridgeARM : public Cartridge
     void setMamMode(enum thumb_mam mamMode) { thumbulator_set_mam_mode(myThumbEmulator, mamMode); }
     enum thumb_mam mamMode() const { return thumbulator_mam_mode(myThumbEmulator); }
 
-    /**
-      Set the callback for displaying messages
-    */
-    void setMessageCallback(const messageCallback& callback) override
-    {
-      Cartridge::setMessageCallback(callback);
-      if(myPlusROM->isValid())
-        myPlusROM->setMessageCallback(myMsgCallback);
-    }
 
   protected:
     // Pointer to the Thumb ARM emulator object
@@ -120,8 +110,6 @@ class CartridgeARM : public Cartridge
 
     thumbulator_t* myThumbEmulator{nullptr};
 
-    // Handle PlusROM functionality, if available
-    unique_ptr<PlusROM> myPlusROM;
 
     // ARM code increases 6507 cycles
     bool myIncCycles{false};

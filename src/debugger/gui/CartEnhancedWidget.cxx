@@ -23,6 +23,24 @@
 #include "CartEnhanced.hxx"
 #include "CartEnhancedWidget.hxx"
 
+namespace {
+  // What the PlusROM is about to send, and what it has received but not read
+  ByteArray plusSent(const plus_rom_t& plus)
+  {
+    return ByteArray(plus.tx_buffer, plus.tx_buffer + plus.tx_pos);
+  }
+
+  ByteArray plusReceived(const plus_rom_t& plus)
+  {
+    ByteArray arr;
+
+    for(uInt8 i = plus.rx_read_pos; i != plus.rx_write_pos; ++i)
+      arr.push_back(plus.rx_buffer[i]);
+
+    return arr;
+  }
+} // namespace
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartridgeEnhancedWidget::CartridgeEnhancedWidget(GuiObject* boss, const GUI::Font& lfont,
                                        const GUI::Font& nfont,
@@ -152,13 +170,13 @@ void CartridgeEnhancedWidget::plusROMInfo(int& ypos)
 
     new StaticTextWidget(_boss, _font, xpos + _fontWidth * 2, ypos + 1, "Host");
     myPlusROMHostWidget = new EditTextWidget(_boss, _font, xpos + lwidth, ypos - 1,
-      fwidth, myLineHeight, myCart.myPlusROM->getHost());
+      fwidth, myLineHeight, myCart.myPlusROM.host);
     myPlusROMHostWidget->setEditable(false);
     ypos += myLineHeight + 4;
 
     new StaticTextWidget(_boss, _font, xpos + _fontWidth * 2, ypos + 1, "Path");
     myPlusROMPathWidget = new EditTextWidget(_boss, _font, xpos + lwidth, ypos - 1,
-      fwidth, myLineHeight, myCart.myPlusROM->getPath());
+      fwidth, myLineHeight, myCart.myPlusROM.path);
     myPlusROMPathWidget->setEditable(false);
     ypos += myLineHeight + 4;
 
@@ -316,8 +334,8 @@ void CartridgeEnhancedWidget::saveOldState()
 
   if(myCart.isPlusROM())
   {
-    myOldState.send = myCart.myPlusROM->getSend();
-    myOldState.receive = myCart.myPlusROM->getReceive();
+    myOldState.send = plusSent(myCart.myPlusROM);
+    myOldState.receive = plusReceived(myCart.myPlusROM);
   }
 
   myOldState.banks.clear();
@@ -334,14 +352,14 @@ void CartridgeEnhancedWidget::loadConfig()
   if(myCart.isPlusROM())
   {
     ostringstream buf;
-    ByteArray arr = myCart.myPlusROM->getSend();
+    ByteArray arr = plusSent(myCart.myPlusROM);
 
     for(auto i: arr)
       buf << Common::Base::HEX2 << static_cast<int>(i) << " ";
     myPlusROMSendWidget->setText(buf.str(), arr != myOldState.send);
 
     buf.str("");
-    arr = myCart.myPlusROM->getReceive();
+    arr = plusReceived(myCart.myPlusROM);
 
     for(auto i: arr)
       buf << Common::Base::HEX2 << static_cast<int>(i) << " ";
