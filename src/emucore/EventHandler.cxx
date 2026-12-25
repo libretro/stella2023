@@ -24,10 +24,7 @@
 #include "PaletteHandler.hxx"
 #include "FrameBuffer.hxx"
 #include "OSystem.hxx"
-#include "Paddles.hxx"
-#include "Lightgun.hxx"
-#include "PointingDevice.hxx"
-#include "Driving.hxx"
+#include "Control.hxx"
 #include "PropsSet.hxx"
 #include "Settings.hxx"
 #include "Sound.hxx"
@@ -98,18 +95,18 @@ void EventHandler::initialize()
   setActionMappings(EventMode::kEmulationMode);
   setActionMappings(EventMode::kMenuMode);
 
-  Controller::setDigitalDeadZone(myOSystem.settings().getInt("joydeadzone"));
-  Controller::setAnalogDeadZone(myOSystem.settings().getInt("adeadzone"));
-  Paddles::setAnalogLinearity(myOSystem.settings().getInt("plinear"));
-  Paddles::setDejitterDiff(myOSystem.settings().getInt("dejitter.diff"));
-  Paddles::setDejitterBase(myOSystem.settings().getInt("dejitter.base"));
-  Paddles::setDejitterDiff(myOSystem.settings().getInt("dejitter.diff"));
-  Paddles::setDigitalSensitivity(myOSystem.settings().getInt("dsense"));
-  Controller::setMouseSensitivity(myOSystem.settings().getInt("msense"));
-  PointingDevice::setSensitivity(myOSystem.settings().getInt("tsense"));
-  Driving::setSensitivity(myOSystem.settings().getInt("dcsense"));
-  Controller::setAutoFire(myOSystem.settings().getBool("autofire"));
-  Controller::setAutoFireRate(myOSystem.settings().getInt("autofirerate"));
+  controller_set_digital_dead_zone(myOSystem.settings().getInt("joydeadzone"));
+  controller_set_analog_dead_zone(myOSystem.settings().getInt("adeadzone"));
+  paddles_set_linearity(myOSystem.settings().getInt("plinear"));
+  paddles_set_dejitter_diff(myOSystem.settings().getInt("dejitter.diff"));
+  paddles_set_dejitter_base(myOSystem.settings().getInt("dejitter.base"));
+  paddles_set_dejitter_diff(myOSystem.settings().getInt("dejitter.diff"));
+  paddles_set_digital_sensitivity(myOSystem.settings().getInt("dsense"));
+  controller_set_mouse_sensitivity(myOSystem.settings().getInt("msense"));
+  pointing_set_sensitivity(myOSystem.settings().getInt("tsense"));
+  driving_set_sensitivity(myOSystem.settings().getInt("dcsense"));
+  controller_set_auto_fire(myOSystem.settings().getBool("autofire"));
+  controller_set_auto_fire_rate(myOSystem.settings().getInt("autofirerate"), true);
 
 #ifdef GUI_SUPPORT
   // Set quick select delay when typing characters in listwidgets

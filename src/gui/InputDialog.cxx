@@ -19,12 +19,8 @@
 #include "OSystem.hxx"
 #include "Console.hxx"
 #include "EventHandler.hxx"
-#include "Paddles.hxx"
-#include "MindLink.hxx"
-#include "PointingDevice.hxx"
-#include "Driving.hxx"
-#include "SaveKey.hxx"
-#include "AtariVox.hxx"
+#include "ctrl_savekey.h"
+#include "Control.hxx"
 #include "Settings.hxx"
 #include "EventMappingWidget.hxx"
 #include "JoystickDialog.hxx"
@@ -117,8 +113,8 @@ void InputDialog::addDevicePortTab()
   myDigitalDeadzone = new SliderWidget(myTab, _font, xpos, ypos - 1, swidth, lineHeight,
                                         "Digital dead zone size ",
                                         lwidth, kDDeadzoneChanged, 3 * fontWidth, "%");
-  myDigitalDeadzone->setMinValue(Controller::MIN_DIGITAL_DEADZONE);
-  myDigitalDeadzone->setMaxValue(Controller::MAX_DIGITAL_DEADZONE);
+  myDigitalDeadzone->setMinValue(CONTROLLER_MIN_DIGITAL_DEADZONE);
+  myDigitalDeadzone->setMaxValue(CONTROLLER_MAX_DIGITAL_DEADZONE);
   myDigitalDeadzone->setTickmarkIntervals(5);
   myDigitalDeadzone->setToolTip("Adjust dead zone size for analog joysticks when emulating digital controllers.",
     Event::DecreaseDeadzone, Event::IncreaseDeadzone);
@@ -129,8 +125,8 @@ void InputDialog::addDevicePortTab()
   myAnalogDeadzone = new SliderWidget(myTab, _font, xpos, ypos - 1, swidth, lineHeight,
                                       "Analog dead zone size",
                                       lwidth, kADeadzoneChanged, 3 * fontWidth, "%");
-  myAnalogDeadzone->setMinValue(Controller::MIN_ANALOG_DEADZONE);
-  myAnalogDeadzone->setMaxValue(Controller::MAX_ANALOG_DEADZONE);
+  myAnalogDeadzone->setMinValue(CONTROLLER_MIN_ANALOG_DEADZONE);
+  myAnalogDeadzone->setMaxValue(CONTROLLER_MAX_ANALOG_DEADZONE);
   myAnalogDeadzone->setTickmarkIntervals(5);
   myAnalogDeadzone->setToolTip("Adjust dead zone size for analog joysticks when emulating analog controllers.",
     Event::DecAnalogDeadzone, Event::IncAnalogDeadzone);
@@ -146,7 +142,7 @@ void InputDialog::addDevicePortTab()
                                  "Sensitivity",
                                  lwidth - fontWidth * 2, kPSpeedChanged, 4 * fontWidth, "%");
   myPaddleSpeed->setMinValue(0);
-  myPaddleSpeed->setMaxValue(Paddles::MAX_ANALOG_SENSE);
+  myPaddleSpeed->setMaxValue(PADDLES_MAX_ANALOG_SENSE);
   myPaddleSpeed->setTickmarkIntervals(3);
   myPaddleSpeed->setToolTip(Event::DecAnalogSense, Event::IncAnalogSense);
   wid.push_back(myPaddleSpeed);
@@ -155,8 +151,8 @@ void InputDialog::addDevicePortTab()
   ypos += lineHeight + VGAP;
   myPaddleLinearity = new SliderWidget(myTab, _font, xpos, ypos - 1, swidth, lineHeight,
                                        "Linearity", lwidth - fontWidth * 2, 0, 4 * fontWidth, "%");
-  myPaddleLinearity->setMinValue(Paddles::MIN_ANALOG_LINEARITY);
-  myPaddleLinearity->setMaxValue(Paddles::MAX_ANALOG_LINEARITY);
+  myPaddleLinearity->setMinValue(PADDLES_MIN_ANALOG_LINEARITY);
+  myPaddleLinearity->setMaxValue(PADDLES_MAX_ANALOG_LINEARITY);
   myPaddleLinearity->setStepValue(5);
   myPaddleLinearity->setTickmarkIntervals(3);
   myPaddleLinearity->setToolTip("Adjust paddle movement linearity.",
@@ -168,8 +164,8 @@ void InputDialog::addDevicePortTab()
   myDejitterBase = new SliderWidget(myTab, _font, xpos, ypos - 1, swidth, lineHeight,
                                     "Dejitter averaging", lwidth - fontWidth * 2,
                                     kDejitterAvChanged, 3 * fontWidth);
-  myDejitterBase->setMinValue(Paddles::MIN_DEJITTER);
-  myDejitterBase->setMaxValue(Paddles::MAX_DEJITTER);
+  myDejitterBase->setMinValue(PADDLES_MIN_DEJITTER);
+  myDejitterBase->setMaxValue(PADDLES_MAX_DEJITTER);
   myDejitterBase->setTickmarkIntervals(5);
   myDejitterBase->setToolTip("Adjust paddle input averaging.\n"
                              "Note: Already implemented in 2600-daptor",
@@ -181,8 +177,8 @@ void InputDialog::addDevicePortTab()
   myDejitterDiff = new SliderWidget(myTab, _font, xpos, ypos - 1, swidth, lineHeight,
                                     "Dejitter reaction", lwidth - fontWidth * 2,
                                     kDejitterReChanged, 3 * fontWidth);
-  myDejitterDiff->setMinValue(Paddles::MIN_DEJITTER);
-  myDejitterDiff->setMaxValue(Paddles::MAX_DEJITTER);
+  myDejitterDiff->setMinValue(PADDLES_MIN_DEJITTER);
+  myDejitterDiff->setMaxValue(PADDLES_MAX_DEJITTER);
   myDejitterDiff->setTickmarkIntervals(5);
   myDejitterDiff->setToolTip("Adjust paddle reaction to fast movements.",
     Event::DecDejtterReaction, Event::IncDejtterReaction);
@@ -456,41 +452,41 @@ void InputDialog::saveConfig()
   // Digital dead zone
   int deadZone = myDigitalDeadzone->getValue();
   settings.setValue("joydeadzone", deadZone);
-  Controller::setDigitalDeadZone(deadZone);
+  controller_set_digital_dead_zone(deadZone);
   // Analog dead zone
   deadZone = myAnalogDeadzone->getValue();
   settings.setValue("adeadzone", deadZone);
-  Controller::setAnalogDeadZone(deadZone);
+  controller_set_analog_dead_zone(deadZone);
 
   // Paddle speed (analog)
   int sensitivity = myPaddleSpeed->getValue();
   settings.setValue("psense", sensitivity);
-  Paddles::setAnalogSensitivity(sensitivity);
+  paddles_set_sensitivity(sensitivity);
   // Paddle linearity (analog)
   const int linearity = myPaddleLinearity->getValue();
   settings.setValue("plinear", linearity);
-  Paddles::setAnalogLinearity(linearity);
+  paddles_set_linearity(linearity);
 
   // Paddle dejitter (analog)
   int dejitter = myDejitterBase->getValue();
   settings.setValue("dejitter.base", dejitter);
-  Paddles::setDejitterBase(dejitter);
+  paddles_set_dejitter_base(dejitter);
   dejitter = myDejitterDiff->getValue();
   settings.setValue("dejitter.diff", dejitter);
-  Paddles::setDejitterDiff(dejitter);
+  paddles_set_dejitter_diff(dejitter);
 
   sensitivity = myDPaddleSpeed->getValue();
   settings.setValue("dsense", sensitivity);
-  Paddles::setDigitalSensitivity(sensitivity);
+  paddles_set_digital_sensitivity(sensitivity);
 
   // Autofire mode & rate
   const bool enabled = myAutoFire->getState();
   settings.setValue("autofire", enabled);
-  Controller::setAutoFire(enabled);
+  controller_set_auto_fire(enabled);
 
   const int rate = myAutoFireRate->getValue();
   settings.setValue("autofirerate", rate);
-  Controller::setAutoFireRate(rate);
+  controller_set_auto_fire_rate(rate, true);
 
   // Allow all 4 joystick directions
   const bool allowall4 = myAllowAll4->getState();
@@ -514,18 +510,17 @@ void InputDialog::saveConfig()
 
   sensitivity = myMPaddleSpeed->getValue();
   settings.setValue("msense", sensitivity);
-  Paddles::setMouseSensitivity(sensitivity);
-  MindLink::setMouseSensitivity(sensitivity);
+  controller_set_mouse_sensitivity(sensitivity);
 
   // Trackball speed
   sensitivity = myTrackBallSpeed->getValue();
   settings.setValue("tsense", sensitivity);
-  PointingDevice::setSensitivity(sensitivity);
+  pointing_set_sensitivity(sensitivity);
 
   // Driving controller speed
   sensitivity = myDrivingSpeed->getValue();
   settings.setValue("dcsense", sensitivity);
-  Driving::setSensitivity(sensitivity);
+  driving_set_sensitivity(sensitivity);
 
   // Grab mouse and hide cursor
   const string& cursor = myCursorState->getSelectedTag().toString();
@@ -692,17 +687,11 @@ void InputDialog::eraseEEPROM()
   Controller& lport = instance().console().leftController();
   Controller& rport = instance().console().rightController();
 
-  if(lport.type() == CONTROLLER_SAVE_KEY || lport.type() == CONTROLLER_ATARIVOX)
-  {
-    auto& skey = static_cast<SaveKey&>(lport);
-    skey.eraseCurrent();
-  }
+  if(lport.hasEEPROM())
+    savekey_erase_current(lport.core());
 
-  if(rport.type() == CONTROLLER_SAVE_KEY || rport.type() == CONTROLLER_ATARIVOX)
-  {
-    auto& skey = static_cast<SaveKey&>(rport);
-    skey.eraseCurrent();
-  }
+  if(rport.hasEEPROM())
+    savekey_erase_current(rport.core());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -727,18 +716,18 @@ void InputDialog::handleCommand(CommandSender* sender, int cmd,
 
     case kDDeadzoneChanged:
       myDigitalDeadzone->setValueLabel(std::round(
-          Controller::digitalDeadZoneValue(myDigitalDeadzone->getValue()) *
-          100.F / (Paddles::ANALOG_RANGE / 2)));  // NOLINT
+          controller_digital_dead_zone(myDigitalDeadzone->getValue()) *
+          100.F / (PADDLES_ANALOG_RANGE / 2)));  // NOLINT
       break;
 
     case kADeadzoneChanged:
       myAnalogDeadzone->setValueLabel(std::round(
-          Controller::analogDeadZoneValue(myAnalogDeadzone->getValue()) *
-          100.F / (Paddles::ANALOG_RANGE / 2)));  // NOLINT
+          controller_analog_dead_zone(myAnalogDeadzone->getValue()) *
+          100.F / (PADDLES_ANALOG_RANGE / 2)));  // NOLINT
       break;
 
     case kPSpeedChanged:
-      myPaddleSpeed->setValueLabel(std::round(Paddles::setAnalogSensitivity(
+      myPaddleSpeed->setValueLabel(std::round(paddles_set_sensitivity(
           myPaddleSpeed->getValue()) * 100.F));
       break;
 

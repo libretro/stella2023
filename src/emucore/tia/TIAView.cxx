@@ -39,16 +39,14 @@ TIA::TIA(ConsoleIO& console, const ConsoleTimingProvider& timingProvider,
 
   host.trigger = [] (void* data, unsigned port) -> bool {
     const TIA* self = static_cast<TIA*>(data);
-    return port == 0
-      ? self->myConsole.leftController().read(Controller::DigitalPin::Six)
-      : self->myConsole.rightController().read(Controller::DigitalPin::Six);
+    controller_t* controller = (port == 0 ? self->myConsole.leftController()
+        : self->myConsole.rightController()).core();
+    return controller_read(controller, CONTROLLER_PIN_SIX);
   };
   host.analog = [] (void* data, unsigned index) -> analog_connection_t {
     const TIA* self = static_cast<TIA*>(data);
-    Controller& controller = index < 2
-      ? self->myConsole.leftController() : self->myConsole.rightController();
-    return controller.read((index & 1)
-      ? Controller::AnalogPin::Five : Controller::AnalogPin::Nine);
+    return (index < 2 ? self->myConsole.leftController() : self->myConsole.rightController())
+        .core()->analog[(index & 1) ? CONTROLLER_PIN_FIVE : CONTROLLER_PIN_NINE];
   };
   host.timing = [] (void* data) -> unsigned {
     return static_cast<unsigned>(static_cast<TIA*>(data)->myTimingProvider());
@@ -138,19 +136,21 @@ void TIA::installDelegate(System& system, Device& device)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIA::bindToControllers()
 {
-  myConsole.leftController().setOnAnalogPinUpdateCallback(
-    [this] (Controller::AnalogPin pin) {
-      tia_update_emulation(this);
-      tia_update_analog_readout(this, pin == Controller::AnalogPin::Five ? 1 : 0);
-    }
-  );
+  const auto bind = [this] (const Controller& controller, void (*changed)(void*, unsigned)) {
+    controller.core()->analog_data = this;
+    controller.core()->analog_changed = changed;
+  };
 
-  myConsole.rightController().setOnAnalogPinUpdateCallback(
-    [this] (Controller::AnalogPin pin) {
-      tia_update_emulation(this);
-      tia_update_analog_readout(this, pin == Controller::AnalogPin::Five ? 3 : 2);
-    }
-  );
+  bind(myConsole.leftController(), [] (void* data, unsigned pin) {
+    TIA* self = static_cast<TIA*>(data);
+    tia_update_emulation(self);
+    tia_update_analog_readout(self, pin == CONTROLLER_PIN_FIVE ? 1 : 0);
+  });
+  bind(myConsole.rightController(), [] (void* data, unsigned pin) {
+    TIA* self = static_cast<TIA*>(data);
+    tia_update_emulation(self);
+    tia_update_analog_readout(self, pin == CONTROLLER_PIN_FIVE ? 3 : 2);
+  });
 
   for (uInt8 i = 0; i < 4; ++i)
     tia_update_analog_readout(this, i);

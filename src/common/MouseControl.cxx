@@ -17,7 +17,6 @@
 
 #include "Console.hxx"
 #include "Control.hxx"
-#include "Paddles.hxx"
 #include "Props.hxx"
 
 #include "MouseControl.hxx"
@@ -126,7 +125,7 @@ MouseControl::MouseControl(Console& console, string_view mode)
   int m_range = 100;
   if(!(m_axis >> m_range))
     m_range = 100;
-  Paddles::setDigitalPaddleRange(m_range);
+  paddles_set_range(m_range);
 
   // If the mouse isn't used at all, we still need one item in the list
   if(myModeList.empty())

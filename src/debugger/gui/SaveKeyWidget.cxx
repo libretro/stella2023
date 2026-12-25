@@ -15,7 +15,7 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "SaveKey.hxx"
+#include "ctrl_savekey.h"
 #include "SaveKeyWidget.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -29,13 +29,11 @@ SaveKeyWidget::SaveKeyWidget(GuiObject* boss, const GUI::Font& font,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void SaveKeyWidget::eraseCurrent()
 {
-  auto& skey = static_cast<SaveKey&>(controller());
-  skey.eraseCurrent();
+  savekey_erase_current(core());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool SaveKeyWidget::isPageUsed(uInt32 page)
 {
-  const auto& skey = static_cast<SaveKey&>(controller());
-  return skey.isPageUsed(page);
+  return savekey_is_page_used(core(), page);
 }

@@ -15,7 +15,7 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "PointingDevice.hxx"
+#include "ctrl_pointing.h"
 #include "DataGridWidget.hxx"
 #include "PointingDeviceWidget.hxx"
 
@@ -89,28 +89,28 @@ void PointingDeviceWidget::handleCommand(CommandSender* sender, int cmd, int dat
 {
   // Since the PointingDevice uses its own, internal state (not reading the
   // controller), we have to communicate directly with it
-  auto& pDev = static_cast<PointingDevice&>(controller());
+  pointing_t* const pointing = reinterpret_cast<pointing_t*>(core());
 
   switch(cmd)
   {
     case kTBLeft:
-      ++pDev.myCountH;
-      pDev.myTrackBallLeft = false;
+      ++pointing->h.count;
+      pointing->h.forward = false;
       setGrayCodeH();
       break;
     case kTBRight:
-      --pDev.myCountH;
-      pDev.myTrackBallLeft = true;
+      --pointing->h.count;
+      pointing->h.forward = true;
       setGrayCodeH();
       break;
     case kTBUp:
-      ++pDev.myCountV;
-      pDev.myTrackBallDown = true;
+      ++pointing->v.count;
+      pointing->v.forward = true;
       setGrayCodeV();
       break;
     case kTBDown:
-      --pDev.myCountV;
-      pDev.myTrackBallDown = false;
+      --pointing->v.count;
+      pointing->v.forward = false;
       setGrayCodeV();
       break;
     case kTBFire:
@@ -124,19 +124,19 @@ void PointingDeviceWidget::handleCommand(CommandSender* sender, int cmd, int dat
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void PointingDeviceWidget::setGrayCodeH()
 {
-  auto& pDev = static_cast<PointingDevice&>(controller());
+  pointing_t* const pointing = reinterpret_cast<pointing_t*>(core());
 
-  pDev.myCountH &= 0b11;
-  setValue(myGrayValueH, pDev.myCountH, pDev.myTrackBallLeft);
+  pointing->h.count &= 0b11;
+  setValue(myGrayValueH, pointing->h.count, pointing->h.forward);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void PointingDeviceWidget::setGrayCodeV()
 {
-  auto& pDev = static_cast<PointingDevice&>(controller());
+  pointing_t* const pointing = reinterpret_cast<pointing_t*>(core());
 
-  pDev.myCountV &= 0b11;
-  setValue(myGrayValueV, pDev.myCountV, !pDev.myTrackBallDown);
+  pointing->v.count &= 0b11;
+  setValue(myGrayValueV, pointing->v.count, !pointing->v.forward);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

@@ -28,8 +28,7 @@
 #include "EmulationTiming.hxx"
 #include "EventHandler.hxx"
 #include "M6532.hxx"
-#include "MT24LC256.hxx"
-#include "Paddles.hxx"
+#include "eeprom.h"
 #include "PaletteHandler.hxx"
 #include "System.hxx"
 #include "TIA.hxx"
@@ -87,7 +86,7 @@ class StellaLIBRETRO
     uInt8* getSaveRAM() { return save_ram_lent ? save_ram : nullptr; }
     uInt32 getSaveRAMSize() const { return save_ram_lent ? sizeof(save_ram) : 0; }
     uInt8* lendSaveRAM() { save_ram_lent = true; return save_ram; }
-    void   clearSaveRAM() { memset(save_ram, MT24LC256::INITIAL_VALUE, sizeof(save_ram)); }
+    void   clearSaveRAM() { memset(save_ram, EEPROM_INITIAL_VALUE, sizeof(save_ram)); }
 
     bool   getConsoleNTSC() const { return console_timing == ConsoleTiming::ntsc; }
 
@@ -163,18 +162,16 @@ class StellaLIBRETRO
 
     void setPaddleJoypadSensitivity(int sensitivity)
     {
-      if(getLeftControllerType() == CONTROLLER_PADDLES)
-        static_cast<Paddles&>(myOSystem->console().leftController()).setDigitalSensitivity(sensitivity);
-      if(getRightControllerType() == CONTROLLER_PADDLES)
-        static_cast<Paddles&>(myOSystem->console().rightController()).setDigitalSensitivity(sensitivity);
+      if(getLeftControllerType() == CONTROLLER_PADDLES ||
+         getRightControllerType() == CONTROLLER_PADDLES)
+        paddles_set_digital_sensitivity(sensitivity);
     }
 
     void setPaddleAnalogSensitivity(int sensitivity)
     {
-      if(getLeftControllerType() == CONTROLLER_PADDLES)
-        static_cast<Paddles&>(myOSystem->console().leftController()).setAnalogSensitivity(sensitivity);
-      if(getRightControllerType() == CONTROLLER_PADDLES)
-        static_cast<Paddles&>(myOSystem->console().rightController()).setAnalogSensitivity(sensitivity);
+      if(getLeftControllerType() == CONTROLLER_PADDLES ||
+         getRightControllerType() == CONTROLLER_PADDLES)
+        paddles_set_sensitivity(sensitivity);
     }
 
   protected:
@@ -210,7 +207,7 @@ class StellaLIBRETRO
     uInt32 audio_samples{0};
 
     uInt8 system_ram[128];
-    uInt8 save_ram[MT24LC256::FLASH_SIZE];
+    uInt8 save_ram[EEPROM_SIZE];
     bool save_ram_lent{false};
 
   private:

@@ -25,7 +25,6 @@ class System;
 class M6502;
 class M6532;
 class Cartridge;
-class CompuMate;
 class Debugger;
 class AudioQueue;
 class AudioSettings;
@@ -81,7 +80,7 @@ class Console : public Serializable, public ConsoleIO
     /**
       Sets the left and right controllers for the console.
     */
-    void setControllers(string_view romMd5);
+    void setControllers(const string& romMd5);
 
     /**
       Get the controller plugged into the specified jack
@@ -447,9 +446,18 @@ class Console : public Serializable, public ConsoleIO
     /**
       Selects the left or right controller depending on ROM properties
     */
-    unique_ptr<Controller> getControllerPort(const controller_type type,
-                                             const controller_jack port,
-                                             string_view romMd5);
+    unique_ptr<Controller> getControllerPort(controller_type type, controller_jack port,
+                                             const string& romMd5);
+
+    /**
+      Get the controllers that are plugged into a QuadTari
+    */
+    void getQuadTariTypes(controller_jack port, controller_type types[2]) const;
+
+    /**
+      What is the same for all controllers of this console
+    */
+    controller_config_t controllerConfig(controller_type type, controller_jack port) const;
 
     void toggleTIABit(enum tia_bit bit, string_view bitname,
                       bool show = true, bool toggle = true) const;
@@ -498,9 +506,6 @@ class Console : public Serializable, public ConsoleIO
 
     // Pointer to handler for switching developer settings sets
     unique_ptr<DevSettingsHandler> myDevSettingsHandler;
-
-    // Pointer to CompuMate handler (only used in CompuMate ROMs)
-    shared_ptr<CompuMate> myCMHandler;
 
     // The currently defined display format (NTSC/PAL/SECAM)
     string myDisplayFormat;

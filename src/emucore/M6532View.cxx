@@ -41,8 +41,8 @@ M6532::M6532(const ConsoleIO& console, const Settings& settings)
   h.reset_controllers = [] (void* self) {
     const ConsoleIO& io = static_cast<M6532*>(self)->myConsole;
 
-    io.leftController().reset();
-    io.rightController().reset();
+    controller_reset(io.leftController().core());
+    controller_reset(io.rightController().core());
   };
   h.update_inputs = [] (void* self) {
     const ConsoleIO& io = static_cast<M6532*>(self)->myConsole;
@@ -53,35 +53,29 @@ M6532::M6532(const ConsoleIO& console, const Settings& settings)
   };
   h.pa7 = [] (void* self) {
     return static_cast<M6532*>(self)->myConsole.leftController()
-        .getPin(Controller::DigitalPin::Four);
+        .core()->digital[CONTROLLER_PIN_FOUR];
   };
   h.read_port_a = [] (void* self) {
     const ConsoleIO& io = static_cast<M6532*>(self)->myConsole;
 
-    return static_cast<uInt8>((io.leftController().read() << 4) |
-                               io.rightController().read());
+    const uInt8 left = controller_read_port(io.leftController().core());
+
+    return static_cast<uInt8>((left << 4) | controller_read_port(io.rightController().core()));
   };
   h.read_port_b = [] (void* self) {
     return static_cast<M6532*>(self)->myConsole.switches().read();
   };
   h.write_port_a = [] (void* self, uInt8 ioport, bool swcha) {
     const ConsoleIO& io = static_cast<M6532*>(self)->myConsole;
-    Controller& lport = io.leftController();
-    Controller& rport = io.rightController();
+    controller_t* left = io.leftController().core();
+    controller_t* right = io.rightController().core();
 
-    lport.write(Controller::DigitalPin::One,   ioport & 0b00010000);
-    lport.write(Controller::DigitalPin::Two,   ioport & 0b00100000);
-    lport.write(Controller::DigitalPin::Three, ioport & 0b01000000);
-    lport.write(Controller::DigitalPin::Four,  ioport & 0b10000000);
-    rport.write(Controller::DigitalPin::One,   ioport & 0b00000001);
-    rport.write(Controller::DigitalPin::Two,   ioport & 0b00000010);
-    rport.write(Controller::DigitalPin::Three, ioport & 0b00000100);
-    rport.write(Controller::DigitalPin::Four,  ioport & 0b00001000);
-
+    controller_write_port(left, ioport >> 4);
+    controller_write_port(right, ioport & 0x0f);
     if(swcha)
     {
-      lport.controlWrite(ioport);
-      rport.controlWrite(ioport);
+      controller_port_written(left);
+      controller_port_written(right);
     }
   };
 

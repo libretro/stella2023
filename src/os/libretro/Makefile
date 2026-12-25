@@ -689,7 +689,23 @@ ifeq ($(STATIC_LINKING), 1)
       cart_arm_load_carried cart_arm_mix cart_arm_patch cart_arm_ram \
       cart_arm_reset cart_arm_save cart_arm_save_carried cart_arm_set_image \
       cart_arm_start cart_arm_update_music cart_bus_ops cart_bus_waveform \
-      cart_cdf_ops cart_cdf_waveform cart_dpcp_ops,\
+      cart_cdf_ops cart_cdf_waveform cart_dpcp_ops \
+      amiga_mouse_ops atari_mouse_ops atarivox_ops booster_grip_ops compumate_ops \
+      controller_analog_dead_zone controller_attached controller_auto_fire \
+      controller_delete controller_digital_dead_zone controller_link_compumate \
+      controller_load controller_load_motion controller_load_pins controller_new \
+      controller_read_port controller_save controller_save_motion \
+      controller_save_pins controller_set_analog controller_set_analog_dead_zone \
+      controller_set_auto_fire controller_set_auto_fire_rate \
+      controller_set_digital_dead_zone controller_set_mouse_sensitivity \
+      controller_settings controller_write_port driving_ops driving_set_sensitivity \
+      eeprom_erase eeprom_init eeprom_load eeprom_reset eeprom_save eeprom_update \
+      genesis_ops joy_2b_plus_ops joystick_ops keyboard_ops \
+      kidvid_ops lightgun_ops mindlink_ops paddles_ops paddles_set_center \
+      paddles_set_dejitter_base paddles_set_dejitter_diff \
+      paddles_set_digital_sensitivity paddles_set_linearity paddles_set_range \
+      paddles_set_sensitivity pointing_set_sensitivity quadtari_ops savekey_close \
+      savekey_erase_current savekey_is_page_used savekey_ops trak_ball_ops,\
       -D$(f)=$(TARGET_NAME)_$(f))
 endif
 

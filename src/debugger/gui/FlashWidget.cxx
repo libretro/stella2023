@@ -16,7 +16,7 @@
 //============================================================================
 
 #include "Base.hxx"
-#include "MT24LC256.hxx"
+#include "eeprom.h"
 #include "FlashWidget.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -79,7 +79,7 @@ void FlashWidget::handleCommand(CommandSender*, int cmd, int, int)
 void FlashWidget::loadConfig()
 {
   int useCount = 0, startPage = -1;
-  for(uInt32 page = 0; page < MT24LC256::PAGE_NUM; ++page)
+  for(uInt32 page = 0; page < EEPROM_NUM_PAGES; ++page)
   {
     if(isPageUsed(page))
     {
@@ -90,8 +90,8 @@ void FlashWidget::loadConfig()
     {
       if(startPage != -1)
       {
-        const int from = startPage * MT24LC256::PAGE_SIZE;
-        const int to = page * MT24LC256::PAGE_SIZE - 1;
+        const int from = startPage * EEPROM_PAGE_SIZE;
+        const int to = page * EEPROM_PAGE_SIZE - 1;
         ostringstream label;
 
         label.str("");

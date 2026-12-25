@@ -26,7 +26,6 @@
 #include "PropsSet.hxx"
 #include "Launcher.hxx"
 #include "rom_detect.h"
-#include "QuadTari.hxx"
 #include "QuadTariDialog.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -185,10 +184,9 @@ void QuadTariDialog::defineController(const Properties& props, PropType key,
 
       if(BSPF::startsWithIgnoreCase(controller.name(), "QT"))
       {
-        const QuadTari* qt = static_cast<QuadTari*>(&controller);
         label = (first
-          ? qt->firstController().name()
-          : qt->secondController().name())
+          ? controller.firstController().name()
+          : controller.secondController().name())
         + " detected";
       }
       else

@@ -19,13 +19,13 @@
 #include "Console.hxx"
 #include "Cart.hxx"
 #include "MouseControl.hxx"
-#include "SaveKey.hxx"
+#include "ctrl_savekey.h"
+#include "Control.hxx"
 #include "EditTextWidget.hxx"
 #include "RadioButtonWidget.hxx"
 #include "Launcher.hxx"
 #include "OSystem.hxx"
 #include "rom_detect.h"
-#include "Paddles.hxx"
 #include "PopUpWidget.hxx"
 #include "PropsSet.hxx"
 #include "BrowserDialog.hxx"
@@ -355,8 +355,8 @@ void GameInfoDialog::addControllersTab()
   xpos += INDENT;
   myPaddleXCenter = new SliderWidget(myTab, _font, xpos, ypos - 1, "X ", 0, kPXCenterChanged,
                                      fontWidth * 6, "px", 0 ,true);
-  myPaddleXCenter->setMinValue(Paddles::MIN_ANALOG_CENTER);
-  myPaddleXCenter->setMaxValue(Paddles::MAX_ANALOG_CENTER);
+  myPaddleXCenter->setMinValue(PADDLES_MIN_ANALOG_CENTER);
+  myPaddleXCenter->setMaxValue(PADDLES_MAX_ANALOG_CENTER);
   myPaddleXCenter->setTickmarkIntervals(4);
   myPaddleXCenter->setToolTip(Event::DecreasePaddleCenterX, Event::IncreasePaddleCenterX);
   wid.push_back(myPaddleXCenter);
@@ -364,8 +364,8 @@ void GameInfoDialog::addControllersTab()
 
   myPaddleYCenter = new SliderWidget(myTab, _font, xpos, ypos - 1, "Y ", 0, kPYCenterChanged,
                                      fontWidth * 6, "px", 0 ,true);
-  myPaddleYCenter->setMinValue(Paddles::MIN_ANALOG_CENTER);
-  myPaddleYCenter->setMaxValue(Paddles::MAX_ANALOG_CENTER);
+  myPaddleYCenter->setMinValue(PADDLES_MIN_ANALOG_CENTER);
+  myPaddleYCenter->setMaxValue(PADDLES_MAX_ANALOG_CENTER);
   myPaddleYCenter->setTickmarkIntervals(4);
   myPaddleYCenter->setToolTip(Event::DecreasePaddleCenterY, Event::IncreasePaddleCenterY);
   wid.push_back(myPaddleYCenter);
@@ -1069,9 +1069,9 @@ void GameInfoDialog::saveConfig()
     // update 'Controllers' tab settings immediately
     instance().console().setControllers(myGameProperties.get(PropType::Cart_MD5));
 
-    Paddles::setAnalogXCenter(myPaddleXCenter->getValue());
-    Paddles::setAnalogYCenter(myPaddleYCenter->getValue());
-    Paddles::setDigitalPaddleRange(myMouseRange->getValue());
+    paddles_set_center(0, myPaddleXCenter->getValue());
+    paddles_set_center(1, myPaddleYCenter->getValue());
+    paddles_set_range(myMouseRange->getValue());
   }
 }
 
@@ -1354,19 +1354,11 @@ void GameInfoDialog::eraseEEPROM()
   Controller& lport = instance().console().leftController();
   Controller& rport = instance().console().rightController();
 
-  if(lport.type() == CONTROLLER_SAVE_KEY ||
-     lport.type() == CONTROLLER_ATARIVOX)
-  {
-    auto& skey = static_cast<SaveKey&>(lport);
-    skey.eraseCurrent();
-  }
+  if(lport.hasEEPROM())
+    savekey_erase_current(lport.core());
 
-  if(rport.type() == CONTROLLER_SAVE_KEY ||
-     rport.type() == CONTROLLER_ATARIVOX)
-  {
-    auto& skey = static_cast<SaveKey&>(rport);
-    skey.eraseCurrent();
-  }
+  if(rport.hasEEPROM())
+    savekey_erase_current(rport.core());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

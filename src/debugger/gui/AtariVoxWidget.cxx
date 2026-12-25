@@ -15,7 +15,7 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "AtariVox.hxx"
+#include "ctrl_savekey.h"
 #include "AtariVoxWidget.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -30,13 +30,11 @@ AtariVoxWidget::AtariVoxWidget(GuiObject* boss, const GUI::Font& font,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void AtariVoxWidget::eraseCurrent()
 {
-  auto& avox = static_cast<AtariVox&>(controller());
-  avox.eraseCurrent();
+  savekey_erase_current(core());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool AtariVoxWidget::isPageUsed(uInt32 page)
 {
-  const auto& avox = static_cast<AtariVox&>(controller());
-  return avox.isPageUsed(page);
+  return savekey_is_page_used(core(), page);
 }

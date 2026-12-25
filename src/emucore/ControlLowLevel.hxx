@@ -26,9 +26,6 @@
   methods and operate directly on the individual pins.  This class provides
   an abstraction for that functionality.
 
-  Classes that inherit from this class will have low-level access to the
-  Controller class, since it is a 'friend' of that class.
-
   @author  Stephen Anthony
 */
 class ControllerLowLevel
@@ -39,25 +36,29 @@ class ControllerLowLevel
     virtual ~ControllerLowLevel() = default;
 
     inline bool setPin(Controller::DigitalPin pin, bool value) {
-      return myController.setPin(pin, value);
+      return core()->digital[static_cast<int>(pin)] = value;
     }
-    inline bool togglePin(Controller::DigitalPin pin) { return false; }
+    inline bool togglePin(Controller::DigitalPin pin) {
+      return setPin(pin, !getPin(pin));
+    }
     inline bool getPin(Controller::DigitalPin pin) const {
-      return myController.getPin(pin);
+      return core()->digital[static_cast<int>(pin)];
     }
     inline void setPin(Controller::AnalogPin pin, analog_connection_t value) {
-      myController.setPin(pin, value);
+      controller_set_analog(core(), static_cast<unsigned>(pin), value);
     }
     inline analog_connection_t getPin(Controller::AnalogPin pin) const {
-      return myController.getPin(pin);
+      return core()->analog[static_cast<int>(pin)];
     }
     inline void resetDigitalPins() {
-      myController.resetDigitalPins();
+      std::fill_n(core()->digital, CONTROLLER_NUM_DIGITAL_PINS, true);
     }
     inline void resetAnalogPins() {
-      myController.resetAnalogPins();
+      setPin(Controller::AnalogPin::Five, analog_disconnect());
+      setPin(Controller::AnalogPin::Nine, analog_disconnect());
     }
     inline Controller& controller() const { return myController; }
+    inline controller_t* core() const { return myController.core(); }
 
   protected:
     Controller& myController;

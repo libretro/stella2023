@@ -15,130 +15,148 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include <cmath>
+#include <fstream>
 
-#include "System.hxx"
+#include "Console.hxx"
+#include "ctrl_savekey.h"
+#include "FrameBuffer.hxx"
+#include "FSNode.hxx"
+#include "MediaFactory.hxx"
+#include "OSystem.hxx"
+#include "SerialPort.hxx"
+#include "Settings.hxx"
+#include "Sound.hxx"
+#include "Switches.hxx"
 #include "Control.hxx"
 
+#ifdef __LIB_RETRO__
+extern uint8_t* libretro_lend_save_ram();
+#endif
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Controller::Controller(controller_jack jack, const Event& event, const System& system,
-                       controller_type type)
-  : myJack{jack},
-    myEvent{event},
-    mySystem{system},
-    myType{type}
+Controller::Controller(const controller_config_t& config)
+  : myCore{controller_new(&config)},
+    myIsOwner{true}
 {
+  if(!myCore)
+    throw std::bad_alloc();
+
+  if(type() == CONTROLLER_QUAD_TARI)
+  {
+    myFirst.reset(new Controller(controller_attached(myCore, 0)));
+    mySecond.reset(new Controller(controller_attached(myCore, 1)));
+  }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt8 Controller::read()
+Controller::~Controller()
 {
-  uInt8 ioport = 0b0000;
-  if(read(DigitalPin::One))   ioport |= 0b0001;
-  if(read(DigitalPin::Two))   ioport |= 0b0010;
-  if(read(DigitalPin::Three)) ioport |= 0b0100;
-  if(read(DigitalPin::Four))  ioport |= 0b1000;
-  return ioport;
+  if(myIsOwner)
+    controller_delete(myCore);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool Controller::read(DigitalPin pin)
+void Controller::close()
 {
-  return getPin(pin);
+  if(hasEEPROM())
+    savekey_close(myCore);
+  else if(type() == CONTROLLER_QUAD_TARI)
+  {
+    myFirst->close();
+    mySecond->close();
+  }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-analog_connection_t Controller::read(AnalogPin pin)
+string Controller::about(bool swappedPorts) const
 {
-  return getPin(pin);
+  return name() + " in "
+    + ((jack() == CONTROLLER_JACK_LEFT) != swappedPorts ? "left port" : "right port")
+    + (myCore->about ? myCore->about : "");
 }
 
+namespace {
+  const OSystem& osystem(void* data)  { return *static_cast<const OSystem*>(data); }
+  SerialPort& serialPort(void* port)  { return *static_cast<SerialPort*>(port); }
+
+#ifndef __LIB_RETRO__
+  string eepromFile(void* data, controller_type type)
+  {
+    FSNode file = osystem(data).nvramDir();
+    file /= type == CONTROLLER_ATARIVOX ? "atarivox_eeprom.dat" : "savekey_eeprom.dat";
+    return file.getPath();
+  }
+#endif
+} // namespace
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool Controller::save(serializer_t* out) const
+controller_host_t Controller::host(const OSystem& os)
 {
-  // Output the digital pins
-  serializer_put_bool(out, getPin(DigitalPin::One));
-  serializer_put_bool(out, getPin(DigitalPin::Two));
-  serializer_put_bool(out, getPin(DigitalPin::Three));
-  serializer_put_bool(out, getPin(DigitalPin::Four));
-  serializer_put_bool(out, getPin(DigitalPin::Six));
+  controller_host_t h{};
 
-  // Output the analog pins
-  analog_connection_save(getPin(AnalogPin::Five), out);
-  analog_connection_save(getPin(AnalogPin::Nine), out);
+  h.data = const_cast<OSystem*>(&os);
 
-  return serializer_ok(out);
+  h.message = [] (void* data, const char* text, bool force) {
+    const Settings& settings = osystem(data).settings();
+    if(force || settings.getBool(settings.getBool("dev.settings")
+        ? "dev.extaccess" : "plr.extaccess"))
+      osystem(data).frameBuffer().showTextMessage(text);
+  };
+
+  h.play_wav = [] (void* data, const char* file, uint32_t position, uint32_t length) {
+    osystem(data).sound().playWav(osystem(data).baseDir().getPath() + file, position, length);
+  };
+  h.stop_wav = [] (void* data) { osystem(data).sound().stopWav(); };
+  h.wav_size = [] (void* data) -> uint32_t { return osystem(data).sound().wavSize(); };
+  h.file_exists = [] (void* data, const char* file) {
+    return FSNode(osystem(data).baseDir().getPath() + file).exists();
+  };
+  h.switches = [] (void* data) -> unsigned {
+    if(!osystem(data).hasConsole())
+      return 0;
+    const Switches& switches = osystem(data).console().switches();
+    return CONTROLLER_SWITCHES_VALID
+      | (switches.tvColor()          ? CONTROLLER_SWITCH_COLOR   : 0)
+      | (switches.leftDifficultyA()  ? CONTROLLER_SWITCH_LEFT_A  : 0)
+      | (switches.rightDifficultyA() ? CONTROLLER_SWITCH_RIGHT_A : 0);
+  };
+
+  h.picture = [] (void* data, int rect[4]) {
+    const Common::Rect& image = osystem(data).frameBuffer().imageRect();
+    rect[0] = image.x();
+    rect[1] = image.y();
+    rect[2] = image.w();
+    rect[3] = image.h();
+  };
+
+  h.serial_open = [] (void*, const char* name, bool* opened) -> void* {
+    unique_ptr<SerialPort> port = MediaFactory::createSerialPort();
+    *opened = port->openPort(name);
+    return port.release();
+  };
+  h.serial_close = [] (void* port) { delete &serialPort(port); };
+  h.serial_cts   = [] (void* port) { return serialPort(port).isCTS(); };
+  h.serial_read  = [] (void* port, uint8_t* value) { return serialPort(port).readByte(*value); };
+  h.serial_write = [] (void* port, uint8_t value) { serialPort(port).writeByte(value); };
+
+#ifdef __LIB_RETRO__
+  // The frontend loads and saves this memory, so no file is involved
+  h.eeprom_lend = [] (void*) -> uint8_t* { return libretro_lend_save_ram(); };
+#else
+  h.eeprom_read = [] (void* data, controller_type type, uint8_t* contents) {
+    std::ifstream in(eepromFile(data, type), std::ios::binary | std::ios::ate);
+
+    // Only a complete one is valid
+    return in && in.tellg() == std::streampos(EEPROM_SIZE) && in.seekg(0)
+        && in.read(reinterpret_cast<char*>(contents), EEPROM_SIZE);
+  };
+  h.eeprom_write = [] (void* data, controller_type type, const uint8_t* contents) {
+    std::ofstream out(eepromFile(data, type), std::ios::binary);
+
+    if(!out.write(reinterpret_cast<const char*>(contents), EEPROM_SIZE))
+      cerr << "ERROR writing the EEPROM of a SaveKey or AtariVox\n";
+  };
+#endif
+
+  return h;
 }
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool Controller::load(serializer_t* in)
-{
-  // Input the digital pins
-  setPin(DigitalPin::One,   serializer_get_bool(in));
-  setPin(DigitalPin::Two,   serializer_get_bool(in));
-  setPin(DigitalPin::Three, serializer_get_bool(in));
-  setPin(DigitalPin::Four,  serializer_get_bool(in));
-  setPin(DigitalPin::Six,   serializer_get_bool(in));
-
-  // Input the analog pins
-  // The TIA has its own state of what it has seen on these pins, and is
-  // not told about them here
-  myAnalogPinValue[static_cast<uInt8>(AnalogPin::Five)] = analog_connection_load(in);
-  myAnalogPinValue[static_cast<uInt8>(AnalogPin::Nine)] = analog_connection_load(in);
-
-  return serializer_ok(in);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Controller::setDigitalDeadZone(int deadZone)
-{
-  DIGITAL_DEAD_ZONE = digitalDeadZoneValue(deadZone);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-int Controller::digitalDeadZoneValue(int deadZone)
-{
-  deadZone = BSPF::clamp(deadZone, MIN_DIGITAL_DEADZONE, MAX_DIGITAL_DEADZONE);
-
-  return 3200 + deadZone * 1000;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Controller::setAnalogDeadZone(int deadZone)
-{
-  ANALOG_DEAD_ZONE = analogDeadZoneValue(deadZone);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-int Controller::analogDeadZoneValue(int deadZone)
-{
-  deadZone = BSPF::clamp(deadZone, MIN_ANALOG_DEADZONE, MAX_ANALOG_DEADZONE);
-
-  return deadZone * std::round(32768 / 2. / MAX_DIGITAL_DEADZONE);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Controller::setMouseSensitivity(int sensitivity)
-{
-  MOUSE_SENSITIVITY = BSPF::clamp(sensitivity, MIN_MOUSE_SENSE, MAX_MOUSE_SENSE);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Controller::setAutoFire(bool enable)
-{
-  AUTO_FIRE = enable;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Controller::setAutoFireRate(int rate, bool isNTSC)
-{
-  rate = BSPF::clamp(rate, 0, isNTSC ? 30 : 25);
-  AUTO_FIRE_RATE = 32 * 1024 * rate / (isNTSC ? 60 : 50);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-int Controller::DIGITAL_DEAD_ZONE = 3200;
-int Controller::ANALOG_DEAD_ZONE = 0;
-int Controller::MOUSE_SENSITIVITY = -1;
-bool Controller::AUTO_FIRE = false;
-int Controller::AUTO_FIRE_RATE = 0;

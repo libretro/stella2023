@@ -122,6 +122,14 @@ OSystem::~OSystem()
   // have already been destroyed
   BrowserDialog::hide();
 #endif
+
+  // The files of the controllers are written with the help of what is
+  // destroyed before the console
+  if(myConsole)
+  {
+    myConsole->leftController().close();
+    myConsole->rightController().close();
+  }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

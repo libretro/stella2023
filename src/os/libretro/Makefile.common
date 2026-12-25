@@ -32,37 +32,21 @@ SOURCES_CXX := \
 	$(CORE_DIR)/common/repository/KeyValueRepositoryConfigfile.cxx \
 	$(CORE_DIR)/common/repository/KeyValueRepositoryJsonFile.cxx \
 	$(CORE_DIR)/common/repository/KeyValueRepositoryPropertyFile.cxx \
-	$(CORE_DIR)/emucore/AtariVox.cxx \
-	$(CORE_DIR)/emucore/Booster.cxx \
 	$(CORE_DIR)/emucore/Cart.cxx \
 	$(CORE_DIR)/emucore/CartCreator.cxx \
-	$(CORE_DIR)/emucore/CompuMate.cxx \
 	$(CORE_DIR)/emucore/Console.cxx \
 	$(CORE_DIR)/emucore/Control.cxx \
-	$(CORE_DIR)/emucore/Driving.cxx \
 	$(CORE_DIR)/emucore/EmulationTiming.cxx \
 	$(CORE_DIR)/emucore/EventHandler.cxx \
 	$(CORE_DIR)/emucore/FBSurface.cxx \
 	$(CORE_DIR)/emucore/FrameBuffer.cxx \
 	$(CORE_DIR)/emucore/FSNode.cxx \
-	$(CORE_DIR)/emucore/Genesis.cxx \
 	$(CORE_DIR)/emucore/GlobalKeyHandler.cxx \
-	$(CORE_DIR)/emucore/Joy2BPlus.cxx \
-	$(CORE_DIR)/emucore/Joystick.cxx \
-	$(CORE_DIR)/emucore/Keyboard.cxx \
-	$(CORE_DIR)/emucore/KidVid.cxx \
-	$(CORE_DIR)/emucore/Lightgun.cxx \
 	$(CORE_DIR)/emucore/M6502View.cxx \
 	$(CORE_DIR)/emucore/M6532View.cxx \
-	$(CORE_DIR)/emucore/MindLink.cxx \
-	$(CORE_DIR)/emucore/MT24LC256.cxx \
 	$(CORE_DIR)/emucore/OSystem.cxx \
-	$(CORE_DIR)/emucore/Paddles.cxx \
-	$(CORE_DIR)/emucore/PointingDevice.cxx \
 	$(CORE_DIR)/emucore/Props.cxx \
 	$(CORE_DIR)/emucore/PropsSet.cxx \
-	$(CORE_DIR)/emucore/QuadTari.cxx \
-	$(CORE_DIR)/emucore/SaveKey.cxx \
 	$(CORE_DIR)/emucore/Settings.cxx \
 	$(CORE_DIR)/emucore/Switches.cxx \
 	$(CORE_DIR)/emucore/SystemView.cxx \
@@ -88,7 +72,18 @@ SOURCES_C := \
 	$(CORE_DIR)/emucore/cart_enhanced.c \
 	$(CORE_DIR)/emucore/cart_mvc.c \
 	$(CORE_DIR)/emucore/cartridge.c \
+	$(CORE_DIR)/emucore/controller.c \
 	$(CORE_DIR)/emucore/controller_type.c \
+	$(CORE_DIR)/emucore/ctrl_driving.c \
+	$(CORE_DIR)/emucore/ctrl_joystick.c \
+	$(CORE_DIR)/emucore/ctrl_keyboard.c \
+	$(CORE_DIR)/emucore/ctrl_kidvid.c \
+	$(CORE_DIR)/emucore/ctrl_lightgun.c \
+	$(CORE_DIR)/emucore/ctrl_paddles.c \
+	$(CORE_DIR)/emucore/ctrl_pointing.c \
+	$(CORE_DIR)/emucore/ctrl_quadtari.c \
+	$(CORE_DIR)/emucore/ctrl_savekey.c \
+	$(CORE_DIR)/emucore/eeprom.c \
 	$(CORE_DIR)/emucore/rom_detect.c \
 	$(CORE_DIR)/emucore/plus_rom.c \
 	$(CORE_DIR)/emucore/serializer.c \

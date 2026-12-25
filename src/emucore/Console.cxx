@@ -17,33 +17,16 @@
 
 #include <regex>
 
-#include "AtariVox.hxx"
-#include "Booster.hxx"
 #include "Cart.hxx"
 #include "Control.hxx"
 #include "cart_cm.h"
-#include "Driving.hxx"
 #include "EventHandler.hxx"
 #include "rom_detect.h"
-#include "Joystick.hxx"
-#include "Keyboard.hxx"
-#include "KidVid.hxx"
-#include "Genesis.hxx"
-#include "MindLink.hxx"
-#include "CompuMate.hxx"
-#include "AmigaMouse.hxx"
-#include "AtariMouse.hxx"
-#include "TrakBall.hxx"
-#include "Lightgun.hxx"
-#include "QuadTari.hxx"
-#include "Joy2BPlus.hxx"
 #include "M6502.hxx"
 #include "M6532.hxx"
 #include "TIA.hxx"
-#include "Paddles.hxx"
 #include "Props.hxx"
 #include "PropsSet.hxx"
-#include "SaveKey.hxx"
 #include "Settings.hxx"
 #include "Sound.hxx"
 #include "StateManager.hxx"
@@ -158,8 +141,10 @@ Console::Console(OSystem& osystem, unique_ptr<Cartridge>& cart,
   // For now, we just add dummy joystick controllers, since autodetection
   // runs the emulation for a while, and this may interfere with 'smart'
   // controllers such as the AVox and SaveKey
-  myLeftControl  = make_unique<Joystick>(CONTROLLER_JACK_LEFT, myEvent, *mySystem);
-  myRightControl = make_unique<Joystick>(CONTROLLER_JACK_RIGHT, myEvent, *mySystem);
+  myLeftControl  = make_unique<Controller>(
+      controllerConfig(CONTROLLER_JOYSTICK, CONTROLLER_JACK_LEFT));
+  myRightControl = make_unique<Controller>(
+      controllerConfig(CONTROLLER_JOYSTICK, CONTROLLER_JACK_RIGHT));
 
   // Let the cart know how to query for the 'Cartridge.StartBank' property
   myCart->setStartBankFromPropsFunc([this]() {
@@ -944,20 +929,26 @@ void Console::createAudioQueue()
 #endif
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Console::setControllers(string_view romMd5)
+void Console::setControllers(const string& romMd5)
 {
-  // Check for CompuMate scheme; it is special in that a handler creates both
-  // controllers for us, and associates them with the bankswitching class
+  // The new ones may need the EEPROM file or the serial port of the old ones
+  myLeftControl->close();
+  myRightControl->close();
+
+  // Check for CompuMate scheme; it is special in that its keyboard is both of
+  // the controllers
   if(myCart->detectedType() == "CM")
   {
     // The cartridge says which column of the keyboard is read
     auto* const cart = reinterpret_cast<cart_cm_t*>(
         myCart->core());
     cart->column = 0;
-    myCMHandler = make_shared<CompuMate>(*this, myEvent, *mySystem, cart->column);
 
-    myLeftControl  = std::move(myCMHandler->leftController());
-    myRightControl = std::move(myCMHandler->rightController());
+    myLeftControl  = make_unique<Controller>(
+        controllerConfig(CONTROLLER_COMPUMATE, CONTROLLER_JACK_LEFT));
+    myRightControl = make_unique<Controller>(
+        controllerConfig(CONTROLLER_COMPUMATE, CONTROLLER_JACK_RIGHT));
+    controller_link_compumate(myLeftControl->core(), myRightControl->core(), &cart->column);
     myOSystem.eventHandler().defineKeyControllerMappings(
         CONTROLLER_COMPUMATE, CONTROLLER_JACK_LEFT, myProperties);
     myOSystem.eventHandler().defineJoyControllerMappings(
@@ -1046,138 +1037,96 @@ void Console::changeRightController(int direction)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-unique_ptr<Controller> Console::getControllerPort(
-    const controller_type type, const controller_jack port, string_view romMd5)
+controller_config_t Console::controllerConfig(controller_type type, controller_jack port) const
 {
-  unique_ptr<Controller> controller;
+  controller_config_t config{};
+
+  config.events = &myEvent;
+  config.system = mySystem.get();
+  config.host   = Controller::host(myOSystem);
+  config.type   = type;
+  config.jack   = port;
+
+  return config;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Console::getQuadTariTypes(controller_jack port, controller_type types[2]) const
+{
+  const bool left = port == CONTROLLER_JACK_LEFT;
+
+  types[0] = controller_type_from_prop(myProperties.get(
+      left ? PropType::Controller_Left1 : PropType::Controller_Right1).c_str());
+  types[1] = controller_type_from_prop(myProperties.get(
+      left ? PropType::Controller_Left2 : PropType::Controller_Right2).c_str());
+
+  // This will detect the same controller for 1st and 2nd controller
+  size_t size = 0;
+  const uInt8* const image = myCart->getImage(size);
+
+  if(image != nullptr && size != 0 &&
+     (types[0] == CONTROLLER_UNKNOWN || types[1] == CONTROLLER_UNKNOWN))
+  {
+    const controller_type detected = rom_detect_controller(image, size,
+        CONTROLLER_UNKNOWN, port, myOSystem.settings().getBool("rominfo"), true);
+
+    if(types[0] == CONTROLLER_UNKNOWN)
+      types[0] = detected;
+    if(types[1] == CONTROLLER_UNKNOWN)
+      types[1] = detected;
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+unique_ptr<Controller> Console::getControllerPort(
+    controller_type type, controller_jack port, const string& romMd5)
+{
+  EventHandler& eventHandler = myOSystem.eventHandler();
 
   if(type != CONTROLLER_QUAD_TARI)
   {
-    myOSystem.eventHandler().defineKeyControllerMappings(type, port, myProperties);
-    myOSystem.eventHandler().defineJoyControllerMappings(type, port, myProperties);
+    eventHandler.defineKeyControllerMappings(type, port, myProperties);
+    eventHandler.defineJoyControllerMappings(type, port, myProperties);
   }
 
   switch(type)
   {
-    case CONTROLLER_BOOSTER_GRIP:
-      controller = make_unique<BoosterGrip>(port, myEvent, *mySystem);
-      break;
-
-    case CONTROLLER_DRIVING:
-      controller = make_unique<Driving>(port, myEvent, *mySystem);
-      break;
-
-    case CONTROLLER_KEYBOARD:
-      controller = make_unique<Keyboard>(port, myEvent, *mySystem);
-      break;
-
     case CONTROLLER_PADDLES:
     case CONTROLLER_PADDLES_IAXIS:
     case CONTROLLER_PADDLES_IAXDR:
-    {
-      // Also check if we should swap the paddles plugged into a jack
-      const bool swapPaddles =
-        myProperties.get(PropType::Controller_SwapPaddles) == "YES";
-      bool swapAxis = false, swapDir = false;
-      if(type == CONTROLLER_PADDLES_IAXIS)
-        swapAxis = true;
-      else if(type == CONTROLLER_PADDLES_IAXDR)
-        swapAxis = swapDir = true;
-
-      Paddles::setAnalogXCenter(BSPF::stoi(myProperties.get(PropType::Controller_PaddlesXCenter)));
-      Paddles::setAnalogYCenter(BSPF::stoi(myProperties.get(PropType::Controller_PaddlesYCenter)));
-      Paddles::setAnalogSensitivity(myOSystem.settings().getInt("psense"));
-
-      controller = make_unique<Paddles>(port, myEvent, *mySystem,
-                                        swapPaddles, swapAxis, swapDir);
-      break;
-    }
-    case CONTROLLER_AMIGA_MOUSE:
-      controller = make_unique<AmigaMouse>(port, myEvent, *mySystem);
+      paddles_set_center(0, BSPF::stoi(myProperties.get(PropType::Controller_PaddlesXCenter)));
+      paddles_set_center(1, BSPF::stoi(myProperties.get(PropType::Controller_PaddlesYCenter)));
+      paddles_set_sensitivity(myOSystem.settings().getInt("psense"));
       break;
 
-    case CONTROLLER_ATARI_MOUSE:
-      controller = make_unique<AtariMouse>(port, myEvent, *mySystem);
-      break;
-
-    case CONTROLLER_TRAK_BALL:
-      controller = make_unique<TrakBall>(port, myEvent, *mySystem);
-      break;
-
-    case CONTROLLER_ATARIVOX:
-    {
-      FSNode nvramfile = myOSystem.nvramDir();
-      nvramfile /= "atarivox_eeprom.dat";
-      const Controller::onMessageCallback callback = [&os = myOSystem]
-      (string_view msg)
-        {
-          const bool devSettings = os.settings().getBool("dev.settings");
-          if(os.settings().getBool(devSettings ? "dev.extaccess" : "plr.extaccess"))
-            os.frameBuffer().showTextMessage(msg);
-        };
-      controller = make_unique<AtariVox>(port, myEvent, *mySystem,
-          myOSystem.settings().getString("avoxport"), nvramfile, callback);
-      break;
-    }
-    case CONTROLLER_SAVE_KEY:
-    {
-      FSNode nvramfile = myOSystem.nvramDir();
-      nvramfile /= "savekey_eeprom.dat";
-      const Controller::onMessageCallback callback = [&os = myOSystem]
-      (string_view msg)
-        {
-          const bool devSettings = os.settings().getBool("dev.settings");
-          if(os.settings().getBool(devSettings ? "dev.extaccess" : "plr.extaccess"))
-            os.frameBuffer().showTextMessage(msg);
-        };
-      controller = make_unique<SaveKey>(port, myEvent, *mySystem, nvramfile, callback);
-      break;
-    }
-    case CONTROLLER_GENESIS:
-      controller = make_unique<Genesis>(port, myEvent, *mySystem);
-      break;
-
-    case CONTROLLER_KID_VID:
-    {
-      const Controller::onMessageCallbackForced callback = [&os = myOSystem]
-      (string_view msg, bool force) {
-        const bool devSettings = os.settings().getBool("dev.settings");
-        if(force || os.settings().getBool(devSettings ? "dev.extaccess" : "plr.extaccess"))
-          os.frameBuffer().showTextMessage(msg);
-        };
-      controller = make_unique<KidVid>
-        (port, myEvent, myOSystem, *mySystem, romMd5, callback);
-      break;
-    }
-
-    case CONTROLLER_MINDLINK:
-      controller = make_unique<MindLink>(port, myEvent, *mySystem);
-      break;
-
-    case CONTROLLER_LIGHTGUN:
-      controller = make_unique<Lightgun>
-        (port, myEvent, *mySystem, romMd5, myOSystem.frameBuffer());
-      break;
-
-    case CONTROLLER_QUAD_TARI:
-    {
-      unique_ptr<QuadTari> quadTari = make_unique<QuadTari>(port, myOSystem, *mySystem, myProperties, *myCart);
-
-      myOSystem.eventHandler().defineKeyControllerMappings(type, port, myProperties,
-        quadTari->firstController().type(), quadTari->secondController().type());
-      myOSystem.eventHandler().defineJoyControllerMappings(type, port, myProperties,
-        quadTari->firstController().type(), quadTari->secondController().type());
-      controller = std::move(quadTari);
-      break;
-    }
-    case CONTROLLER_JOY_2B_PLUS:
-      controller = make_unique<Joy2BPlus>(port, myEvent, *mySystem);
+    case CONTROLLER_COMPUMATE:
+      // It doesn't work without its cartridge, but it may have been changed
+      // by user dialog
+      type = CONTROLLER_JOYSTICK;
       break;
 
     default:
-      // What else can we do?
-      // always create because it may have been changed by user dialog
-      controller = make_unique<Joystick>(port, myEvent, *mySystem);
+      break;
+  }
+
+  const string& serialPort = myOSystem.settings().getString("avoxport");
+  controller_config_t config = controllerConfig(type, port);
+
+  config.rom_md5      = romMd5.c_str();
+  config.serial_port  = serialPort.c_str();
+  config.swap_paddles = myProperties.get(PropType::Controller_SwapPaddles) == "YES";
+  if(type == CONTROLLER_QUAD_TARI)
+    getQuadTariTypes(port, config.attached);
+
+  unique_ptr<Controller> controller = make_unique<Controller>(config);
+
+  if(type == CONTROLLER_QUAD_TARI)
+  {
+    const controller_type first  = controller->firstController().type(),
+                          second = controller->secondController().type();
+
+    eventHandler.defineKeyControllerMappings(type, port, myProperties, first, second);
+    eventHandler.defineJoyControllerMappings(type, port, myProperties, first, second);
   }
 
   return controller;
@@ -1224,14 +1173,14 @@ void Console::changePaddleCenterX(int direction)
 {
   const int center =
     BSPF::clamp(BSPF::stoi(myProperties.get(PropType::Controller_PaddlesXCenter)) + direction,
-                Paddles::MIN_ANALOG_CENTER, Paddles::MAX_ANALOG_CENTER);
+                PADDLES_MIN_ANALOG_CENTER, PADDLES_MAX_ANALOG_CENTER);
   myProperties.set(PropType::Controller_PaddlesXCenter, std::to_string(center));
-  Paddles::setAnalogXCenter(center);
+  paddles_set_center(0, center);
 
   ostringstream val;
   val << (center ? center > 0 ? "+" : "" : " ") << center * 5 << "px";
   myOSystem.frameBuffer().showGaugeMessage("Paddles x-center ", val.str(), center,
-                                           Paddles::MIN_ANALOG_CENTER, Paddles::MAX_ANALOG_CENTER);
+                                           PADDLES_MIN_ANALOG_CENTER, PADDLES_MAX_ANALOG_CENTER);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1239,14 +1188,14 @@ void Console::changePaddleCenterY(int direction)
 {
   const int center =
     BSPF::clamp(BSPF::stoi(myProperties.get(PropType::Controller_PaddlesYCenter)) + direction,
-                Paddles::MIN_ANALOG_CENTER, Paddles::MAX_ANALOG_CENTER);
+                PADDLES_MIN_ANALOG_CENTER, PADDLES_MAX_ANALOG_CENTER);
   myProperties.set(PropType::Controller_PaddlesYCenter, std::to_string(center));
-  Paddles::setAnalogYCenter(center);
+  paddles_set_center(1, center);
 
   ostringstream val;
   val << (center ? center > 0 ? "+" : "" : " ") << center * 5 << "px";
   myOSystem.frameBuffer().showGaugeMessage("Paddles y-center ", val.str(), center,
-                                           Paddles::MIN_ANALOG_CENTER, Paddles::MAX_ANALOG_CENTER);
+                                           PADDLES_MIN_ANALOG_CENTER, PADDLES_MAX_ANALOG_CENTER);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1258,10 +1207,10 @@ void Console::changePaddleAxesRange(int direction)
 
   m_axis >> mode;
   if(!(m_axis >> range))
-    range = Paddles::MAX_MOUSE_RANGE;
+    range = PADDLES_MAX_MOUSE_RANGE;
 
   range = BSPF::clamp(range + direction,
-                      Paddles::MIN_MOUSE_RANGE, Paddles::MAX_MOUSE_RANGE);
+                      PADDLES_MIN_MOUSE_RANGE, PADDLES_MAX_MOUSE_RANGE);
 
   ostringstream control;
   control << mode;
@@ -1269,7 +1218,7 @@ void Console::changePaddleAxesRange(int direction)
     control << " " << std::to_string(range);
   myProperties.set(PropType::Controller_MouseAxis, control.str());
 
-  Paddles::setDigitalPaddleRange(range);
+  paddles_set_range(range);
 
   ostringstream val;
   val << range << "%";
@@ -1285,7 +1234,7 @@ void Console::toggleAutoFire(bool toggle)
   {
     enabled = !enabled;
     myOSystem.settings().setValue("autofire", enabled);
-    Controller::setAutoFire(enabled);
+    controller_set_auto_fire(enabled);
   }
 
   ostringstream ss;
@@ -1304,14 +1253,14 @@ void Console::changeAutoFireRate(int direction)
   rate = BSPF::clamp(rate + direction, 0, isNTSC ? 30 : 25);
 
   myOSystem.settings().setValue("autofirerate", rate);
-  Controller::setAutoFireRate(rate);
+  controller_set_auto_fire_rate(rate, true);
 
   ostringstream val;
 
   if(rate)
   {
     myOSystem.settings().setValue("autofire", true);
-    Controller::setAutoFire(true);
+    controller_set_auto_fire(true);
     val << rate << " Hz";
   }
   else

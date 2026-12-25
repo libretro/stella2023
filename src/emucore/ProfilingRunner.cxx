@@ -23,6 +23,7 @@
 #include "CartCreator.hxx"
 #include "md5_text.h"
 #include "Control.hxx"
+#include "Event.hxx"
 #include "M6502.hxx"
 #include "M6532.hxx"
 #include "TIA.hxx"
@@ -30,7 +31,6 @@
 #include "frame-manager/frame_manager.h"
 #include "EmulationTiming.hxx"
 #include "System.hxx"
-#include "Joystick.hxx"
 #include "rng.h"
 #include "DispatchResult.hxx"
 
@@ -132,8 +132,14 @@ bool ProfilingRunner::runOne(const ProfilingRun& run)
   TIA tia(consoleIO, []() { return ConsoleTiming::ntsc; }, mySettings, callback);
   System system(&rng, cpu, riot, tia, *cartridge);
 
-  consoleIO.myLeftControl = make_unique<Joystick>(CONTROLLER_JACK_LEFT, event, system);
-  consoleIO.myRightControl = make_unique<Joystick>(CONTROLLER_JACK_RIGHT, event, system);
+  controller_config_t joystick{};
+  joystick.events = &event;
+  joystick.system = &system;
+  joystick.type = CONTROLLER_JOYSTICK;
+  joystick.jack = CONTROLLER_JACK_LEFT;
+  consoleIO.myLeftControl = make_unique<Controller>(joystick);
+  joystick.jack = CONTROLLER_JACK_RIGHT;
+  consoleIO.myRightControl = make_unique<Controller>(joystick);
   consoleIO.mySwitches = make_unique<Switches>(event, myProps, mySettings);
 
   tia.bindToControllers();

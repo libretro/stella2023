@@ -18,15 +18,15 @@
 #ifndef EVENT_HXX
 #define EVENT_HXX
 
-#include <retro_atomic.h>
 #include <set>
 
 #include "bspf.hxx"
+#include "events.h"
 
 /**
   @author  Stephen Anthony, Christian Speckner, Thomas Jentzsch
 */
-class Event
+class Event : public events_t
 {
   public:
     /**
@@ -36,148 +36,9 @@ class Event
     */
     enum Type
     {
-      NoType = 0,
-      ConsoleColor, ConsoleBlackWhite, ConsoleColorToggle, Console7800Pause,
-      ConsoleLeftDiffA, ConsoleLeftDiffB, ConsoleLeftDiffToggle,
-      ConsoleRightDiffA, ConsoleRightDiffB, ConsoleRightDiffToggle,
-      ConsoleSelect, ConsoleReset,
-
-      LeftJoystickUp, LeftJoystickDown, LeftJoystickLeft, LeftJoystickRight,
-      LeftJoystickFire, LeftJoystickFire5, LeftJoystickFire9,
-      RightJoystickUp, RightJoystickDown, RightJoystickLeft, RightJoystickRight,
-      RightJoystickFire, RightJoystickFire5, RightJoystickFire9,
-
-      LeftPaddleADecrease, LeftPaddleAIncrease, LeftPaddleAAnalog, LeftPaddleAFire,
-      LeftPaddleBDecrease, LeftPaddleBIncrease, LeftPaddleBAnalog, LeftPaddleBFire,
-      RightPaddleADecrease, RightPaddleAIncrease, RightPaddleAAnalog, RightPaddleAFire,
-      RightPaddleBDecrease, RightPaddleBIncrease, RightPaddleBAnalog, RightPaddleBFire,
-
-      LeftKeyboard1, LeftKeyboard2, LeftKeyboard3,
-      LeftKeyboard4, LeftKeyboard5, LeftKeyboard6,
-      LeftKeyboard7, LeftKeyboard8, LeftKeyboard9,
-      LeftKeyboardStar, LeftKeyboard0, LeftKeyboardPound,
-
-      RightKeyboard1, RightKeyboard2, RightKeyboard3,
-      RightKeyboard4, RightKeyboard5, RightKeyboard6,
-      RightKeyboard7, RightKeyboard8, RightKeyboard9,
-      RightKeyboardStar, RightKeyboard0, RightKeyboardPound,
-
-      LeftDrivingCCW, LeftDrivingCW, LeftDrivingFire, LeftDrivingAnalog,
-      RightDrivingCCW, RightDrivingCW, RightDrivingFire, RightDrivingAnalog,
-
-      CompuMateFunc, CompuMateShift,
-      CompuMate0, CompuMate1, CompuMate2, CompuMate3, CompuMate4,
-      CompuMate5, CompuMate6, CompuMate7, CompuMate8, CompuMate9,
-      CompuMateA, CompuMateB, CompuMateC, CompuMateD, CompuMateE,
-      CompuMateF, CompuMateG, CompuMateH, CompuMateI, CompuMateJ,
-      CompuMateK, CompuMateL, CompuMateM, CompuMateN, CompuMateO,
-      CompuMateP, CompuMateQ, CompuMateR, CompuMateS, CompuMateT,
-      CompuMateU, CompuMateV, CompuMateW, CompuMateX, CompuMateY,
-      CompuMateZ,
-      CompuMateComma, CompuMatePeriod, CompuMateEnter, CompuMateSpace,
-      CompuMateQuestion, CompuMateLeftBracket, CompuMateRightBracket, CompuMateMinus,
-      CompuMateQuote, CompuMateBackspace, CompuMateEquals, CompuMatePlus,
-      CompuMateSlash,
-
-      Combo1, Combo2, Combo3, Combo4, Combo5, Combo6, Combo7, Combo8,
-      Combo9, Combo10, Combo11, Combo12, Combo13, Combo14, Combo15, Combo16,
-
-      UIUp, UIDown, UILeft, UIRight, UIHome, UIEnd, UIPgUp, UIPgDown,
-      UISelect, UINavPrev, UINavNext, UIOK, UICancel, UIPrevDir,
-      UITabPrev, UITabNext, UIReload,
-
-      NextMouseControl, ToggleGrabMouse,
-      MouseAxisXMove, MouseAxisYMove, MouseAxisXValue, MouseAxisYValue,
-      MouseButtonLeftValue, MouseButtonRightValue,
-
-      Quit, ReloadConsole, Fry,
-      TogglePauseMode, StartPauseMode,
-      OptionsMenuMode, CmdMenuMode, DebuggerMode, PlusRomsSetupMode, ExitMode,
-      TakeSnapshot, ToggleContSnapshots, ToggleContSnapshotsFrame,
-      ToggleTurbo,
-
-      NextState, PreviousState, LoadState, SaveState,
-      SaveAllStates, LoadAllStates,
-      ToggleAutoSlot, ToggleTimeMachine, TimeMachineMode,
-      Rewind1Menu, Rewind10Menu, RewindAllMenu,
-      Unwind1Menu, Unwind10Menu, UnwindAllMenu,
-      RewindPause, UnwindPause,
-
-      FormatDecrease, FormatIncrease, PaletteDecrease, PaletteIncrease, ToggleColorLoss,
-      PreviousPaletteAttribute, NextPaletteAttribute,
-      PaletteAttributeDecrease, PaletteAttributeIncrease,
-      ToggleFullScreen, VidmodeDecrease, VidmodeIncrease,
-      VCenterDecrease, VCenterIncrease, VSizeAdjustDecrease, VSizeAdjustIncrease,
-      OverscanDecrease, OverscanIncrease,
-
-      VidmodeStd, VidmodeRGB, VidmodeSVideo, VidModeComposite, VidModeBad, VidModeCustom,
-      PreviousVideoMode, NextVideoMode,
-      PreviousAttribute, NextAttribute, DecreaseAttribute, IncreaseAttribute,
-      ScanlinesDecrease, ScanlinesIncrease,
-      PreviousScanlineMask, NextScanlineMask,
-      PhosphorDecrease, PhosphorIncrease, TogglePhosphor,
-      PhosphorModeDecrease, PhosphorModeIncrease, ToggleInter,
-      ToggleDeveloperSet, JitterRecDecrease, JitterRecIncrease,
-      JitterSenseDecrease, JitterSenseIncrease, ToggleJitter,
-
-      VolumeDecrease, VolumeIncrease, SoundToggle,
-
-      ToggleP0Collision, ToggleP0Bit, ToggleP1Collision, ToggleP1Bit,
-      ToggleM0Collision, ToggleM0Bit, ToggleM1Collision, ToggleM1Bit,
-      ToggleBLCollision, ToggleBLBit, TogglePFCollision, TogglePFBit,
-      ToggleCollisions, ToggleBits, ToggleFixedColors,
-
-      ToggleFrameStats, ToggleBezel, ToggleSAPortOrder, ExitGame,
-      SettingDecrease, SettingIncrease, PreviousSetting, NextSetting,
-      ToggleAdaptRefresh, PreviousMultiCartRom,
-      // add new (after Version 4) events from here to avoid that user remapped events get overwritten
-      PreviousSettingGroup, NextSettingGroup,
-      TogglePlayBackMode,
-      ToggleAutoFire, DecreaseAutoFire, IncreaseAutoFire,
-      DecreaseSpeed, IncreaseSpeed,
-
-      QTJoystickThreeUp, QTJoystickThreeDown, QTJoystickThreeLeft, QTJoystickThreeRight,
-      QTJoystickThreeFire,
-      QTJoystickFourUp, QTJoystickFourDown, QTJoystickFourLeft, QTJoystickFourRight,
-      QTJoystickFourFire,
-
-      ToggleCorrectAspectRatio,
-
-      MoveLeftChar, MoveRightChar, MoveLeftWord, MoveRightWord,
-      MoveHome, MoveEnd,
-      SelectLeftChar, SelectRightChar, SelectLeftWord, SelectRightWord,
-      SelectHome, SelectEnd, SelectAll,
-      Delete, DeleteLeftWord, DeleteRightWord, DeleteHome, DeleteEnd, Backspace,
-      Cut, Copy, Paste, Undo, Redo,
-      AbortEdit, EndEdit, ToggleUIPalette,
-
-      HighScoresMenuMode,
-      // Input settings
-      DecreaseDeadzone, IncreaseDeadzone,
-      DecAnalogDeadzone, IncAnalogDeadzone,
-      DecAnalogSense, IncAnalogSense,
-      DecAnalogLinear, IncAnalogLinear,
-      DecDejtterAveraging, IncDejtterAveraging,
-      DecDejtterReaction, IncDejtterReaction,
-      DecDigitalSense, IncDigitalSense,
-      ToggleFourDirections, ToggleKeyCombos,
-      PrevMouseAsController, NextMouseAsController,
-      DecMousePaddleSense, IncMousePaddleSense,
-      DecMouseTrackballSense, IncMouseTrackballSense,
-      DecreaseDrivingSense, IncreaseDrivingSense,
-      PreviousCursorVisbility, NextCursorVisbility,
-      // GameInfoDialog/Controllers
-      PreviousLeftPort, NextLeftPort,
-      PreviousRightPort, NextRightPort,
-      ToggleSwapPorts, ToggleSwapPaddles,
-      DecreasePaddleCenterX, IncreasePaddleCenterX,
-      DecreasePaddleCenterY, IncreasePaddleCenterY,
-      PreviousMouseControl,
-      DecreaseMouseAxesRange, IncreaseMouseAxesRange,
-
-      SALeftAxis0Value, SALeftAxis1Value, SARightAxis0Value, SARightAxis1Value,
-      QTPaddle3AFire, QTPaddle3BFire, QTPaddle4AFire, QTPaddle4BFire,
-      UIHelp,
+#define STELLA_EVENT(name) name,
+#include "event_list.h"
+#undef STELLA_EVENT
       LastType
     };
 
@@ -207,14 +68,14 @@ class Event
       Get the value associated with the event of the specified type.
     */
     Int32 get(Type type) const {
-      return retro_atomic_load_relaxed_int(&myValues[type]);
+      return events_get(this, type);
     }
 
     /**
       Set the value associated with the event of the specified type.
     */
     void set(Type type, Int32 value) {
-      retro_atomic_store_relaxed_int(&myValues[type], value);
+      events_set(this, type, value);
     }
 
     /**
@@ -223,7 +84,7 @@ class Event
     void clear()
     {
       for(int i = 0; i < LastType; ++i)
-        retro_atomic_store_relaxed_int(&myValues[i], Event::NoType);
+        events_set(this, i, 0);
     }
 
     /**
@@ -244,10 +105,6 @@ class Event
           return false;
       }
     }
-
-  private:
-    // Values associated with each event type; each one stands on its own
-    retro_atomic_int_t myValues[LastType];
 
   private:
     // Following constructors and assignment operators not supported

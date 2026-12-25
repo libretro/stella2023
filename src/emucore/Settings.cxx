@@ -22,8 +22,7 @@
 #include "AudioSettings.hxx"
 #include "TIASurface.hxx"
 #include "PaletteHandler.hxx"
-#include "Joystick.hxx"
-#include "Paddles.hxx"
+#include "Control.hxx"
 #ifdef GUI_SUPPORT
   #include "frame-manager/frame_manager.h"
 #endif
@@ -436,28 +435,28 @@ void Settings::validate()
 #endif
 
   setValue("joydeadzone", BSPF::clamp(getInt("joydeadzone"),
-           Controller::MIN_DIGITAL_DEADZONE, Joystick::MAX_DIGITAL_DEADZONE));
+           CONTROLLER_MIN_DIGITAL_DEADZONE, CONTROLLER_MAX_DIGITAL_DEADZONE));
 
   setValue("adeadzone", BSPF::clamp(getInt("adeadzone"),
-           Controller::MIN_ANALOG_DEADZONE, Controller::MAX_ANALOG_DEADZONE));
+           CONTROLLER_MIN_ANALOG_DEADZONE, CONTROLLER_MAX_ANALOG_DEADZONE));
 
   setValue("psense", BSPF::clamp(getInt("psense"),
-           Paddles::MIN_ANALOG_SENSE, Paddles::MAX_ANALOG_SENSE));
+           PADDLES_MIN_ANALOG_SENSE, PADDLES_MAX_ANALOG_SENSE));
 
   setValue("plinear", BSPF::clamp(getInt("plinear"),
-           Paddles::MIN_ANALOG_LINEARITY, Paddles::MAX_ANALOG_LINEARITY));
+           PADDLES_MIN_ANALOG_LINEARITY, PADDLES_MAX_ANALOG_LINEARITY));
 
   setValue("dejitter.base", BSPF::clamp(getInt("dejitter.base"),
-           Paddles::MIN_DEJITTER, Paddles::MAX_DEJITTER));
+           PADDLES_MIN_DEJITTER, PADDLES_MAX_DEJITTER));
 
   setValue("dejitter.diff", BSPF::clamp(getInt("dejitter.diff"),
-           Paddles::MIN_DEJITTER, Paddles::MAX_DEJITTER));
+           PADDLES_MIN_DEJITTER, PADDLES_MAX_DEJITTER));
 
   setValue("dsense", BSPF::clamp(getInt("dsense"),
-           Paddles::MIN_DIGITAL_SENSE, Paddles::MAX_DIGITAL_SENSE));
+           PADDLES_MIN_DIGITAL_SENSE, PADDLES_MAX_DIGITAL_SENSE));
 
   setValue("msense", BSPF::clamp(getInt("msense"),
-           Controller::MIN_MOUSE_SENSE, Controller::MAX_MOUSE_SENSE));
+           CONTROLLER_MIN_MOUSE_SENSE, CONTROLLER_MAX_MOUSE_SENSE));
 
   i = getInt("cursor");
   if(i < 0 || i > 3)

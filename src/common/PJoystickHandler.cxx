@@ -19,9 +19,7 @@
 
 #include "OSystem.hxx"
 #include "Console.hxx"
-#include "Paddles.hxx"
-#include "PointingDevice.hxx"
-#include "Driving.hxx"
+#include "Control.hxx"
 #include "Settings.hxx"
 #include "EventHandler.hxx"
 #include "PJoystickHandler.hxx"
@@ -992,9 +990,9 @@ void PhysicalJoystickHandler::handleRegularAxisEvent(const PhysicalJoystickPtr& 
       const Event::Type eventAxisPos = j->joyMap.get(EventMode::kEmulationMode, button,
                                                      static_cast<JoyAxis>(axis), JoyDir::POS);
 
-      if(value > Controller::digitalDeadZone())
+      if(value > controller_settings.digital_dead_zone)
         myHandler.handleEvent(eventAxisPos);
-      else if(value < -Controller::digitalDeadZone())
+      else if(value < -controller_settings.digital_dead_zone)
         myHandler.handleEvent(eventAxisNeg);
       else
       {
@@ -1018,13 +1016,13 @@ void PhysicalJoystickHandler::handleRegularAxisEvent(const PhysicalJoystickPtr& 
   else if(myHandler.hasOverlay())
   {
     // A value change lower than Controller::digitalDeadzone indicates analog input which is ignored
-    if((abs(j->axisLastValue[axis] - value) > Controller::digitalDeadZone()))
+    if((abs(j->axisLastValue[axis] - value) > controller_settings.digital_dead_zone))
     {
       // First, clamp the values to simulate digital input
       // (the only thing that the underlying code understands)
-      if(value > Controller::digitalDeadZone())
+      if(value > controller_settings.digital_dead_zone)
         value = 32000;
-      else if(value < -Controller::digitalDeadZone())
+      else if(value < -controller_settings.digital_dead_zone)
         value = -32000;
       else
         value = 0;
@@ -1149,17 +1147,17 @@ void PhysicalJoystickHandler::changeDigitalDeadZone(int direction)
 {
   const int deadZone =
     BSPF::clamp(myOSystem.settings().getInt("joydeadzone") + direction,
-                Controller::MIN_DIGITAL_DEADZONE, Controller::MAX_DIGITAL_DEADZONE);
+                CONTROLLER_MIN_DIGITAL_DEADZONE, CONTROLLER_MAX_DIGITAL_DEADZONE);
   myOSystem.settings().setValue("joydeadzone", deadZone);
 
-  Controller::setDigitalDeadZone(deadZone);
+  controller_set_digital_dead_zone(deadZone);
 
   ostringstream ss;
-  ss << std::round(Controller::digitalDeadZoneValue(deadZone) * 100.F / 32768) << "%";
+  ss << std::round(controller_digital_dead_zone(deadZone) * 100.F / 32768) << "%";
 
   myOSystem.frameBuffer().showGaugeMessage(
     "Digital controller dead zone", ss. str(), deadZone,
-    Controller::MIN_DIGITAL_DEADZONE, Controller::MAX_DIGITAL_DEADZONE);
+    CONTROLLER_MIN_DIGITAL_DEADZONE, CONTROLLER_MAX_DIGITAL_DEADZONE);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1167,17 +1165,17 @@ void PhysicalJoystickHandler::changeAnalogPaddleDeadZone(int direction)
 {
   const int deadZone =
     BSPF::clamp(myOSystem.settings().getInt("adeadzone") + direction,
-                Controller::MIN_ANALOG_DEADZONE, Controller::MAX_ANALOG_DEADZONE);
+                CONTROLLER_MIN_ANALOG_DEADZONE, CONTROLLER_MAX_ANALOG_DEADZONE);
   myOSystem.settings().setValue("adeadzone", deadZone);
 
-  Controller::setAnalogDeadZone(deadZone);
+  controller_set_analog_dead_zone(deadZone);
 
   ostringstream ss;
-  ss << std::round(Controller::analogDeadZoneValue(deadZone) * 100.F / 32768) << "%";
+  ss << std::round(controller_analog_dead_zone(deadZone) * 100.F / 32768) << "%";
 
   myOSystem.frameBuffer().showGaugeMessage(
     "Analog controller dead zone", ss.str(), deadZone,
-    Controller::MIN_ANALOG_DEADZONE, Controller::MAX_ANALOG_DEADZONE);
+    CONTROLLER_MIN_ANALOG_DEADZONE, CONTROLLER_MAX_ANALOG_DEADZONE);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1185,17 +1183,17 @@ void PhysicalJoystickHandler::changeAnalogPaddleSensitivity(int direction)
 {
   const int sense =
     BSPF::clamp(myOSystem.settings().getInt("psense") + direction,
-                Paddles::MIN_ANALOG_SENSE, Paddles::MAX_ANALOG_SENSE);
+                PADDLES_MIN_ANALOG_SENSE, PADDLES_MAX_ANALOG_SENSE);
   myOSystem.settings().setValue("psense", sense);
 
-  Paddles::setAnalogSensitivity(sense);
+  const float factor = paddles_set_sensitivity(sense);
 
   ostringstream ss;
-  ss << std::round(Paddles::analogSensitivityValue(sense) * 100.F) << "%";
+  ss << std::round(factor * 100.F) << "%";
 
   myOSystem.frameBuffer().showGaugeMessage(
     "Analog paddle sensitivity", ss.str(), sense,
-    Paddles::MIN_ANALOG_SENSE, Paddles::MAX_ANALOG_SENSE);
+    PADDLES_MIN_ANALOG_SENSE, PADDLES_MAX_ANALOG_SENSE);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1203,10 +1201,10 @@ void PhysicalJoystickHandler::changeAnalogPaddleLinearity(int direction)
 {
   const int linear =
     BSPF::clamp(myOSystem.settings().getInt("plinear") + direction * 5,
-                Paddles::MIN_ANALOG_LINEARITY, Paddles::MAX_ANALOG_LINEARITY);
+                PADDLES_MIN_ANALOG_LINEARITY, PADDLES_MAX_ANALOG_LINEARITY);
   myOSystem.settings().setValue("plinear", linear);
 
-  Paddles::setAnalogLinearity(linear);
+  paddles_set_linearity(linear);
 
   ostringstream ss;
   if(linear)
@@ -1216,7 +1214,7 @@ void PhysicalJoystickHandler::changeAnalogPaddleLinearity(int direction)
 
   myOSystem.frameBuffer().showGaugeMessage(
     "Analog paddle linearity", ss.str(), linear,
-    Paddles::MIN_ANALOG_LINEARITY, Paddles::MAX_ANALOG_LINEARITY);
+    PADDLES_MIN_ANALOG_LINEARITY, PADDLES_MAX_ANALOG_LINEARITY);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1224,10 +1222,10 @@ void PhysicalJoystickHandler::changePaddleDejitterAveraging(int direction)
 {
   const int dejitter =
     BSPF::clamp(myOSystem.settings().getInt("dejitter.base") + direction,
-                Paddles::MIN_DEJITTER, Paddles::MAX_DEJITTER);
+                PADDLES_MIN_DEJITTER, PADDLES_MAX_DEJITTER);
   myOSystem.settings().setValue("dejitter.base", dejitter);
 
-  Paddles::setDejitterBase(dejitter);
+  paddles_set_dejitter_base(dejitter);
 
   ostringstream ss;
   if(dejitter)
@@ -1237,7 +1235,7 @@ void PhysicalJoystickHandler::changePaddleDejitterAveraging(int direction)
 
   myOSystem.frameBuffer().showGaugeMessage(
     "Analog paddle dejitter averaging", ss.str(), dejitter,
-    Paddles::MIN_DEJITTER, Paddles::MAX_DEJITTER);
+    PADDLES_MIN_DEJITTER, PADDLES_MAX_DEJITTER);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1245,10 +1243,10 @@ void PhysicalJoystickHandler::changePaddleDejitterReaction(int direction)
 {
   const int dejitter =
     BSPF::clamp(myOSystem.settings().getInt("dejitter.diff") + direction,
-                Paddles::MIN_DEJITTER, Paddles::MAX_DEJITTER);
+                PADDLES_MIN_DEJITTER, PADDLES_MAX_DEJITTER);
   myOSystem.settings().setValue("dejitter.diff", dejitter);
 
-  Paddles::setDejitterDiff(dejitter);
+  paddles_set_dejitter_diff(dejitter);
 
   ostringstream ss;
   if(dejitter)
@@ -1258,7 +1256,7 @@ void PhysicalJoystickHandler::changePaddleDejitterReaction(int direction)
 
   myOSystem.frameBuffer().showGaugeMessage(
     "Analog paddle dejitter reaction", ss.str(), dejitter,
-    Paddles::MIN_DEJITTER, Paddles::MAX_DEJITTER);
+    PADDLES_MIN_DEJITTER, PADDLES_MAX_DEJITTER);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1266,10 +1264,10 @@ void PhysicalJoystickHandler::changeDigitalPaddleSensitivity(int direction)
 {
   const int sense =
     BSPF::clamp(myOSystem.settings().getInt("dsense") + direction,
-                Paddles::MIN_DIGITAL_SENSE, Paddles::MAX_DIGITAL_SENSE);
+                PADDLES_MIN_DIGITAL_SENSE, PADDLES_MAX_DIGITAL_SENSE);
   myOSystem.settings().setValue("dsense", sense);
 
-  Paddles::setDigitalSensitivity(sense);
+  paddles_set_digital_sensitivity(sense);
 
   ostringstream ss;
   if(sense)
@@ -1279,7 +1277,7 @@ void PhysicalJoystickHandler::changeDigitalPaddleSensitivity(int direction)
 
   myOSystem.frameBuffer().showGaugeMessage(
     "Digital sensitivity", ss.str(), sense,
-    Paddles::MIN_DIGITAL_SENSE, Paddles::MAX_DIGITAL_SENSE);
+    PADDLES_MIN_DIGITAL_SENSE, PADDLES_MAX_DIGITAL_SENSE);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1287,17 +1285,17 @@ void PhysicalJoystickHandler::changeMousePaddleSensitivity(int direction)
 {
   const int sense =
     BSPF::clamp(myOSystem.settings().getInt("msense") + direction,
-                Controller::MIN_MOUSE_SENSE, Controller::MAX_MOUSE_SENSE);
+                CONTROLLER_MIN_MOUSE_SENSE, CONTROLLER_MAX_MOUSE_SENSE);
   myOSystem.settings().setValue("msense", sense);
 
-  Controller::setMouseSensitivity(sense);
+  controller_set_mouse_sensitivity(sense);
 
   ostringstream ss;
   ss << sense * 10 << "%";
 
   myOSystem.frameBuffer().showGaugeMessage(
     "Mouse paddle sensitivity", ss.str(), sense,
-    Controller::MIN_MOUSE_SENSE, Controller::MAX_MOUSE_SENSE);
+    CONTROLLER_MIN_MOUSE_SENSE, CONTROLLER_MAX_MOUSE_SENSE);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1305,17 +1303,17 @@ void PhysicalJoystickHandler::changeMouseTrackballSensitivity(int direction)
 {
   const int sense =
     BSPF::clamp(myOSystem.settings().getInt("tsense") + direction,
-                PointingDevice::MIN_SENSE, PointingDevice::MAX_SENSE);
+                POINTING_MIN_SENSE, POINTING_MAX_SENSE);
   myOSystem.settings().setValue("tsense", sense);
 
-  PointingDevice::setSensitivity(sense);
+  pointing_set_sensitivity(sense);
 
   ostringstream ss;
   ss << sense * 10 << "%";
 
   myOSystem.frameBuffer().showGaugeMessage(
     "Mouse trackball sensitivity", ss.str(), sense,
-    PointingDevice::MIN_SENSE, PointingDevice::MAX_SENSE);
+    POINTING_MIN_SENSE, POINTING_MAX_SENSE);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1323,17 +1321,17 @@ void PhysicalJoystickHandler::changeDrivingSensitivity(int direction)
 {
   const int sense =
     BSPF::clamp(myOSystem.settings().getInt("dcsense") + direction,
-                Driving::MIN_SENSE, Driving::MAX_SENSE);
+                DRIVING_MIN_SENSE, DRIVING_MAX_SENSE);
   myOSystem.settings().setValue("dcsense", sense);
 
-  Driving::setSensitivity(sense);
+  driving_set_sensitivity(sense);
 
   ostringstream ss;
   ss << sense * 10 << "%";
 
   myOSystem.frameBuffer().showGaugeMessage(
     "Driving controller sensitivity", ss.str(), sense,
-    Driving::MIN_SENSE, Driving::MAX_SENSE);
+    DRIVING_MIN_SENSE, DRIVING_MAX_SENSE);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

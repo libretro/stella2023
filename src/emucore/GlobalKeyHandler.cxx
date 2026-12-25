@@ -18,7 +18,6 @@
 #include "Console.hxx"
 #include "FrameBuffer.hxx"
 #include "PaletteHandler.hxx"
-#include "QuadTari.hxx"
 #include "Sound.hxx"
 #include "StateManager.hxx"
 #include "TIASurface.hxx"
@@ -171,8 +170,8 @@ bool GlobalKeyHandler::isJoystick(const Controller& controller)
     || controller.type() == CONTROLLER_GENESIS
     || controller.type() == CONTROLLER_JOY_2B_PLUS
     || (controller.type() == CONTROLLER_QUAD_TARI
-      && (isJoystick(static_cast<const QuadTari*>(&controller)->firstController())
-      || isJoystick(static_cast<const QuadTari*>(&controller)->secondController())));
+      && (isJoystick(controller.firstController())
+      || isJoystick(controller.secondController())));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -182,8 +181,8 @@ bool GlobalKeyHandler::isPaddle(const Controller& controller)
     || controller.type() == CONTROLLER_PADDLES_IAXDR
     || controller.type() == CONTROLLER_PADDLES_IAXIS
     || (controller.type() == CONTROLLER_QUAD_TARI
-      && (isPaddle(static_cast<const QuadTari*>(&controller)->firstController())
-      || isPaddle(static_cast<const QuadTari*>(&controller)->secondController())));
+      && (isPaddle(controller.firstController())
+      || isPaddle(controller.secondController())));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

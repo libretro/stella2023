@@ -17,9 +17,7 @@
 
 #include "bspf.hxx"
 #include "OSystem.hxx"
-#include "PointingDevice.hxx"
-#include "SaveKey.hxx"
-#include "AtariVox.hxx"
+#include "Control.hxx"
 #include "Settings.hxx"
 #include "DevSettingsHandler.hxx"
 #include "PopUpWidget.hxx"

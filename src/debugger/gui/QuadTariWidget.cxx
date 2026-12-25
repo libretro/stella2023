@@ -18,7 +18,6 @@
 #include "OSystem.hxx"
 #include "Console.hxx"
 #include "TIA.hxx"
-#include "QuadTari.hxx"
 #include "AtariVoxWidget.hxx"
 #include "DrivingWidget.hxx"
 #include "JoystickWidget.hxx"
@@ -35,11 +34,10 @@ QuadTariWidget::QuadTariWidget(GuiObject* boss, const GUI::Font& font,
 {
   const string label = (isLeftPort() ? "Left" : "Right") + string(" (QuadTari)");
   const StaticTextWidget* t = new StaticTextWidget(boss, font, x, y + 2, label);
-  const QuadTari& qt = static_cast<QuadTari&>(controller);
 
   y = t->getBottom() + _lineHeight;
-  addController(boss, x, y, *qt.myFirstController, false);
-  addController(boss, x, y, *qt.mySecondController, true);
+  addController(boss, x, y, controller.firstController(), false);
+  addController(boss, x, y, controller.secondController(), true);
 
   myPointer = new StaticTextWidget(boss, font,
                                    t->getLeft() + _fontWidth * 7, y, "  ");
