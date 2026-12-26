@@ -263,7 +263,7 @@ bool FBBackendSDL2::setVideoMode(const VideoModeHandler::Mode& mode,
 #ifdef ADAPTABLE_REFRESH_SUPPORT
   SDL_DisplayMode adaptedSdlMode;
   const int gameRefreshRate =
-      myOSystem.hasConsole() ? myOSystem.console().gameRefreshRate() : 0;
+      myOSystem.hasConsole() ? console_refresh_rate(myOSystem.console().core()) : 0;
   const bool shouldAdapt = fullScreen
     && myOSystem.settings().getBool("tia.fs_refresh")
     && gameRefreshRate
@@ -361,7 +361,7 @@ bool FBBackendSDL2::adaptRefreshRate(Int32 displayIndex,
 
   const int currentRefreshRate = sdlMode.refresh_rate;
   const int wantedRefreshRate =
-      myOSystem.hasConsole() ? myOSystem.console().gameRefreshRate() : 0;
+      myOSystem.hasConsole() ? console_refresh_rate(myOSystem.console().core()) : 0;
   // Take care of rounded refresh rates (e.g. 59.94 Hz)
   float factor = std::min(
       static_cast<float>(currentRefreshRate) / wantedRefreshRate, static_cast<float>(currentRefreshRate) / (wantedRefreshRate - 1));

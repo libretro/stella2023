@@ -116,6 +116,7 @@ typedef struct cartridge
 
    uint32_t access_size;
    enum bankswitch_type scheme;
+   enum bankswitch_type image_type;   /* of the whole file, if that has several games */
    uint16_t start_bank;
    int wanted_bank;           /* to start with, by its ROM properties, or -1 */
 
@@ -126,6 +127,9 @@ typedef struct cartridge
 
    /* What a read from the write port of RAM gets */
    uint8_t write_port_values[256];
+
+   char game[8];              /* which of them it is, for behind a name */
+   char about[64];
 
    bool bank_changed;
    bool hotspots_locked;

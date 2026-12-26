@@ -1211,7 +1211,7 @@ string CartDebug::saveDisassembly(string path)
       << "; Using Stella " << STELLA_VERSION << "\n;\n"
       << "; ROM properties name : " << myConsole.properties().get(PROP_CART_NAME) << "\n"
       << "; ROM properties MD5  : " << myConsole.properties().get(PROP_CART_MD5) << "\n"
-      << "; Bankswitch type     : " << myConsole.cartridge().about() << "\n;\n"
+      << "; Bankswitch type     : " << myConsole.cartridge().core()->about << "\n;\n"
       << "; Legend: *  = CODE not yet run (tentative code)\n"
       << ";         D  = DATA directive (referenced in some way)\n"
       << ";         G  = GFX directive, shown as '#' (stored in player, missile, ball)\n"

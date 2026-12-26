@@ -44,10 +44,9 @@ class Controller
 
   public:
     /**
-      Create what the configuration says.
+      Show this controller, which has to live longer.
     */
-    explicit Controller(const controller_config_t& config);
-    ~Controller();
+    explicit Controller(controller_t* core);
 
     /**
       What a controller can use of Stella: messages, sound, files, the serial
@@ -81,12 +80,6 @@ class Controller
       events currently set.
     */
     void update() { controller_update(myCore); }
-
-    /**
-      Writes the EEPROM to its file and gives back the serial port, so that
-      another controller can have them.
-    */
-    void close();
 
     /**
       Whether it has an EEPROM, whose pages can be erased as far as they
@@ -128,12 +121,7 @@ class Controller
     void loadMotion(serializer_t* in)        { controller_load_motion(myCore, in);  }
 
   private:
-    // For one on a QuadTari, which belongs to that
-    explicit Controller(controller_t* core) : myCore{core} { }
-
-  private:
-    controller_t* myCore{nullptr};
-    bool myIsOwner{false};
+    controller_t* const myCore;
 
     unique_ptr<Controller> myFirst, mySecond;
 

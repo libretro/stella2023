@@ -41,7 +41,7 @@
 #include "FSNode.hxx"
 #include "md5_text.h"
 #include "Cart.hxx"
-#include "CartCreator.hxx"
+#include "cart_create.h"
 #include "rom_detect.h"
 #include "FrameBuffer.hxx"
 #include "TIASurface.hxx"
@@ -126,8 +126,7 @@ OSystem::~OSystem()
   // destroyed before the console
   if(myConsole)
   {
-    myConsole->leftController().close();
-    myConsole->rightController().close();
+    console_close_controllers(myConsole->core());
   }
 }
 
@@ -499,7 +498,7 @@ string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom
       myEventHandler->reset(EventHandlerState::LAUNCHER);
       return "ERROR: Couldn't create framebuffer for console";
     }
-    myConsole->initializeAudio();
+    console_open_audio(myConsole->core());
 
     const string saveOnExit{settings().getString("saveonexit")};
     const bool devSettings = settings().getBool("dev.settings");
@@ -511,12 +510,12 @@ string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom
 
     if(showmessage)
     {
-      const string& id = myConsole->cartridge().multiCartID();
-      if(id.empty())
+      const cartridge_t* const cart = myConsole->cartridge().core();
+      if(!cart->game[0])
         myFrameBuffer->showTextMessage("New console created");
       else
-        myFrameBuffer->showTextMessage("Multicart " +
-          myConsole->cartridge().detectedType() + ", loading ROM" + id);
+        myFrameBuffer->showTextMessage(string{"Multicart "} +
+          bankswitch_list[cart->image_type].name + ", loading ROM" + cart->game);
     }
     buf << "Game console created:\n"
         << "  ROM file: " << myRomFile.getShortPath() << '\n';
@@ -543,9 +542,9 @@ string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom
         ostringstream msg;
 
         msg << myConsole->leftController().name() << "/" << myConsole->rightController().name()
-          << " - " << myConsole->cartridge().detectedType()
+          << " - " << bankswitch_list[myConsole->cartridge().core()->image_type].name
           << (myConsole->cartridge().isPlusROM() ? " PlusROM " : "")
-          << " - " << myConsole->getFormatString();
+          << " - " << display_format_name(myConsole->core()->format);
         myFrameBuffer->showTextMessage(msg.str());
       }
       else if(!myLauncherUsed)
@@ -695,86 +694,49 @@ unique_ptr<Console> OSystem::openConsole(const FSNode& romfile, string& md5)
     Properties props;
     myPropSet->getMD5(md5, props);
 
-    // Local helper method
-    const auto CMDLINE_PROPS_UPDATE = [&](const char* name, property prop)
-    {
-      const string_view s = mySettings->getString(name);
-      if(!s.empty()) props.set(prop, s);
-    };
-
-    CMDLINE_PROPS_UPDATE("bs", PROP_CART_TYPE);
-    CMDLINE_PROPS_UPDATE("type", PROP_CART_TYPE);
-    CMDLINE_PROPS_UPDATE("startbank", PROP_CART_START_BANK);
+    console_apply_options(props.core(), mySettings->core(), true);
 
     // Now create the cartridge
-    string cartmd5 = md5;
-    const string_view type = props.get(PROP_CART_TYPE);
-    const Cartridge::messageCallback callback = [&os = *this](string_view msg)
-    {
-      const bool devSettings = os.settings().getBool("dev.settings");
+    const string path = romfile.getPath();
+    cart_source_t source{};
+    source.image = image.get();
+    source.size = size;
+    source.path = path.c_str();
+    source.type = properties_get(props.core(), PROP_CART_TYPE);
+    source.settings = mySettings->core();
+    source.message = [] (void* data, const char* text) {
+      const OSystem& osystem = *static_cast<OSystem*>(data);
 
-      if(os.settings().getBool(devSettings ? "dev.extaccess" : "plr.extaccess"))
-        os.frameBuffer().showTextMessage(msg);
+      if(settings_mode_get_bool(osystem.settings().core(), "extaccess"))
+        osystem.frameBuffer().showTextMessage(text);
     };
+    source.data = this;
+    std::copy_n(md5.c_str(), std::min(md5.size() + 1, sizeof(source.md5) - 1), source.md5);
 
-    unique_ptr<Cartridge> cart =
-      CartCreator::create(romfile, image, size, cartmd5, type, *mySettings);
-    cart->setMessageCallback(callback);
+    cartridge_t* const cart = cart_create(&source);
+    if(!cart)
+      throw runtime_error(source.error);
 
     // Some properties may not have a name set; we can't leave it blank
-    if(props.get(PROP_CART_NAME) == EmptyString)
+    if(props.get(PROP_CART_NAME).empty())
       props.set(PROP_CART_NAME, romfile.getNameWithExt(""));
 
     // It's possible that the cart created was from a piece of the image,
     // and that the md5 (and hence the cart) has changed
-    if(props.get(PROP_CART_MD5) != cartmd5)
+    if(props.get(PROP_CART_MD5) != source.md5)
     {
-      if(!myPropSet->getMD5(cartmd5, props))
+      if(!myPropSet->getMD5(source.md5, props))
       {
         // Cart md5 wasn't found, so we create a new props for it
-        props.set(PROP_CART_MD5, cartmd5);
-        props.set(PROP_CART_NAME, string{props.get(PROP_CART_NAME)} + cart->multiCartID());
+        props.set(PROP_CART_MD5, source.md5);
+        props.set(PROP_CART_NAME, string{props.get(PROP_CART_NAME)} + cart->game);
         myPropSet->insert(props, false);
       }
     }
+    console_apply_options(props.core(), mySettings->core(), false);
 
-    CMDLINE_PROPS_UPDATE("sp", PROP_CONSOLE_SWAP_PORTS);
-    CMDLINE_PROPS_UPDATE("lc", PROP_CONTROLLER_LEFT);
-    CMDLINE_PROPS_UPDATE("lq1", PROP_CONTROLLER_LEFT1);
-    CMDLINE_PROPS_UPDATE("lq2", PROP_CONTROLLER_LEFT2);
-    CMDLINE_PROPS_UPDATE("rc", PROP_CONTROLLER_RIGHT);
-    CMDLINE_PROPS_UPDATE("rq1", PROP_CONTROLLER_RIGHT1);
-    CMDLINE_PROPS_UPDATE("rq2", PROP_CONTROLLER_RIGHT2);
-    const string_view bc = mySettings->getString("bc");
-    if(!bc.empty()) {
-      props.set(PROP_CONTROLLER_LEFT, bc);
-      props.set(PROP_CONTROLLER_RIGHT, bc);
-    }
-    const string_view aq = mySettings->getString("aq");
-    if(!aq.empty())
-    {
-      props.set(PROP_CONTROLLER_LEFT1, aq);
-      props.set(PROP_CONTROLLER_LEFT2, aq);
-      props.set(PROP_CONTROLLER_RIGHT1, aq);
-      props.set(PROP_CONTROLLER_RIGHT2, aq);
-    }
-    CMDLINE_PROPS_UPDATE("cp", PROP_CONTROLLER_SWAP_PADDLES);
-    CMDLINE_PROPS_UPDATE("ma", PROP_CONTROLLER_MOUSE_AXIS);
-    CMDLINE_PROPS_UPDATE("channels", PROP_CART_SOUND);
-    CMDLINE_PROPS_UPDATE("ld", PROP_CONSOLE_LEFT_DIFF);
-    CMDLINE_PROPS_UPDATE("rd", PROP_CONSOLE_RIGHT_DIFF);
-    CMDLINE_PROPS_UPDATE("tv", PROP_CONSOLE_TV_TYPE);
-    CMDLINE_PROPS_UPDATE("format", PROP_DISPLAY_FORMAT);
-    CMDLINE_PROPS_UPDATE("vcenter", PROP_DISPLAY_VCENTER);
-    CMDLINE_PROPS_UPDATE("pp", PROP_DISPLAY_PHOSPHOR);
-    CMDLINE_PROPS_UPDATE("ppblend", PROP_DISPLAY_PP_BLEND);
-    CMDLINE_PROPS_UPDATE("pxcenter", PROP_CONTROLLER_PADDLES_X_CENTER);
-    CMDLINE_PROPS_UPDATE("pycenter", PROP_CONTROLLER_PADDLES_Y_CENTER);
-    CMDLINE_PROPS_UPDATE("bezelname", PROP_BEZEL_NAME);
-
-    // Finally, create the cart with the correct properties
-    if(cart)
-      console = make_unique<Console>(*this, cart, props, myAudioSettings);
+    // Finally, create the console with the correct properties
+    console = make_unique<Console>(*this, cart, props, romfile.getName());
   }
 
   return console;
@@ -880,15 +842,16 @@ ByteBuffer OSystem::openROM(const FSNode& rom, size_t& size,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string OSystem::getROMInfo(const Console& console)
 {
-  const ConsoleInfo& info = console.about();
+  const Properties& props = console.properties();
+  const bool swappedPorts = props.get(PROP_CONSOLE_SWAP_PORTS) == "YES";
   ostringstream buf;
 
-  buf << "  Cart Name:       " << info.CartName << '\n'
-      << "  Cart MD5:        " << info.CartMD5 << '\n'
-      << "  Controller 0:    " << info.Control0 << '\n'
-      << "  Controller 1:    " << info.Control1 << '\n'
-      << "  Display Format:  " << info.DisplayFormat << '\n'
-      << "  Bankswitch Type: " << info.BankSwitch << '\n';
+  buf << "  Cart Name:       " << props.get(PROP_CART_NAME) << '\n'
+      << "  Cart MD5:        " << props.get(PROP_CART_MD5) << '\n'
+      << "  Controller 0:    " << console.leftController().about(swappedPorts) << '\n'
+      << "  Controller 1:    " << console.rightController().about(swappedPorts) << '\n'
+      << "  Display Format:  " << console_format_text(console.core()) << '\n'
+      << "  Bankswitch Type: " << console.cartridge().core()->about << '\n';
 
   return buf.str();
 }
@@ -896,7 +859,7 @@ string OSystem::getROMInfo(const Console& console)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 float OSystem::frameRate() const
 {
-  return myConsole ? myConsole->currentFrameRate() : 0;
+  return myConsole ? console_frame_rate(myConsole->core()) : 0;
 }
 
 #ifndef __LIB_RETRO__  // the frontend runs and paces the core
@@ -906,7 +869,7 @@ double OSystem::dispatchEmulation(EmulationWorker& emulationWorker)
   if (!myConsole) return 0.;
 
   tia_t* tia = myConsole->tia();
-  const EmulationTiming& timing = myConsole->emulationTiming();
+  const emulation_timing_t& timing = myConsole->core()->timing;
   dispatch_result_t dispatchResult;
 
   // Check whether we have a frame pending for rendering...
@@ -921,9 +884,9 @@ double OSystem::dispatchEmulation(EmulationWorker& emulationWorker)
   // Start emulation on a dedicated thread. It will do its own scheduling to
   // sync 6507 and real time and will run until we stop the worker.
   emulationWorker.start(
-    timing.cyclesPerSecond(),
-    timing.maxCyclesPerTimeslice(),
-    timing.minCyclesPerTimeslice(),
+    timing.cycles_per_second,
+    timing.max_cycles_per_timeslice,
+    timing.min_cycles_per_timeslice,
     &dispatchResult,
     myConsole->machine()
   );
@@ -967,11 +930,11 @@ double OSystem::dispatchEmulation(EmulationWorker& emulationWorker)
   // Handle frying
   if (dispatchResult.status == DISPATCH_OK &&
       myEventHandler->frying())
-    myConsole->fry();
+    console_fry(myConsole->core());
 
   // Return the 6507 time used in seconds
   return static_cast<double>(totalCycles) /
-      static_cast<double>(timing.cyclesPerSecond());
+      static_cast<double>(timing.cycles_per_second);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1010,7 +973,7 @@ void OSystem::mainLoop()
     {
       // Playback at emulation speed
       timesliceSeconds = static_cast<double>(tia_scanlines_last_frame(myConsole->tia()) * 76) /
-        static_cast<double>(myConsole->emulationTiming().cyclesPerSecond());
+        static_cast<double>(myConsole->core()->timing.cycles_per_second);
       myFrameBuffer->update();
     }
     else
@@ -1027,8 +990,8 @@ void OSystem::mainLoop()
     // We allow 6507 time to lag behind by one frame max
     const double maxLag = myConsole
       ? (
-        static_cast<double>(myConsole->emulationTiming().cyclesPerFrame()) /
-        static_cast<double>(myConsole->emulationTiming().cyclesPerSecond())
+        static_cast<double>(myConsole->core()->timing.cycles_per_frame) /
+        static_cast<double>(myConsole->core()->timing.cycles_per_second)
       )
       : 0;
 

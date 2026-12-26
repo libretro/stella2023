@@ -644,7 +644,7 @@ void Debugger::nextFrame(int frames)
   {
     do
       machine_run(myOSystem.console().machine(), &dispatchResult,
-        myOSystem.console().emulationTiming().maxCyclesPerTimeslice());
+        myOSystem.console().core()->timing.max_cycles_per_timeslice);
     while (dispatchResult.status == DISPATCH_DEBUGGER);
     --frames;
   }

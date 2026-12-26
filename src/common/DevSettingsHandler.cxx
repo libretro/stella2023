@@ -18,6 +18,7 @@
 #include "Console.hxx"
 #include "EventHandler.hxx"
 #include "m6502.h"
+#include "FrameBuffer.hxx"
 #include "OSystem.hxx"
 #include "RewindManager.hxx"
 #include "Settings.hxx"
@@ -210,7 +211,7 @@ void DevSettingsHandler::applySettings(SettingsSet set)
     tia_set_jitter_sensitivity(myOSystem.console().tia(), myTVJitterSense[set]);
     tia_set_jitter_recovery_factor(myOSystem.console().tia(), myTVJitterRec[set]);
     // PAL color loss
-    myOSystem.console().enableColorLoss(myColorLoss[set]);
+    tia_enable_color_loss(myOSystem.console().tia(), myColorLoss[set]);
   }
 
   // Debug colours

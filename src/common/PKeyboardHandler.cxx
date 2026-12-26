@@ -15,6 +15,7 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
+#include "FrameBuffer.hxx"
 #include "OSystem.hxx"
 #include "Console.hxx"
 #include "PropsSet.hxx"

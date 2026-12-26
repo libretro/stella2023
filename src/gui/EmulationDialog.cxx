@@ -214,7 +214,7 @@ void EmulationDialog::saveConfig()
   const int speedup = mySpeed->getValue();
   settings.setValue("speed", unmapSpeed(speedup));
   if(instance().hasConsole())
-    instance().console().initializeAudio();
+    console_open_audio(instance().console().core());
 
   // Use sync to vertical blank
   settings.setValue("vsync", myUseVSync->getState());
@@ -247,7 +247,7 @@ void EmulationDialog::saveConfig()
   if(instance().hasConsole())
   {
     // update speed
-    instance().console().initializeAudio();
+    console_open_audio(instance().console().core());
     // update VSync
     instance().console().initializeVideo();
     instance().createFrameBuffer();

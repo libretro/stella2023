@@ -298,7 +298,7 @@ float StellaLIBRETRO::getVideoAspect() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool StellaLIBRETRO::getVideoNTSC() const
 {
-  return myOSystem->console().gameRefreshRate() == 60;
+  return console_refresh_rate(myOSystem->console().core()) == 60;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -410,6 +410,6 @@ void StellaLIBRETRO::setAudioStereo(int mode)
   if (system_ready)
   {
     myOSystem->settings().setValue(SETTING_AUDIO_STEREO, audio_mode);
-    myOSystem->console().initializeAudio();
+    console_open_audio(myOSystem->console().core());
   }
 }

@@ -18,6 +18,7 @@
 #include <stdlib.h>
 
 #include "controller.h"
+#include "ctrl_savekey.h"
 
 #define CLAMP(value, low, high) \
    ((value) < (low) ? (low) : (value) > (high) ? (high) : (value))
@@ -134,6 +135,16 @@ controller_t *controller_new(const controller_config_t *config)
       return NULL;
    }
    return controller;
+}
+
+void controller_close(controller_t *controller)
+{
+   if (!controller)
+      return;
+   if (controller->type == CONTROLLER_SAVE_KEY || controller->type == CONTROLLER_ATARIVOX)
+      savekey_close(controller);
+   controller_close(controller_attached(controller, 0));
+   controller_close(controller_attached(controller, 1));
 }
 
 void controller_delete(controller_t *controller)

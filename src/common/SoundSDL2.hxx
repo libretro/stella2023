@@ -21,8 +21,6 @@
 #define SOUND_SDL2_HXX
 
 class OSystem;
-class AudioQueue;
-class EmulationTiming;
 class Resampler;
 
 #include "SDL_lib.hxx"
@@ -61,8 +59,7 @@ class SoundSDL2 : public Sound
       Initializes the sound device.  This must be called before any
       calls are made to derived methods.
     */
-    void open(shared_ptr<AudioQueue> audioQueue,
-              EmulationTiming* emulationTiming) override;
+    void open(audio_queue_t* queue, const emulation_timing_t* timing) override;
 
     /**
       Sets the sound mute state; sound processing continues.  When enabled,
@@ -164,10 +161,10 @@ class SoundSDL2 : public Sound
     SDL_AudioDeviceID myDevice{0};
     uInt32 myDeviceId{0};
 
-    shared_ptr<AudioQueue> myAudioQueue;
+    audio_queue_t* myAudioQueue{nullptr};
     unique_ptr<Resampler> myResampler;
 
-    EmulationTiming* myEmulationTiming{nullptr};
+    const emulation_timing_t* myEmulationTiming{nullptr};
 
     Int16* myCurrentFragment{nullptr};
     bool myUnderrun{false};

@@ -11,7 +11,6 @@ SOURCES_CXX := \
 	$(CORE_DIR)/os/libretro/StellaLIBRETRO.cxx \
 	$(CORE_DIR)/common/Base.cxx \
 	$(CORE_DIR)/common/Bezel.cxx \
-	$(CORE_DIR)/common/DevSettingsHandler.cxx \
 	$(CORE_DIR)/common/FSNodeZIP.cxx \
 	$(CORE_DIR)/common/JoyMap.cxx \
 	$(CORE_DIR)/common/KeyMap.cxx \
@@ -27,10 +26,8 @@ SOURCES_CXX := \
 	$(CORE_DIR)/common/tv_filters/AtariNTSC.cxx \
 	$(CORE_DIR)/common/tv_filters/NTSCFilter.cxx \
 	$(CORE_DIR)/emucore/Cart.cxx \
-	$(CORE_DIR)/emucore/CartCreator.cxx \
-	$(CORE_DIR)/emucore/Console.cxx \
+	$(CORE_DIR)/emucore/ConsoleHost.cxx \
 	$(CORE_DIR)/emucore/Control.cxx \
-	$(CORE_DIR)/emucore/EmulationTiming.cxx \
 	$(CORE_DIR)/emucore/EventHandler.cxx \
 	$(CORE_DIR)/emucore/FBSurface.cxx \
 	$(CORE_DIR)/emucore/FrameBuffer.cxx \
@@ -73,7 +70,10 @@ SOURCES_C := \
 	$(CORE_DIR)/emucore/ctrl_quadtari.c \
 	$(CORE_DIR)/emucore/ctrl_savekey.c \
 	$(CORE_DIR)/emucore/def_props.c \
+	$(CORE_DIR)/emucore/cart_create.c \
+	$(CORE_DIR)/emucore/console.c \
 	$(CORE_DIR)/emucore/eeprom.c \
+	$(CORE_DIR)/emucore/emulation_timing.c \
 	$(CORE_DIR)/emucore/properties.c \
 	$(CORE_DIR)/emucore/rom_detect.c \
 	$(CORE_DIR)/emucore/plus_rom.c \

@@ -15,6 +15,7 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
+#include "FrameBuffer.hxx"
 #include "OSystem.hxx"
 #include "Settings.hxx"
 #include "Console.hxx"
@@ -55,7 +56,7 @@ bool StateManager::loadConsole(serializer_t* in)
   // Not everything a device does with what it reads is known to be harmless
   try
   {
-    return myOSystem.console().load(in) && serializer_ok(in);
+    return machine_load(myOSystem.console().machine(), in) && serializer_ok(in);
   }
   catch(...)
   {
@@ -68,7 +69,7 @@ bool StateManager::saveConsole(serializer_t* out)
 {
   try
   {
-    return myOSystem.console().save(out) && serializer_ok(out);
+    return machine_save(myOSystem.console().machine(), out) && serializer_ok(out);
   }
   catch(...)
   {

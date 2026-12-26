@@ -82,7 +82,7 @@
 		2D91747209BA90380026E9FF /* AboutBox.nib in Resources */ = {isa = PBXBuildFile; fileRef = 2D1A6CD808513610007CDBA8 /* AboutBox.nib */; };
 		2D91747409BA90380026E9FF /* SDLMain.m in Sources */ = {isa = PBXBuildFile; fileRef = F5A47A9E01A0483001D3D55B /* SDLMain.m */; };
 		2D91747609BA90380026E9FF /* Cart.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 2DE2DF120627AE07006BEC99 /* Cart.cxx */; };
-		2D91748909BA90380026E9FF /* Console.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 2DE2DF380627AE07006BEC99 /* Console.cxx */; };
+		DCA71790F1C0D0E000000001 /* ConsoleHost.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DCA71791F1C0D0E000000001 /* ConsoleHost.cxx */; };
 		2D91748A09BA90380026E9FF /* Control.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 2DE2DF3A0627AE07006BEC99 /* Control.cxx */; };
 		2D91749109BA90380026E9FF /* md5_text.c in Sources */ = {isa = PBXBuildFile; fileRef = 2DE2DF7E0627AE33006BEC99 /* md5_text.c */; };
 		2D91749509BA90380026E9FF /* PropsSet.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 2DE2DF860627AE34006BEC99 /* PropsSet.cxx */; };
@@ -317,8 +317,6 @@
 		DC843980247B297A00C6A4FC /* CartTVBoyWidget.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC84397E247B297A00C6A4FC /* CartTVBoyWidget.cxx */; };
 		DC84FC562677C64200E60ADE /* CartARMWidget.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC84FC542677C64200E60ADE /* CartARMWidget.cxx */; };
 		DC84FC572677C64200E60ADE /* CartARMWidget.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC84FC552677C64200E60ADE /* CartARMWidget.hxx */; };
-		DC857D352482F66200C7C14F /* CartCreator.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC857D332482F66200C7C14F /* CartCreator.cxx */; };
-		DC857D362482F66200C7C14F /* CartCreator.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC857D342482F66200C7C14F /* CartCreator.hxx */; };
 		DC8685C128AAAF7E00DF21AA /* RomImageWidget.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC8685BF28AAAF7D00DF21AA /* RomImageWidget.cxx */; };
 		DC8685C228AAAF7E00DF21AA /* RomImageWidget.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC8685C028AAAF7E00DF21AA /* RomImageWidget.hxx */; };
 		DC8CF9BD17C15A27004B533D /* ConsoleMediumFont.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC8CF9BC17C15A27004B533D /* ConsoleMediumFont.hxx */; };
@@ -487,8 +485,6 @@
 		DCFFE59E12100E1400DFA000 /* ComboDialog.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DCFFE59C12100E1400DFA000 /* ComboDialog.hxx */; };
 		E007231E210FBF5E002CF343 /* FpsMeter.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E007231C210FBF5C002CF343 /* FpsMeter.hxx */; };
 		E007231F210FBF5E002CF343 /* FpsMeter.cxx in Sources */ = {isa = PBXBuildFile; fileRef = E007231D210FBF5D002CF343 /* FpsMeter.cxx */; };
-		E034A5EE209FB25D00C89E9E /* EmulationTiming.cxx in Sources */ = {isa = PBXBuildFile; fileRef = E034A5EC209FB25C00C89E9E /* EmulationTiming.cxx */; };
-		E034A5EF209FB25D00C89E9E /* EmulationTiming.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E034A5ED209FB25C00C89E9E /* EmulationTiming.hxx */; };
 		E050876E25A1337400E4B62A /* OSystemStandalone.cxx in Sources */ = {isa = PBXBuildFile; fileRef = E050876C25A1337400E4B62A /* OSystemStandalone.cxx */; };
 		E050876F25A1337400E4B62A /* OSystemStandalone.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E050876D25A1337400E4B62A /* OSystemStandalone.hxx */; };
 		E0893AF2211B9842008B170D /* HighPass.cxx in Sources */ = {isa = PBXBuildFile; fileRef = E0893AF0211B9841008B170D /* HighPass.cxx */; };
@@ -504,8 +500,6 @@
 		E08FCD5723A037EB0051F59B /* BilinearBlitter.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E08FCD5023A037EB0051F59B /* BilinearBlitter.hxx */; };
 		E08FCD5823A037EB0051F59B /* QisBlitter.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E08FCD5123A037EB0051F59B /* QisBlitter.hxx */; };
 		E08FCD5923A037EB0051F59B /* BlitterFactory.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E08FCD5223A037EB0051F59B /* BlitterFactory.hxx */; };
-		E09F413B201E901D004A3391 /* AudioQueue.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E09F4139201E901C004A3391 /* AudioQueue.hxx */; };
-		E09F413C201E901D004A3391 /* AudioQueue.cxx in Sources */ = {isa = PBXBuildFile; fileRef = E09F413A201E901D004A3391 /* AudioQueue.cxx */; };
 		E0A755782244294600101889 /* CartCDFInfoWidget.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E0A755762244294600101889 /* CartCDFInfoWidget.hxx */; };
 		E0A755792244294600101889 /* CartCDFInfoWidget.cxx in Sources */ = {isa = PBXBuildFile; fileRef = E0A755772244294600101889 /* CartCDFInfoWidget.cxx */; };
 		E0D4153C25A120340031A8D6 /* settings_macos.h in Headers */ = {isa = PBXBuildFile; fileRef = E0D4153A25A120340031A8D6 /* settings_macos.h */; };
@@ -542,6 +536,10 @@
 		DCA71180F1C0D0E000000001 /* md5.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71181F1C0D0E000000001 /* md5.c */; };
 		DCA71150F1C0D0E000000001 /* file_lend.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71151F1C0D0E000000001 /* file_lend.c */; };
 		DCA71160F1C0D0E000000001 /* json_text.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71161F1C0D0E000000001 /* json_text.c */; };
+		DCA71710F1C0D0E000000001 /* console.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71711F1C0D0E000000001 /* console.c */; };
+		DCA71730F1C0D0E000000001 /* emulation_timing.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71731F1C0D0E000000001 /* emulation_timing.c */; };
+		DCA71750F1C0D0E000000001 /* cart_create.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71751F1C0D0E000000001 /* cart_create.c */; };
+		DCA71770F1C0D0E000000001 /* audio_queue.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71771F1C0D0E000000001 /* audio_queue.c */; };
 		DCA71660F1C0D0E000000001 /* audio_settings.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71661F1C0D0E000000001 /* audio_settings.c */; };
 		DCA71680F1C0D0E000000001 /* stella_db.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71681F1C0D0E000000001 /* stella_db.c */; };
 		DCA716A0F1C0D0E000000001 /* def_props.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA716A1F1C0D0E000000001 /* def_props.c */; };
@@ -771,8 +769,8 @@
 		2DDBEB7408457B7D00812C11 /* OSystem.cxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = OSystem.cxx; sourceTree = "<group>"; };
 		2DDBEB7508457B7D00812C11 /* OSystem.hxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.h; path = OSystem.hxx; sourceTree = "<group>"; };
 		2DE2DF120627AE07006BEC99 /* Cart.cxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = Cart.cxx; sourceTree = "<group>"; };
+		DCA71791F1C0D0E000000001 /* ConsoleHost.cxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = ConsoleHost.cxx; sourceTree = "<group>"; };
 		2DE2DF130627AE07006BEC99 /* Cart.hxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.h; path = Cart.hxx; sourceTree = "<group>"; };
-		2DE2DF380627AE07006BEC99 /* Console.cxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = Console.cxx; sourceTree = "<group>"; };
 		2DE2DF390627AE07006BEC99 /* Console.hxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.h; path = Console.hxx; sourceTree = "<group>"; };
 		2DE2DF3A0627AE07006BEC99 /* Control.cxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = Control.cxx; sourceTree = "<group>"; };
 		2DE2DF3B0627AE07006BEC99 /* Control.hxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.h; path = Control.hxx; sourceTree = "<group>"; };
@@ -967,8 +965,6 @@
 		DC84397E247B297A00C6A4FC /* CartTVBoyWidget.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CartTVBoyWidget.cxx; sourceTree = "<group>"; };
 		DC84FC542677C64200E60ADE /* CartARMWidget.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CartARMWidget.cxx; sourceTree = "<group>"; };
 		DC84FC552677C64200E60ADE /* CartARMWidget.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = CartARMWidget.hxx; sourceTree = "<group>"; };
-		DC857D332482F66200C7C14F /* CartCreator.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CartCreator.cxx; sourceTree = "<group>"; };
-		DC857D342482F66200C7C14F /* CartCreator.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = CartCreator.hxx; sourceTree = "<group>"; };
 		DC8685BF28AAAF7D00DF21AA /* RomImageWidget.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = RomImageWidget.cxx; sourceTree = "<group>"; };
 		DC8685C028AAAF7E00DF21AA /* RomImageWidget.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = RomImageWidget.hxx; sourceTree = "<group>"; };
 		DC8CF9BC17C15A27004B533D /* ConsoleMediumFont.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = ConsoleMediumFont.hxx; sourceTree = "<group>"; };
@@ -1139,8 +1135,6 @@
 		DCFFE59C12100E1400DFA000 /* ComboDialog.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = ComboDialog.hxx; sourceTree = "<group>"; };
 		E007231C210FBF5C002CF343 /* FpsMeter.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = FpsMeter.hxx; sourceTree = "<group>"; };
 		E007231D210FBF5D002CF343 /* FpsMeter.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = FpsMeter.cxx; sourceTree = "<group>"; };
-		E034A5EC209FB25C00C89E9E /* EmulationTiming.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = EmulationTiming.cxx; sourceTree = "<group>"; };
-		E034A5ED209FB25C00C89E9E /* EmulationTiming.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = EmulationTiming.hxx; sourceTree = "<group>"; };
 		E050876C25A1337400E4B62A /* OSystemStandalone.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = OSystemStandalone.cxx; sourceTree = "<group>"; };
 		E050876D25A1337400E4B62A /* OSystemStandalone.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = OSystemStandalone.hxx; sourceTree = "<group>"; };
 		E07C2326226393BD00B78631 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
@@ -1157,8 +1151,6 @@
 		E08FCD5023A037EB0051F59B /* BilinearBlitter.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; name = BilinearBlitter.hxx; path = sdl_blitter/BilinearBlitter.hxx; sourceTree = "<group>"; };
 		E08FCD5123A037EB0051F59B /* QisBlitter.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; name = QisBlitter.hxx; path = sdl_blitter/QisBlitter.hxx; sourceTree = "<group>"; };
 		E08FCD5223A037EB0051F59B /* BlitterFactory.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; name = BlitterFactory.hxx; path = sdl_blitter/BlitterFactory.hxx; sourceTree = "<group>"; };
-		E09F4139201E901C004A3391 /* AudioQueue.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = AudioQueue.hxx; sourceTree = "<group>"; };
-		E09F413A201E901D004A3391 /* AudioQueue.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = AudioQueue.cxx; sourceTree = "<group>"; };
 		E0A755762244294600101889 /* CartCDFInfoWidget.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = CartCDFInfoWidget.hxx; sourceTree = "<group>"; };
 		E0A755772244294600101889 /* CartCDFInfoWidget.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CartCDFInfoWidget.cxx; sourceTree = "<group>"; };
 		E0D4153A25A120340031A8D6 /* settings_macos.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = settings_macos.h; sourceTree = "<group>"; };
@@ -1197,6 +1189,14 @@
 		DCA71181F1C0D0E000000001 /* md5.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = md5.c; path = "../../../libretro-common/utils/md5.c"; sourceTree = SOURCE_ROOT; };
 		DCA71151F1C0D0E000000001 /* file_lend.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = file_lend.c; path = "../../common/file_lend.c"; sourceTree = SOURCE_ROOT; };
 		DCA71161F1C0D0E000000001 /* json_text.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = json_text.c; path = "../../common/json_text.c"; sourceTree = SOURCE_ROOT; };
+		DCA71711F1C0D0E000000001 /* console.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = console.c; path = "../../emucore/console.c"; sourceTree = SOURCE_ROOT; };
+		DCA71721F1C0D0E000000001 /* console.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = console.h; path = "../../emucore/console.h"; sourceTree = SOURCE_ROOT; };
+		DCA71731F1C0D0E000000001 /* emulation_timing.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = emulation_timing.c; path = "../../emucore/emulation_timing.c"; sourceTree = SOURCE_ROOT; };
+		DCA71741F1C0D0E000000001 /* emulation_timing.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = emulation_timing.h; path = "../../emucore/emulation_timing.h"; sourceTree = SOURCE_ROOT; };
+		DCA71751F1C0D0E000000001 /* cart_create.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = cart_create.c; path = "../../emucore/cart_create.c"; sourceTree = SOURCE_ROOT; };
+		DCA71761F1C0D0E000000001 /* cart_create.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = cart_create.h; path = "../../emucore/cart_create.h"; sourceTree = SOURCE_ROOT; };
+		DCA71771F1C0D0E000000001 /* audio_queue.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = audio_queue.c; path = "../../common/audio_queue.c"; sourceTree = SOURCE_ROOT; };
+		DCA71781F1C0D0E000000001 /* audio_queue.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = audio_queue.h; path = "../../common/audio_queue.h"; sourceTree = SOURCE_ROOT; };
 		DCA71661F1C0D0E000000001 /* audio_settings.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = audio_settings.c; path = "../../common/audio_settings.c"; sourceTree = SOURCE_ROOT; };
 		DCA71671F1C0D0E000000001 /* audio_settings.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = audio_settings.h; path = "../../common/audio_settings.h"; sourceTree = SOURCE_ROOT; };
 		DCA71681F1C0D0E000000001 /* stella_db.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = stella_db.c; path = "../../common/stella_db.c"; sourceTree = SOURCE_ROOT; };
@@ -1581,8 +1581,6 @@
 			isa = PBXGroup;
 			children = (
 				DCC6A4AD20A2620D00863C59 /* audio */,
-				E09F413A201E901D004A3391 /* AudioQueue.cxx */,
-				E09F4139201E901C004A3391 /* AudioQueue.hxx */,
 				DC79F81017A88D9E00288B91 /* Base.cxx */,
 				DC79F81117A88D9E00288B91 /* Base.hxx */,
 				DCE716182AA78BD700B870EA /* Bezel.cxx */,
@@ -1680,6 +1678,14 @@
 				DCA71181F1C0D0E000000001 /* md5.c */,
 				DCA71151F1C0D0E000000001 /* file_lend.c */,
 				DCA71161F1C0D0E000000001 /* json_text.c */,
+				DCA71711F1C0D0E000000001 /* console.c */,
+				DCA71721F1C0D0E000000001 /* console.h */,
+				DCA71731F1C0D0E000000001 /* emulation_timing.c */,
+				DCA71741F1C0D0E000000001 /* emulation_timing.h */,
+				DCA71751F1C0D0E000000001 /* cart_create.c */,
+				DCA71761F1C0D0E000000001 /* cart_create.h */,
+				DCA71771F1C0D0E000000001 /* audio_queue.c */,
+				DCA71781F1C0D0E000000001 /* audio_queue.h */,
 				DCA71661F1C0D0E000000001 /* audio_settings.c */,
 				DCA71671F1C0D0E000000001 /* audio_settings.h */,
 				DCA71681F1C0D0E000000001 /* stella_db.c */,
@@ -1808,16 +1814,12 @@
 			isa = PBXGroup;
 			children = (
 				2DE2DF120627AE07006BEC99 /* Cart.cxx */,
+				DCA71791F1C0D0E000000001 /* ConsoleHost.cxx */,
 				2DE2DF130627AE07006BEC99 /* Cart.hxx */,
-				DC857D332482F66200C7C14F /* CartCreator.cxx */,
-				DC857D342482F66200C7C14F /* CartCreator.hxx */,
-				2DE2DF380627AE07006BEC99 /* Console.cxx */,
 				2DE2DF390627AE07006BEC99 /* Console.hxx */,
 				2DE2DF3A0627AE07006BEC99 /* Control.cxx */,
 				2DE2DF3B0627AE07006BEC99 /* Control.hxx */,
 				DCCE03572251050C008C246F /* ControlLowLevel.hxx */,
-				E034A5EC209FB25C00C89E9E /* EmulationTiming.cxx */,
-				E034A5ED209FB25C00C89E9E /* EmulationTiming.hxx */,
 				DCFCDE7020C9E66500915CBE /* EmulationWorker.cxx */,
 				DCFCDE7120C9E66500915CBE /* EmulationWorker.hxx */,
 				2DE2DF410627AE07006BEC99 /* Event.hxx */,
@@ -2161,7 +2163,6 @@
 				DCDE648023E6638E00EE3EFF /* MessageDialog.hxx in Headers */,
 				E08FCD5523A037EB0051F59B /* Blitter.hxx in Headers */,
 				DC84397F247B297A00C6A4FC /* CartTVBoyWidget.hxx in Headers */,
-				E034A5EF209FB25D00C89E9E /* EmulationTiming.hxx in Headers */,
 				DC5AAC281FCB24AB00C420A6 /* EventHandlerConstants.hxx in Headers */,
 				DC73BD8A1915E5E3003FAFAD /* FBSurface.hxx in Headers */,
 				DC9616311F817830008A2206 /* FlashWidget.hxx in Headers */,
@@ -2181,7 +2182,6 @@
 				2D9173ED09BA90380026E9FF /* rng.h in Headers */,
 				2D9173EE09BA90380026E9FF /* serializer.h in Headers */,
 				2D9173EF09BA90380026E9FF /* Sound.hxx in Headers */,
-				E09F413B201E901D004A3391 /* AudioQueue.hxx in Headers */,
 				DC6DC5E3273C2A5E00F64413 /* OptionsMenu.hxx in Headers */,
 				2D9173F909BA90380026E9FF /* EventHandler.hxx in Headers */,
 				2D9173FA09BA90380026E9FF /* FrameBuffer.hxx in Headers */,
@@ -2315,7 +2315,6 @@
 				DC932D460F278A5200FEFEFC /* SerialPort.hxx in Headers */,
 				DCB150262A814E510036F9EC /* Cart03E0Widget.hxx in Headers */,
 				DCF467B80F93993B00B25D7A /* SoundNull.hxx in Headers */,
-				DC857D362482F66200C7C14F /* CartCreator.hxx in Headers */,
 				DCF467BD0F9399F500B25D7A /* Version.hxx in Headers */,
 				DC2B85E81EF5EF2300379EB9 /* AtariNTSC.hxx in Headers */,
 				DCA82C721FEB4E780059340F /* TimeMachine.hxx in Headers */,
@@ -2529,7 +2528,7 @@
 				2D91747409BA90380026E9FF /* SDLMain.m in Sources */,
 				DC3C9BC52469C8F700CF2D47 /* PaletteHandler.cxx in Sources */,
 				2D91747609BA90380026E9FF /* Cart.cxx in Sources */,
-				E034A5EE209FB25D00C89E9E /* EmulationTiming.cxx in Sources */,
+				DCA71790F1C0D0E000000001 /* ConsoleHost.cxx in Sources */,
 				DC5ACB5E1FBFCEB800A213FD /* CartDebugWidget.cxx in Sources */,
 				E0DCD3AA20A64E96000B614E /* ConvolutionBuffer.cxx in Sources */,
 				DC6DC5E1273C2A5E00F64413 /* OptionsMenu.cxx in Sources */,
@@ -2537,7 +2536,6 @@
 				DC9616321F817830008A2206 /* PointingDeviceWidget.cxx in Sources */,
 				DCFCDE7220C9E66500915CBE /* EmulationWorker.cxx in Sources */,
 				DCE7161A2AA78BD700B870EA /* Bezel.cxx in Sources */,
-				2D91748909BA90380026E9FF /* Console.cxx in Sources */,
 				DC6DC91E205DB879004A5FC3 /* PhysicalJoystick.cxx in Sources */,
 				E08FCD5323A037EB0051F59B /* QisBlitter.cxx in Sources */,
 				DCCE0355225104BF008C246F /* StellaSettingsDialog.cxx in Sources */,
@@ -2577,7 +2575,6 @@
 				2D9174BB09BA90380026E9FF /* TabWidget.cxx in Sources */,
 				DCB150272A814E510036F9EC /* Cart03E0Widget.cxx in Sources */,
 				2D9174BD09BA90380026E9FF /* Widget.cxx in Sources */,
-				DC857D352482F66200C7C14F /* CartCreator.cxx in Sources */,
 				DC816D0425757DC300FBCCDA /* HighScoresMenu.cxx in Sources */,
 				CFE3F60B1E84A9A200A8204E /* CartBUSWidget.cxx in Sources */,
 				DCEC58581E945125002F0246 /* DelayQueueWidget.cxx in Sources */,
@@ -2628,7 +2625,6 @@
 				2D91750609BA90380026E9FF /* TiaZoomWidget.cxx in Sources */,
 				DC73BD851915E5B1003FAFAD /* FBSurfaceSDL2.cxx in Sources */,
 				DCDDEAC41F5DBF0400C67366 /* RewindManager.cxx in Sources */,
-				E09F413C201E901D004A3391 /* AudioQueue.cxx in Sources */,
 				2D91750809BA90380026E9FF /* AudioWidget.cxx in Sources */,
 				2D91750B09BA90380026E9FF /* EventMappingWidget.cxx in Sources */,
 				2D91750C09BA90380026E9FF /* InputDialog.cxx in Sources */,
@@ -2730,6 +2726,10 @@
 				DCA71180F1C0D0E000000001 /* md5.c in Sources */,
 				DCA71150F1C0D0E000000001 /* file_lend.c in Sources */,
 				DCA71160F1C0D0E000000001 /* json_text.c in Sources */,
+				DCA71710F1C0D0E000000001 /* console.c in Sources */,
+				DCA71730F1C0D0E000000001 /* emulation_timing.c in Sources */,
+				DCA71750F1C0D0E000000001 /* cart_create.c in Sources */,
+				DCA71770F1C0D0E000000001 /* audio_queue.c in Sources */,
 				DCA71660F1C0D0E000000001 /* audio_settings.c in Sources */,
 				DCA71680F1C0D0E000000001 /* stella_db.c in Sources */,
 				DCA716A0F1C0D0E000000001 /* def_props.c in Sources */,

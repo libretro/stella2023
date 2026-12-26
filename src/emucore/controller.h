@@ -252,6 +252,8 @@ void pointing_set_sensitivity(int sensitivity);
 /* NULL if there is no memory. A type that isn't one of a controller by itself
    makes a joystick. */
 controller_t *controller_new(const controller_config_t *config);
+/* Write what it keeps in a file, and let go of that. */
+void controller_close(controller_t *controller);
 void controller_delete(controller_t *controller);
 
 /* CompuMate: 'left' and 'right' are the two halves of its keyboard, and

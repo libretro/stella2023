@@ -1,7 +1,7 @@
 MODULE := src/common
 
 MODULE_OBJS := \
-	src/common/AudioQueue.o \
+	src/common/audio_queue.o \
 	src/common/audio_settings.o \
 	src/common/Base.o \
         src/common/Bezel.o \

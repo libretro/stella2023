@@ -16,6 +16,7 @@
 //============================================================================
 
 #include "bspf.hxx"
+#include "FrameBuffer.hxx"
 #include "OSystem.hxx"
 #include "Console.hxx"
 #include "EventHandler.hxx"

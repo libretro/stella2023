@@ -41,7 +41,7 @@ class SoundLIBRETRO : public Sound
     /**
       Nothing to open: the core lends the samples of the TIA to the frontend.
     */
-    void open(shared_ptr<AudioQueue>, EmulationTiming*) override { }
+    void open(audio_queue_t*, const emulation_timing_t*) override { }
 
   protected:
     //////////////////////////////////////////////////////////////////////

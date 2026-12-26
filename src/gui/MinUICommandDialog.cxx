@@ -232,7 +232,7 @@ void MinUICommandDialog::handleCommand(CommandSender* sender, int cmd,
 
     // Column 3
     case kFormatCmd:
-      instance().console().selectFormat();
+      console_change_format(instance().console().core(), +1);
       updateTVFormat();
       break;
 
@@ -243,12 +243,12 @@ void MinUICommandDialog::handleCommand(CommandSender* sender, int cmd,
 
     case kPhosphorCmd:
       instance().eventHandler().leaveMenuMode();
-      instance().console().togglePhosphor();
+      console_change_phosphor(instance().console().core(), +1);
       break;
 
     case kFry:
       instance().eventHandler().leaveMenuMode();
-      instance().console().fry();
+      console_fry(instance().console().core());
       break;
 
     case kSettings:
@@ -302,7 +302,7 @@ void MinUICommandDialog::updateSlot(int slot)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void MinUICommandDialog::updateTVFormat()
 {
-  myTVFormatButton->setLabel(instance().console().getFormatString() + " Mode");
+  myTVFormatButton->setLabel(string{display_format_name(instance().console().core()->format)} + " Mode");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

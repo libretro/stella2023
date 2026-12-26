@@ -36,58 +36,7 @@
   #include "CartEnhancedWidget.hxx"
 #endif
 
-#include "cart_mvc.h"
 #include "Cart.hxx"
-
-namespace {
-  cartridge_t* newCore(bankswitch_type type)
-  {
-    cartridge_t* const core = cartridge_new(type);
-    if(!core)
-      throw std::bad_alloc();
-    return core;
-  }
-} // namespace
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Cartridge::Cartridge(const ByteBuffer& image, size_t size, string_view md5,
-                     const Settings& settings, bankswitch_type type,
-                     string_view path)
-  : myCore{newCore(type)}
-{
-  const uInt32 seed =
-    BSPF::stoi<16>(md5.substr(0, 8))  ^ BSPF::stoi<16>(md5.substr(8, 8)) ^
-    BSPF::stoi<16>(md5.substr(16, 8)) ^ BSPF::stoi<16>(md5.substr(24, 8));
-
-  cartridge_init(myCore, seed, settings.core(), [] (void* self, const char* text) {
-    const Cartridge* cart = static_cast<Cartridge*>(self);
-
-    if(cart->myMsgCallback)
-      cart->myMsgCallback(text);
-  }, this);
-
-  if(!ops().setup(myCore, image.get(), size) ||
-     (type == BS_MVC &&
-      !cart_mvc_set_path(reinterpret_cast<cart_mvc_t*>(myCore), string{path}.c_str())))
-  {
-    cartridge_delete(myCore);
-    throw std::bad_alloc();
-  }
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Cartridge::~Cartridge()
-{
-  cartridge_delete(myCore);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Cartridge::setAbout(string_view about, string_view type, string_view id)
-{
-  myAbout = about;
-  myDetectedType = type;
-  myMultiCartID = id;
-}
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool Cartridge::saveROM(const FSNode& out) const

@@ -24,8 +24,6 @@
 #include "FrameBuffer.hxx"
 #include "OSystem.hxx"
 #include "Console.hxx"
-#include "AudioQueue.hxx"
-#include "EmulationTiming.hxx"
 #include "audio_settings.h"
 #include "audio/SimpleResampler.hxx"
 #include "audio/LanczosResampler.hxx"
@@ -143,10 +141,17 @@ void SoundSDL2::setEnabled(bool enable)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void SoundSDL2::open(shared_ptr<AudioQueue> audioQueue,
-                     EmulationTiming* emulationTiming)
+void SoundSDL2::open(audio_queue_t* queue, const emulation_timing_t* timing)
 {
   const string pre_about = myAboutString;
+
+  if(!queue)
+  {
+    // It returns when the callback doesn't run any more
+    pause(true);
+    myAudioQueue = nullptr;
+    return;
+  }
 
   // Do we need to re-open the sound device?
   // Only do this when absolutely necessary
@@ -158,19 +163,20 @@ void SoundSDL2::open(shared_ptr<AudioQueue> audioQueue,
   // No callback while the queue and the resampler are replaced
   pause(true);
 
-  myEmulationTiming = emulationTiming;
-  myWavHandler.setSpeed(262 * 60 * 2. / myEmulationTiming->audioSampleRate());
+  myEmulationTiming = timing;
+  myAudioQueue = nullptr;
+  myWavHandler.setSpeed(262 * 60 * 2. / myEmulationTiming->audio_sample_rate);
 
   logger_debug("SoundSDL2::open started ...");
 
-  audioQueue->ignoreOverflows(!audio_settings_enabled(&myAudioSettings));
+  queue->ignore_overflows = !audio_settings_enabled(&myAudioSettings);
   if(!audio_settings_enabled(&myAudioSettings))
   {
     logger_info("Sound disabled\n");
     return;
   }
 
-  myAudioQueue = audioQueue;
+  myAudioQueue = queue;
   myUnderrun = true;
   myCurrentFragment = nullptr;
 
@@ -249,7 +255,7 @@ void SoundSDL2::adjustVolume(int direction)
   if(percent > 0 && direction && !enabled)
   {
     setEnabled(true);
-    myOSystem.console().initializeAudio();
+    console_open_audio(myOSystem.console().core());
   }
   setVolume(percent);
 
@@ -267,7 +273,7 @@ string SoundSDL2::about() const
       << "  Volume:   " << audio_settings_volume(&myAudioSettings) << "%\n"
       << "  Device:   " << myDevices.at(myDeviceId).first << '\n'
       << "  Channels: " << static_cast<uInt32>(myHardwareSpec.channels)
-      << (myAudioQueue->isStereo() ? " (Stereo)" : " (Mono)") << '\n'
+      << (myAudioQueue->is_stereo ? " (Stereo)" : " (Mono)") << '\n'
       << "  Preset:   ";
   switch(audio_settings_preset(&myAudioSettings))
   {
@@ -318,11 +324,11 @@ void SoundSDL2::initResampler()
     Int16* nextFragment = nullptr;
 
     if(myUnderrun)
-      nextFragment = myAudioQueue->size() >= myEmulationTiming->prebufferFragmentCount()
-        ? myAudioQueue->dequeue(myCurrentFragment)
+      nextFragment = audio_queue_size(myAudioQueue) >= myEmulationTiming->prebuffer_fragments
+        ? audio_queue_dequeue(myAudioQueue, myCurrentFragment)
         : nullptr;
     else
-      nextFragment = myAudioQueue->dequeue(myCurrentFragment);
+      nextFragment = audio_queue_dequeue(myAudioQueue, myCurrentFragment);
 
     myUnderrun = nextFragment == nullptr;
     if(nextFragment)
@@ -332,8 +338,8 @@ void SoundSDL2::initResampler()
   };
 
   const Resampler::Format formatFrom =
-    Resampler::Format(myEmulationTiming->audioSampleRate(),
-    myAudioQueue->fragmentSize(), myAudioQueue->isStereo());
+    Resampler::Format(myEmulationTiming->audio_sample_rate,
+    myAudioQueue->fragment_size, myAudioQueue->is_stereo);
   const Resampler::Format formatTo =
     Resampler::Format(myHardwareSpec.freq, myHardwareSpec.samples,
     myHardwareSpec.channels > 1);

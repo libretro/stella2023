@@ -25,7 +25,6 @@
 #include "Console.hxx"
 #include "system.h"
 #include "Control.hxx"
-#include "EmulationTiming.hxx"
 #include "EventHandler.hxx"
 #include "m6532.h"
 #include "eeprom.h"

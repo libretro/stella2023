@@ -42,6 +42,7 @@
 
 #include <cmath>
 
+#include "FrameBuffer.hxx"
 #include "OSystem.hxx"
 #include "PropsSet.hxx"
 #include "system.h"

@@ -428,6 +428,8 @@ bool tia_toggle_jitter(tia_t *tia, uint8_t mode);
 void tia_set_jitter_sensitivity(tia_t *tia, int32_t sensitivity);
 void tia_set_jitter_recovery_factor(tia_t *tia, int32_t factor);
 
+/* What the settings say about the chip and the TV. A reset does this as well. */
+void tia_apply_settings(tia_t *tia);
 /* Glitches of particular revisions of the chip. */
 void tia_set_pf_bits_delay(tia_t *tia, bool delayed);
 void tia_set_pf_color_delay(tia_t *tia, bool delayed);

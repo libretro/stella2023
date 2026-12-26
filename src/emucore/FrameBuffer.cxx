@@ -699,7 +699,7 @@ bool FrameBuffer::messageShown() const
 void FrameBuffer::drawFrameStats(float framesPerSecond)
 {
 #ifdef GUI_SUPPORT
-  const ConsoleInfo& info = myOSystem.console().about();
+  console_t* const console = myOSystem.console().core();
   constexpr int xPos = 2;
   int yPos = 0;
   const GUI::Font& f = hidpiEnabled() ? infoFont() : font();
@@ -717,9 +717,9 @@ void FrameBuffer::drawFrameStats(float framesPerSecond)
     << tia_frame_buffer_scanlines_last_frame(myOSystem.console().tia())
     << " / "
     << std::fixed << std::setprecision(1)
-    << myOSystem.console().currentFrameRate()
+    << console_frame_rate(myOSystem.console().core())
     << "Hz => "
-    << info.DisplayFormat;
+    << console_format_text(console);
 
   myStatsMsg.surface->drawString(f, ss.str(), xPos, yPos,
                                  myStatsMsg.w, color, TextAlign::Left, 0, true, kBGColor);
@@ -742,7 +742,7 @@ void FrameBuffer::drawFrameStats(float framesPerSecond)
   yPos += dy;
   ss.str("");
 
-  ss << info.BankSwitch;
+  ss << console->config.cart->about;
   int xPosEnd =
     myStatsMsg.surface->drawString(f, ss.str(), xPos, yPos,
                                    myStatsMsg.w, myStatsMsg.color, TextAlign::Left, 0, true, kBGColor);
@@ -753,7 +753,7 @@ void FrameBuffer::drawFrameStats(float framesPerSecond)
                                   myStatsMsg.w, color, TextAlign::Left, 0, true, kBGColor);
     ss.str("");
     color = myStatsMsg.color;
-    if(myOSystem.console().vsyncCorrect())
+    if(frame_manager_vsync_correct(&myOSystem.console().machine()->frame_manager))
       ss << "Developer";
     else
     {

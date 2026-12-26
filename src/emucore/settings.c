@@ -528,21 +528,44 @@ void settings_set_int(settings_t *settings, const char *key, int value)
    change(settings, key, text, true);
 }
 
+void settings_set_double(settings_t *settings, const char *key, double value)
+{
+   char text[SETTINGS_NUMBER_SIZE];
+   char *comma;
+
+   sprintf(text, "%g", value);
+   /* As the C library may write it in some countries */
+   if ((comma = strchr(text, ',')))
+      *comma = '.';
+   change(settings, key, text, true);
+}
+
 void settings_put(settings_t *settings, const char *key, const char *value)
 {
    change(settings, key, value, false);
 }
 
+#define MODE_KEY_SIZE 40
+
+static const char *mode_key(char key[MODE_KEY_SIZE], const settings_t *settings,
+                            const char *name)
+{
+   sprintf(key, "%s%.32s", settings_developer(settings) ? "dev." : "plr.", name);
+   return key;
+}
+
 const char *settings_mode_get(const settings_t *settings, const char *name)
 {
-   char key[40];
-   const size_t length = strlen(name);
+   char key[MODE_KEY_SIZE];
 
-   if (length >= sizeof(key) - 4)
-      return "";
-   memcpy(key, settings_developer(settings) ? "dev." : "plr.", 4);
-   memcpy(key + 4, name, length + 1);
-   return settings_get(settings, key);
+   return settings_get(settings, mode_key(key, settings, name));
+}
+
+void settings_mode_set(settings_t *settings, const char *name, const char *value)
+{
+   char key[MODE_KEY_SIZE];
+
+   change(settings, mode_key(key, settings, name), value, true);
 }
 
 int settings_mode_get_int(const settings_t *settings, const char *name)

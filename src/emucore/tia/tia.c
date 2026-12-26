@@ -1692,7 +1692,7 @@ static bool differs(const settings_t *settings, const char *type,
    return kind && string_is_equal_noncase(type, kind);
 }
 
-static void apply_settings(tia_t *tia)
+void tia_apply_settings(tia_t *tia)
 {
    const settings_t *settings = tia->system->host.settings;
    const bool developer       = settings_developer(settings);
@@ -1877,7 +1877,7 @@ static void initialize(tia_t *tia)
    memset(tia->pat_pf, 0, sizeof(tia->pat_pf));
    tia->frame_end = 0;
 
-   apply_settings(tia);
+   tia_apply_settings(tia);
 
    tia_set_fixed_color_palette(tia, settings_get(settings, "tia.dbgcolors"));
    tia_enable_fixed_colors(tia, settings_mode_get_bool(settings, "debugcolors"));
@@ -3384,7 +3384,7 @@ bool tia_load(tia_t *tia, serializer_t *in)
    tia->pl_swap_delay  = serializer_get_byte(in);
 
    /* The settings of this machine win over those of the state. */
-   apply_settings(tia);
+   tia_apply_settings(tia);
 
    return serializer_ok(in);
 }

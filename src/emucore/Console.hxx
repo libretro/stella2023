@@ -18,37 +18,17 @@
 #ifndef CONSOLE_HXX
 #define CONSOLE_HXX
 
-class Event;
-class Cartridge;
-class Debugger;
-class AudioQueue;
-class DevSettingsHandler;
+class OSystem;
 
 #include "bspf.hxx"
+#include "Cart.hxx"
 #include "Control.hxx"
-#include "Props.hxx"
-#include "audio_settings.h"
-#include "machine.h"
-#include "FrameBuffer.hxx"
 #include "FrameBufferConstants.hxx"
-#include "EventHandlerConstants.hxx"
-#include "EmulationTiming.hxx"
+#include "Props.hxx"
+#include "console.h"
 
 /**
-  Contains detailed info about a console.
-*/
-struct ConsoleInfo
-{
-  string BankSwitch;
-  string CartName;
-  string CartMD5;
-  string Control0;
-  string Control1;
-  string DisplayFormat;
-};
-
-/**
-  This class represents the entire game console.
+  This class connects a console (see console.h) with what is still in C++.
 
   @author  Bradford W. Mott
 */
@@ -56,434 +36,82 @@ class Console
 {
   public:
     /**
-      Create a new console for emulating the specified game using the
-      given game image and operating system.
+      Create a new console for emulating the specified game.
 
       @param osystem  The OSystem object to use
-      @param cart     The cartridge to use with this console
+      @param cart     The cartridge, which belongs to the console from now on
       @param props    The properties for the cartridge
+      @param romName  The name of the ROM file
     */
-    Console(OSystem& osystem, unique_ptr<Cartridge>& cart,
-            const Properties& props, audio_settings_t& audioSettings);
+    Console(OSystem& osystem, cartridge_t* cart, const Properties& props,
+            string_view romName);
     ~Console();
 
-  public:
     /**
-      Sets the left and right controllers for the console.
+      The console itself, for the functions of console.h
     */
-    void setControllers();
-
-    /**
-      Get the controller plugged into the specified jack
-
-      @return The specified controller
-    */
-    Controller& leftController() const { return *myLeftControl;  }
-    Controller& rightController() const { return *myRightControl; }
-
-    /**
-      Change to next or previous controller type
-    */
-    void changeLeftController(int direction = +1);
-    void changeRightController(int direction = +1);
+    console_t* core() const { return myCore; }
 
     /**
       The emulated machine, and its parts
     */
-    machine_t* machine() const   { return myMachine.get(); }
-    system_t* system() const     { return &myMachine->system; }
-    m6502_t* cpu() const         { return &myMachine->cpu; }
-    m6532_t* riot() const        { return &myMachine->riot; }
-    tia_t* tia() const           { return &myMachine->tia; }
-    switches_t* switches() const { return &myMachine->switches; }
+    machine_t* machine() const   { return myCore->machine; }
+    system_t* system() const     { return &myCore->machine->system; }
+    m6502_t* cpu() const         { return &myCore->machine->cpu; }
+    m6532_t* riot() const        { return &myCore->machine->riot; }
+    tia_t* tia() const           { return &myCore->machine->tia; }
+    switches_t* switches() const { return &myCore->machine->switches; }
 
     /**
-      Get the properties being used by the game
-
-      @return The properties being used by the game
+      Get the controller plugged into the specified jack
     */
-    const Properties& properties() const { return myProperties; }
+    Controller& leftController() const  { return *myLeftControl;  }
+    Controller& rightController() const { return *myRightControl; }
 
-    /**
-      Get the cartridge used by the console which contains the ROM code
-
-      @return The cartridge for this console
-    */
     Cartridge& cartridge() const { return *myCart; }
-
-    /**
-      Saves the current state of this console class to the given Serializer.
-
-      @param out The serializer device to save to.
-      @return The result of the save.  True on success, false on failure.
-    */
-    bool save(serializer_t* out) const;
-
-    /**
-      Loads the current state of this console class from the given Serializer.
-
-      @param in The Serializer device to load from.
-      @return The result of the load.  True on success, false on failure.
-    */
-    bool load(serializer_t* in);
-
-    /**
-      Set the properties to those given
-
-      @param props The properties to use for the current game
-    */
-    void setProperties(const Properties& props);
-
-    /**
-      Query detailed information about this console.
-    */
-    const ConsoleInfo& about() const { return myConsoleInfo; }
 
     /**
       Timing information for this console.
     */
-    console_timing timing() const { return myMachine->system.timing; }
+    console_timing timing() const { return myCore->machine->system.timing; }
 
     /**
-      Toggle between 2600 and 7800 mode depending on settings.
-
-      @return  True if 7800 mode enabled, else false
+      The properties being used by the game
     */
-    bool check7800Mode();
-
-    /**
-      Informs the Console of a change in EventHandler state.
-    */
-    void stateChanged(EventHandlerState state);
-
-    /**
-      Retrieve emulation timing provider.
-     */
-    EmulationTiming& emulationTiming() { return myEmulationTiming; }
-
-    /**
-      Toggle left and right controller ports swapping
-    */
-    void toggleSwapPorts(bool toggle = true);
-
-    /**
-      Toggle paddle controllers swapping
-    */
-    void toggleSwapPaddles(bool toggle = true);
-
-    /**
-      Change x-center of paddles
-    */
-    void changePaddleCenterX(int direction = +1);
-
-    /**
-      Change y-center of paddles
-    */
-    void changePaddleCenterY(int direction = +1);
-
-    /**
-      Change paddle range for digital/mouse emulation
-    */
-    void changePaddleAxesRange(int direction = +1);
-
-  public:
-    /**
-      Switch between NTSC/PAL/SECAM (and variants) display format.
-
-      @param direction  +1 indicates increase, -1 indicates decrease.
-    */
-    void selectFormat(int direction = +1);
-
-    /**
-      Set NTSC/PAL/SECAM (and variants) display format.
-    */
-    void setFormat(uInt32 format, bool force = false);
-
-    /**
-      Get NTSC/PAL/SECAM (and variants) display format name
-    */
-    string getFormatString() const { return myDisplayFormat; }
-
-    /**
-      Toggle interpolation on/off
-    */
-    void toggleInter(bool toggle = true);
-
-    /**
-      Toggle turbo mode on/off
-    */
-    void toggleTurbo();
-
-    /**
-      Change emulation speed
-
-      @param direction  +1 indicates increase, -1 indicates decrease.
-    */
-    void changeSpeed(int direction = +1);
-
-    /**
-      Toggles phosphor effect.
-    */
-    void togglePhosphor(bool toggle = true);
-
-    /**
-      Toggles auto-phosphor.
-    */
-    void cyclePhosphorMode(int direction = +1);
-
-    /**
-      Change the "Display.PPBlend" variable.
-
-      @param direction  +1 indicates increase, -1 indicates decrease.
-    */
-    void changePhosphor(int direction = +1);
-
-    /**
-      Toggles the PAL color-loss effect.
-    */
-    void toggleColorLoss(bool toggle = true);
-    void enableColorLoss(bool state);
+    const Properties& properties() const { return myProperties; }
+    void setProperties(const Properties& props) {
+      myProperties = props;
+      console_properties_changed(myCore);
+    }
 
     /**
       Initialize the video subsystem wrt this class.
       This is required for changing window size, title, etc.
 
-      @param full  Whether we want a full initialization,
-                   or only reset certain attributes.
-
       @return  The results from FrameBuffer::initialize()
     */
-    FBInitStatus initializeVideo(bool full = true);
-
-    /**
-      Initialize the audio subsystem wrt this class.
-      This is required any time the sound settings change.
-    */
-    void initializeAudio();
-
-    /**
-      "Fry" the Atari (mangle memory/TIA contents)
-    */
-    void fry() const;
-
-    /**
-      Change the "Display.VCenter" variable.
-
-      @param direction  +1 indicates increase, -1 indicates decrease.
-    */
-    void changeVerticalCenter(int direction = +1);
-
-    /**
-      Change the "TIA scanline adjust" variable.
-      Note that there are currently two of these (NTSC and PAL).  The currently
-      active mode will determine which one is used.
-
-      @param direction  +1 indicates increase, -1 indicates decrease.
-    */
-    void changeVSizeAdjust(int direction = +1);
-
-    /**
-      Toggle the aspect ratio correction.
-    */
-    void toggleCorrectAspectRatio(bool toggle = true);
-
-    /**
-      Returns the current framerate.  Note that this is the actual,
-      dynamic frame rate while a game is running.
-    */
-    float currentFrameRate() const;
-
-    /**
-      Retrieve the current game's refresh rate.  Note that this is a
-      static, basic frame rate based on the current TV format.
-    */
-    int gameRefreshRate() const;
-
-    /**
-      Toggle between developer settings sets (player/developer)
-    */
-    void toggleDeveloperSet(bool toggle = true);
-
-    /**
-      Toggles the TIA bit specified in the method name.
-    */
-    void toggleP0Bit(bool toggle = true) const { toggleTIABit(P0Bit, "P0", true, toggle); }
-    void toggleP1Bit(bool toggle = true) const { toggleTIABit(P1Bit, "P1", true, toggle); }
-    void toggleM0Bit(bool toggle = true) const { toggleTIABit(M0Bit, "M0", true, toggle); }
-    void toggleM1Bit(bool toggle = true) const { toggleTIABit(M1Bit, "M1", true, toggle); }
-    void toggleBLBit(bool toggle = true) const { toggleTIABit(BLBit, "BL", true, toggle); }
-    void togglePFBit(bool toggle = true) const { toggleTIABit(PFBit, "PF", true, toggle); }
-    void toggleBits(bool toggle = true) const;
-
-    /**
-      Toggles the TIA collisions specified in the method name.
-    */
-    void toggleP0Collision(bool toggle = true) const { toggleTIACollision(P0Bit, "P0", true, toggle); }
-    void toggleP1Collision(bool toggle = true) const { toggleTIACollision(P1Bit, "P1", true, toggle); }
-    void toggleM0Collision(bool toggle = true) const { toggleTIACollision(M0Bit, "M0", true, toggle); }
-    void toggleM1Collision(bool toggle = true) const { toggleTIACollision(M1Bit, "M1", true, toggle); }
-    void toggleBLCollision(bool toggle = true) const { toggleTIACollision(BLBit, "BL", true, toggle); }
-    void togglePFCollision(bool toggle = true) const { toggleTIACollision(PFBit, "PF", true, toggle); }
-    void toggleCollisions(bool toggle = true) const;
-
-    /**
-      Toggles the TIA 'fixed debug colors' mode.
-    */
-    void toggleFixedColors(bool toggle = true) const;
-
-    /**
-      Toggles the TIA 'scanline jitter' mode.
-    */
-    void toggleJitter(bool toggle = true) const;
-
-    /**
-      Changes the TIA 'scanline jitter' sensitivity.
-    */
-    void changeJitterSense(int direction = +1) const;
-
-    /**
-      Changes the TIA 'scanline jitter' revcovery rate.
-    */
-    void changeJitterRecovery(int direction = +1) const;
-
-    /**
-      Return whether vertical sync length is according to spec.
-    */
-    bool vsyncCorrect() const { return frame_manager_vsync_correct(&myMachine->frame_manager); }
-
-    /**
-     * Update vcenter
-     */
-    void updateVcenter(Int32 vcenter);
-
-    /**
-      Tell the cartridge which bank to start with, if the properties say so.
-    */
-    void setStartBank();
-
-    /**
-      Set up various properties of the TIA (vcenter, Height, etc) based on
-      the current display format.
-    */
-    void setTIAProperties();
-
-    /**
-      Toggle autofire for all controllers
-    */
-    void toggleAutoFire(bool toggle = true);
-
-    /**
-      Change the autofire speed for all controllers
-    */
-    void changeAutoFireRate(int direction = +1);
+    FBInitStatus initializeVideo();
 
   private:
-    /**
-     * Define console timing based on current display format
-     */
-    void setConsoleTiming();
+    static console_host_t host(Console& console);
 
-    /**
-     * Dry-run the emulation and detect the frame layout (PAL / NTSC).
-     */
-    void autodetectFrameLayout(bool reset = true);
-
-    /**
-      Simulate some input to pass a potential title screen.
-    */
-    void simulateInput(bool pressed);
-
-    /**
-     * Rerun frame layout autodetection
-     */
-    void redetectFrameLayout();
-
-    /**
-     * Determine display format by filename
-     * Returns "AUTO" if nothing is found
-     */
-    string formatFromFilename() const;
-
-    /**
-      Answers whether each audio channel gets its own side
-     */
-    bool useStereoAudio() const;
-
-  #ifndef __LIB_RETRO__
-    /**
-      Create the audio queue
-     */
-    void createAudioQueue();
-  #endif
-
-    /**
-      Selects the left or right controller depending on ROM properties
-    */
-    unique_ptr<Controller> getControllerPort(controller_type type, controller_jack port);
-
-    /**
-      Get the controllers that are plugged into a QuadTari
-    */
-    void getQuadTariTypes(controller_jack port, controller_type types[2]) const;
-
-    /**
-      What is the same for all controllers of this console
-    */
-    controller_config_t controllerConfig(controller_type type, controller_jack port) const;
-
-    void toggleTIABit(enum tia_bit bit, string_view bitname,
-                      bool show = true, bool toggle = true) const;
-    void toggleTIACollision(enum tia_bit bit, string_view bitname,
-                            bool show = true, bool toggle = true) const;
+    void updateControllers();
 
   private:
     // Reference to the osystem object
     OSystem& myOSystem;
 
-    // Reference to the event object to use
-    const Event& myEvent;
-
     // Properties for the game
     Properties myProperties;
 
-    // The emulated machine
-    struct MachineDelete {
-      void operator()(machine_t* machine) const { machine_delete(machine); }
-    };
-    unique_ptr<machine_t, MachineDelete> myMachine;
-
-  #ifndef __LIB_RETRO__
-    // The audio fragment queue that connects TIA and audio driver
-    shared_ptr<AudioQueue> myAudioQueue;
-  #endif
-
-    // Pointer to the Cartridge (the debugger needs it)
     unique_ptr<Cartridge> myCart;
+
+    const string myRomName;
+
+    console_t* myCore{nullptr};
 
     // Pointers to the left and right controllers
     unique_ptr<Controller> myLeftControl, myRightControl;
-
-    // Pointer to handler for switching developer settings sets
-    unique_ptr<DevSettingsHandler> myDevSettingsHandler;
-
-    // The currently defined display format (NTSC/PAL/SECAM)
-    string myDisplayFormat;
-
-    // Display format currently in use
-    uInt32 myCurrentFormat{0};
-
-    // Is the TV format autodetected?
-    bool myFormatAutodetected{false};
-
-    // Contains detailed info about this console
-    ConsoleInfo myConsoleInfo;
-
-    // Emulation timing provider. This ties together the timing of the core emulation loop
-    // and the parameters that govern audio synthesis
-    EmulationTiming myEmulationTiming;
-
-    // The audio settings
-    audio_settings_t& myAudioSettings;
 
   private:
     // Following constructors and assignment operators not supported

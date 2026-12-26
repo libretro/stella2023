@@ -202,7 +202,7 @@ void CommandDialog::handleCommand(CommandSender* sender, int cmd,
 
     // Column 3
     case kFormatCmd:
-      instance().console().selectFormat();
+      console_change_format(instance().console().core(), +1);
       updateTVFormat();
       break;
 
@@ -213,7 +213,7 @@ void CommandDialog::handleCommand(CommandSender* sender, int cmd,
 
     case kPhosphorCmd:
       instance().eventHandler().leaveMenuMode();
-      instance().console().togglePhosphor();
+      console_change_phosphor(instance().console().core(), +1);
       break;
 
     case kSoundCmd:
@@ -264,7 +264,7 @@ void CommandDialog::updateSlot(int slot)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CommandDialog::updateTVFormat()
 {
-  myTVFormatButton->setLabel(instance().console().getFormatString() + " Mode");
+  myTVFormatButton->setLabel(string{display_format_name(instance().console().core()->format)} + " Mode");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

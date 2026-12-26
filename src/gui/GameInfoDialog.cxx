@@ -750,7 +750,7 @@ void GameInfoDialog::loadEmulationProperties(const Properties& props)
   {
     if(instance().hasConsole())
     {
-      string bs = instance().console().about().BankSwitch;
+      string bs = instance().console().cartridge().core()->about;
       const size_t pos = bs.find_first_of('*');
       // remove '*':
       if(pos != string::npos)
@@ -793,7 +793,7 @@ void GameInfoDialog::loadEmulationProperties(const Properties& props)
   myFormat->setSelected(props.get(PROP_DISPLAY_FORMAT), "AUTO");
   if(instance().hasConsole() && myFormat->getSelectedTag().toString() == "AUTO")
   {
-    const string& format = instance().console().about().DisplayFormat;
+    const string format = console_format_text(instance().console().core());
     string label;
     if (format.at(format.length() - 1) == '*')
       label = format.substr(0, format.length() - 1);
@@ -1055,10 +1055,10 @@ void GameInfoDialog::saveConfig()
     instance().console().setProperties(myGameProperties);
 
     // update 'Emulation' tab settings immediately
-    instance().console().setFormat(myFormat->getSelected());
+    console_set_format(instance().console().core(), static_cast<display_format>(myFormat->getSelected()), false);
     instance().frameBuffer().tiaSurface().enablePhosphor(myPhosphor->getState(), myPPBlend->getValue());
-    instance().console().updateVcenter(myVCenter->getValue());
-    instance().console().initializeAudio();
+    tia_set_vcenter(instance().console().tia(), myVCenter->getValue());
+    console_open_audio(instance().console().core());
 
     // update 'Console' tab settings immediately
     switches_set(instance().console().switches(), SWITCH_COLOR, myTVTypeGroup->getSelected() == 0);
@@ -1066,7 +1066,7 @@ void GameInfoDialog::saveConfig()
     switches_set(instance().console().switches(), SWITCH_RIGHT_A, myRightDiffGroup->getSelected() == 0);
 
     // update 'Controllers' tab settings immediately
-    instance().console().setControllers();
+    console_set_controllers(instance().console().core());
 
     paddles_set_center(0, myPaddleXCenter->getValue());
     paddles_set_center(1, myPaddleYCenter->getValue());

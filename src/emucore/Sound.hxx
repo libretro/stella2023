@@ -19,11 +19,11 @@
 #define SOUND_HXX
 
 class OSystem;
-class AudioQueue;
-class EmulationTiming;
 
 #include "bspf.hxx"
 #include "Variant.hxx"
+#include "audio_queue.h"
+#include "emulation_timing.h"
 
 /**
   This class is an abstract base class for the various sound objects.
@@ -52,8 +52,12 @@ class Sound
     /**
       Start the sound system, initializing it if necessary.  This must be
       called before any calls are made to derived methods.
+
+      @param queue   Where the sound comes from. Any other one isn't used any
+                     more afterwards; with nullptr there is none.
+      @param timing  What the queue was made for
     */
-    virtual void open(shared_ptr<AudioQueue>, EmulationTiming*) = 0;
+    virtual void open(audio_queue_t* queue, const emulation_timing_t* timing) = 0;
 
     /**
       Sets the sound mute state; sound processing continues.  When turned

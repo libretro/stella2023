@@ -335,6 +335,21 @@ GlobalKeyHandler::SettingData GlobalKeyHandler::getSettingData(const Setting set
   // Notes:
   // - all setting methods MUST always display a message
   // - some settings reset the repeat state, therefore the code cannot detect repeats
+  const auto onConsole = [this](void (*change)(console_t*, int)) {
+    return [this, change](int direction) {
+      change(myOSystem.console().core(), direction);
+    };
+  };
+  const auto onObject = [this](unsigned bit) {
+    return [this, bit](int direction) {
+      console_change_object(myOSystem.console().core(), bit, direction);
+    };
+  };
+  const auto onCollision = [this](unsigned bit) {
+    return [this, bit](int direction) {
+      console_change_collision(myOSystem.console().core(), bit, direction);
+    };
+  };
   const std::map<Setting, SettingData> SettingMap = {
     // *** Audio & Video group ***
     {Setting::VOLUME,                 {true,  std::bind(&Sound::adjustVolume, &myOSystem.sound(), _1)}},
@@ -345,10 +360,10 @@ GlobalKeyHandler::SettingData GlobalKeyHandler::getSettingData(const Setting set
     {Setting::ADAPT_REFRESH,          {false, std::bind(&FrameBuffer::toggleAdaptRefresh, &myOSystem.frameBuffer(), _1)}}, // always repeating
   #endif
     {Setting::OVERSCAN,               {true,  std::bind(&FrameBuffer::changeOverscan, &myOSystem.frameBuffer(), _1)}},
-    {Setting::TVFORMAT,               {false, std::bind(&Console::selectFormat, &myOSystem.console(), _1)}}, // property, not persisted
-    {Setting::VCENTER,                {true,  std::bind(&Console::changeVerticalCenter, &myOSystem.console(), _1)}}, // property, not persisted
-    {Setting::ASPECT_RATIO,           {false, std::bind(&Console::toggleCorrectAspectRatio, &myOSystem.console(), _1)}}, // always repeating
-    {Setting::VSIZE,                  {true,  std::bind(&Console::changeVSizeAdjust, &myOSystem.console(), _1)}},
+    {Setting::TVFORMAT,               {false, onConsole(console_change_format)}}, // property, not persisted
+    {Setting::VCENTER,                {true,  onConsole(console_change_vcenter)}}, // property, not persisted
+    {Setting::ASPECT_RATIO,           {false, onConsole(console_change_aspect_ratio)}}, // always repeating
+    {Setting::VSIZE,                  {true,  onConsole(console_change_vsize)}},
     // Palette adjustables
     {Setting::PALETTE,                {false, std::bind(&PaletteHandler::cyclePalette,
                                               &myOSystem.frameBuffer().tiaSurface().paletteHandler(), _1)}},
@@ -389,11 +404,11 @@ GlobalKeyHandler::SettingData GlobalKeyHandler::getSettingData(const Setting set
     {Setting::NTSC_BLEEDING,          {true,  std::bind(&TIASurface::changeNTSCAdjustable, &myOSystem.frameBuffer().tiaSurface(),
                                               static_cast<int>(NTSCFilter::Adjustables::BLEEDING), _1)}},
     // Other TV effects adjustables
-    {Setting::PHOSPHOR_MODE,          {true,  std::bind(&Console::cyclePhosphorMode, &myOSystem.console(), _1)}},
-    {Setting::PHOSPHOR,               {true,  std::bind(&Console::changePhosphor, &myOSystem.console(), _1)}},
+    {Setting::PHOSPHOR_MODE,          {true,  onConsole(console_change_phosphor_mode)}},
+    {Setting::PHOSPHOR,               {true,  onConsole(console_change_phosphor_blend)}},
     {Setting::SCANLINES,              {true,  std::bind(&TIASurface::changeScanlineIntensity, &myOSystem.frameBuffer().tiaSurface(), _1)}},
     {Setting::SCANLINE_MASK,          {false, std::bind(&TIASurface::cycleScanlineMask, &myOSystem.frameBuffer().tiaSurface(), _1)}},
-    {Setting::INTERPOLATION,          {false, std::bind(&Console::toggleInter, &myOSystem.console(), _1)}},
+    {Setting::INTERPOLATION,          {false, onConsole(console_change_interpolation)}},
     {Setting::BEZEL,                  {false, std::bind(&FrameBuffer::toggleBezel, &myOSystem.frameBuffer(), _1)}},
     // *** Input group ***
     {Setting::DIGITAL_DEADZONE,       {true,  std::bind(&PhysicalJoystickHandler::changeDigitalDeadZone, &joyHandler(), _1)}},
@@ -403,7 +418,7 @@ GlobalKeyHandler::SettingData GlobalKeyHandler::getSettingData(const Setting set
     {Setting::DEJITTER_AVERAGING,     {true,  std::bind(&PhysicalJoystickHandler::changePaddleDejitterAveraging, &joyHandler(), _1)}},
     {Setting::DEJITTER_REACTION,      {true,  std::bind(&PhysicalJoystickHandler::changePaddleDejitterReaction, &joyHandler(), _1)}},
     {Setting::DIGITAL_SENSITIVITY,    {true,  std::bind(&PhysicalJoystickHandler::changeDigitalPaddleSensitivity, &joyHandler(), _1)}},
-    {Setting::AUTO_FIRE,              {true,  std::bind(&Console::changeAutoFireRate, &myOSystem.console(), _1)}},
+    {Setting::AUTO_FIRE,              {true,  onConsole(console_change_auto_fire_rate)}},
     {Setting::FOUR_DIRECTIONS,        {false, std::bind(&EventHandler::toggleAllow4JoyDirections, &myOSystem.eventHandler(), _1)}},
     {Setting::MOD_KEY_COMBOS,         {false, std::bind(&PhysicalKeyboardHandler::toggleModKeys, &keyHandler(), _1)}},
     {Setting::SA_PORT_ORDER,          {false, std::bind(&EventHandler::toggleSAPortOrder, &myOSystem.eventHandler(), _1)}},
@@ -414,40 +429,40 @@ GlobalKeyHandler::SettingData GlobalKeyHandler::getSettingData(const Setting set
     {Setting::MOUSE_CURSOR,           {false, std::bind(&EventHandler::changeMouseCursor, &myOSystem.eventHandler(), _1)}},
     {Setting::GRAB_MOUSE,             {false, std::bind(&FrameBuffer::toggleGrabMouse, &myOSystem.frameBuffer(), _1)}},
     // Game properties/Controllers
-    {Setting::LEFT_PORT,              {false, std::bind(&Console::changeLeftController, &myOSystem.console(), _1)}}, // property, not persisted
-    {Setting::RIGHT_PORT,             {false, std::bind(&Console::changeRightController, &myOSystem.console(), _1)}}, // property, not persisted
-    {Setting::SWAP_PORTS,             {false, std::bind(&Console::toggleSwapPorts, &myOSystem.console(), _1)}}, // property, not persisted
-    {Setting::SWAP_PADDLES,           {false, std::bind(&Console::toggleSwapPaddles, &myOSystem.console(), _1)}}, // property, not persisted
-    {Setting::PADDLE_CENTER_X,        {true,  std::bind(&Console::changePaddleCenterX, &myOSystem.console(), _1)}}, // property, not persisted
-    {Setting::PADDLE_CENTER_Y,        {true,  std::bind(&Console::changePaddleCenterY, &myOSystem.console(), _1)}}, // property, not persisted
+    {Setting::LEFT_PORT,              {false, onConsole(console_change_left_controller)}}, // property, not persisted
+    {Setting::RIGHT_PORT,             {false, onConsole(console_change_right_controller)}}, // property, not persisted
+    {Setting::SWAP_PORTS,             {false, onConsole(console_change_swap_ports)}}, // property, not persisted
+    {Setting::SWAP_PADDLES,           {false, onConsole(console_change_swap_paddles)}}, // property, not persisted
+    {Setting::PADDLE_CENTER_X,        {true,  onConsole(console_change_paddle_center_x)}}, // property, not persisted
+    {Setting::PADDLE_CENTER_Y,        {true,  onConsole(console_change_paddle_center_y)}}, // property, not persisted
     {Setting::MOUSE_CONTROL,          {false, std::bind(&EventHandler::changeMouseControl, &myOSystem.eventHandler(), _1)}}, // property, not persisted
-    {Setting::MOUSE_RANGE,            {true,  std::bind(&Console::changePaddleAxesRange, &myOSystem.console(), _1)}}, // property, not persisted
+    {Setting::MOUSE_RANGE,            {true,  onConsole(console_change_paddle_range)}}, // property, not persisted
     // *** Debug group ***
-    {Setting::DEVELOPER,              {false, std::bind(&Console::toggleDeveloperSet, &myOSystem.console(), _1)}},
+    {Setting::DEVELOPER,              {false, onConsole(console_change_developer)}},
     {Setting::STATS,                  {false, std::bind(&FrameBuffer::toggleFrameStats, &myOSystem.frameBuffer(), _1)}},
-    {Setting::P0_ENAM,                {false, std::bind(&Console::toggleP0Bit, &myOSystem.console(), _1)}}, // debug, not persisted
-    {Setting::P1_ENAM,                {false, std::bind(&Console::toggleP1Bit, &myOSystem.console(), _1)}}, // debug, not persisted
-    {Setting::M0_ENAM,                {false, std::bind(&Console::toggleM0Bit, &myOSystem.console(), _1)}}, // debug, not persisted
-    {Setting::M1_ENAM,                {false, std::bind(&Console::toggleM1Bit, &myOSystem.console(), _1)}}, // debug, not persisted
-    {Setting::BL_ENAM,                {false, std::bind(&Console::toggleBLBit, &myOSystem.console(), _1)}}, // debug, not persisted
-    {Setting::PF_ENAM,                {false, std::bind(&Console::togglePFBit, &myOSystem.console(), _1)}}, // debug, not persisted
-    {Setting::ALL_ENAM,               {false, std::bind(&Console::toggleBits, &myOSystem.console(), _1)}}, // debug, not persisted
-    {Setting::P0_CX,                  {false, std::bind(&Console::toggleP0Collision, &myOSystem.console(), _1)}}, // debug, not persisted
-    {Setting::P1_CX,                  {false, std::bind(&Console::toggleP1Collision, &myOSystem.console(), _1)}}, // debug, not persisted
-    {Setting::M0_CX,                  {false, std::bind(&Console::toggleM0Collision, &myOSystem.console(), _1)}}, // debug, not persisted
-    {Setting::M1_CX,                  {false, std::bind(&Console::toggleM1Collision, &myOSystem.console(), _1)}}, // debug, not persisted
-    {Setting::BL_CX,                  {false, std::bind(&Console::toggleBLCollision, &myOSystem.console(), _1)}}, // debug, not persisted
-    {Setting::PF_CX,                  {false, std::bind(&Console::togglePFCollision, &myOSystem.console(), _1)}}, // debug, not persisted
-    {Setting::ALL_CX,                 {false, std::bind(&Console::toggleCollisions, &myOSystem.console(), _1)}}, // debug, not persisted
-    {Setting::FIXED_COL,              {false, std::bind(&Console::toggleFixedColors, &myOSystem.console(), _1)}}, // debug, not persisted
-    {Setting::COLOR_LOSS,             {false, std::bind(&Console::toggleColorLoss, &myOSystem.console(), _1)}},
-    {Setting::JITTER_SENSE,           {true,  std::bind(&Console::changeJitterSense, &myOSystem.console(), _1)}},
-    {Setting::JITTER_REC,             {true,  std::bind(&Console::changeJitterRecovery, &myOSystem.console(), _1)}},
+    {Setting::P0_ENAM,                {false, onObject(P0Bit)}}, // debug, not persisted
+    {Setting::P1_ENAM,                {false, onObject(P1Bit)}}, // debug, not persisted
+    {Setting::M0_ENAM,                {false, onObject(M0Bit)}}, // debug, not persisted
+    {Setting::M1_ENAM,                {false, onObject(M1Bit)}}, // debug, not persisted
+    {Setting::BL_ENAM,                {false, onObject(BLBit)}}, // debug, not persisted
+    {Setting::PF_ENAM,                {false, onObject(PFBit)}}, // debug, not persisted
+    {Setting::ALL_ENAM,               {false, onObject(0)}}, // debug, not persisted
+    {Setting::P0_CX,                  {false, onCollision(P0Bit)}}, // debug, not persisted
+    {Setting::P1_CX,                  {false, onCollision(P1Bit)}}, // debug, not persisted
+    {Setting::M0_CX,                  {false, onCollision(M0Bit)}}, // debug, not persisted
+    {Setting::M1_CX,                  {false, onCollision(M1Bit)}}, // debug, not persisted
+    {Setting::BL_CX,                  {false, onCollision(BLBit)}}, // debug, not persisted
+    {Setting::PF_CX,                  {false, onCollision(PFBit)}}, // debug, not persisted
+    {Setting::ALL_CX,                 {false, onCollision(0)}}, // debug, not persisted
+    {Setting::FIXED_COL,              {false, onConsole(console_change_fixed_colors)}}, // debug, not persisted
+    {Setting::COLOR_LOSS,             {false, onConsole(console_change_color_loss)}},
+    {Setting::JITTER_SENSE,           {true,  onConsole(console_change_jitter_sense)}},
+    {Setting::JITTER_REC,             {true,  onConsole(console_change_jitter_recovery)}},
     // *** Following functions are not used when cycling settings, but for "direct only" hotkeys ***
     {Setting::STATE,                  {true,  std::bind(&StateManager::changeState, &myOSystem.state(), _1)}}, // temporary, not persisted
     {Setting::PALETTE_ATTRIBUTE,      {true,  std::bind(&PaletteHandler::changeCurrentAdjustable, &myOSystem.frameBuffer().tiaSurface().paletteHandler(), _1)}},
     {Setting::NTSC_ATTRIBUTE,         {true,  std::bind(&TIASurface::changeCurrentNTSCAdjustable, &myOSystem.frameBuffer().tiaSurface(), _1)}},
-    {Setting::CHANGE_SPEED,           {true,  std::bind(&Console::changeSpeed, &myOSystem.console(), _1)}},
+    {Setting::CHANGE_SPEED,           {true,  onConsole(console_change_speed)}},
   };
   const auto result = SettingMap.find(setting);
 

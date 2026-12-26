@@ -723,7 +723,27 @@ ifeq ($(STATIC_LINKING), 1)
       settings_get_bool settings_get_double settings_get_int settings_init \
       settings_load settings_mode_get settings_mode_get_bool \
       settings_mode_get_int settings_put settings_save settings_set \
-      settings_set_int,\
+      settings_set_int cart_create console_apply_options \
+      console_change_aspect_ratio console_change_auto_fire \
+      console_change_auto_fire_rate console_change_collision \
+      console_change_color_loss console_change_developer \
+      console_change_fixed_colors console_change_format \
+      console_change_interpolation console_change_jitter \
+      console_change_jitter_recovery console_change_jitter_sense \
+      console_change_left_controller console_change_object \
+      console_change_paddle_center_x console_change_paddle_center_y \
+      console_change_paddle_range console_change_phosphor \
+      console_change_phosphor_blend console_change_phosphor_mode \
+      console_change_right_controller console_change_speed \
+      console_change_swap_paddles console_change_swap_ports \
+      console_change_turbo console_change_vcenter console_change_vsize \
+      console_check_7800 console_close_controllers console_delete \
+      console_format_text console_frame_rate console_fry console_new \
+      console_open_audio console_properties_changed console_refresh_rate \
+      console_set_controllers console_set_format console_set_picture \
+      controller_close display_format_name emulation_timing_init \
+      emulation_timing_update settings_mode_set settings_set_double \
+      tia_apply_settings,\
       -D$(f)=$(TARGET_NAME)_$(f))
 endif
 

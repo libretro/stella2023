@@ -19,8 +19,6 @@
 #define SOUND_NULL_HXX
 
 class OSystem;
-class AudioQueue;
-class EmulationTiming;
 
 #include "bspf.hxx"
 #include "logger.h"
@@ -57,7 +55,7 @@ class SoundNull : public Sound
       Initializes the sound device.  This must be called before any
       calls are made to derived methods.
     */
-    void open(shared_ptr<AudioQueue>, EmulationTiming*) override { }
+    void open(audio_queue_t*, const emulation_timing_t*) override { }
 
     /**
       Sets the sound mute state; sound processing continues.  When turned

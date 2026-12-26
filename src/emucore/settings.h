@@ -84,14 +84,16 @@ bool settings_get_bool(const settings_t *settings, const char *key);
 /* 'value' is copied. A permanent setting goes to the store at once if it can. */
 void settings_set(settings_t *settings, const char *key, const char *value);
 void settings_set_int(settings_t *settings, const char *key, int value);
+void settings_set_double(settings_t *settings, const char *key, double value);
 /* The same, but leave the store alone. */
 void settings_put(settings_t *settings, const char *key, const char *value);
 
 /* The developer has his own set of some settings, the player has another. These
-   look 'name' up in the one that is in use, as "dev.<name>" or "plr.<name>". */
+   use 'name' in the one that is active, as "dev.<name>" or "plr.<name>". */
 const char *settings_mode_get(const settings_t *settings, const char *name);
 int settings_mode_get_int(const settings_t *settings, const char *name);
 bool settings_mode_get_bool(const settings_t *settings, const char *name);
+void settings_mode_set(settings_t *settings, const char *name, const char *value);
 
 #define settings_developer(settings) settings_get_bool(settings, "dev.settings")
 #define settings_is_7800(settings) \

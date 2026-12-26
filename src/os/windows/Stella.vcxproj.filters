@@ -111,7 +111,7 @@
     <ClCompile Include="..\..\emucore\Cart.cxx">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\emucore\Console.cxx">
+    <ClCompile Include="..\..\emucore\ConsoleHost.cxx">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
     <ClCompile Include="..\..\emucore\Control.cxx">
@@ -139,6 +139,18 @@
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
     <ClCompile Include="..\..\emucore\serializer.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\console.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\emulation_timing.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\cart_create.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\common\audio_queue.c">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
     <ClCompile Include="..\..\common\audio_settings.c">
@@ -450,9 +462,6 @@
     <ClCompile Include="..\..\gui\TimeLineWidget.cxx">
       <Filter>Source Files\gui</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\emucore\EmulationTiming.cxx">
-      <Filter>Source Files\emucore</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\common\audio\SimpleResampler.cxx">
       <Filter>Source Files\common\audio</Filter>
     </ClCompile>
@@ -500,9 +509,6 @@
     </ClCompile>
     <ClCompile Include="..\..\gui\VideoAudioDialog.cxx">
       <Filter>Source Files\gui</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\emucore\CartCreator.cxx">
-      <Filter>Source Files\emucore</Filter>
     </ClCompile>
     <ClCompile Include="..\..\gui\WhatsNewDialog.cxx">
       <Filter>Source Files\gui</Filter>
@@ -936,9 +942,6 @@
     <ClCompile Include="..\..\..\libretro-common\rthreads\tpool.c">
       <Filter>Source Files\common</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\common\AudioQueue.cxx">
-      <Filter>Source Files\common</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\common\Base.cxx">
       <Filter>Source Files\common</Filter>
     </ClCompile>
@@ -1068,6 +1071,18 @@
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\serializer.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\emucore\console.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\emucore\emulation_timing.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\emucore\cart_create.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\audio_queue.h">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\audio_settings.h">
@@ -1418,9 +1433,6 @@
     <ClInclude Include="..\..\gui\TimeLineWidget.hxx">
       <Filter>Header Files\gui</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\emucore\EmulationTiming.hxx">
-      <Filter>Header Files\emucore</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\common\audio\Resampler.hxx">
       <Filter>Header Files\common\audio</Filter>
     </ClInclude>
@@ -1483,9 +1495,6 @@
     </ClInclude>
     <ClInclude Include="..\..\gui\VideoAudioDialog.hxx">
       <Filter>Header Files\gui</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\CartCreator.hxx">
-      <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\gui\WhatsNewDialog.hxx">
       <Filter>Header Files\gui</Filter>
@@ -1825,9 +1834,6 @@
     </ClInclude>
     <ClInclude Include="..\..\debugger\gui\Cart03E0Widget.hxx">
       <Filter>Header Files\debugger\gui</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\common\AudioQueue.hxx">
-      <Filter>Header Files\common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\Base.hxx">
       <Filter>Header Files\common</Filter>

@@ -17,6 +17,7 @@
 
 #include <cmath>
 
+#include "FrameBuffer.hxx"
 #include "OSystem.hxx"
 #include "Console.hxx"
 #include "serializer.h"

@@ -229,7 +229,7 @@ void EventHandler::toggleSAPortOrder(bool toggle)
 void EventHandler::set7800Mode()
 {
   if(myOSystem.hasConsole())
-    myIs7800 = myOSystem.console().check7800Mode();
+    myIs7800 = console_check_7800(myOSystem.console().core());
   else
     myIs7800 = false;
 }
@@ -581,7 +581,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::FormatDecrease:
       if(pressed && !repeated)
       {
-        myOSystem.console().selectFormat(-1);
+        console_change_format(myOSystem.console().core(), -1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::TVFORMAT);
       }
       return;
@@ -589,7 +589,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::FormatIncrease:
       if(pressed && !repeated)
       {
-        myOSystem.console().selectFormat(+1);
+        console_change_format(myOSystem.console().core(), +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::TVFORMAT);
       }
       return;
@@ -597,7 +597,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::VCenterDecrease:
       if(pressed)
       {
-        myOSystem.console().changeVerticalCenter(-1);
+        console_change_vcenter(myOSystem.console().core(), -1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::VCENTER);
       }
       return;
@@ -605,14 +605,14 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::VCenterIncrease:
       if(pressed)
       {
-        myOSystem.console().changeVerticalCenter(+1);
+        console_change_vcenter(myOSystem.console().core(), +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::VCENTER);
       }
       return;
     case Event::VSizeAdjustDecrease:
       if(pressed)
       {
-        myOSystem.console().changeVSizeAdjust(-1);
+        console_change_vsize(myOSystem.console().core(), -1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::VSIZE);
       }
       return;
@@ -620,7 +620,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::VSizeAdjustIncrease:
       if(pressed)
       {
-        myOSystem.console().changeVSizeAdjust(+1);
+        console_change_vsize(myOSystem.console().core(), +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::VSIZE);
       }
       return;
@@ -628,7 +628,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::ToggleCorrectAspectRatio:
       if(pressed && !repeated)
       {
-        myOSystem.console().toggleCorrectAspectRatio();
+        console_change_aspect_ratio(myOSystem.console().core(), +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::ASPECT_RATIO);
       }
       break;
@@ -715,7 +715,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::PhosphorDecrease:
       if(pressed)
       {
-        myOSystem.console().changePhosphor(-1);
+        console_change_phosphor_blend(myOSystem.console().core(), -1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PHOSPHOR);
       }
       return;
@@ -723,7 +723,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::PhosphorIncrease:
       if(pressed)
       {
-        myOSystem.console().changePhosphor(+1);
+        console_change_phosphor_blend(myOSystem.console().core(), +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PHOSPHOR);
       }
       return;
@@ -731,7 +731,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::TogglePhosphor:
       if(pressed && !repeated)
       {
-        myOSystem.console().togglePhosphor();
+        console_change_phosphor(myOSystem.console().core(), +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PHOSPHOR);
       }
       return;
@@ -739,7 +739,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::PhosphorModeDecrease:
       if(pressed && !repeated)
       {
-        myOSystem.console().cyclePhosphorMode(-1);
+        console_change_phosphor_mode(myOSystem.console().core(), -1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PHOSPHOR_MODE);
       }
       return;
@@ -747,7 +747,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::PhosphorModeIncrease:
       if(pressed && !repeated)
       {
-        myOSystem.console().cyclePhosphorMode(+1);
+        console_change_phosphor_mode(myOSystem.console().core(), +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PHOSPHOR_MODE);
       }
       return;
@@ -787,7 +787,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::ToggleInter:
       if(pressed && !repeated)
       {
-        myOSystem.console().toggleInter();
+        console_change_interpolation(myOSystem.console().core(), +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::INTERPOLATION);
       }
       return;
@@ -871,7 +871,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::ToggleP0Collision:
       if(pressed && !repeated)
       {
-        myOSystem.console().toggleP0Collision();
+        console_change_collision(myOSystem.console().core(), P0Bit, +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::P0_CX);
       }
       return;
@@ -879,7 +879,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::ToggleP0Bit:
       if(pressed && !repeated)
       {
-        myOSystem.console().toggleP0Bit();
+        console_change_object(myOSystem.console().core(), P0Bit, +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::P0_ENAM);
       }
       return;
@@ -887,7 +887,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::ToggleP1Collision:
       if(pressed && !repeated)
       {
-        myOSystem.console().toggleP1Collision();
+        console_change_collision(myOSystem.console().core(), P1Bit, +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::P1_CX);
       }
       return;
@@ -895,7 +895,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::ToggleP1Bit:
       if(pressed && !repeated)
       {
-        myOSystem.console().toggleP1Bit();
+        console_change_object(myOSystem.console().core(), P1Bit, +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::P1_ENAM);
       }
       return;
@@ -903,7 +903,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::ToggleM0Collision:
       if(pressed && !repeated)
       {
-        myOSystem.console().toggleM0Collision();
+        console_change_collision(myOSystem.console().core(), M0Bit, +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::M0_CX);
       }
       return;
@@ -911,7 +911,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::ToggleM0Bit:
       if(pressed && !repeated)
       {
-        myOSystem.console().toggleM0Bit();
+        console_change_object(myOSystem.console().core(), M0Bit, +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::M0_ENAM);
       }
       return;
@@ -919,7 +919,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::ToggleM1Collision:
       if(pressed && !repeated)
       {
-        myOSystem.console().toggleM1Collision();
+        console_change_collision(myOSystem.console().core(), M1Bit, +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::M1_CX);
       }
       return;
@@ -927,7 +927,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::ToggleM1Bit:
       if(pressed && !repeated)
       {
-        myOSystem.console().toggleM1Bit();
+        console_change_object(myOSystem.console().core(), M1Bit, +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::M1_ENAM);
       }
       return;
@@ -935,7 +935,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::ToggleBLCollision:
       if(pressed && !repeated)
       {
-        myOSystem.console().toggleBLCollision();
+        console_change_collision(myOSystem.console().core(), BLBit, +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::BL_CX);
       }
       return;
@@ -943,7 +943,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::ToggleBLBit:
       if(pressed && !repeated)
       {
-        myOSystem.console().toggleBLBit();
+        console_change_object(myOSystem.console().core(), BLBit, +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::BL_ENAM);
       }
       return;
@@ -951,7 +951,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::TogglePFCollision:
       if(pressed && !repeated)
       {
-        myOSystem.console().togglePFCollision();
+        console_change_collision(myOSystem.console().core(), PFBit, +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PF_CX);
       }
       return;
@@ -959,7 +959,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::TogglePFBit:
       if(pressed && !repeated)
       {
-        myOSystem.console().togglePFBit();
+        console_change_object(myOSystem.console().core(), PFBit, +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PF_ENAM);
       }
       return;
@@ -967,7 +967,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::ToggleCollisions:
       if(pressed && !repeated)
       {
-        myOSystem.console().toggleCollisions();
+        console_change_collision(myOSystem.console().core(), 0, +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::ALL_CX);
       }
       return;
@@ -975,7 +975,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::ToggleBits:
       if(pressed && !repeated)
       {
-        myOSystem.console().toggleBits();
+        console_change_object(myOSystem.console().core(), 0, +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::ALL_ENAM);
       }
       return;
@@ -983,7 +983,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::ToggleFixedColors:
       if(pressed && !repeated)
       {
-        myOSystem.console().toggleFixedColors();
+        console_change_fixed_colors(myOSystem.console().core(), +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::FIXED_COL);
       }
       return;
@@ -991,7 +991,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::ToggleColorLoss:
       if(pressed && !repeated)
       {
-        myOSystem.console().toggleColorLoss();
+        console_change_color_loss(myOSystem.console().core(), +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::COLOR_LOSS);
       }
       return;
@@ -999,7 +999,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::ToggleDeveloperSet:
       if(pressed && !repeated)
       {
-        myOSystem.console().toggleDeveloperSet();
+        console_change_developer(myOSystem.console().core(), +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::DEVELOPER);
       }
       break;
@@ -1007,7 +1007,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::ToggleJitter:
       if(pressed && !repeated)
       {
-        myOSystem.console().toggleJitter();
+        console_change_jitter(myOSystem.console().core(), +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::JITTER_SENSE);
       }
       return;
@@ -1015,7 +1015,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::JitterSenseDecrease:
       if(pressed)
       {
-        myOSystem.console().changeJitterSense(-1);
+        console_change_jitter_sense(myOSystem.console().core(), -1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::JITTER_SENSE);
       }
       return;
@@ -1023,7 +1023,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::JitterSenseIncrease:
       if(pressed)
       {
-        myOSystem.console().changeJitterSense(+1);
+        console_change_jitter_sense(myOSystem.console().core(), +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::JITTER_SENSE);
       }
       return;
@@ -1031,7 +1031,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::JitterRecDecrease:
       if(pressed)
       {
-        myOSystem.console().changeJitterRecovery(-1);
+        console_change_jitter_recovery(myOSystem.console().core(), -1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::JITTER_REC);
       }
       return;
@@ -1039,7 +1039,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::JitterRecIncrease:
       if(pressed)
       {
-        myOSystem.console().changeJitterRecovery(+1);
+        console_change_jitter_recovery(myOSystem.console().core(), +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::JITTER_REC);
       }
       return;
@@ -1161,7 +1161,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::ToggleAutoFire:
       if(pressed && !repeated)
       {
-        myOSystem.console().toggleAutoFire();
+        console_change_auto_fire(myOSystem.console().core(), +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::AUTO_FIRE);
       }
       return;
@@ -1169,7 +1169,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::DecreaseAutoFire:
       if(pressed)
       {
-        myOSystem.console().changeAutoFireRate(-1);
+        console_change_auto_fire_rate(myOSystem.console().core(), -1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::AUTO_FIRE);
       }
       return;
@@ -1177,7 +1177,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::IncreaseAutoFire:
       if(pressed)
       {
-        myOSystem.console().changeAutoFireRate(+1);
+        console_change_auto_fire_rate(myOSystem.console().core(), +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::AUTO_FIRE);
       }
       return;
@@ -1297,7 +1297,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::PreviousLeftPort:
       if(pressed && !repeated)
       {
-        myOSystem.console().changeLeftController(-1);
+        console_change_left_controller(myOSystem.console().core(), -1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::LEFT_PORT);
       }
       return;
@@ -1305,7 +1305,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::NextLeftPort:
       if(pressed && !repeated)
       {
-        myOSystem.console().changeLeftController(+1);
+        console_change_left_controller(myOSystem.console().core(), +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::LEFT_PORT);
       }
 
@@ -1314,7 +1314,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::PreviousRightPort:
       if(pressed && !repeated)
       {
-        myOSystem.console().changeRightController(-1);
+        console_change_right_controller(myOSystem.console().core(), -1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::RIGHT_PORT);
       }
       return;
@@ -1322,7 +1322,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::NextRightPort:
       if(pressed && !repeated)
       {
-        myOSystem.console().changeRightController(+1);
+        console_change_right_controller(myOSystem.console().core(), +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::RIGHT_PORT);
       }
       return;
@@ -1330,7 +1330,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::ToggleSwapPorts:
       if(pressed && !repeated)
       {
-        myOSystem.console().toggleSwapPorts();
+        console_change_swap_ports(myOSystem.console().core(), +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::SWAP_PORTS);
       }
       return;
@@ -1338,7 +1338,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::ToggleSwapPaddles:
       if(pressed && !repeated)
       {
-        myOSystem.console().toggleSwapPaddles();
+        console_change_swap_paddles(myOSystem.console().core(), +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::SWAP_PADDLES);
       }
       return;
@@ -1346,7 +1346,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::DecreasePaddleCenterX:
       if(pressed)
       {
-        myOSystem.console().changePaddleCenterX(-1);
+        console_change_paddle_center_x(myOSystem.console().core(), -1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PADDLE_CENTER_X);
       }
       return;
@@ -1354,7 +1354,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::IncreasePaddleCenterX:
       if(pressed)
       {
-        myOSystem.console().changePaddleCenterX(+1);
+        console_change_paddle_center_x(myOSystem.console().core(), +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PADDLE_CENTER_X);
       }
       return;
@@ -1362,7 +1362,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::DecreasePaddleCenterY:
       if(pressed)
       {
-        myOSystem.console().changePaddleCenterY(-1);
+        console_change_paddle_center_y(myOSystem.console().core(), -1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PADDLE_CENTER_Y);
       }
       return;
@@ -1370,7 +1370,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::IncreasePaddleCenterY:
       if(pressed)
       {
-        myOSystem.console().changePaddleCenterY(+1);
+        console_change_paddle_center_y(myOSystem.console().core(), +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PADDLE_CENTER_Y);
       }
       return;
@@ -1490,7 +1490,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::DecreaseSpeed:
       if(pressed)
       {
-        myOSystem.console().changeSpeed(-1);
+        console_change_speed(myOSystem.console().core(), -1);
         myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::CHANGE_SPEED);
       }
       return;
@@ -1498,7 +1498,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::IncreaseSpeed:
       if(pressed)
       {
-        myOSystem.console().changeSpeed(+1);
+        console_change_speed(myOSystem.console().core(), +1);
         myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::CHANGE_SPEED);
       }
       return;
@@ -1506,7 +1506,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::ToggleTurbo:
       if(pressed && !repeated)
       {
-        myOSystem.console().toggleTurbo();
+        console_change_turbo(myOSystem.console().core(), +1);
         myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::CHANGE_SPEED);
       }
       return;
@@ -2790,8 +2790,6 @@ void EventHandler::setState(EventHandlerState state)
   myOSystem.stateChanged(myState); // does nothing
   myOSystem.frameBuffer().stateChanged(myState); // ignores state
   myOSystem.frameBuffer().setCursorState(); // en/disables cursor for UI and emulation states
-  if(myOSystem.hasConsole())
-    myOSystem.console().stateChanged(myState); // does nothing
 
   // Sometimes an extraneous mouse motion event is generated
   // after a state change, which should be supressed

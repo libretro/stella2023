@@ -15,7 +15,6 @@ MODULE_OBJS := \
 	src/emucore/cart_mvc.o \
 	src/emucore/cartridge.o \
 	src/emucore/Cart.o \
-	src/emucore/CartCreator.o \
 	src/emucore/controller.o \
 	src/emucore/controller_type.o \
 	src/emucore/ctrl_driving.o \
@@ -29,11 +28,13 @@ MODULE_OBJS := \
 	src/emucore/ctrl_savekey.o \
 	src/emucore/def_props.o \
 	src/emucore/eeprom.o \
-	src/emucore/Console.o \
+	src/emucore/console.o \
+	src/emucore/ConsoleHost.o \
 	src/emucore/Control.o \
 	src/emucore/rom_detect.o \
 	src/emucore/EventHandler.o \
-	src/emucore/EmulationTiming.o \
+	src/emucore/cart_create.o \
+	src/emucore/emulation_timing.o \
 	src/emucore/EmulationWorker.o \
 	src/emucore/FrameBuffer.o \
 	src/emucore/FBSurface.o \

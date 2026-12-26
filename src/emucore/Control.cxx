@@ -17,7 +17,6 @@
 
 #include <fstream>
 
-#include "ctrl_savekey.h"
 #include "FrameBuffer.hxx"
 #include "FSNode.hxx"
 #include "MediaFactory.hxx"
@@ -25,6 +24,7 @@
 #include "SerialPort.hxx"
 #include "Settings.hxx"
 #include "Sound.hxx"
+#include "eeprom.h"
 #include "Control.hxx"
 
 #ifdef __LIB_RETRO__
@@ -32,36 +32,13 @@ extern uint8_t* libretro_lend_save_ram();
 #endif
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Controller::Controller(const controller_config_t& config)
-  : myCore{controller_new(&config)},
-    myIsOwner{true}
+Controller::Controller(controller_t* core)
+  : myCore{core}
 {
-  if(!myCore)
-    throw std::bad_alloc();
-
   if(type() == CONTROLLER_QUAD_TARI)
   {
-    myFirst.reset(new Controller(controller_attached(myCore, 0)));
-    mySecond.reset(new Controller(controller_attached(myCore, 1)));
-  }
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Controller::~Controller()
-{
-  if(myIsOwner)
-    controller_delete(myCore);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Controller::close()
-{
-  if(hasEEPROM())
-    savekey_close(myCore);
-  else if(type() == CONTROLLER_QUAD_TARI)
-  {
-    myFirst->close();
-    mySecond->close();
+    myFirst  = make_unique<Controller>(controller_attached(myCore, 0));
+    mySecond = make_unique<Controller>(controller_attached(myCore, 1));
   }
 }
 
@@ -95,9 +72,7 @@ controller_host_t Controller::host(const OSystem& os)
   h.data = const_cast<OSystem*>(&os);
 
   h.message = [] (void* data, const char* text, bool force) {
-    const Settings& settings = osystem(data).settings();
-    if(force || settings.getBool(settings.getBool("dev.settings")
-        ? "dev.extaccess" : "plr.extaccess"))
+    if(force || settings_mode_get_bool(osystem(data).settings().core(), "extaccess"))
       osystem(data).frameBuffer().showTextMessage(text);
   };
 

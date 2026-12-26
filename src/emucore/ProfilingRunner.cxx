@@ -21,11 +21,11 @@
 #include "FSNode.hxx"
 #include "Cart.hxx"
 #include "Console.hxx"
-#include "CartCreator.hxx"
+#include "cart_create.h"
 #include "md5_text.h"
 #include "Control.hxx"
 #include "Event.hxx"
-#include "EmulationTiming.hxx"
+#include "emulation_timing.h"
 #include "rng.h"
 
 using namespace std::chrono;
@@ -102,15 +102,19 @@ bool ProfilingRunner::runOne(const ProfilingRun& run)
     return false;
   }
 
-  char text[MD5_TEXT_SIZE];
-  md5_text(image.get(), size, text);
-  string md5 = text;
-  const string type;
-  unique_ptr<Cartridge> cartridge = CartCreator::create(
-      imageFile, image, size, md5, type, mySettings);
+  const string path = imageFile.getPath();
+  cart_source_t source{};
+  source.image = image.get();
+  source.size = size;
+  source.path = path.c_str();
+  source.type = "";
+  source.settings = mySettings.core();
+  source.message = [] (void*, const char*) { };
+  md5_text(image.get(), size, source.md5);
 
-  if (!cartridge) {
-    cout << "ERROR: unable to determine cartridge type\n";
+  const Cartridge cartridge(cart_create(&source));
+  if(!cartridge.core()) {
+    cout << "ERROR: " << source.error << '\n';
     return false;
   }
 
@@ -120,7 +124,7 @@ bool ProfilingRunner::runOne(const ProfilingRun& run)
 
   host.settings = mySettings.core();
 
-  machine_t* const machine = machine_new(&rng, &cartridge->core()->device, &host);
+  machine_t* const machine = machine_new(&rng, &cartridge.core()->device, &host);
   if (!machine) {
     cout << "ERROR: no memory for the emulation\n";
     return false;
@@ -133,12 +137,18 @@ bool ProfilingRunner::runOne(const ProfilingRun& run)
   joystick.system = &machine->system;
   joystick.type = CONTROLLER_JOYSTICK;
   joystick.jack = CONTROLLER_JACK_LEFT;
-  const Controller left(joystick);
+  const unique_ptr<controller_t, void (*)(controller_t*)>
+    left(controller_new(&joystick), controller_delete);
   joystick.jack = CONTROLLER_JACK_RIGHT;
-  const Controller right(joystick);
+  const unique_ptr<controller_t, void (*)(controller_t*)>
+    right(controller_new(&joystick), controller_delete);
+  if (!left || !right) {
+    cout << "ERROR: no memory for the controllers\n";
+    return false;
+  }
   switches_init(&machine->switches, &event, SWITCH_COLOR | SWITCH_LEFT_A | SWITCH_RIGHT_A, false);
 
-  machine_plug(machine, left.core(), right.core());
+  machine_plug(machine, left.get(), right.get());
   system_initialize(&machine->system);
 
   frame_manager_t frameLayoutDetector;
@@ -174,9 +184,13 @@ bool ProfilingRunner::runOne(const ProfilingRun& run)
 
   system_reset(&machine->system, false);
 
-  const EmulationTiming emulationTiming(frameLayout, consoleTiming);
+  emulation_timing_t timing;
+  emulation_timing_init(&timing);
+  timing.is_50hz = frameLayout == FRAME_LAYOUT_PAL;
+  timing.console = consoleTiming;
+  emulation_timing_update(&timing);
   uInt64 cycles = 0;
-  const uInt64 cyclesTarget = static_cast<uInt64>(run.runtime) * emulationTiming.cyclesPerSecond();
+  const uInt64 cyclesTarget = static_cast<uInt64>(run.runtime) * timing.cycles_per_second;
 
   dispatch_result_t dispatchResult;
   dispatch_result_init(&dispatchResult);

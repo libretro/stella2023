@@ -925,7 +925,7 @@ void VideoAudioDialog::saveConfig()
   // Note: The following has to happen after all video related setting have been saved
   if(instance().hasConsole())
   {
-    instance().console().setTIAProperties();
+    console_set_picture(instance().console().core());
 
     if(vsizeChanged)
     {
@@ -984,7 +984,7 @@ void VideoAudioDialog::saveConfig()
   // Only force a re-initialization when necessary, since it can
   // be a time-consuming operation
   if(instance().hasConsole())
-    instance().console().initializeAudio();
+    console_open_audio(instance().console().core());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

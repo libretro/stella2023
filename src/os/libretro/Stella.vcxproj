@@ -142,7 +142,6 @@
     <ClCompile Include="..\..\common\PaletteHandler.cxx" />
     <ClCompile Include="..\..\common\PhosphorHandler.cxx" />
     <ClCompile Include="..\..\common\VideoModeHandler.cxx" />
-    <ClCompile Include="..\..\emucore\CartCreator.cxx" />
     <ClCompile Include="libretro.cxx" />
     <ClCompile Include="FSNodeLIBRETRO.cxx" />
     <ClCompile Include="StellaLIBRETRO.cxx" />
@@ -293,11 +292,19 @@
     <ClCompile Include="..\..\emucore\settings.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
+    <ClCompile Include="..\..\emucore\console.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\emulation_timing.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\cart_create.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
     <ClCompile Include="..\..\common\json_text.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
     <ClCompile Include="..\..\common\Base.cxx" />
-    <ClCompile Include="..\..\common\DevSettingsHandler.cxx" />
     <ClCompile Include="..\..\common\MouseControl.cxx" />
     <ClCompile Include="..\..\common\PhysicalJoystick.cxx" />
     <ClCompile Include="..\..\common\PJoystickHandler.cxx" />
@@ -306,12 +313,11 @@
     <ClCompile Include="..\..\common\StateManager.cxx" />
     <ClCompile Include="..\..\common\tv_filters\AtariNTSC.cxx" />
     <ClCompile Include="..\..\common\tv_filters\NTSCFilter.cxx" />
-    <ClCompile Include="..\..\emucore\EmulationTiming.cxx" />
     <ClCompile Include="..\..\emucore\FBSurface.cxx" />
     <ClCompile Include="..\..\emucore\ProfilingRunner.cxx" />
     <ClCompile Include="..\..\emucore\TIASurface.cxx" />
     <ClCompile Include="..\..\emucore\Cart.cxx" />
-    <ClCompile Include="..\..\emucore\Console.cxx" />
+    <ClCompile Include="..\..\emucore\ConsoleHost.cxx" />
     <ClCompile Include="..\..\emucore\Control.cxx" />
     <ClCompile Include="..\..\emucore\EventHandler.cxx" />
     <ClCompile Include="..\..\emucore\FrameBuffer.cxx" />
@@ -345,9 +351,7 @@
     <ClInclude Include="..\..\common\Vec.hxx" />
     <ClInclude Include="..\..\common\VideoModeHandler.hxx" />
     <ClInclude Include="..\..\emucore\BSType.hxx" />
-    <ClInclude Include="..\..\emucore\CartCreator.hxx" />
     <ClInclude Include="..\..\emucore\ControlLowLevel.hxx" />
-    <ClInclude Include="..\..\emucore\EmulationTiming.hxx" />
     <ClInclude Include="..\..\emucore\EventHandlerConstants.hxx" />
     <ClInclude Include="..\..\emucore\FBSurface.hxx" />
     <ClInclude Include="..\..\emucore\FrameBufferConstants.hxx" />
@@ -369,6 +373,10 @@
     <ClInclude Include="..\..\emucore\Props.hxx" />
     <ClInclude Include="..\..\emucore\PropsSet.hxx" />
     <ClInclude Include="..\..\emucore\serializer.h" />
+    <ClInclude Include="..\..\emucore\console.h" />
+    <ClInclude Include="..\..\emucore\emulation_timing.h" />
+    <ClInclude Include="..\..\emucore\cart_create.h" />
+    <ClInclude Include="..\..\common\audio_queue.h" />
     <ClInclude Include="..\..\common\audio_settings.h" />
     <ClInclude Include="..\..\emucore\properties.h" />
     <ClInclude Include="..\..\emucore\settings.h" />

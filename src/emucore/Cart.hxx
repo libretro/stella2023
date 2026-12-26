@@ -18,12 +18,10 @@
 #ifndef CARTRIDGE_HXX
 #define CARTRIDGE_HXX
 
-class Properties;
 class FSNode;
 class CartDebugWidget;
 class CartRamWidget;
 class GuiObject;
-class Settings;
 
 #include <functional>
 
@@ -46,38 +44,17 @@ class Settings;
 class Cartridge
 {
   public:
-    /**
-      Callback type for general cart messages
-    */
-    using messageCallback = std::function<void(const string&)>;
-
     // Maximum size of a ROM cart that Stella can support
     static constexpr size_t maxSize() { return 512_KB; }
 
   public:
     /**
-      Create a new cartridge
-
-      @param image     The ROM image, which is copied
-      @param size      The size of the ROM image
-      @param md5       The md5sum of the ROM image
-      @param settings  A reference to the various settings (read-only)
-      @param type      The bankswitch scheme
-      @param path      The file it comes from, for those that go on reading it
+      Show this cartridge, and delete it at the end.
     */
-    Cartridge(const ByteBuffer& image, size_t size, string_view md5,
-              const Settings& settings, bankswitch_type type, string_view path);
-    ~Cartridge();
+    explicit Cartridge(cartridge_t* core) : myCore{core} { }
+    ~Cartridge() { cartridge_delete(myCore); }
 
     cartridge_t* core() const { return myCore; }
-
-    /**
-      Set/query some information about this cartridge.
-    */
-    void setAbout(string_view about, string_view type, string_view id);
-    const string& about() const { return myAbout; }
-    const string& detectedType() const { return myDetectedType; }
-    const string& multiCartID() const  { return myMultiCartID;  }
 
     /**
       Save the internal (patched) ROM image.
@@ -146,14 +123,6 @@ class Cartridge
       @return  Whether this is actually a PlusROM cart
     */
     bool isPlusROM() const { return plus_rom_is_valid(&myCore->plus_rom); }
-
-    /**
-      Set the callback for displaying messages
-    */
-    void setMessageCallback(const messageCallback& callback)
-    {
-      myMsgCallback = callback;
-    }
 
   #ifdef DEBUGGER_SUPPORT
     /**
@@ -296,16 +265,6 @@ class Cartridge
     */
     string name() const { return myCore->name; }
 
-    /**
-      Informs the cartridge about the name of the nvram file it will
-      use; not all carts support this.
-
-      @param path  The full path of the nvram file
-    */
-    void setNVRamFile(string_view path) {
-      if(ops().set_nvram_file) ops().set_nvram_file(myCore, string{path}.c_str());
-    }
-
   #ifdef DEBUGGER_SUPPORT
     /**
       Get optional debugger widget responsible for displaying info about the cart.
@@ -328,15 +287,6 @@ class Cartridge
   private:
     // The cartridge itself
     cartridge_t* const myCore;
-
-    // Callback to output messages
-    messageCallback myMsgCallback{nullptr};
-
-    // Contains various info about this cartridge
-    // This needs to be stored separately from child classes, since
-    // sometimes the information in both do not match
-    // (ie, detected type could be '2in1' while name of cart is '4K')
-    string myAbout, myDetectedType, myMultiCartID;
 
     // Following constructors and assignment operators not supported
     Cartridge() = delete;
