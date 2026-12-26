@@ -259,6 +259,13 @@ RadioButtonWidget::RadioButtonWidget(GuiObject* boss, const GUI::Font& font,
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+RadioButtonWidget::~RadioButtonWidget()
+{
+  if(myGroup && myGroup->removeWidget(this))
+    delete myGroup;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void RadioButtonWidget::handleMouseUp(int x, int y, MouseButton b, int clickCount)
 {
   if(isEnabled() && _editable && x >= 0 && x < _w && y >= 0 && y < _h)
@@ -331,6 +338,13 @@ void RadioButtonGroup::addWidget(RadioButtonWidget* widget)
   // set first button as default
   widget->setState(myWidgets.size() == 1, false);  // NOLINT
   mySelected = 0;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool RadioButtonGroup::removeWidget(const RadioButtonWidget* widget)
+{
+  myWidgets.erase(std::remove(myWidgets.begin(), myWidgets.end(), widget), myWidgets.end());
+  return myWidgets.empty();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

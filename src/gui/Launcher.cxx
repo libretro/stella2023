@@ -61,7 +61,7 @@ FBInitStatus Launcher::initializeVideo()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-const string& Launcher::selectedRom()
+string Launcher::selectedRom()
 {
   return (static_cast<LauncherDialog*>(myBaseDialog))->selectedRom();
 }

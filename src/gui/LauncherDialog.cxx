@@ -26,10 +26,10 @@
 #include "LauncherFileListWidget.hxx"
 #include "NavigationWidget.hxx"
 #include "FSNode.hxx"
+#include "rom_file.h"
 #include "OptionsDialog.hxx"
 #include "GameInfoDialog.hxx"
 #include "HighScoresDialog.hxx"
-#include "HighScoresManager.hxx"
 #include "GlobalPropsDialog.hxx"
 #include "StellaSettingsDialog.hxx"
 #include "WhatsNewDialog.hxx"
@@ -411,7 +411,7 @@ void LauncherDialog::addButtonWidgets(int& ypos)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-const string& LauncherDialog::selectedRom() const
+string LauncherDialog::selectedRom() const
 {
   return currentNode().getPath();
 }
@@ -419,7 +419,7 @@ const string& LauncherDialog::selectedRom() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 const string& LauncherDialog::selectedRomMD5()
 {
-  if(currentNode().isDirectory() || !bankswitch_rom_extension(currentNode().getPath().c_str()))
+  if(currentNode().isDirectory() || !bankswitch_rom_extension(fs_node_path(currentNode().core())))
     return EmptyString;
 
   // Attempt to conserve memory
@@ -587,7 +587,7 @@ void LauncherDialog::applyFiltering()
       if(!node.isDirectory())
       {
         // Only show valid ROMs
-        const char* const ext = bankswitch_rom_extension(node.getPath().c_str());
+        const char* const ext = bankswitch_rom_extension(fs_node_path(node.core()));
         if(!ext || BSPF::compareIgnoreCase(ext, "zip") == 0) // exclude ZIPs without any valid ROMs
           return false;
 
@@ -687,7 +687,7 @@ void LauncherDialog::loadRomInfo()
     Properties properties;
 
     // Make sure to load a per-ROM properties entry, if one exists
-    instance().propSet().loadPerROM(currentNode(), md5);
+    rom_file_load_properties(currentNode().core(), md5.c_str(), instance().propSet().core());
 
     // And now get the properties for this ROM
     instance().propSet().getMD5(md5, properties);
@@ -717,7 +717,7 @@ void LauncherDialog::loadPendingRomInfo()
     Properties properties;
 
     // Make sure to load a per-ROM properties entry, if one exists
-    instance().propSet().loadPerROM(currentNode(), md5);
+    rom_file_load_properties(currentNode().core(), md5.c_str(), instance().propSet().core());
 
     // And now get the properties for this ROM
     instance().propSet().getMD5(md5, properties);
@@ -823,7 +823,7 @@ void LauncherDialog::handleKeyDown(StellaKey key, StellaMod mod, bool repeated)
           break;
 
         case KBDK_H:
-          if(instance().highScores().enabled())
+          if(instance().hasHighScores())
             openHighScores();
           break;
 
@@ -1031,7 +1031,7 @@ void LauncherDialog::handleCommand(CommandSender* sender, int cmd,
       break;
 
     case ListWidget::kLongButtonPressCmd:
-      if(!currentNode().isDirectory() && bankswitch_rom_extension(currentNode().getPath().c_str()))
+      if(!currentNode().isDirectory() && bankswitch_rom_extension(fs_node_path(currentNode().core())))
         openContextMenu();
       myEventHandled = true;
       break;
@@ -1185,16 +1185,16 @@ void LauncherDialog::openContextMenu(int x, int y)
         items.emplace_back("Remove from most popular", "Ctrl+X", "remove");
     }
     if((currentNode().isDirectory() && currentNode().getName() != "..")
-      || bankswitch_rom_extension(currentNode().getPath().c_str()))
+      || bankswitch_rom_extension(fs_node_path(currentNode().core())))
       items.emplace_back(myList->isUserFavorite(myList->selected().getPath())
         ? "Remove from favorites"
         : "Add to favorites", "Ctrl+F", "favorite");
   }
-  if(!currentNode().isDirectory() && bankswitch_rom_extension(currentNode().getPath().c_str()))
+  if(!currentNode().isDirectory() && bankswitch_rom_extension(fs_node_path(currentNode().core())))
   {
     items.emplace_back("Game properties" + ELLIPSIS, "Ctrl+G", "properties");
     items.emplace_back("Power-on options" + ELLIPSIS, "Ctrl+P", "override");
-    if(instance().highScores().enabled())
+    if(instance().hasHighScores())
       items.emplace_back("High scores" + ELLIPSIS, "Ctrl+H", "highscores");
   }
   if(myUseMinimalUI)
@@ -1283,7 +1283,7 @@ void LauncherDialog::openSettings()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void LauncherDialog::openGameProperties()
 {
-  if(!currentNode().isDirectory() && bankswitch_rom_extension(currentNode().getPath().c_str()))
+  if(!currentNode().isDirectory() && bankswitch_rom_extension(fs_node_path(currentNode().core())))
   {
     // Create game properties dialog
     myDialog = make_unique<GameInfoDialog>(instance(), parent(),
@@ -1295,7 +1295,7 @@ void LauncherDialog::openGameProperties()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void LauncherDialog::openGlobalProps()
 {
-  if(!currentNode().isDirectory() && bankswitch_rom_extension(currentNode().getPath().c_str()))
+  if(!currentNode().isDirectory() && bankswitch_rom_extension(fs_node_path(currentNode().core())))
   {
     // Create global props dialog, which is used to temporarily override
     // ROM properties

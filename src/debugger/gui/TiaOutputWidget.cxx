@@ -27,7 +27,6 @@
 #include "TiaZoomWidget.hxx"
 #include "Debugger.hxx"
 #include "DebuggerParser.hxx"
-#include "PNGLibrary.hxx"
 #include "TIADebug.hxx"
 #include "tia.h"
 #include "TimerManager.hxx"
@@ -70,6 +69,7 @@ void TiaOutputWidget::saveSnapshot(int execDepth, string_view execPrefix,
     drawWidget(false);
 
   ostringstream sspath;
+  string path;
   sspath << instance().snapshotSaveDir()
          << instance().console().properties().get(PROP_CART_NAME);
 
@@ -84,27 +84,13 @@ void TiaOutputWidget::saveSnapshot(int execDepth, string_view execPrefix,
   }
   else
   {
-    // Determine if the file already exists, checking each successive filename
-    // until one doesn't exist
-    const FSNode node(sspath.str() + ".png");
-    if(node.exists())
-    {
-      ostringstream suffix;
-      ostringstream buf;
-      for(uInt32 i = 1; ; ++i)
-      {
-        buf.str("");
-        suffix.str("");
-        suffix << "_" << i;
-        buf << sspath.str() << suffix.str() << ".png";
-        const FSNode next(buf.str());
-        if(!next.exists())
-          break;
-      }
-      sspath << suffix.str();
-    }
+    // Take the first name that doesn't exist yet
+    const unique_ptr<char, void (*)(void*)>
+      unused(snapshot_new_path(sspath.str().c_str()), free);
+    path = unused ? unused.get() : "";
   }
-  sspath << ".png";
+  if(path.empty())
+    path = sspath.str() + ".png";
 
   const uInt32 width  = tia_width(instance().console().tia()),
                height = tia_height(instance().console().tia());
@@ -112,18 +98,13 @@ void TiaOutputWidget::saveSnapshot(int execDepth, string_view execPrefix,
 
   // to skip borders, add 1 to origin
   const int x = _x + 1, y = _y + 1;
-  const Common::Rect rect(x, y, x + width*2, y + height);
-  string message = "Snapshot saved";
-  try
-  {
-    PNGLibrary::saveImage(sspath.str(), s.image(), rect);
-  }
-  catch(const runtime_error& e)
-  {
-    message = e.what();
-  }
+  const surface_t& pixels = s.image();
+  const char* const error = image_save_png(path.c_str(),
+      pixels.pixels + static_cast<size_t>(y) * pixels.width + x, pixels.width,
+      std::min<int>(width * 2, pixels.width - x), std::min<int>(height, pixels.height - y),
+      nullptr, 0);
   if (execDepth == 0) {
-    instance().frameBuffer().showTextMessage(message);
+    instance().frameBuffer().showTextMessage(error ? error : "Snapshot saved");
   }
 #else
   instance().frameBuffer().showTextMessage("PNG image saving not supported");

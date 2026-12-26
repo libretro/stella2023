@@ -119,32 +119,28 @@ void RomInfoWidget::parseProperties(const FSNode& node, bool full)
     string bsDetected{myProperties.get(PROP_CART_TYPE)};
     bool isPlusCart = false;
     size_t size = 0;
-    try
-    {
-      ByteBuffer image;
-      string md5;
+    RomImage image;
+    string md5;
 
-      if(node.exists() && !node.isDirectory() &&
-        (image = instance().openROM(node, md5, size)) != nullptr)
-      {
-        logger_debug((string{myProperties.get(PROP_CART_NAME)} + ":").c_str());
-        left = string{controller_list[rom_detect_controller(
-          image.get(), size, leftType, !swappedPorts ? CONTROLLER_JACK_LEFT : CONTROLLER_JACK_RIGHT,
-          instance().settings().getBool("rominfo"), false)].name};
-        right = string{controller_list[rom_detect_controller(
-          image.get(), size, rightType, !swappedPorts ? CONTROLLER_JACK_RIGHT : CONTROLLER_JACK_LEFT,
-          instance().settings().getBool("rominfo"), false)].name};
-        if(bsDetected == "AUTO")
-          bsDetected = bankswitch_list[rom_detect_bankswitch(image.get(), size)].name;
+    const char* error = nullptr;
 
-        isPlusCart = plus_rom_is_probable(image.get(), size);
-      }
-    }
-    catch(const runtime_error&)
+    if(node.exists() && !node.isDirectory())
+      image = instance().openROM(node, md5, size, &error);
+    if(error)
+      left = right = "";  // We simply don't show the controllers then
+    else if(image != nullptr)
     {
-      // Do nothing; we simply don't update the controllers if openROM
-      // failed for any reason
-      left = right = "";
+      logger_debug((string{myProperties.get(PROP_CART_NAME)} + ":").c_str());
+      left = string{controller_list[rom_detect_controller(
+        image.get(), size, leftType, !swappedPorts ? CONTROLLER_JACK_LEFT : CONTROLLER_JACK_RIGHT,
+        instance().settings().getBool("rominfo"), false)].name};
+      right = string{controller_list[rom_detect_controller(
+        image.get(), size, rightType, !swappedPorts ? CONTROLLER_JACK_RIGHT : CONTROLLER_JACK_LEFT,
+        instance().settings().getBool("rominfo"), false)].name};
+      if(bsDetected == "AUTO")
+        bsDetected = bankswitch_list[rom_detect_bankswitch(image.get(), size)].name;
+
+      isPlusCart = plus_rom_is_probable(image.get(), size);
     }
     if(!left.empty() && !right.empty())
       myRomInfo.push_back("Controllers: " + (left + " (left), " + right + " (right)"));

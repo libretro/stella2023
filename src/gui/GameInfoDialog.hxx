@@ -31,7 +31,7 @@ class QuadTariDialog;
 #include "Dialog.hxx"
 #include "Command.hxx"
 #include "Props.hxx"
-#include "HighScoresManager.hxx"
+#include "high_scores.h"
 
 class GameInfoDialog : public Dialog, public CommandSender
 {
@@ -166,8 +166,8 @@ class GameInfoDialog : public Dialog, public CommandSender
     CheckboxWidget*   myScoreInvert{nullptr};
 
     StaticTextWidget* myScoreAddressesLabel{nullptr};
-    EditTextWidget*   myScoreAddress[HSM::MAX_SCORE_ADDR]{nullptr};
-    EditTextWidget*   myScoreAddressVal[HSM::MAX_SCORE_ADDR]{nullptr};
+    EditTextWidget*   myScoreAddress[HIGH_SCORE_MAX_ADDRESSES]{nullptr};
+    EditTextWidget*   myScoreAddressVal[HIGH_SCORE_MAX_ADDRESSES]{nullptr};
     StaticTextWidget* myCurrentScoreLabel{nullptr};
     StaticTextWidget* myCurrentScore{nullptr};
 

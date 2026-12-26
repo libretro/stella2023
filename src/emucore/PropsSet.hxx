@@ -18,8 +18,6 @@
 #ifndef PROPERTIES_SET_HXX
 #define PROPERTIES_SET_HXX
 
-class FSNode;
-
 #include "Props.hxx"
 #include "bspf.hxx"
 
@@ -56,21 +54,6 @@ class PropertiesSet
     void insert(const Properties& properties, bool save = true) {
       properties_set_insert(&mySet, properties.core(), save);
     }
-
-    /**
-      Load properties for a specific ROM from a per-ROM properties file,
-      if it exists.  In any event, also do some error checking, like making
-      sure that the properties have a valid name, etc.
-
-      NOTE: This method is meant to be called only when starting Stella
-            and loading a ROM for the first time.  Currently, that means
-            only from the ROM launcher or when actually opening the ROM.
-            *** FOR ALL OTHER CASES, USE getMD5() ***
-
-      @param rom  The node representing the rom file
-      @param md5  The md5 of the property to get
-    */
-    void loadPerROM(const FSNode& rom, const string& md5);
 
   private:
     properties_set_t mySet;

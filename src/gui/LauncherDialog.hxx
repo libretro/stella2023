@@ -68,7 +68,7 @@ class LauncherDialog : public Dialog, CommandSender
 
       @return path if a valid ROM file, else the empty string
     */
-    const string& selectedRom() const;
+    string selectedRom() const;
 
     /**
       Get MD5sum for the currently selected file.

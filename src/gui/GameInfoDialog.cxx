@@ -46,6 +46,9 @@
 using namespace std;
 using namespace BSPF;
 
+// How long the name of the special value can be
+static constexpr int MAX_SPECIAL_NAME = 5;
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 GameInfoDialog::GameInfoDialog(
       OSystem& osystem, DialogContainer& parent, const GUI::Font& font,
@@ -549,7 +552,7 @@ void GameInfoDialog::addHighScoresTab()
 
   const int awidth = EditTextWidget::calcWidth(_font, 4); // addresses
   int vwidth = EditTextWidget::calcWidth(_font, 3); // values
-  const int swidth = EditTextWidget::calcWidth(_font, HSM::MAX_SPECIAL_NAME); // special
+  const int swidth = EditTextWidget::calcWidth(_font, MAX_SPECIAL_NAME); // special
   const int fwidth = EditTextWidget::calcWidth(_font, 3); // variants
 
   myVariationsLabel = new StaticTextWidget(myTab, _font, xpos, ypos + 1, lwidth, fontHeight,
@@ -591,7 +594,7 @@ void GameInfoDialog::addHighScoresTab()
 
   vwidth = EditTextWidget::calcWidth(_font, 2); // address values
   items.clear();
-  for (uInt32 i = 1; i <= HSM::MAX_SCORE_DIGITS; ++i)
+  for (uInt32 i = 1; i <= static_cast<uInt32>(HIGH_SCORE_MAX_DIGITS); ++i)
     VarList::push_back(items, std::to_string(i), std::to_string(i));
 
   myScoreDigitsLabel = new StaticTextWidget(myTab, _font, xpos, ypos + 1, "Digits    ");
@@ -601,7 +604,7 @@ void GameInfoDialog::addHighScoresTab()
   wid.push_back(myScoreDigits);
 
   items.clear();
-  for (uInt32 i = 0; i <= HSM::MAX_SCORE_DIGITS - 3; ++i)
+  for (uInt32 i = 0; i <= static_cast<uInt32>(HIGH_SCORE_MAX_DIGITS) - 3; ++i)
     VarList::push_back(items, std::to_string(i), std::to_string(i));
   pwidth = _font.getStringWidth("0");
 
@@ -628,7 +631,7 @@ void GameInfoDialog::addHighScoresTab()
 
   myScoreAddressesLabel = new StaticTextWidget(myTab, _font, s_xpos, ypos + 1, "Addresses ");
   s_xpos += myScoreAddressesLabel->getWidth();
-  for (uInt32 a = 0; a < HSM::MAX_SCORE_ADDR; ++a)
+  for (uInt32 a = 0; a < static_cast<uInt32>(HIGH_SCORE_MAX_ADDRESSES); ++a)
   {
     myScoreAddress[a] = new EditTextWidget(myTab, _font, s_xpos, ypos - 1, awidth, lineHeight);
     myScoreAddress[a]->setTextFilter(fAddr);
@@ -658,7 +661,7 @@ void GameInfoDialog::addHighScoresTab()
   mySpecialName = new EditTextWidget(myTab, _font, mySpecialLabel->getRight() + fontWidth,
                                      ypos - 1, swidth, lineHeight);
   mySpecialName->setTextFilter(fText);
-  mySpecialName->setMaxLen(HSM::MAX_SPECIAL_NAME);
+  mySpecialName->setMaxLen(MAX_SPECIAL_NAME);
   mySpecialName->setToolTip("Define a short label (up to 5 chars) for the optional,\ngame's "
                             "special value (e.g. 'Level', 'Wave', 'Round'" + ELLIPSIS + ")");
   wid.push_back(mySpecialName);
@@ -758,7 +761,7 @@ void GameInfoDialog::loadEmulationProperties(const Properties& props)
     }
     else
     {
-      ByteBuffer image;
+      RomImage image;
       string md5{props.get(PROP_CART_MD5)};
       size_t size = 0;
 
@@ -930,49 +933,50 @@ void GameInfoDialog::loadCartridgeProperties(const Properties& props)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void GameInfoDialog::loadHighScoresProperties(const Properties& props)
 {
-  HSM::ScoresProps info;
-  uInt32 numVariations = 0;
-  const bool enable = instance().highScores().get(props, numVariations, info);
+  high_score_props_t info;
+  const bool enable = high_score_props_read(&info,
+      properties_get(props.core(), PROP_CART_HIGHSCORE));
 
   myHighScores->setState(enable);
 
-  myVariations->setText(to_string(numVariations));
+  myVariations->setText(to_string(info.num_variations));
 
   ostringstream ss;
 
-  myScoreDigits->setSelected(info.numDigits);
-  myTrailingZeroes->setSelected(info.trailingZeroes);
-  myScoreBCD->setState(info.scoreBCD);
-  myScoreInvert->setState(info.scoreInvert);
-  myVarsBCD->setState(info.varsBCD);
-  myVarsZeroBased->setState(info.varsZeroBased);
+  myScoreDigits->setSelected(info.digits);
+  myTrailingZeroes->setSelected(info.trailing_zeroes);
+  myScoreBCD->setState(info.is_bcd);
+  myScoreInvert->setState(info.is_inverted);
+  myVarsBCD->setState(info.is_variation_bcd);
+  myVarsZeroBased->setState(info.is_variation_zero_based);
   mySpecialName->setText(info.special);
-  mySpecialBCD->setState(info.specialBCD);
-  mySpecialZeroBased->setState(info.specialZeroBased);
+  mySpecialBCD->setState(info.is_special_bcd);
+  mySpecialZeroBased->setState(info.is_special_zero_based);
 
   myHighScoreNotes->setText(info.notes);
 
   ss.str("");
-  ss << hex << right // << setw(HSM::MAX_ADDR_CHARS) << setfill(' ')
-    << uppercase << info.varsAddr;
+  ss << hex << right // << setw(4) << setfill(' ')
+    << uppercase << info.variation_address;
   myVarAddress->setText(ss.str());
 
   ss.str("");
-  ss << hex << right // << setw(HSM::MAX_ADDR_CHARS) << setfill(' ')
-    << uppercase << info.specialAddr;
+  ss << hex << right // << setw(4) << setfill(' ')
+    << uppercase << info.special_address;
   mySpecialAddress->setText(ss.str());
 
 
-  for (uInt32 a = 0; a < HSM::MAX_SCORE_ADDR; ++a)
+  for (uInt32 a = 0; a < static_cast<uInt32>(HIGH_SCORE_MAX_ADDRESSES); ++a)
   {
     ss.str("");
-    if(a < HighScoresManager::numAddrBytes(info.numDigits, info.trailingZeroes))
+    if(a < high_score_num_addresses(info.digits, info.trailing_zeroes))
     {
-      ss << hex << right // << setw(HSM::MAX_ADDR_CHARS) << setfill(' ')
-        << uppercase << info.scoreAddr[a];
+      ss << hex << right // << setw(4) << setfill(' ')
+        << uppercase << info.addresses[a];
     }
     myScoreAddress[a]->setText(ss.str());
   }
+  high_score_props_free(&info);
   updateHighScoresWidgets();
 }
 
@@ -1088,10 +1092,9 @@ void GameInfoDialog::saveConfig()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void GameInfoDialog::saveHighScoresProperties()
 {
-  HSM::ScoresProps info;
-
   if (myHighScores->getState())
   {
+    high_score_props_t info{};
     string strText;
 
     // limit variants and special size
@@ -1100,42 +1103,49 @@ void GameInfoDialog::saveHighScoresProperties()
     myVariations->setText(strText);
 
     strText = mySpecialName->getText();
-    strText = strText.substr(0, HSM::MAX_SPECIAL_NAME);
+    strText = strText.substr(0, MAX_SPECIAL_NAME);
     mySpecialName->setText(strText);
 
     // fill format
-    info.varsZeroBased = myVarsZeroBased->getState();
-    info.varsBCD = myVarsBCD->getState();
+    info.is_variation_zero_based = myVarsZeroBased->getState();
+    info.is_variation_bcd = myVarsBCD->getState();
 
-    info.numDigits = myScoreDigits->getSelected() + 1;
-    info.trailingZeroes = myTrailingZeroes->getSelected();
-    info.scoreBCD = myScoreBCD->getState();
-    info.scoreInvert = myScoreInvert->getState();
+    info.digits = myScoreDigits->getSelected() + 1;
+    info.trailing_zeroes = myTrailingZeroes->getSelected();
+    info.is_bcd = myScoreBCD->getState();
+    info.is_inverted = myScoreInvert->getState();
 
-    info.special = mySpecialName->getText();
-    info.specialZeroBased = mySpecialZeroBased->getState();
-    info.specialBCD = mySpecialBCD->getState();
+    // The texts are only lent
+    const string special = mySpecialName->getText();
+    info.special = special.c_str();
+    info.is_special_zero_based = mySpecialZeroBased->getState();
+    info.is_special_bcd = mySpecialBCD->getState();
 
-    info.notes = myHighScoreNotes->getText();
+    const string notes = myHighScoreNotes->getText();
+    info.notes = notes.c_str();
 
     // fill addresses
     string strAddr;
 
     strAddr = myVarAddress->getText();
-    info.varsAddr = BSPF::stoi<16>(strAddr, HSM::DEFAULT_ADDRESS);
+    info.variation_address = BSPF::stoi<16>(strAddr);
     strAddr = mySpecialAddress->getText();
-    info.specialAddr = BSPF::stoi<16>(strAddr, HSM::DEFAULT_ADDRESS);
+    info.special_address = BSPF::stoi<16>(strAddr);
 
-    for (uInt32 a = 0; a < HSM::MAX_SCORE_ADDR; ++a)
+    for (uInt32 a = 0; a < static_cast<uInt32>(HIGH_SCORE_MAX_ADDRESSES); ++a)
     {
       strAddr = myScoreAddress[a]->getText();
-      info.scoreAddr[a] = BSPF::stoi<16>(strAddr, HSM::DEFAULT_ADDRESS);
+      info.addresses[a] = BSPF::stoi<16>(strAddr);
     }
 
     const string strVars = myVariations->getText();
 
-    HighScoresManager::set(myGameProperties, BSPF::stoi(strVars,
-      HSM::DEFAULT_VARIATION), info);
+    info.num_variations = BSPF::stoi(strVars, 1);
+
+    char* const text = high_score_props_write(&info);
+    if(text)
+      properties_set(myGameProperties.core(), PROP_CART_HIGHSCORE, text);
+    free(text);
   }
   else
   {
@@ -1247,7 +1257,7 @@ void GameInfoDialog::updateControllerStates()
 {
   const bool swapPorts = mySwapPorts->getState();
   bool autoDetect = false;
-  ByteBuffer image;
+  RomImage image;
   string md5{myGameProperties.get(PROP_CART_MD5)};
   size_t size = 0;
 
@@ -1389,8 +1399,9 @@ void GameInfoDialog::updateHighScoresWidgets()
   const bool enableVars = enable && myVariations->getText() > "1";
   const bool enableSpecial = enable && !mySpecialName->getText().empty();
   const bool enableConsole = instance().hasConsole();
-  const uInt32 numAddr = HighScoresManager::numAddrBytes(
-      myScoreDigits->getSelected() + 1, myTrailingZeroes->getSelected());
+  const uInt32 numDigits = myScoreDigits->getSelected() + 1,
+               numZeroes = myTrailingZeroes->getSelected();
+  const uInt32 numAddr = high_score_num_addresses(numDigits, numZeroes);
 
   // enable widgets
   //myARMGame->setEnabled(enable);
@@ -1414,7 +1425,7 @@ void GameInfoDialog::updateHighScoresWidgets()
 
   myScoreAddressesLabel->setEnabled(enable);
 
-  for(uInt32 a = 0; a < HSM::MAX_SCORE_ADDR; ++a)
+  for(uInt32 a = 0; a < static_cast<uInt32>(HIGH_SCORE_MAX_ADDRESSES); ++a)
   {
     myScoreAddress[a]->setEnabled(enable && numAddr > a);
     myScoreAddressVal[a]->setEnabled(enable && numAddr > a&& enableConsole);
@@ -1446,24 +1457,26 @@ void GameInfoDialog::updateHighScoresWidgets()
                 mySpecialZeroBased->getState());
 
   // update score RAM values and resulting scores
-  HSM::ScoreAddresses scoreAddr{};
+  high_score_props_t info{};
+  info.digits = numDigits;
+  info.trailing_zeroes = numZeroes;
+  info.is_bcd = myScoreBCD->getState();
 
-  for(uInt32 a = 0; a < HSM::MAX_SCORE_ADDR; ++a)
+  for(uInt32 a = 0; a < static_cast<uInt32>(HIGH_SCORE_MAX_ADDRESSES); ++a)
   {
     if(a < numAddr)
     {
       setAddressVal(myScoreAddress[a], myScoreAddressVal[a]);
       const string strAddr = myScoreAddress[a]->getText();
-      scoreAddr[a] = BSPF::stoi<16>(strAddr, HSM::DEFAULT_ADDRESS);
+      info.addresses[a] = BSPF::stoi<16>(strAddr);
     }
     else
       myScoreAddressVal[a]->setText("");
   }
 
-  const Int32 score = instance().highScores().score(numAddr, myTrailingZeroes->getSelected(),
-                                                    myScoreBCD->getState(), scoreAddr);
-
-  myCurrentScore->setLabel(instance().highScores().formattedScore(score));
+  char score[HIGH_SCORE_TEXT_SIZE];
+  high_score_format(&info, high_score_now(instance().consoleCore(), &info), 0, score);
+  myCurrentScore->setLabel(score);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1474,16 +1487,16 @@ void GameInfoDialog::setAddressVal(const EditTextWidget* addressWidget, EditText
 
   // limit address size
   strAddr = addressWidget->getText();
-  strAddr = strAddr.substr(0, HSM::MAX_ADDR_CHARS);
+  strAddr = strAddr.substr(0, 4);
 
   if (instance().hasConsole() && valWidget->isEnabled())
   {
     ostringstream ss;
 
     // convert to number and read from memory
-    const uInt16 addr = BSPF::stoi<16>(strAddr, HSM::DEFAULT_ADDRESS);
-    uInt8 val = instance().highScores().peek(addr);
-    val = HighScoresManager::convert(val, maxVal, isBCD, zeroBased);
+    const uInt16 addr = BSPF::stoi<16>(strAddr);
+    const uInt8 val = high_score_convert(high_score_peek(instance().consoleCore(), addr),
+        maxVal, isBCD, zeroBased);
 
     // format output and display in value widget
     // if (isBCD)

@@ -1,10 +1,8 @@
 MODULE := src/os/windows
 
 MODULE_OBJS := \
-	src/os/windows/FSNodeWINDOWS.o \
-	src/os/windows/OSystemWINDOWS.o \
+	src/os/windows/fs_windows.o \
 	src/os/windows/serial_port_windows.o \
-	src/os/windows/SettingsWINDOWS.o \
 	src/os/windows/stella_icon.o
 
 MODULE_DIRS += \

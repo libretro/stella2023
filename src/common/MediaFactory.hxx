@@ -23,30 +23,18 @@
   #include "SDL_lib.hxx"
 #endif
 
-#include "OSystem.hxx"
 #include "Settings.hxx"
-#if defined(BSPF_UNIX)
-  #if defined(RETRON77)
-    #include "settings_r77.h"
-    #include "OSystemR77.hxx"
-  #else
-    #include "OSystemUNIX.hxx"
-  #endif
-#elif defined(BSPF_WINDOWS)
-  #include "OSystemWINDOWS.hxx"
+#if defined(RETRON77)
+  #include "settings_r77.h"
 #elif defined(BSPF_MACOS)
-  #include "OSystemMACOS.hxx"
   extern "C" {
     int stellaMain(int argc, char* argv[]);
   }
-#else
-  #error Unsupported platform!
 #endif
 
 /**
-  This class deals with the different OSystem
-  implementations for the various ports of Stella, and always returns a
-  valid object based on the specific port and restrictions on that port.
+  This class deals with what comes from the library that is used for video,
+  sound and input.
 
   As of SDL2, this code is greatly simplified.  However, it remains here
   in case we ever have multiple backend implementations again (should
@@ -57,23 +45,6 @@
 class MediaFactory
 {
   public:
-    static unique_ptr<OSystem> createOSystem()
-    {
-    #if defined(BSPF_UNIX)
-      #if defined(RETRON77)
-        return make_unique<OSystemR77>();
-      #else
-        return make_unique<OSystemUNIX>();
-      #endif
-    #elif defined(BSPF_WINDOWS)
-      return make_unique<OSystemWINDOWS>();
-    #elif defined(BSPF_MACOS)
-      return make_unique<OSystemMACOS>();
-    #else
-      #error Unsupported platform for OSystem!
-    #endif
-    }
-
     static unique_ptr<Settings> createSettings()
     {
       auto settings = make_unique<Settings>();

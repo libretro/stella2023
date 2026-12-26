@@ -22,17 +22,11 @@
 #include "Settings.hxx"
 #include "sound.h"
 #ifdef GUI_SUPPORT
-#include "HighScoresManager.hxx"
 #endif
-#include "PNGLibrary.hxx"
 #include "event_source_sdl.h"
 
 #include "EventHandler.hxx"
 
-#ifdef CHEATCODE_SUPPORT
-  #include "Cheat.hxx"
-  #include "CheatManager.hxx"
-#endif
 #ifdef DEBUGGER_SUPPORT
   #include "Debugger.hxx"
   #include "DebuggerParser.hxx"
@@ -156,12 +150,12 @@ event_host_t EventHandler::makeHost()
 
   h.frame = [] (void* data, uint64_t time) {
   #ifdef CHEATCODE_SUPPORT
-    for(const auto& cheat: SELF.myOSystem.cheat().perFrame())
-      cheat->evaluate();
+    cheats_update(SELF.myOSystem.cheats());
   #endif
   #ifdef IMAGE_SUPPORT
-    if(SELF.myOSystem.png().continuousSnapEnabled())
-      SELF.myOSystem.png().updateTime(time);
+    // A part of the time makes the names differ
+    if(snapshots_is_due(SELF.myOSystem.snapshots()))
+      SELF.myOSystem.takeSnapshot(static_cast<uInt32>(time) >> 10);
   #endif
   };
   h.state_changed = stateChanged;
@@ -212,7 +206,6 @@ void EventHandler::stateChanged(void* data, event_state state)
   if(state != EVENT_STATE_NONE)
     event_source_enable_text(overlay != nullptr);
 
-  osystem.stateChanged(static_cast<EventHandlerState>(state));
   display_state_changed(osystem.frameBuffer().core());
   display_update_cursor(osystem.frameBuffer().core());
 }
@@ -243,7 +236,7 @@ bool EventHandler::ask(void* data, event_question question)
     case ASK_HAS_LAUNCHER:        return osystem.launcherUsed();
     case ASK_HAS_LOST_FOCUS:      return osystem.launcherLostFocus();
   #ifdef GUI_SUPPORT
-    case ASK_HAS_HIGH_SCORES:     return osystem.highScores().enabled();
+    case ASK_HAS_HIGH_SCORES:     return osystem.hasHighScores();
     case ASK_IS_CONFIRMED:        return osystem.messageMenu().confirmed();
   #endif
   #ifdef DEBUGGER_SUPPORT
@@ -276,8 +269,8 @@ void EventHandler::request(void* data, event_request request, int value)
     case REQUEST_QUIT:            osystem.quit();  break;
 
   #ifdef IMAGE_SUPPORT
-    case REQUEST_SNAPSHOTS:       osystem.png().toggleContinuousSnapshots(value);  break;
-    case REQUEST_STOP_SNAPSHOTS:  osystem.png().setContinuousSnapInterval(0);  break;
+    case REQUEST_SNAPSHOTS:       snapshots_toggle(osystem.snapshots(), value);  break;
+    case REQUEST_STOP_SNAPSHOTS:  snapshots_stop(osystem.snapshots());  break;
   #endif
   #ifdef DEBUGGER_SUPPORT
     case REQUEST_SAVE_DEBUGGER:   osystem.debugger().quit();  break;

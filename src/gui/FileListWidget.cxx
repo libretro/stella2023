@@ -118,7 +118,7 @@ void FileListWidget::setLocation(const FSNode& node, string_view select)
     }
     else
     {
-      const string& displayName = _showFileExtensions ? name : file.getNameWithExt(EmptyString);
+      const string& displayName = _showFileExtensions ? name : file.getNameWithExt();
 
       list.push_back(displayName);
       _iconTypeList.push_back(getIconType(file.getPath()));
@@ -151,7 +151,7 @@ void FileListWidget::getChildren(const FSNode::CancelCheck& isCancelled)
   else
   {
     _fileList.reserve(0x200);
-    _node.getChildren(_fileList, _fsmode, _filter, false, true, isCancelled);
+    _node.getChildren(_fileList, _fsmode, _filter, true, isCancelled);
   }
 }
 
@@ -166,7 +166,7 @@ FileListWidget::IconType FileListWidget::getIconType(string_view path) const
       ? IconType::zip : IconType::directory;
   }
   else
-    return node.isFile() && bankswitch_rom_extension(node.getPath().c_str())
+    return node.isFile() && bankswitch_rom_extension(fs_node_path(node.core()))
       ? IconType::rom : IconType::unknown;
 }
 
@@ -275,7 +275,7 @@ void FileListWidget::reload()
   {
     _selectedFile = _showFileExtensions
       ? selected().getName()
-      : selected().getNameWithExt(EmptyString);
+      : selected().getNameWithExt();
     setLocation(_node, _selectedFile);
   }
 }

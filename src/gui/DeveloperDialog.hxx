@@ -35,9 +35,9 @@ namespace GUI {
 
 #include "bspf.hxx"
 #include "Dialog.hxx"
-#include "DevSettingsHandler.hxx"
+#include "dev_settings.h"
 
-class DeveloperDialog : public Dialog, DevSettingsHandler
+class DeveloperDialog : public Dialog
 {
   public:
     DeveloperDialog(OSystem& osystem, DialogContainer& parent,
@@ -147,6 +147,9 @@ class DeveloperDialog : public Dialog, DevSettingsHandler
 #endif
 
     bool mySettings{false};
+
+    enum SettingsSet { player, developer, numSets };
+    dev_settings_t mySets[numSets]{};
 
   private:
     void addEmulationTab(const GUI::Font& font);

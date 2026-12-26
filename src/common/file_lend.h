@@ -46,6 +46,8 @@ struct file_lend
 /* Returns 1 on success. On failure 'file' is left empty, and closing it
  * is harmless. */
 int file_lend_open(struct file_lend *file, const char *path);
+/* The same for not more than 'limit' bytes, which are always read. */
+int file_lend_open_part(struct file_lend *file, const char *path, size_t limit);
 void file_lend_close(struct file_lend *file);
 
 /* Create (or replace) a file for writing; NULL on failure. */

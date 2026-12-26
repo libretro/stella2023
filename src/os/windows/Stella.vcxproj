@@ -1069,6 +1069,30 @@
     <ClCompile Include="..\..\common\ui_palette.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
+    <ClCompile Include="..\..\common\fs_node.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\rom_file.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\image_file.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\snapshot.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\high_scores.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\dev_settings.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\cheat\cheats.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="fs_windows.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
     <ClCompile Include="..\..\common\json_text.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
@@ -1088,12 +1112,7 @@
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
     <ClCompile Include="..\..\common\Base.cxx" />
-    <ClCompile Include="..\..\common\DevSettingsHandler.cxx" />
-    <ClCompile Include="..\..\common\FSNodeZIP.cxx" />
-    <ClCompile Include="..\..\common\HighScoresManager.cxx" />
-    <ClCompile Include="..\..\common\JPGLibrary.cxx" />
     <ClCompile Include="..\..\common\main.cxx" />
-    <ClCompile Include="..\..\common\ZipHandler.cxx" />
     <ClCompile Include="..\..\debugger\BreakpointMap.cxx">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug-NoDebugger|x64'">true</ExcludedFromBuild>
     </ClCompile>
@@ -1311,7 +1330,6 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug-NoDebugger|x64'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="..\..\emucore\FBSurface.cxx" />
-    <ClCompile Include="..\..\emucore\OSystemStandalone.cxx" />
     <ClCompile Include="..\..\emucore\ProfilingRunner.cxx" />
     <ClCompile Include="..\..\gui\ColorWidget.cxx" />
     <ClCompile Include="..\..\gui\DeveloperDialog.cxx" />
@@ -1355,9 +1373,6 @@
       <CompileAs Condition="'$(Configuration)|$(Platform)'=='Release-Sanitize|x64'">CompileAsC</CompileAs>
       <CompileAs Condition="'$(Configuration)|$(Platform)'=='Profile|x64'">CompileAsC</CompileAs>
     </ClCompile>
-    <ClCompile Include="FSNodeWINDOWS.cxx" />
-    <ClCompile Include="OSystemWINDOWS.cxx" />
-    <ClCompile Include="..\..\common\PNGLibrary.cxx" />
     <ClCompile Include="serial_port_windows.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
@@ -1369,12 +1384,7 @@
     <ClCompile Include="..\..\emucore\FSNode.cxx" />
     <ClCompile Include="..\..\debugger\CpuHooks.cxx" />
     <ClCompile Include="..\..\emucore\OSystem.cxx" />
-    <ClCompile Include="..\..\emucore\PropsSet.cxx" />
-    <ClCompile Include="..\..\cheat\BankRomCheat.cxx" />
     <ClCompile Include="..\..\cheat\CheatCodeDialog.cxx" />
-    <ClCompile Include="..\..\cheat\CheatManager.cxx" />
-    <ClCompile Include="..\..\cheat\CheetahCheat.cxx" />
-    <ClCompile Include="..\..\cheat\RamCheat.cxx" />
     <ClCompile Include="..\..\debugger\gui\AudioWidget.cxx">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug-NoDebugger|x64'">true</ExcludedFromBuild>
     </ClCompile>
@@ -1484,11 +1494,6 @@
   <ItemGroup>
     <ClInclude Include="..\..\common\Base.hxx" />
     <ClInclude Include="..\..\common\bspf.hxx" />
-    <ClInclude Include="..\..\common\DevSettingsHandler.hxx" />
-    <ClInclude Include="..\..\common\FSNodeFactory.hxx" />
-    <ClInclude Include="..\..\common\FSNodeZIP.hxx" />
-    <ClInclude Include="..\..\common\HighScoresManager.hxx" />
-    <ClInclude Include="..\..\common\JPGLibrary.hxx" />
     <ClInclude Include="..\..\common\file_lend.h" />
     <ClInclude Include="..\..\common\json_text.h" />
     <ClInclude Include="..\..\common\image_text.h" />
@@ -1501,7 +1506,6 @@
     <ClInclude Include="..\..\common\TimerManager.hxx" />
     <ClInclude Include="..\..\common\Variant.hxx" />
     <ClInclude Include="..\..\common\Vec.hxx" />
-    <ClInclude Include="..\..\common\ZipHandler.hxx" />
     <ClInclude Include="..\..\debugger\BreakpointMap.hxx">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug-NoDebugger|x64'">true</ExcludedFromBuild>
     </ClInclude>
@@ -1714,7 +1718,6 @@
     <ClInclude Include="..\..\emucore\EventHandlerConstants.hxx" />
     <ClInclude Include="..\..\emucore\FBSurface.hxx" />
     <ClInclude Include="..\..\emucore\FrameBufferConstants.hxx" />
-    <ClInclude Include="..\..\emucore\OSystemStandalone.hxx" />
     <ClInclude Include="..\..\emucore\ProfilingRunner.hxx" />
     <ClInclude Include="..\..\gui\ColorWidget.hxx" />
     <ClInclude Include="..\..\gui\ConsoleBFont.hxx" />
@@ -1755,10 +1758,6 @@
     <ClInclude Include="..\..\lib\sqlite\source\sqlite3.h" />
     <ClInclude Include="..\..\lib\sqlite\sqlite3.h" />
     <ClInclude Include="..\..\lib\sqlite\sqlite_options.h" />
-    <ClInclude Include="FSNodeWINDOWS.hxx" />
-    <ClInclude Include="HomeFinder.hxx" />
-    <ClInclude Include="OSystemWINDOWS.hxx" />
-    <ClInclude Include="..\..\common\PNGLibrary.hxx" />
     <ClInclude Include="..\..\common\Stack.hxx" />
     <ClInclude Include="..\..\common\version.h" />
     <ClInclude Include="..\..\emucore\Cart.hxx" />
@@ -1775,6 +1774,13 @@
     <ClInclude Include="..\..\emucore\PropsSet.hxx" />
     <ClInclude Include="..\..\emucore\rng.h" />
     <ClInclude Include="..\..\emucore\serializer.h" />
+    <ClInclude Include="..\..\common\fs_node.h" />
+    <ClInclude Include="..\..\common\rom_file.h" />
+    <ClInclude Include="..\..\common\image_file.h" />
+    <ClInclude Include="..\..\common\snapshot.h" />
+    <ClInclude Include="..\..\common\high_scores.h" />
+    <ClInclude Include="..\..\common\dev_settings.h" />
+    <ClInclude Include="..\..\cheat\cheats.h" />
     <ClInclude Include="..\..\common\bezel.h" />
     <ClInclude Include="..\..\common\display.h" />
     <ClInclude Include="..\..\common\ui_palette.h" />
@@ -1932,12 +1938,7 @@
     <ClInclude Include="..\..\debugger\yacc\YaccParser.hxx">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug-NoDebugger|x64'">true</ExcludedFromBuild>
     </ClInclude>
-    <ClInclude Include="..\..\cheat\BankRomCheat.hxx" />
-    <ClInclude Include="..\..\cheat\Cheat.hxx" />
     <ClInclude Include="..\..\cheat\CheatCodeDialog.hxx" />
-    <ClInclude Include="..\..\cheat\CheatManager.hxx" />
-    <ClInclude Include="..\..\cheat\CheetahCheat.hxx" />
-    <ClInclude Include="..\..\cheat\RamCheat.hxx" />
     <ClInclude Include="..\..\gui\AboutDialog.hxx" />
     <ClInclude Include="..\..\gui\BrowserDialog.hxx" />
     <ClInclude Include="..\..\gui\CheckListWidget.hxx" />

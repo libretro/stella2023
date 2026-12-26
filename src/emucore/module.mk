@@ -46,11 +46,9 @@ MODULE_OBJS := \
 	src/emucore/system.o \
 	src/emucore/md5_text.o \
 	src/emucore/OSystem.o \
-	src/emucore/OSystemStandalone.o \
 	src/emucore/plus_rom.o \
 	src/emucore/ProfilingRunner.o \
 	src/emucore/properties.o \
-	src/emucore/PropsSet.o \
 	src/emucore/serializer.o \
 	src/emucore/settings.o \
 	src/emucore/settings_usage.o \

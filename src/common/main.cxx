@@ -25,16 +25,11 @@
 #include "Settings.hxx"
 #include "FSNode.hxx"
 #include "OSystem.hxx"
-#include "PNGLibrary.hxx"
 #include "ProfilingRunner.hxx"
 
 
 #ifdef DEBUGGER_SUPPORT
   #include "Debugger.hxx"
-#endif
-
-#ifdef CHEATCODE_SUPPORT
-  #include "CheatManager.hxx"
 #endif
 
 /**
@@ -241,7 +236,7 @@ int main(int ac, char* av[])
   checkForCustomBaseDir(localOpts);
 
   // Create the parent OSystem object and initialize settings
-  theOSystem = MediaFactory::createOSystem();
+  theOSystem = make_unique<OSystem>();
 
   // Create the full OSystem after the settings, since settings are
   // probably needed for defaults

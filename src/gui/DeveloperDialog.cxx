@@ -15,12 +15,13 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
+#include <compat/strl.h>
+
 #include "bspf.hxx"
 #include "FrameBuffer.hxx"
 #include "OSystem.hxx"
 #include "Control.hxx"
 #include "Settings.hxx"
-#include "DevSettingsHandler.hxx"
 #include "PopUpWidget.hxx"
 #include "RadioButtonWidget.hxx"
 #include "ColorWidget.hxx"
@@ -39,11 +40,17 @@
 #endif
 #include "DeveloperDialog.hxx"
 
+namespace {
+  template<size_t N>
+  void setText(char (&text)[N], const string& value) {
+    strlcpy(text, value.c_str(), N);
+  }
+} // namespace
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 DeveloperDialog::DeveloperDialog(OSystem& osystem, DialogContainer& parent,
                                  const GUI::Font& font, int max_w, int max_h)
-  : Dialog(osystem, parent, font, "Developer settings"),
-    DevSettingsHandler(osystem)
+  : Dialog(osystem, parent, font, "Developer settings")
 {
   const int lineHeight   = Dialog::lineHeight(),
             fontWidth    = Dialog::fontWidth(),
@@ -701,115 +708,115 @@ void DeveloperDialog::addDebuggerTab(const GUI::Font& font)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void DeveloperDialog::getWidgetStates(SettingsSet set)
 {
-  myFrameStats[set] = myFrameStatsWidget->getState();
-  myDetectedInfo[set] = myDetectedInfoWidget->getState();
-  myConsole[set] = myConsoleWidget->getSelected() == 1;
+  mySets[set].shows_stats = myFrameStatsWidget->getState();
+  mySets[set].shows_detected = myDetectedInfoWidget->getState();
+  mySets[set].is_7800 = myConsoleWidget->getSelected() == 1;
   // Randomization
-  myRandomBank[set] = myRandomBankWidget->getState();
-  myRandomizeTIA[set] = myRandomizeTIAWidget->getState();
-  myRandomizeRAM[set] = myRandomizeRAMWidget->getState();
+  mySets[set].random_bank = myRandomBankWidget->getState();
+  mySets[set].random_tia = myRandomizeTIAWidget->getState();
+  mySets[set].random_ram = myRandomizeRAMWidget->getState();
   string cpurandom;
   const std::array<string, 5> cpuregs = {"S", "A", "X", "Y", "P"};
 
   for(int i = 0; i < 5; ++i)
     if(myRandomizeCPUWidget[i]->getState())
       cpurandom += cpuregs[i];
-  myRandomizeCPU[set] = cpurandom;
+  setText(mySets[set].random_cpu, cpurandom);
   // Random hotspot peeks
-  myRandomHotspots[set] = myRandomHotspotsWidget->getState();
+  mySets[set].random_hotspots = myRandomHotspotsWidget->getState();
   // Undriven TIA pins
-  myUndrivenPins[set] = myUndrivenPinsWidget->getState();
+  mySets[set].random_pins = myUndrivenPinsWidget->getState();
 #ifdef DEBUGGER_SUPPORT
   // Read from write ports break
-  myRWPortBreak[set] = myRWPortBreakWidget->getState();
-  myWRPortBreak[set] = myWRPortBreakWidget->getState();
+  mySets[set].break_on_write_port_read = myRWPortBreakWidget->getState();
+  mySets[set].break_on_read_port_write = myWRPortBreakWidget->getState();
 #endif
   // Thumb ARM emulation exception
-  myThumbException[set] = myThumbExceptionWidget->getState();
+  mySets[set].traps_fatal_thumb = myThumbExceptionWidget->getState();
   // AtariVox/SaveKey/PlusROM access
-  myExternAccess[set] = myExternAccessWidget->getState();
+  mySets[set].has_external = myExternAccessWidget->getState();
 
   // TIA tab
-  myTIAType[set] = myTIATypeWidget->getSelectedTag().toString();
-  myPlInvPhase[set] = myPlInvPhaseWidget->getState();
-  myMsInvPhase[set] = myMsInvPhaseWidget->getState();
-  myBlInvPhase[set] = myBlInvPhaseWidget->getState();
-  myPFBits[set] = myPFBitsWidget->getState();
-  myPFColor[set] = myPFColorWidget->getState();
-  myPFScore[set] = myPFScoreWidget->getState();
-  myBKColor[set] = myBKColorWidget->getState();
-  myPlSwap[set] = myPlSwapWidget->getState();
-  myBlSwap[set] = myBlSwapWidget->getState();
+  setText(mySets[set].tia_type, myTIATypeWidget->getSelectedTag().toString());
+  mySets[set].inverted_player_phase = myPlInvPhaseWidget->getState();
+  mySets[set].inverted_missile_phase = myMsInvPhaseWidget->getState();
+  mySets[set].inverted_ball_phase = myBlInvPhaseWidget->getState();
+  mySets[set].late_playfield_bits = myPFBitsWidget->getState();
+  mySets[set].late_playfield_color = myPFColorWidget->getState();
+  mySets[set].playfield_score_glitch = myPFScoreWidget->getState();
+  mySets[set].late_background_color = myBKColorWidget->getState();
+  mySets[set].late_player_swap = myPlSwapWidget->getState();
+  mySets[set].late_ball_swap = myBlSwapWidget->getState();
 
   // Debug colors
-  myDebugColors[set] = myDebugColorsWidget->getState();
+  mySets[set].debug_colors = myDebugColorsWidget->getState();
   // PAL color-loss effect
-  myColorLoss[set] = myColorLossWidget->getState();
+  mySets[set].color_loss = myColorLossWidget->getState();
   // Jitter
-  myTVJitter[set] = myTVJitterWidget->getState();
-  myTVJitterSense[set] = myTVJitterSenseWidget->getValue();
-  myTVJitterRec[set] = myTVJitterRecWidget->getValue();
+  mySets[set].jitter = myTVJitterWidget->getState();
+  mySets[set].jitter_sensitivity = myTVJitterSenseWidget->getValue();
+  mySets[set].jitter_recovery = myTVJitterRecWidget->getValue();
 
   // States
-  myTimeMachine[set] = myTimeMachineWidget->getState();
-  myStateSize[set] = myStateSizeWidget->getValue();
-  myUncompressed[set] = myUncompressedWidget->getValue();
-  myStateInterval[set] = myStateIntervalWidget->getSelectedTag().toString();
-  myStateHorizon[set] = myStateHorizonWidget->getSelectedTag().toString();
+  mySets[set].time_machine = myTimeMachineWidget->getState();
+  mySets[set].num_states = myStateSizeWidget->getValue();
+  mySets[set].num_uncompressed = myUncompressedWidget->getValue();
+  setText(mySets[set].interval, myStateIntervalWidget->getSelectedTag().toString());
+  setText(mySets[set].horizon, myStateHorizonWidget->getSelectedTag().toString());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void DeveloperDialog::setWidgetStates(SettingsSet set)
 {
-  myFrameStatsWidget->setState(myFrameStats[set]);
-  myDetectedInfoWidget->setState(myDetectedInfo[set]);
-  myConsoleWidget->setSelectedIndex(myConsole[set]);
+  myFrameStatsWidget->setState(mySets[set].shows_stats);
+  myDetectedInfoWidget->setState(mySets[set].shows_detected);
+  myConsoleWidget->setSelectedIndex(mySets[set].is_7800 ? 1 : 0);
   // Randomization
-  myRandomBankWidget->setState(myRandomBank[set]);
-  myRandomizeTIAWidget->setState(myRandomizeTIA[set]);
-  myRandomizeRAMWidget->setState(myRandomizeRAM[set]);
+  myRandomBankWidget->setState(mySets[set].random_bank);
+  myRandomizeTIAWidget->setState(mySets[set].random_tia);
+  myRandomizeRAMWidget->setState(mySets[set].random_ram);
 
-  const string_view cpurandom = myRandomizeCPU[set];
+  const string_view cpurandom = mySets[set].random_cpu;
   const std::array<string, 5> cpuregs = {"S", "A", "X", "Y", "P"};
 
   for(int i = 0; i < 5; ++i)
     myRandomizeCPUWidget[i]->setState(BSPF::containsIgnoreCase(cpurandom, cpuregs[i]));
   // Random hotspot peeks
-  myRandomHotspotsWidget->setState(myRandomHotspots[set]);
+  myRandomHotspotsWidget->setState(mySets[set].random_hotspots);
   // Undriven TIA pins
-  myUndrivenPinsWidget->setState(myUndrivenPins[set]);
+  myUndrivenPinsWidget->setState(mySets[set].random_pins);
 #ifdef DEBUGGER_SUPPORT
   // Read from write ports break
-  myRWPortBreakWidget->setState(myRWPortBreak[set]);
-  myWRPortBreakWidget->setState(myWRPortBreak[set]);
+  myRWPortBreakWidget->setState(mySets[set].break_on_write_port_read);
+  myWRPortBreakWidget->setState(mySets[set].break_on_read_port_write);
 #endif
   // Thumb ARM emulation exception
-  myThumbExceptionWidget->setState(myThumbException[set]);
+  myThumbExceptionWidget->setState(mySets[set].traps_fatal_thumb);
   // AtariVox/SaveKey/PlusROM access
-  myExternAccessWidget->setState(myExternAccess[set]);
+  myExternAccessWidget->setState(mySets[set].has_external);
   handleConsole();
 
   // TIA tab
-  myTIATypeWidget->setSelected(myTIAType[set], "standard");
+  myTIATypeWidget->setSelected(mySets[set].tia_type, "standard");
   handleTia();
 
   // Debug colors
-  myDebugColorsWidget->setState(myDebugColors[set]);
+  myDebugColorsWidget->setState(mySets[set].debug_colors);
   // PAL color-loss effect
-  myColorLossWidget->setState(myColorLoss[set]);
+  myColorLossWidget->setState(mySets[set].color_loss);
   // Jitter
-  myTVJitterWidget->setState(myTVJitter[set]);
-  myTVJitterSenseWidget->setValue(myTVJitterSense[set]);
-  myTVJitterRecWidget->setValue(myTVJitterRec[set]);
+  myTVJitterWidget->setState(mySets[set].jitter);
+  myTVJitterSenseWidget->setValue(mySets[set].jitter_sensitivity);
+  myTVJitterRecWidget->setValue(mySets[set].jitter_recovery);
 
   handleTVJitterChange();
 
   // States
-  myTimeMachineWidget->setState(myTimeMachine[set]);
-  myStateSizeWidget->setValue(myStateSize[set]);
-  myUncompressedWidget->setValue(myUncompressed[set]);
-  myStateIntervalWidget->setSelected(myStateInterval[set]);
-  myStateHorizonWidget->setSelected(myStateHorizon[set]);
+  myTimeMachineWidget->setState(mySets[set].time_machine);
+  myStateSizeWidget->setValue(mySets[set].num_states);
+  myUncompressedWidget->setValue(mySets[set].num_uncompressed);
+  myStateIntervalWidget->setSelected(mySets[set].interval);
+  myStateHorizonWidget->setSelected(mySets[set].horizon);
 
   handleTimeMachine();
   handleSize();
@@ -830,8 +837,8 @@ void DeveloperDialog::loadConfig()
   mySettingsGroupTM->setSelected(devSettings ? 1 : 0);
 
   // load both setting sets...
-  loadSettings(SettingsSet::player);
-  loadSettings(SettingsSet::developer);
+  dev_settings_load(&mySets[SettingsSet::player], instance().settings().core(), false);
+  dev_settings_load(&mySets[SettingsSet::developer], instance().settings().core(), true);
   // ...and select the current one
   setWidgetStates(static_cast<SettingsSet>(mySettingsGroupEmulation->getSelected()));
 
@@ -872,10 +879,20 @@ void DeveloperDialog::saveConfig()
   // copy current widget status into set...
   getWidgetStates(static_cast<SettingsSet>(mySettingsGroupEmulation->getSelected()));
   // ...and save both sets
-  saveSettings(SettingsSet::player);
-  saveSettings(SettingsSet::developer);
+  dev_settings_save(&mySets[SettingsSet::player], instance().settings().core(), false);
+  dev_settings_save(&mySets[SettingsSet::developer], instance().settings().core(), true);
   // activate the current settings
-  applySettings(devSettings ? SettingsSet::developer : SettingsSet::player);
+  const dev_settings_t& current =
+    mySets[devSettings ? SettingsSet::developer : SettingsSet::player];
+
+  display_show_stats(instance().frameBuffer().core(), current.shows_stats);
+  if(instance().hasConsole())
+  {
+    event_handler_check_7800(instance().eventHandler().core());
+    dev_settings_apply(&current, instance().consoleCore());
+  }
+  state_manager_mode_changed(instance().states());
+  instance().states()->is_recording = current.time_machine;
 
   // Debug colours
   string dbgcolors;
@@ -915,69 +932,69 @@ void DeveloperDialog::setDefaults()
   switch(myTab->getActiveTab())
   {
     case 0: // Emulation
-      myFrameStats[set] = devSettings;
-      myDetectedInfo[set] = devSettings;
+      mySets[set].shows_stats = devSettings;
+      mySets[set].shows_detected = devSettings;
       // AtariVox/SaveKey/PlusROM access
-      myExternAccess[set] = devSettings;
-      myConsole[set] = 0;
+      mySets[set].has_external = devSettings;
+      mySets[set].is_7800 = false;
       // Randomization
-      myRandomBank[set] = devSettings;
-      myRandomizeTIA[set] = devSettings;
-      myRandomizeRAM[set] = true;
-      myRandomizeCPU[set] = devSettings ? "SAXYP" : "AXYP";
+      mySets[set].random_bank = devSettings;
+      mySets[set].random_tia = devSettings;
+      mySets[set].random_ram = true;
+      setText(mySets[set].random_cpu, devSettings ? "SAXYP" : "AXYP");
       // Random hotspot peeks
-      myRandomHotspots[set] = devSettings;
+      mySets[set].random_hotspots = devSettings;
       // Undriven TIA pins
-      myUndrivenPins[set] = devSettings;
+      mySets[set].random_pins = devSettings;
     #ifdef DEBUGGER_SUPPORT
       // Reads from write ports
-      myRWPortBreak[set] = devSettings;
-      myWRPortBreak[set] = devSettings;
+      mySets[set].break_on_write_port_read = devSettings;
+      mySets[set].break_on_read_port_write = devSettings;
     #endif
       // Thumb ARM emulation exception
-      myThumbException[set] = devSettings;
+      mySets[set].traps_fatal_thumb = devSettings;
 
       setWidgetStates(set);
       break;
 
     case 1: // TIA
-      myTIAType[set] = "standard";
+      setText(mySets[set].tia_type, "standard");
       // reset "custom" mode
-      myPlInvPhase[set] = devSettings;
-      myMsInvPhase[set] = devSettings;
-      myBlInvPhase[set] = devSettings;
-      myPFBits[set] = devSettings;
-      myPFColor[set] = devSettings;
-      myPFScore[set] = devSettings;
-      myBKColor[set] = devSettings;
-      myPlSwap[set] = devSettings;
-      myBlSwap[set] = devSettings;
+      mySets[set].inverted_player_phase = devSettings;
+      mySets[set].inverted_missile_phase = devSettings;
+      mySets[set].inverted_ball_phase = devSettings;
+      mySets[set].late_playfield_bits = devSettings;
+      mySets[set].late_playfield_color = devSettings;
+      mySets[set].playfield_score_glitch = devSettings;
+      mySets[set].late_background_color = devSettings;
+      mySets[set].late_player_swap = devSettings;
+      mySets[set].late_ball_swap = devSettings;
 
       setWidgetStates(set);
       break;
 
     case 2: // Video
       // Jitter
-      myTVJitter[set] = true;
-      myTVJitterSense[set] = devSettings
+      mySets[set].jitter = true;
+      mySets[set].jitter_sensitivity = devSettings
         ? JITTER_DEV_SENSITIVITY
         : JITTER_PLR_SENSITIVITY;
-      myTVJitterRec[set] = devSettings ? 2 : 10;
+      mySets[set].jitter_recovery = devSettings ? 2 : 10;
       // PAL color-loss effect
-      myColorLoss[set] = devSettings;
+      mySets[set].color_loss = devSettings;
       // Debug colors
-      myDebugColors[set] = false;
+      mySets[set].debug_colors = false;
       handleDebugColours("roygpb");
 
       setWidgetStates(set);
       break;
 
     case 3: // States
-      myTimeMachine[set] = true;
-      myStateSize[set] = devSettings ? 1000 : 200;
-      myUncompressed[set] = devSettings ? 600 : 60;
-      myStateInterval[set] = devSettings ? "1f" : "30f";
-      myStateHorizon[set] = devSettings ? "30s" : "10m";
+      mySets[set].time_machine = true;
+      mySets[set].num_states = devSettings ? 1000 : 200;
+      mySets[set].num_uncompressed = devSettings ? 600 : 60;
+      setText(mySets[set].interval, devSettings ? "1f" : "30f");
+      setText(mySets[set].horizon, devSettings ? "30s" : "10m");
 
       setWidgetStates(set);
       break;
@@ -1171,15 +1188,15 @@ void DeveloperDialog::handleTia()
   {
     const SettingsSet set = SettingsSet::developer;
 
-    myPlInvPhaseWidget->setState(myPlInvPhase[set]);
-    myMsInvPhaseWidget->setState(myMsInvPhase[set]);
-    myBlInvPhaseWidget->setState(myBlInvPhase[set]);
-    myPFBitsWidget->setState(myPFBits[set]);
-    myPFColorWidget->setState(myPFColor[set]);
-    myPFScoreWidget->setState(myPFScore[set]);
-    myBKColorWidget->setState(myBKColor[set]);
-    myPlSwapWidget->setState(myPlSwap[set]);
-    myBlSwapWidget->setState(myBlSwap[set]);
+    myPlInvPhaseWidget->setState(mySets[set].inverted_player_phase);
+    myMsInvPhaseWidget->setState(mySets[set].inverted_missile_phase);
+    myBlInvPhaseWidget->setState(mySets[set].inverted_ball_phase);
+    myPFBitsWidget->setState(mySets[set].late_playfield_bits);
+    myPFColorWidget->setState(mySets[set].late_playfield_color);
+    myPFScoreWidget->setState(mySets[set].playfield_score_glitch);
+    myBKColorWidget->setState(mySets[set].late_background_color);
+    myPlSwapWidget->setState(mySets[set].late_player_swap);
+    myBlSwapWidget->setState(mySets[set].late_ball_swap);
   }
   else
   {

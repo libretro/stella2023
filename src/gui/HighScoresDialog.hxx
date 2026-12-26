@@ -30,7 +30,7 @@ namespace GUI {
 
 #include "OptionsMenu.hxx"
 #include "Dialog.hxx"
-#include "HighScoresManager.hxx"
+#include "high_scores.h"
 
 /**
   The dialog for displaying high scores in Stella.
@@ -41,7 +41,7 @@ namespace GUI {
 class HighScoresDialog : public Dialog
 {
   public:
-    static constexpr uInt32 NUM_RANKS = 10;
+    static constexpr uInt32 NUM_RANKS = HIGH_SCORE_RANKS;
 
     HighScoresDialog(OSystem& osystem, DialogContainer& parent,
                      int max_w, int max_h, AppMode mode);
@@ -85,7 +85,11 @@ class HighScoresDialog : public Dialog
     Int32 myHighScoreRank{-1};
     string myNow;
 
-    HSM::ScoresData myScores;
+    // Where the game has its scores, and those for a variation
+    high_score_props_t myProps{};
+    high_scores_t myScores{};
+    Int32 myVariation{1};
+    string myMD5;
 
     StaticTextWidget* myGameNameWidget{nullptr};
 

@@ -196,7 +196,7 @@ bool LauncherFileListWidget::isUserFavorite(string_view path) const
 void LauncherFileListWidget::toggleUserFavorite()
 {
   if(instance().settings().getBool("favorites")
-    && (selected().isDirectory() || bankswitch_rom_extension(selected().getPath().c_str())))
+    && (selected().isDirectory() || bankswitch_rom_extension(fs_node_path(selected().core()))))
   {
     myFavorites->toggleUser(selected().getPath());
     userFavor(selected().getPath());

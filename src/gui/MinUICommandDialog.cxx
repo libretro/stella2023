@@ -22,7 +22,6 @@
 #include "Font.hxx"
 #include "EventHandler.hxx"
 #include "state_manager.h"
-#include "HighScoresManager.hxx"
 #include "HighScoresDialog.hxx"
 #include "FrameBuffer.hxx"
 #include "OSystem.hxx"
@@ -131,7 +130,7 @@ void MinUICommandDialog::loadConfig()
   myColorButton->setLabel(switches_is_set(instance().console().switches(), SWITCH_COLOR) ? "Color Mode" : "B/W Mode");
   myLeftDiffButton->setLabel(GUI::LEFT_DIFF + (switches_is_set(instance().console().switches(), SWITCH_LEFT_A) ? " A" : " B"));
   myRightDiffButton->setLabel(GUI::RIGHT_DIFF + (switches_is_set(instance().console().switches(), SWITCH_RIGHT_A) ? " A" : " B"));
-  myHighScoresButton->setEnabled(instance().highScores().enabled());
+  myHighScoresButton->setEnabled(instance().hasHighScores());
 
   // Column 2
   updateSlot(instance().states()->slot);

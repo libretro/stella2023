@@ -62,8 +62,6 @@ class RomImageWidget : public Widget
                       const string& oldFileName);
     bool tryImageFormats(string& fileName);
     bool loadImage(const string& fileName);
-    bool loadPng(const string& fileName);
-    bool loadJpg(const string& fileName);
 
     void zoomSurfaces(bool zoomed, bool force = false);
     void positionSurfaces();

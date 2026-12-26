@@ -15,6 +15,8 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
+#include <compat/strl.h>
+
 #include "OSystem.hxx"
 #include "Console.hxx"
 #include "Launcher.hxx"
@@ -105,7 +107,6 @@ HighScoresDialog::HighScoresDialog(OSystem& osystem, DialogContainer& parent,
     _max_h{max_h},
     myMode{mode}
 {
-  myScores.variation = HSM::DEFAULT_VARIATION;
 
   const GUI::Font& ifont = instance().frameBuffer().infoFont();
   const int infoLineHeight = ifont.getLineHeight();
@@ -213,8 +214,9 @@ HighScoresDialog::HighScoresDialog(OSystem& osystem, DialogContainer& parent,
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-HighScoresDialog::~HighScoresDialog()  // NOLINT (we need an empty d'tor)
+HighScoresDialog::~HighScoresDialog()
 {
+  high_score_props_free(&myProps);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -226,11 +228,15 @@ void HighScoresDialog::loadConfig()
     surface().setBlending(true, 90);
   }
 
+  high_score_props_free(&myProps);
+  instance().readHighScoreProps(&myProps);
+
+  const Int32 numVariations = static_cast<Int32>(myProps.num_variations);
   VariantList items;
 
   // fill drown down with all variation numbers of current game
   items.clear();
-  for (Int32 i = 1; i <= instance().highScores().numVariations(); ++i)
+  for (Int32 i = 1; i <= numVariations; ++i)
   {
     ostringstream buf;
     buf << std::setw(3) << std::setfill(' ') << i;
@@ -239,11 +245,11 @@ void HighScoresDialog::loadConfig()
   myVariationPopup->addItems(items);
 
   Int32 variation = 0;
-  if(instance().highScores().numVariations() == 1)
-    variation = HSM::DEFAULT_VARIATION;
+  if(numVariations == 1)
+    variation = 1;
   else
-    variation = instance().highScores().variation();
-  if(variation != HSM::NO_VALUE)
+    variation = high_score_variation(instance().consoleCore(), &myProps);
+  if(variation != HIGH_SCORE_NO_VALUE)
   {
     myVariationPopup->setSelected(variation);
     myUserDefVar = false;
@@ -251,33 +257,35 @@ void HighScoresDialog::loadConfig()
   else
   {
     // use last selected variation
-    myVariationPopup->setSelected(myScores.variation);
+    myVariationPopup->setSelected(myVariation);
     myUserDefVar = true;
   }
 
-  myVariationPopup->setEnabled(instance().highScores().numVariations() > 1);
+  myVariationPopup->setEnabled(numVariations > 1);
 
   if(myInitials.empty())
     // load initials from last session
     myInitials = instance().settings().getString("initials");
 
-  string label = "   " + instance().highScores().specialLabel();
+  string label = string{"   "} + myProps.special;
   if (label.length() > 5)
     label = label.substr(label.length() - 5);
   mySpecialLabelWidget->setLabel(label);
 
-  if(!instance().highScores().notes().empty())
-    myNotesWidget->setLabel("Note: " + instance().highScores().notes());
+  if(*myProps.notes)
+    myNotesWidget->setLabel(string{"Note: "} + myProps.notes);
   else
     myNotesWidget->setLabel("");
 
   if (instance().hasConsole())
-    myScores.md5 = instance().console().properties().get(PROP_CART_MD5);
+    myMD5 = instance().console().properties().get(PROP_CART_MD5);
   else
-    myScores.md5 = instance().launcher().selectedRomMD5();
+    myMD5 = instance().launcher().selectedRomMD5();
 
-  myMD5Widget->setLabel("MD5: " + myScores.md5);
-  myCheckSumWidget->setLabel("Props: " + instance().highScores().md5Props());
+  myMD5Widget->setLabel("MD5: " + myMD5);
+  char propsMD5[MD5_TEXT_SIZE];
+  high_score_props_md5(&myProps, propsMD5);
+  myCheckSumWidget->setLabel(string{"Props: "} + propsMD5);
 
   // requires the current MD5
   myGameNameWidget->setLabel(cartName());
@@ -295,13 +303,14 @@ void HighScoresDialog::saveConfig()
   if (myHighScoreRank != -1)
   {
     myInitials = myEditNameWidgets[myHighScoreRank]->getText();
-    myScores.scores[myHighScoreRank].name = myInitials;
+    high_score_t& rank = myScores.ranks[myHighScoreRank];
+    strlcpy(rank.name, myInitials.c_str(), sizeof(rank.name));
     // remember initials for next session
     instance().settings().setValue("initials", myInitials);
   }
   // save selected variation
-  instance().highScores().saveHighScores(myScores);
-  if(myScores.variation == instance().highScores().variation() || myUserDefVar)
+  high_scores_save(&myScores, instance().store(), myMD5.c_str(), myVariation, &myProps);
+  if(myVariation == high_score_variation(instance().consoleCore(), &myProps) || myUserDefVar)
     myHighScoreSaved = true;
 }
 
@@ -324,12 +333,12 @@ void HighScoresDialog::handleCommand(CommandSender* sender, int cmd, int data, i
       handleVariation();
       break;
     case kPrevVariation:
-      myVariationPopup->setSelected(myScores.variation - 1);
+      myVariationPopup->setSelected(myVariation - 1);
       handleVariation();
       break;
 
     case kNextVariation:
-      myVariationPopup->setSelected(myScores.variation + 1);
+      myVariationPopup->setSelected(myVariation + 1);
       handleVariation();
       break;
 
@@ -362,13 +371,18 @@ void HighScoresDialog::handleVariation(bool init)
 {
   if (handleDirty())
   {
-    myScores.variation = myVariationPopup->getSelectedTag().toInt();
+    myVariation = myVariationPopup->getSelectedTag().toInt();
 
-    instance().highScores().loadHighScores(myScores);
+    const high_scores_status status = high_scores_load(&myScores, instance().store(),
+        myMD5.c_str(), myVariation, &myProps);
+    if(status != HIGH_SCORES_OK)
+      instance().frameBuffer().showTextMessage(string{"Error: "} +
+        (status == HIGH_SCORES_INCOMPATIBLE ? "Incompatible" : "Invalid") +
+        " high scores data for variation " + std::to_string(myVariation) + ".");
 
     myEditRank = -1;
 
-    if (myScores.variation == instance().highScores().variation() || myUserDefVar)
+    if (myVariation == high_score_variation(instance().consoleCore(), &myProps) || myUserDefVar)
       handlePlayedVariation();
 
     updateWidgets(init);
@@ -378,14 +392,14 @@ void HighScoresDialog::handleVariation(bool init)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void HighScoresDialog::updateWidgets(bool init)
 {
-  myPrevVarButton->setEnabled(myScores.variation > 1);
-  myNextVarButton->setEnabled(myScores.variation < instance().highScores().numVariations());
+  myPrevVarButton->setEnabled(myVariation > 1);
+  myNextVarButton->setEnabled(myVariation < static_cast<Int32>(myProps.num_variations));
 
   for (uInt32 r = 0; r < NUM_RANKS; ++r)
   {
     ostringstream buf;
 
-    if(myScores.scores[r].score > 0)
+    if(myScores.ranks[r].score > 0)
     {
       myRankWidgets[r]->clearFlags(Widget::FLAG_INVISIBLE);
       myDeleteButtons[r]->clearFlags(Widget::FLAG_INVISIBLE);
@@ -397,16 +411,17 @@ void HighScoresDialog::updateWidgets(bool init)
       myDeleteButtons[r]->setFlags(Widget::FLAG_INVISIBLE);
       myDeleteButtons[r]->setEnabled(false);
     }
-    myScoreWidgets[r]->setLabel(instance().highScores().formattedScore(myScores.scores[r].score,
-                                HSM::MAX_SCORE_DIGITS));
+    char score[HIGH_SCORE_TEXT_SIZE];
+    high_score_format(&myProps, myScores.ranks[r].score, HIGH_SCORE_MAX_DIGITS, score);
+    myScoreWidgets[r]->setLabel(score);
 
-    if (myScores.scores[r].special > 0)
-      buf << std::setw(HSM::MAX_SPECIAL_DIGITS) << std::setfill(' ')
-      << myScores.scores[r].special;
+    if (myScores.ranks[r].special > 0)
+      buf << std::setw(3) << std::setfill(' ')
+      << myScores.ranks[r].special;
     mySpecialWidgets[r]->setLabel(buf.str());
 
-    myNameWidgets[r]->setLabel(myScores.scores[r].name);
-    myDateWidgets[r]->setLabel(myScores.scores[r].date);
+    myNameWidgets[r]->setLabel(myScores.ranks[r].name);
+    myDateWidgets[r]->setLabel(myScores.ranks[r].date);
 
     if (static_cast<Int32>(r) == myEditRank)
     {
@@ -425,66 +440,38 @@ void HighScoresDialog::updateWidgets(bool init)
       myEditNameWidgets[r]->setEditable(false);
     }
   }
-  _defaultWidget->setEnabled(myScores.scores[0].score > 0);
+  _defaultWidget->setEnabled(myScores.ranks[0].score > 0);
   setDirty();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void HighScoresDialog::handlePlayedVariation()
 {
-  const Int32 newScore = instance().highScores().score();
+  const Int32 newScore = high_score_now(instance().consoleCore(), &myProps);
 
   if (!myHighScoreSaved && newScore > 0)
   {
-    const Int32 newSpecial = instance().highScores().special();
-    const bool scoreInvert = instance().highScores().scoreInvert();
+    const Int32 newSpecial = high_score_special(instance().consoleCore(), &myProps);
 
-    for (myHighScoreRank = 0; myHighScoreRank < static_cast<Int32>(NUM_RANKS); ++myHighScoreRank)
+    myHighScoreRank = high_scores_find_rank(&myScores, newScore, newSpecial, myProps.is_inverted);
+    if (myHighScoreRank >= 0)
     {
-      const Int32 highScore = myScores.scores[myHighScoreRank].score;
+      high_score_t& rank = myScores.ranks[myHighScoreRank];
 
-      if ((!scoreInvert && newScore > highScore) ||
-          ((scoreInvert && newScore < highScore) ||
-          highScore == 0))
-        break;
-      if (newScore == highScore && newSpecial > myScores.scores[myHighScoreRank].special)
-        break;
-    }
-
-    if (myHighScoreRank < static_cast<Int32>(NUM_RANKS))
-    {
       myEditRank = myHighScoreRank;
-      for (uInt32 r = NUM_RANKS - 1; static_cast<Int32>(r) > myHighScoreRank; --r)
-      {
-        myScores.scores[r].score = myScores.scores[r - 1].score;
-        myScores.scores[r].special = myScores.scores[r - 1].special;
-        myScores.scores[r].name = myScores.scores[r - 1].name;
-        myScores.scores[r].date = myScores.scores[r - 1].date;
-      }
-      myScores.scores[myHighScoreRank].score = newScore;
-      myScores.scores[myHighScoreRank].special = newSpecial;
-      myScores.scores[myHighScoreRank].date = myNow;
+      high_scores_insert(&myScores, myHighScoreRank);
+      rank.score = newScore;
+      rank.special = newSpecial;
+      strlcpy(rank.date, myNow.c_str(), sizeof(rank.date));
       myDirty |= !myUserDefVar; // only ask when the variation was read by defintion
     }
-    else
-      myHighScoreRank = -1;
   }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void HighScoresDialog::deleteRank(int rank)
 {
-  for (uInt32 r = rank; r < NUM_RANKS - 1; ++r)
-  {
-    myScores.scores[r].score = myScores.scores[r + 1].score;
-    myScores.scores[r].special = myScores.scores[r + 1].special;
-    myScores.scores[r].name = myScores.scores[r + 1].name;
-    myScores.scores[r].date = myScores.scores[r + 1].date;
-  }
-  myScores.scores[NUM_RANKS - 1].score = 0;
-  myScores.scores[NUM_RANKS - 1].special = 0;
-  myScores.scores[NUM_RANKS - 1].name = "";
-  myScores.scores[NUM_RANKS - 1].date = "";
+  high_scores_remove(&myScores, rank);
 
   if (myEditRank == rank)
   {
@@ -530,7 +517,7 @@ string HighScoresDialog::cartName() const
   {
     Properties props;
 
-    instance().propSet().getMD5(myScores.md5, props);
+    instance().propSet().getMD5(myMD5, props);
     if(props.get(PROP_CART_NAME).empty())
       return instance().launcher().currentDir().getNameWithExt("");
     else

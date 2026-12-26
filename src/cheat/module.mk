@@ -1,11 +1,8 @@
 MODULE := src/cheat
 
 MODULE_OBJS := \
-	src/cheat/CheatCodeDialog.o \
-	src/cheat/CheatManager.o \
-	src/cheat/CheetahCheat.o \
-	src/cheat/BankRomCheat.o \
-	src/cheat/RamCheat.o
+	src/cheat/cheats.o \
+	src/cheat/CheatCodeDialog.o
 
 MODULE_DIRS += \
 	src/cheat

@@ -24,10 +24,6 @@ class EventHandler;
 class Properties;
 class PropertiesSet;
 #include "rng.h"
-class HighScoresManager;
-#ifdef CHEATCODE_SUPPORT
-  class CheatManager;
-#endif
 #ifdef DEBUGGER_SUPPORT
   class Debugger;
 #endif
@@ -41,13 +37,12 @@ class HighScoresManager;
   class TimeMachine;
   class VideoAudioDialog;
 #endif
-#ifdef IMAGE_SUPPORT
-  class PNGLibrary;
-  class JPGLibrary;
-#endif
-
 
 #include "FSNode.hxx"
+#include "cheats.h"
+#include "high_scores.h"
+#include "image_file.h"
+#include "snapshot.h"
 #include "FrameBufferConstants.hxx"
 #include "EventHandlerConstants.hxx"
 #include "emulation_worker.h"
@@ -59,6 +54,31 @@ class HighScoresManager;
 #include "bspf.hxx"
 #include "audio_settings.h"
 #include "store.h"
+
+/**
+  The contents of a ROM file, which are lent for as long as this is there.
+*/
+class RomImage
+{
+  public:
+    RomImage() = default;
+    explicit RomImage(const fs_data_t& data) : myData{data} { }
+    RomImage(RomImage&& rom) noexcept : myData{std::exchange(rom.myData, fs_data_t{})} { }
+    RomImage& operator=(RomImage&& rom) noexcept {
+      std::swap(myData, rom.myData);
+      return *this;
+    }
+    ~RomImage() { fs_data_close(&myData); }
+
+    const uInt8* get() const { return myData.data; }
+    bool operator!=(std::nullptr_t) const { return myData.data != nullptr; }
+
+  private:
+    fs_data_t myData{};
+
+    RomImage(const RomImage&) = delete;
+    RomImage& operator=(const RomImage&) = delete;
+};
 
 /**
   This class provides an interface for accessing operating system specific
@@ -73,12 +93,12 @@ class OSystem
 
   public:
     OSystem();
-    virtual ~OSystem();
+    ~OSystem();
 
     /**
       Create all child objects which belong to this OSystem
     */
-    virtual bool initialize(const std::vector<settings_option_t>& options);
+    bool initialize(const std::vector<settings_option_t>& options);
 
     /**
       Creates the various framebuffers/renderers available in this system.
@@ -150,11 +170,11 @@ class OSystem
 
   #ifdef GUI_SUPPORT
     /**
-      Get the high score manager of the system.
-
-      @return The highscore manager object
+      Whether there are high scores for the current ROM, and where it has them;
+      to be freed in any case.
     */
-    HighScoresManager& highScores() const { return *myHighScoresManager; }
+    bool hasHighScores() const;
+    bool readHighScoreProps(high_score_props_t* props) const;
   #endif
 
     /**
@@ -173,11 +193,9 @@ class OSystem
 
   #ifdef CHEATCODE_SUPPORT
     /**
-      Get the cheat manager of the system.
-
-      @return The cheatmanager object
+      The cheats for the current ROM, and those of all others.
     */
-    CheatManager& cheat() const { return *myCheatManager; }
+    cheats_t* cheats() { return &myCheats; }
   #endif
 
   #ifdef DEBUGGER_SUPPORT
@@ -242,18 +260,11 @@ class OSystem
 
   #ifdef IMAGE_SUPPORT
     /**
-      Get the PNG handler of the system.
-
-      @return The PNGlib object
+      What loads images and saves snapshots.
     */
-    PNGLibrary& png() const { return *myPNGLib; }
-
-    /**
-      Get the JPG handler of the system.
-
-      @return The JPGlib object
-    */
-    JPGLibrary& jpg() const { return *myJPGLib; }
+    image_reader_t* images() { return &myImages; }
+    snapshots_t* snapshots() { return &mySnapshots; }
+    void takeSnapshot(uInt32 number = 0);
 #endif
 
     /**
@@ -331,11 +342,13 @@ class OSystem
       @param rom    The file node of the ROM to open (contains path)
       @param md5    The md5 calculated from the ROM file
                     (will be recalculated if necessary)
-      @param size   The amount of data read into the image array
+      @param size   The size of the ROM
+      @param error  Gets why it can't be used, or nullptr
 
-      @return  Unique pointer to the array
+      @return  The contents, or nothing if there was an error
     */
-    ByteBuffer openROM(const FSNode& rom, string& md5, size_t& size);
+    RomImage openROM(const FSNode& rom, string& md5, size_t& size,
+                     const char** error = nullptr);
 
     /**
       Open the given ROM and return the MD5sum of the data.
@@ -452,22 +465,10 @@ class OSystem
     void setUserDir(string_view path);
 
   public:
-    //////////////////////////////////////////////////////////////////////
-    // The following methods are system-specific and can be overrided in
-    // derived classes.  Otherwise, the base methods will be used.
-    //////////////////////////////////////////////////////////////////////
     /**
-      This method runs the main loop.  Since different platforms
-      may use different timing methods and/or algorithms, this method can
-      be overrided.  However, the port then takes all responsibility for
-      running the emulation and taking care of timing.
+      Run until the user quits.
     */
-    virtual void mainLoop();
-
-    /**
-      Informs the OSystem of a change in EventHandler state.
-    */
-    virtual void stateChanged(EventHandlerState state) { }
+    void mainLoop();
 
     /**
       Where settings, properties and high scores are kept; nullptr if they
@@ -475,36 +476,7 @@ class OSystem
     */
     const store_t* store() const { return myStore.get(); }
 
-  protected:
-
-    //////////////////////////////////////////////////////////////////////
-    // The following methods are system-specific and *must* be
-    // implemented in derived classes.
-    //////////////////////////////////////////////////////////////////////
-    /**
-      Determine the base directory and home directory from the derived
-      class.  It can also use hints, as described below.
-
-      @param basedir  The base directory for all configuration files
-      @param homedir  The default directory to store various other files
-      @param useappdir  A hint that the base dir should be set to the
-                        app directory; not all ports can do this, so
-                        they are free to ignore it
-      @param usedir     A hint that the base dir should be set to this
-                        parameter; not all ports can do this, so
-                        they are free to ignore it
-    */
-    virtual void getBaseDirectories(string& basedir, string& homedir,
-                                    bool useappdir, string_view usedir) = 0;
-
-    /**
-      Open the store in this directory, if there is one on this system.
-    */
-    virtual store_t* openStore(const FSNode& basedir) { return nullptr; }
-
-    virtual string describeStore() const { return "none"; }
-
-  protected:
+  private:
     // Everything else may use it until its own end
     struct StoreClose {
       void operator()(store_t* store) const { store->close(store->data); }
@@ -535,10 +507,7 @@ class OSystem
     // Pointer to audio settings object
     audio_settings_t myAudioSettings{};
 
-  #ifdef CHEATCODE_SUPPORT
-    // Pointer to the CheatManager object
-    unique_ptr<CheatManager> myCheatManager;
-  #endif
+    cheats_t myCheats{};
 
   #ifdef DEBUGGER_SUPPORT
     // Pointer to the Debugger object
@@ -568,20 +537,10 @@ class OSystem
     unique_ptr<TimeMachine> myTimeMachine;
   #endif
 
-  #ifdef IMAGE_SUPPORT
-    // PNG object responsible for loading/saving PNG images
-    unique_ptr<PNGLibrary> myPNGLib;
-
-    // JPG object responsible for loading/saving JPG images
-    unique_ptr<JPGLibrary> myJPGLib;
-  #endif
+    image_reader_t myImages{};
+    snapshots_t mySnapshots{};
 
     state_manager_t myStates{};
-
-  #ifdef GUI_SUPPORT
-    // Pointer to the HighScoresManager object
-    unique_ptr<HighScoresManager> myHighScoresManager;
-  #endif
 
     // Indicates whether ROM launcher was ever opened during this run
     bool myLauncherUsed{false};
@@ -625,20 +584,6 @@ class OSystem
     void createSound();
 
     /**
-      Open the given ROM and return an array containing its contents.
-      This method takes care of using only a valid size for the
-
-      @param romfile  The file node of the ROM to open (contains path)
-      @param size     The amount of data read into the image array
-      @param showErrorMessage  Whether to show (or ignore) any errors
-                               when opening the ROM
-
-      @return  Unique pointer to the array, otherwise nullptr
-    */
-    static ByteBuffer openROM(const FSNode& romfile, size_t& size,
-                              bool showErrorMessage);
-
-    /**
       Creates an actual Console object based on the given info.
 
       @param romfile  The file node of the ROM to use (contains path)
@@ -660,6 +605,9 @@ class OSystem
       @return  Some information about this console
     */
     static string getROMInfo(const Console& console);
+
+    // Of the ROM that is running
+    const char* currentMD5() const;
 
     double dispatchEmulation();
 

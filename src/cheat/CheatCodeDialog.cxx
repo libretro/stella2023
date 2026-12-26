@@ -17,8 +17,6 @@
 
 #include "bspf.hxx"
 
-#include "Cheat.hxx"
-#include "CheatManager.hxx"
 #include "CheckListWidget.hxx"
 #include "DialogContainer.hxx"
 #include "Dialog.hxx"
@@ -117,24 +115,23 @@ CheatCodeDialog::~CheatCodeDialog()  // NOLINT (we need an empty d'tor)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CheatCodeDialog::loadConfig()
 {
-  // Load items from CheatManager
-  // Note that the items are always in the same order/number as given in
-  // the CheatManager, so the arrays will be one-to-one
+  // The items are always in the same order/number as the cheats, so the
+  // arrays will be one-to-one
   StringList l;
   BoolArray b;
 
-  const CheatList& list = instance().cheat().list();
-  for(const auto& c: list)
+  const cheats_t* const cheats = instance().cheats();
+  for(size_t i = 0; i < cheats->count; ++i)
   {
-    l.push_back(c->name());
-    b.push_back(c->enabled());
+    l.emplace_back(cheats->cheats[i].name);
+    b.push_back(cheats->cheats[i].is_enabled);
   }
   myCheatList->setList(l, b);
 
   // Redraw the list, auto-selecting the first item if possible
   myCheatList->setSelected(!l.empty() ? 0 : -1);
 
-  const bool enabled = !list.empty();
+  const bool enabled = cheats->count > 0;
   myEditButton->setEnabled(enabled);
   myRemoveButton->setEnabled(enabled);
 }
@@ -143,14 +140,8 @@ void CheatCodeDialog::loadConfig()
 void CheatCodeDialog::saveConfig()
 {
   // Inspect checkboxes for enable/disable codes
-  const CheatList& list = instance().cheat().list();
   for(uInt32 i = 0; i < myCheatList->getList().size(); ++i)
-  {
-    if(myCheatList->getState(i))
-      list[i]->enable();
-    else
-      list[i]->disable();
-  }
+    cheats_enable(instance().cheats(), i, myCheatList->getState(i));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -168,12 +159,12 @@ void CheatCodeDialog::addCheat()
 void CheatCodeDialog::editCheat()
 {
   const int idx = myCheatList->getSelected();
-  if(idx < 0)
+  const cheats_t* const cheats = instance().cheats();
+  if(idx < 0 || static_cast<size_t>(idx) >= cheats->count)
     return;
 
-  const CheatList& list = instance().cheat().list();
-  const string& name = list[idx]->name();
-  const string& code = list[idx]->code();
+  const string name = cheats->cheats[idx].name;
+  const string code = cheats->cheats[idx].code;
 
   myCheatInput->show();    // Center input dialog over entire screen
   myCheatInput->setText(name, 0);
@@ -186,7 +177,8 @@ void CheatCodeDialog::editCheat()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CheatCodeDialog::removeCheat()
 {
-  instance().cheat().remove(myCheatList->getSelected());
+  if(myCheatList->getSelected() >= 0)
+    cheats_remove(instance().cheats(), myCheatList->getSelected());
   loadConfig();  // reload the cheat list
 }
 
@@ -232,10 +224,10 @@ void CheatCodeDialog::handleCommand(CommandSender* sender, int cmd,
     {
       const string& name = myCheatInput->getResult(0);
       const string& code = myCheatInput->getResult(1);
-      if(CheatManager::isValidCode(code))
+      if(cheat_is_valid(code.c_str()))
       {
         myCheatInput->close();
-        instance().cheat().add(name, code);
+        cheats_add(instance().cheats(), name.c_str(), code.c_str(), true, -1);
         loadConfig();  // show changes onscreen
       }
       else
@@ -249,10 +241,10 @@ void CheatCodeDialog::handleCommand(CommandSender* sender, int cmd,
       const string& code = myCheatInput->getResult(1);
       const bool enable = myCheatList->getSelectedState();
       const int idx = myCheatList->getSelected();
-      if(CheatManager::isValidCode(code))
+      if(cheat_is_valid(code.c_str()))
       {
         myCheatInput->close();
-        instance().cheat().add(name, code, enable, idx);
+        cheats_add(instance().cheats(), name.c_str(), code.c_str(), enable, idx);
         loadConfig();  // show changes onscreen
       }
       else
@@ -270,12 +262,11 @@ void CheatCodeDialog::handleCommand(CommandSender* sender, int cmd,
 
     case kOneShotCheatAdded:
     {
-      const string& name = myCheatInput->getResult(0);
       const string& code = myCheatInput->getResult(1);
-      if(CheatManager::isValidCode(code))
+      if(cheat_is_valid(code.c_str()))
       {
         myCheatInput->close();
-        instance().cheat().addOneShot(name, code);
+        cheats_use_once(instance().cheats(), code.c_str());
       }
       else
         myCheatInput->setMessage("Invalid code");

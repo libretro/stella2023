@@ -20,7 +20,6 @@
 #include "DialogContainer.hxx"
 #include "EventHandler.hxx"
 #include "OSystem.hxx"
-#include "PNGLibrary.hxx"
 #include "Settings.hxx"
 #include "sound.h"
 #include "state_manager.h"
@@ -87,13 +86,13 @@ display_host_t FrameBuffer::makeHost(OSystem& os)
   h.load_palette = [] (void* data, palette_t* palette) {
     if(!osystem(data).checkUserPalette(true))
       return;
-    try
+    fs_data_t file;
+
+    if(!fs_node_open(osystem(data).paletteFile().core(), &file, 0))
     {
-      ByteBuffer in;
-      const size_t size = osystem(data).paletteFile().read(in);
-      palette_load_user(palette, in.get(), size);
+      palette_load_user(palette, file.data, file.size);
+      fs_data_close(&file);
     }
-    catch(...) { }
   };
   h.bezel_directory = [] (void* data) {
     string& path = osystem(data).frameBuffer().myBezelPath;
@@ -103,16 +102,9 @@ display_host_t FrameBuffer::makeHost(OSystem& os)
   };
 
 #ifdef IMAGE_SUPPORT
-  h.take_snapshot = [] (void* data) { osystem(data).png().takeSnapshot(); };
+  h.take_snapshot = [] (void* data) { osystem(data).takeSnapshot(); };
   h.load_image = [] (void* data, const char* path, video_surface_t* surface) {
-    try
-    {
-      VariantList metaData;
-
-      osystem(data).png().loadImage(path, *surface, metaData);
-      return true;
-    }
-    catch(const std::exception&) { return false; }
+    return image_load(osystem(data).images(), path, surface, nullptr, 0) == nullptr;
   };
 #else
   h.take_snapshot = [] (void*) { };

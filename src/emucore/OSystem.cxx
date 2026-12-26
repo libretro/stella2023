@@ -20,9 +20,6 @@
 
 #include "MediaFactory.hxx"
 
-#ifdef CHEATCODE_SUPPORT
-  #include "CheatManager.hxx"
-#endif
 #ifdef DEBUGGER_SUPPORT
   #include "Debugger.hxx"
 #endif
@@ -42,19 +39,18 @@
 #include "Cart.hxx"
 #include "palette.h"
 #include "rom_detect.h"
+#include "rom_file.h"
+#include "stella_db.h"
 #include "FrameBuffer.hxx"
 #include "tia_constants.h"
 #include "Settings.hxx"
 #include "PropsSet.hxx"
 #include "EventHandler.hxx"
-#include "PNGLibrary.hxx"
-#include "JPGLibrary.hxx"
 #include "Console.hxx"
 #include "rng.h"
 #include "serial_port.h"
 #ifdef GUI_SUPPORT
-  #include "HighScoresManager.hxx"
-#endif
+  #endif
 #include "version.h"
 #include "tia.h"
 #include "dispatch_result.h"
@@ -107,6 +103,9 @@ OSystem::~OSystem()
 {
   emulation_worker_free(&myWorker);
   state_manager_free(&myStates);
+  snapshots_free(&mySnapshots);
+  image_reader_free(&myImages);
+  cheats_free(&myCheats);
 
 #ifdef GUI_SUPPORT
   // BrowserDialog is a special dialog that is statically allocated
@@ -140,7 +139,7 @@ bool OSystem::initialize(const std::vector<settings_option_t>& options)
       << "NVRam directory:    '"
       << myNVRamDir.getShortPath() << "'\n"
       << "Persistence:        '"
-      << describeStore() << "'\n"
+      << (store() ? FSNode(stella_db_path(store())).getShortPath() : "none") << "'\n"
       << "Cheat file:         '"
       << myCheatFile.getShortPath() << "'\n"
       << "Palette file:       '"
@@ -188,28 +187,20 @@ bool OSystem::initialize(const std::vector<settings_option_t>& options)
   // Create random number generator; every console seeds it again
 
 #ifdef CHEATCODE_SUPPORT
-  myCheatManager = make_unique<CheatManager>(*this);
-  myCheatManager->loadCheatDatabase();
+  cheats_read_file(&myCheats, fs_node_path(myCheatFile.core()));
 #endif
+  snapshots_init(&mySnapshots, myFrameBuffer->core());
 
 #ifdef GUI_SUPPORT
   // Create various subsystems (menu and launcher GUI objects, etc)
   myOptionsMenu = make_unique<OptionsMenu>(*this);
   myCommandMenu = make_unique<CommandMenu>(*this);
-  myHighScoresManager = make_unique<HighScoresManager>(*this);
   myHighScoresMenu = make_unique<HighScoresMenu>(*this);
   myMessageMenu = make_unique<MessageMenu>(*this);
   myPlusRomMenu = make_unique<PlusRomsMenu>(*this);
   myTimeMachine = make_unique<TimeMachine>(*this);
   myLauncher = make_unique<Launcher>(*this);
 
-#endif
-
-#ifdef IMAGE_SUPPORT
-  // Create PNG handler
-  myPNGLib = make_unique<PNGLibrary>(*this);
-  // Create JPG handler
-  myJPGLib = make_unique<JPGLibrary>(*this);
 #endif
 
   // Detect serial port for AtariVox-USB
@@ -230,29 +221,30 @@ bool OSystem::initialize(const std::vector<settings_option_t>& options)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void OSystem::loadConfig(const std::vector<settings_option_t>& options)
 {
-  // Get base directory and config file from derived class
-  // It will decide whether it can override its default location
-  string baseDir, homeDir;
-  getBaseDirectories(baseDir, homeDir,
-                     ourOverrideBaseDirWithApp, ourOverrideBaseDir);
+  char *baseDir = nullptr, *homeDir = nullptr;
+  fs_system_directories(&baseDir, &homeDir,
+      ourOverrideBaseDir.empty() ? nullptr : ourOverrideBaseDir.c_str(),
+      ourOverrideBaseDirWithApp);
 
   // Get fully-qualified pathnames, and make directories when needed
-  myBaseDir = FSNode(baseDir);
+  myBaseDir = FSNode(baseDir ? baseDir : "");
   if(!myBaseDir.isDirectory())
     myBaseDir.makeDir();
 
-  myHomeDir = FSNode(homeDir);
+  myHomeDir = FSNode(homeDir ? homeDir : "");
   if(!myHomeDir.isDirectory())
     myHomeDir.makeDir();
 
-  myStore.reset(openStore(myBaseDir));
+  myStore.reset(stella_db_open(fs_node_path(myBaseDir.core())));
   myPropSet->setStore(store());
   settings_load(mySettings->core(), store(), options.data(), options.size());
 
   // userDir is NOT affected by '-baseDir'and '-basedirinapp' params
   string userDir{mySettings->getString("userdir")};
-  if(userDir.empty())
+  if(userDir.empty() && homeDir)
     userDir = homeDir;
+  free(baseDir);
+  free(homeDir);
   myUserDir = FSNode(userDir);
   if(!myUserDir.isDirectory())
     myUserDir.makeDir();
@@ -376,27 +368,20 @@ void OSystem::setUserDir(string_view path)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool OSystem::checkUserPalette(bool outputError) const
 {
-  try
-  {
-    ByteBuffer palette;
-    const size_t size = paletteFile().read(palette);
+  fs_data_t palette;
 
-    // Make sure the contains enough data for the NTSC, PAL and SECAM palettes
-    // This means 128 colours each for NTSC and PAL, at 3 bytes per pixel
-    // and 8 colours for SECAM at 3 bytes per pixel
-    if(size != PALETTE_FILE_SIZE)
-    {
-      if(outputError)
-        cerr << "ERROR: invalid palette file " << paletteFile() << '\n';
-
-      return false;
-    }
-  }
-  catch(...)
-  {
+  if(fs_node_open(myPaletteFile.core(), &palette, 0))
     return false;
-  }
-  return true;
+
+  // Make sure the contains enough data for the NTSC, PAL and SECAM palettes
+  // This means 128 colours each for NTSC and PAL, at 3 bytes per pixel
+  // and 8 colours for SECAM at 3 bytes per pixel
+  const bool isValid = palette.size == PALETTE_FILE_SIZE;
+
+  fs_data_close(&palette);
+  if(!isValid && outputError)
+    cerr << "ERROR: invalid palette file " << paletteFile() << '\n';
+  return isValid;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -513,7 +498,12 @@ string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom
     myDebugger->initialize();
   #endif
   #ifdef CHEATCODE_SUPPORT
-    myCheatManager->loadCheats(myRomMD5);
+    // Those that were on the command line are only meant for the first ROM
+    const string cheats{mySettings->getString("cheat")};
+
+    if(!cheats.empty())
+      mySettings->setValue("cheat", "");
+    cheats_open(&myCheats, consoleCore(), currentMD5(), cheats.c_str());
   #endif
     myEventHandler->reset(EventHandlerState::EMULATION);
     event_handler_use_mouse(myEventHandler->core(), settings_get(mySettings->core(), "usemouse"));
@@ -634,6 +624,44 @@ bool OSystem::hasConsole() const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+const char* OSystem::currentMD5() const
+{
+  return properties_get(myConsole->properties().core(), PROP_CART_MD5);
+}
+
+#ifdef GUI_SUPPORT
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool OSystem::readHighScoreProps(high_score_props_t* props) const
+{
+  if(hasConsole())
+    return high_score_props_read(props,
+        properties_get(myConsole->properties().core(), PROP_CART_HIGHSCORE));
+
+  Properties properties;
+  myPropSet->getMD5(myLauncher->selectedRomMD5(), properties);
+  return high_score_props_read(props, properties_get(properties.core(), PROP_CART_HIGHSCORE));
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool OSystem::hasHighScores() const
+{
+  high_score_props_t props;
+  const bool hasThem = readHighScoreProps(&props);
+
+  high_score_props_free(&props);
+  return hasThem;
+}
+#endif
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void OSystem::takeSnapshot(uInt32 number)
+{
+#ifdef IMAGE_SUPPORT
+  snapshots_take(&mySnapshots, fs_node_path(snapshotSaveDir().core()), myRomFile.core(), number);
+#endif
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool OSystem::createLauncher(string_view startdir)
 {
   closeConsole();
@@ -706,43 +734,41 @@ void OSystem::resetFps()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 unique_ptr<Console> OSystem::openConsole(const FSNode& romfile, string& md5)
 {
-  unique_ptr<Console> console;
-
   // Open the cartridge image and read it in
-  ByteBuffer image;
+  const char* error = nullptr;
   size_t size = 0;
-  if((image = openROM(romfile, md5, size)) != nullptr)
-  {
-    // Get a valid set of properties, including any entered on the commandline
-    // For initial creation of the Cart, we're only concerned with the BS type
-    Properties props;
+  const RomImage image = openROM(romfile, md5, size, &error);
 
-    // Now create the cartridge
-    const string path = romfile.getPath();
-    cart_source_t source{};
-    source.image = image.get();
-    source.size = size;
-    source.path = path.c_str();
-    source.settings = mySettings->core();
-    source.message = [] (void* data, const char* text) {
-      const OSystem& osystem = *static_cast<OSystem*>(data);
+  if(error)
+    throw runtime_error(error);
 
-      if(settings_mode_get_bool(osystem.settings().core(), "extaccess"))
-        osystem.frameBuffer().showTextMessage(text);
-    };
-    source.data = this;
-    std::copy_n(md5.c_str(), std::min(md5.size() + 1, sizeof(source.md5) - 1), source.md5);
+  // Get a valid set of properties, including any entered on the commandline
+  // For initial creation of the Cart, we're only concerned with the BS type
+  Properties props;
 
-    cartridge_t* const cart = console_open_cart(&source, romfile.getNameWithExt("").c_str(),
-                                                myPropSet->core(), props.core());
-    if(!cart)
-      throw runtime_error(source.error);
+  // Now create the cartridge
+  const string path = romfile.getPath();
+  cart_source_t source{};
+  source.image = image.get();
+  source.size = size;
+  source.path = path.c_str();
+  source.settings = mySettings->core();
+  source.message = [] (void* data, const char* text) {
+    const OSystem& osystem = *static_cast<OSystem*>(data);
 
-    // Finally, create the console with the correct properties
-    console = make_unique<Console>(*this, cart, props, romfile.getName());
-  }
+    if(settings_mode_get_bool(osystem.settings().core(), "extaccess"))
+      osystem.frameBuffer().showTextMessage(text);
+  };
+  source.data = this;
+  std::copy_n(md5.c_str(), std::min(md5.size() + 1, sizeof(source.md5) - 1), source.md5);
 
-  return console;
+  cartridge_t* const cart = console_open_cart(&source, romfile.getNameWithExt("").c_str(),
+                                              myPropSet->core(), props.core());
+  if(!cart)
+    throw runtime_error(source.error);
+
+  // Finally, create the console with the correct properties
+  return make_unique<Console>(*this, cart, props, romfile.getName());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -752,94 +778,50 @@ void OSystem::closeConsole()
   {
   #ifdef CHEATCODE_SUPPORT
     // If a previous console existed, save cheats before creating a new one
-    myCheatManager->saveCheats(myConsole->properties().get(PROP_CART_MD5));
+    cheats_close(&myCheats, currentMD5());
   #endif
     myConsole.reset();
   }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-ByteBuffer OSystem::openROM(const FSNode& rom, string& md5, size_t& size)
+RomImage OSystem::openROM(const FSNode& rom, string& md5, size_t& size,
+                          const char** error)
 {
   // This method has a documented side-effect:
-  // It not only loads a ROM and creates an array with its contents,
-  // but also adds a properties entry if the one for the ROM doesn't
-  // contain a valid name
+  // It not only opens a ROM, but also adds a properties entry if the one for
+  // the ROM doesn't contain a valid name
+  fs_data_t data;
 
-  ByteBuffer image = openROM(rom, size, true);  // handle error message here
-  if(image)
+  const char* const reason = rom_file_open(rom.core(), &data);
+
+  if(error)
+    *error = reason;
+  if(reason)
+    return {};
+
+  RomImage image(data);
+  size = data.size;
+
+  // To save time, only generate an MD5 if we really need one
+  if(md5.empty())
   {
-    // If we get to this point, we know we have a valid file to open
-    // Now we make sure that the file has a valid properties entry
-    // To save time, only generate an MD5 if we really need one
-    if(md5.empty())
-    {
-      char text[MD5_TEXT_SIZE];
-      md5_text(image.get(), size, text);
-      md5 = text;
-    }
-
-    // Make sure to load a per-ROM properties entry, if one exists
-    myPropSet->loadPerROM(rom, md5);
+    char text[MD5_TEXT_SIZE];
+    md5_text(data.data, data.size, text);
+    md5 = text;
   }
 
+  // Make sure to load a per-ROM properties entry, if one exists
+  rom_file_load_properties(rom.core(), md5.c_str(), myPropSet->core());
   return image;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string OSystem::getROMMD5(const FSNode& rom)
 {
-  size_t size = 0;
-  const ByteBuffer image = openROM(rom, size, false);  // ignore error message
-
-  if(!image)
-    return EmptyString;
-
   char text[MD5_TEXT_SIZE];
-  md5_text(image.get(), size, text);
+  rom_file_md5(rom.core(), text);
   return text;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-ByteBuffer OSystem::openROM(const FSNode& rom, size_t& size,
-                            bool showErrorMessage)
-{
-  // First check if this is a valid ROM filename
-  const bool isValidROM = rom.isFile() && bankswitch_rom_extension(rom.getPath().c_str());
-  if(!isValidROM && showErrorMessage)
-    throw runtime_error("Unrecognized ROM file type");
-
-  // Next check for a proper file size
-  // Streaming ROMs read only a portion of the file
-  // Otherwise the size to read is 0 (meaning read the entire file)
-  const size_t sizeToRead = rom_detect_streamed(rom.getPath().c_str());
-  const bool isStreaming = sizeToRead > 0;
-
-  // Make sure we only read up to the maximum supported cart size
-  const bool isValidSize = isValidROM && (isStreaming ||
-                           rom.getSize() <= Cartridge::maxSize());
-  if(!isValidSize)
-  {
-    if(showErrorMessage)
-      throw runtime_error("ROM file too large");
-    else
-      return nullptr;
-  }
-
-  // Now we can try to open the file
-  ByteBuffer image;
-  try
-  {
-    if((size = rom.read(image, sizeToRead)) == 0)
-      return nullptr;
-  }
-  catch(const runtime_error&)
-  {
-    if(showErrorMessage)  // If caller wants error messages, pass it back
-      throw;
-  }
-
-  return image;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1004,9 +986,9 @@ void OSystem::mainLoop()
   retro_eventcount_free(&frameDue);
 #ifdef CHEATCODE_SUPPORT
   if(myConsole)
-    myCheatManager->saveCheats(myConsole->properties().get(PROP_CART_MD5));
+    cheats_close(&myCheats, currentMD5());
 
-  myCheatManager->saveCheatDatabase();
+  cheats_write_file(&myCheats, fs_node_path(myCheatFile.core()));
 #endif
 }
 

@@ -123,11 +123,32 @@
     <ClCompile Include="..\..\emucore\OSystem.cxx">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\emucore\PropsSet.cxx">
-      <Filter>Source Files\emucore</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\emucore\serializer.c">
       <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\common\fs_node.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\common\rom_file.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\common\image_file.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\common\snapshot.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\common\high_scores.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\common\dev_settings.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\cheat\cheats.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="fs_windows.c">
+      <Filter>Source Files\os</Filter>
     </ClCompile>
     <ClCompile Include="..\..\common\bezel.c">
       <Filter>Source Files\emucore</Filter>
@@ -360,19 +381,7 @@
     <ClCompile Include="..\..\emucore\tia\tia_input.c">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\cheat\BankRomCheat.cxx">
-      <Filter>Source Files\cheat</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\cheat\CheatCodeDialog.cxx">
-      <Filter>Source Files\cheat</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\cheat\CheatManager.cxx">
-      <Filter>Source Files\cheat</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\cheat\CheetahCheat.cxx">
-      <Filter>Source Files\cheat</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\cheat\RamCheat.cxx">
       <Filter>Source Files\cheat</Filter>
     </ClCompile>
     <ClCompile Include="..\..\debugger\CartDebug.cxx">
@@ -572,9 +581,6 @@
     </ClCompile>
     <ClCompile Include="..\..\lib\sqlite\source\sqlite3.c">
       <Filter>Source Files\lib\sqlite\source</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\emucore\OSystemStandalone.cxx">
-      <Filter>Source Files\emucore</Filter>
     </ClCompile>
     <ClCompile Include="..\..\gui\PlusRomsMenu.cxx">
       <Filter>Source Files\gui</Filter>
@@ -975,32 +981,8 @@
     <ClCompile Include="..\..\common\Base.cxx">
       <Filter>Source Files\common</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\common\DevSettingsHandler.cxx">
-      <Filter>Source Files\common</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\common\FSNodeZIP.cxx">
-      <Filter>Source Files\common</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\common\HighScoresManager.cxx">
-      <Filter>Source Files\common</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\common\JPGLibrary.cxx">
-      <Filter>Source Files\common</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\common\main.cxx">
       <Filter>Source Files\common</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\common\PNGLibrary.cxx">
-      <Filter>Source Files\common</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\common\ZipHandler.cxx">
-      <Filter>Source Files\common</Filter>
-    </ClCompile>
-    <ClCompile Include="FSNodeWINDOWS.cxx">
-      <Filter>Source Files\os</Filter>
-    </ClCompile>
-    <ClCompile Include="OSystemWINDOWS.cxx">
-      <Filter>Source Files\os</Filter>
     </ClCompile>
     <ClCompile Include="serial_port_windows.c">
       <Filter>Source Files\os</Filter>
@@ -1047,6 +1029,27 @@
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\serializer.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\fs_node.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\rom_file.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\image_file.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\snapshot.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\high_scores.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\dev_settings.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\cheat\cheats.h">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\bezel.h">
@@ -1310,22 +1313,7 @@
     <ClInclude Include="..\..\debugger\TIADebug.hxx">
       <Filter>Header Files\debugger</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\cheat\BankRomCheat.hxx">
-      <Filter>Header Files\cheat</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\cheat\Cheat.hxx">
-      <Filter>Header Files\cheat</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\cheat\CheatCodeDialog.hxx">
-      <Filter>Header Files\cheat</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\cheat\CheatManager.hxx">
-      <Filter>Header Files\cheat</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\cheat\CheetahCheat.hxx">
-      <Filter>Header Files\cheat</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\cheat\RamCheat.hxx">
       <Filter>Header Files\cheat</Filter>
     </ClInclude>
     <ClInclude Include="..\..\gui\AboutDialog.hxx">
@@ -1555,9 +1543,6 @@
     </ClInclude>
     <ClInclude Include="..\..\lib\sqlite\sqlite_options.h">
       <Filter>Header Files\lib\sqlite</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\OSystemStandalone.hxx">
-      <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\gui\PlusRomsMenu.hxx">
       <Filter>Header Files\gui</Filter>
@@ -1853,21 +1838,6 @@
     <ClInclude Include="..\..\common\bspf.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\common\DevSettingsHandler.hxx">
-      <Filter>Header Files\common</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\common\FSNodeFactory.hxx">
-      <Filter>Header Files\common</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\common\FSNodeZIP.hxx">
-      <Filter>Header Files\common</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\common\HighScoresManager.hxx">
-      <Filter>Header Files\common</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\common\JPGLibrary.hxx">
-      <Filter>Header Files\common</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\common\file_lend.h">
       <Filter>Header Files\common</Filter>
     </ClInclude>
@@ -1881,9 +1851,6 @@
       <Filter>Header Files\common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\MediaFactory.hxx">
-      <Filter>Header Files\common</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\common\PNGLibrary.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\Rect.hxx">
@@ -1912,18 +1879,6 @@
     </ClInclude>
     <ClInclude Include="..\..\common\version.h">
       <Filter>Header Files\common</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\common\ZipHandler.hxx">
-      <Filter>Header Files\common</Filter>
-    </ClInclude>
-    <ClInclude Include="FSNodeWINDOWS.hxx">
-      <Filter>Header Files\os</Filter>
-    </ClInclude>
-    <ClInclude Include="HomeFinder.hxx">
-      <Filter>Header Files\os</Filter>
-    </ClInclude>
-    <ClInclude Include="OSystemWINDOWS.hxx">
-      <Filter>Header Files\os</Filter>
     </ClInclude>
     <ClInclude Include="Windows.hxx">
       <Filter>Header Files\os</Filter>

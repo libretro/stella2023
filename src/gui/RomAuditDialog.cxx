@@ -130,7 +130,7 @@ void RomAuditDialog::auditRoms()
   for(uInt32 idx = 0; idx < files.size() && !progress.isCancelled(); ++idx)
   {
     const char* const extension = files[idx].isFile()
-      ? bankswitch_rom_extension(files[idx].getPath().c_str()) : nullptr;
+      ? bankswitch_rom_extension(fs_node_path(files[idx].core())) : nullptr;
     if(extension)
     {
       bool renameSucceeded = false;

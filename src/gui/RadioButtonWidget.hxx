@@ -33,6 +33,7 @@ class RadioButtonWidget : public CheckboxWidget
     RadioButtonWidget(GuiObject* boss, const GUI::Font& font, int x, int y,
                       const string& label, RadioButtonGroup* group,
                       int cmd = 0);
+    ~RadioButtonWidget() override;
 
     void handleMouseUp(int x, int y, MouseButton b, int clickCount) override;
     void setState(bool state, bool send = true) override;
@@ -58,6 +59,7 @@ class RadioButtonWidget : public CheckboxWidget
     RadioButtonWidget& operator=(RadioButtonWidget&&) = delete;
 };
 
+// Belongs to its buttons, and is gone with the last one
 class RadioButtonGroup
 {
   public:
@@ -65,6 +67,8 @@ class RadioButtonGroup
 
     // add widget to group
     void addWidget(RadioButtonWidget* widget);
+    // returns whether there is none left
+    bool removeWidget(const RadioButtonWidget* widget);
     // tell the group which widget was selected
     void select(const RadioButtonWidget* widget);
     void setSelected(uInt32 selected);

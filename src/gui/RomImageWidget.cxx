@@ -21,9 +21,7 @@
 #include "FBSurface.hxx"
 #include "FrameBuffer.hxx"
 #include "Font.hxx"
-#include "JPGLibrary.hxx"
 #include "OSystem.hxx"
-#include "PNGLibrary.hxx"
 #include "Props.hxx"
 #include "PropsSet.hxx"
 #include "TimerManager.hxx"
@@ -235,7 +233,7 @@ bool RomImageWidget::getImageList(const string& propName, const string& romName,
 
   // Find all images matching the given names and the extension
   const FSNode node(instance().snapshotLoadDir().getPath());
-  node.getChildren(myImageList, FSNode::ListMode::FilesOnly, filter, false, false);
+  node.getChildren(myImageList, FSNode::ListMode::FilesOnly, filter, false);
 
   // Sort again, not considering extensions, else <filename.png|jpg> would be at
   // the end of the list
@@ -276,17 +274,15 @@ bool RomImageWidget::tryImageFormats(string& fileName)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool RomImageWidget::loadImage(const string& fileName)
 {
-  mySurfaceErrorMsg.clear();
+  char title[512];
+  const char* const error = image_load(instance().images(), fileName.c_str(),
+      &mySurface->core(), title, sizeof(title));
 
-  const string::size_type idx = fileName.find_last_of('.');
-
-  if(idx != string::npos && fileName.substr(idx + 1) == "png")
-    mySurfaceIsValid = loadPng(fileName);
-  else
-    mySurfaceIsValid = loadJpg(fileName);
-
+  mySurfaceErrorMsg = error ? error : "";
+  mySurfaceIsValid = !error;
   if(mySurfaceIsValid)
   {
+    myLabel = title;
     mySrcRect = mySurface->srcRect();
     zoomSurfaces(false, true);
   }
@@ -298,63 +294,6 @@ bool RomImageWidget::loadImage(const string& fileName)
     myZoomTimer = 0;
   setDirty();
   return mySurfaceIsValid;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool RomImageWidget::loadPng(const string& fileName)
-{
-  try
-  {
-    VariantList metaData;
-    instance().png().loadImage(fileName, mySurface->core(), metaData);
-
-    // Retrieve label for loaded image
-    myLabel.clear();
-    for(const auto& data: metaData)
-    {
-      if(data.first == "Title")
-      {
-        myLabel = data.second.toString();
-        break;
-      }
-      if(data.first == "Software"
-          && data.second.toString().find("Stella") == 0)
-        myLabel = "Snapshot"; // default for Stella snapshots with missing "Title" meta data
-    }
-    return true;
-  }
-  catch(const runtime_error& e)
-  {
-    mySurfaceErrorMsg = e.what();
-  }
-  return false;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool RomImageWidget::loadJpg(const string& fileName)
-{
-  try
-  {
-    VariantList metaData;
-    instance().jpg().loadImage(fileName, *mySurface, metaData);
-
-    // Retrieve label for loaded image
-    myLabel.clear();
-    for(const auto& data: metaData)
-    {
-      if(data.first == "ImageDescription")
-      {
-        myLabel = data.second.toString();
-        break;
-      }
-    }
-    return true;
-  }
-  catch(const runtime_error& e)
-  {
-    mySurfaceErrorMsg = e.what();
-  }
-  return false;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

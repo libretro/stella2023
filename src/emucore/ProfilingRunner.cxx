@@ -19,6 +19,7 @@
 
 #include "ProfilingRunner.hxx"
 #include "FSNode.hxx"
+#include "OSystem.hxx"
 #include "Cart.hxx"
 #include "Console.hxx"
 #include "cart_create.h"
@@ -95,22 +96,22 @@ bool ProfilingRunner::runOne(const ProfilingRun& run)
     return false;
   }
 
-  ByteBuffer image;
-  const size_t size = imageFile.read(image);
-  if (size == 0) {
-    cout << "ERROR: unable to read " << run.romFile << '\n';
+  fs_data_t data;
+  if (const char* const error = fs_node_open(imageFile.core(), &data, 0)) {
+    cout << "ERROR: unable to read " << run.romFile << ": " << error << '\n';
     return false;
   }
+  const RomImage image(data);
 
   const string path = imageFile.getPath();
   cart_source_t source{};
   source.image = image.get();
-  source.size = size;
+  source.size = data.size;
   source.path = path.c_str();
   source.type = "";
   source.settings = mySettings.core();
   source.message = [] (void*, const char*) { };
-  md5_text(image.get(), size, source.md5);
+  md5_text(data.data, data.size, source.md5);
 
   const Cartridge cartridge(cart_create(&source));
   if(!cartridge.core()) {

@@ -69,6 +69,50 @@ int file_lend_open(struct file_lend *file, const char *path)
    return 1;
 }
 
+int file_lend_open_part(struct file_lend *file, const char *path, size_t limit)
+{
+   RFILE *stream;
+   int64_t size;
+#if defined(_WIN32)
+   char buf[FILE_PATH_STACK];
+   char *utf8 = file_path_utf8(path, buf);
+   if (!utf8)
+      path = "";
+   else
+      path = utf8;
+#endif
+
+   memset(file, 0, sizeof(*file));
+   stream = filestream_open(path, RETRO_VFS_FILE_ACCESS_READ, RETRO_VFS_FILE_ACCESS_HINT_NONE);
+#if defined(_WIN32)
+   if (utf8 != buf)
+      free(utf8);
+#endif
+   if (!stream)
+      return 0;
+
+   if ((size = filestream_get_size(stream)) >= 0)
+   {
+      if ((uint64_t)size < limit)
+         limit = (size_t)size;
+      if ((file->owned = malloc(limit ? limit : 1)))
+      {
+         if (filestream_read(stream, file->owned, (int64_t)limit) == (int64_t)limit)
+         {
+            file->data = (const uint8_t*)file->owned;
+            file->size = limit;
+         }
+         else
+         {
+            free(file->owned);
+            file->owned = NULL;
+         }
+      }
+   }
+   filestream_close(stream);
+   return file->owned != NULL;
+}
+
 void file_lend_close(struct file_lend *file)
 {
    if (file->mapped)

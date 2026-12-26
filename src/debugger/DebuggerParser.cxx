@@ -49,11 +49,6 @@ using std::setfill;
 using std::setw;
 using std::right;
 
-#ifdef CHEATCODE_SUPPORT
-  #include "Cheat.hxx"
-  #include "CheatManager.hxx"
-#endif
-
 #include "DebuggerParser.hxx"
 
 // TODO - use C++ streams instead of nasty C-strings and pointers
@@ -1009,7 +1004,7 @@ void DebuggerParser::executeCheat()
   for(uInt32 arg = 0; arg < argCount; ++arg)
   {
     const string& cheat = argStrings[arg];
-    if(debugger.myOSystem.cheat().add("DBG", cheat))
+    if(cheats_add(debugger.myOSystem.cheats(), ("DBG " + cheat).c_str(), cheat.c_str(), true, -1))
       commandResult << "cheat code " << cheat << " enabled\n";
     else
       commandResult << red("invalid cheat code ") << cheat << '\n';

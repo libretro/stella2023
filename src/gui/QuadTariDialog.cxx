@@ -157,7 +157,7 @@ void QuadTariDialog::defineController(const Properties& props, property key,
   controller_jack jack, PopUpWidget* popupWidget, StaticTextWidget* labelWidget, bool first)
 {
   bool autoDetect = false;
-  ByteBuffer image;
+  RomImage image;
   size_t size = 0;
 
   string controllerName{props.get(key)};

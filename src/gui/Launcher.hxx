@@ -48,7 +48,7 @@ class Launcher : public DialogContainer
     /**
       Wrapper for LauncherDialog::selectedRom() method.
     */
-    const string& selectedRom();
+    string selectedRom();
 
     /**
       Wrapper for LauncherDialog::selectedRomMD5() method.
