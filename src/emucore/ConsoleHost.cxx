@@ -19,7 +19,7 @@
 #include "FrameBuffer.hxx"
 #include "OSystem.hxx"
 #include "Settings.hxx"
-#include "Sound.hxx"
+#include "sound.h"
 #include "state_manager.h"
 #include "TIASurface.hxx"
   #include "TimerManager.hxx"
@@ -36,8 +36,8 @@ Console::Console(OSystem& osystem, cartridge_t* cart, const Properties& props,
     myRomName{romName}
 {
   // Nothing is seen or heard while the format of the picture is detected
-  myOSystem.sound().stopWav();
-  myOSystem.sound().pause(true);
+  sound_stop_wav(myOSystem.sound());
+  sound_pause(myOSystem.sound(), true);
   myOSystem.frameBuffer().clear();
 
   console_config_t config{};
@@ -70,7 +70,7 @@ Console::Console(OSystem& osystem, cartridge_t* cart, const Properties& props,
 Console::~Console()
 {
   // It must not run again before another console has opened the sound device
-  myOSystem.sound().pause(true);
+  sound_pause(myOSystem.sound(), true);
   console_delete(myCore);
 }
 
@@ -147,7 +147,7 @@ console_host_t Console::host(Console& console)
   };
 
   h.open_audio = [] (void* data, audio_queue_t* queue, const emulation_timing_t* timing) {
-    self(data).myOSystem.sound().open(queue, timing);
+    sound_open(self(data).myOSystem.sound(), queue, timing);
   };
 
   h.map_controller = [] (void* data, controller_type type, controller_jack jack,

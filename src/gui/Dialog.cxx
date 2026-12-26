@@ -116,11 +116,9 @@ void Dialog::open()
   else
     buildCurrentFocusList();
 
-  /*if (!_surface->attributes().blending)
+  /*if (!_surface->isBlended())
   {
-    _surface->attributes().blending = true;
-    _surface->attributes().blendalpha = 90;
-    _surface->applyAttributes();
+    _surface->setBlending(true, 90);
   }*/
 
   loadConfig(); // has to be done AFTER (re)building the focus list
@@ -355,16 +353,12 @@ void Dialog::render()
     if(_shadeSurface == nullptr)
     {
       // Create shading surface
-      constexpr uInt32 data = 0xff000000;
+      uInt32 *shade{nullptr}, pitch{0};
 
-      _shadeSurface = instance().frameBuffer().allocateSurface(
-        1, 1, ScalingInterpolation::sharp, &data);
-
-      FBSurface::Attributes& attr = _shadeSurface->attributes();
-
-      attr.blending = true;
-      attr.blendalpha = 25; // darken background dialogs by 25%
-      _shadeSurface->applyAttributes();
+      _shadeSurface = instance().frameBuffer().allocateSurface(1, 1);
+      _shadeSurface->basePtr(shade, pitch);
+      *shade = 0xff000000;
+      _shadeSurface->setBlending(true, 25); // darken background dialogs by 25%
     }
     _shadeSurface->setDstRect(_surface->dstRect());
     _shadeSurface->render();

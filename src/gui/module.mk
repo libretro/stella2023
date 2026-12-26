@@ -18,7 +18,6 @@ MODULE_OBJS := \
         src/gui/EventMappingWidget.o \
         src/gui/FavoritesManager.o \
         src/gui/FileListWidget.o \
-        src/gui/Font.o \
         src/gui/GameInfoDialog.o \
         src/gui/GlobalPropsDialog.o \
         src/gui/HelpDialog.o \

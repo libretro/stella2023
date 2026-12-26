@@ -22,6 +22,7 @@
 #include "Font.hxx"
 #include "PropsSet.hxx"
 #include "FBSurface.hxx"
+#include "FrameBuffer.hxx"
 #include "EditTextWidget.hxx"
 #include "PopUpWidget.hxx"
 #include "MessageBox.hxx"
@@ -220,11 +221,9 @@ HighScoresDialog::~HighScoresDialog()  // NOLINT (we need an empty d'tor)
 void HighScoresDialog::loadConfig()
 {
   // Enable blending (only once is necessary)
-  if (myMode == AppMode::emulator && !surface().attributes().blending)
+  if (myMode == AppMode::emulator && !surface().isBlended())
   {
-    surface().attributes().blending = true;
-    surface().attributes().blendalpha = 90;
-    surface().applyAttributes();
+    surface().setBlending(true, 90);
   }
 
   VariantList items;

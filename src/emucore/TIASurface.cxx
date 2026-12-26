@@ -66,15 +66,12 @@ TIASurface::TIASurface(OSystem& system)
                                           TIA_FRAME_BUFFER_HEIGHT);
 
   // Create shading surface
-  static constexpr uInt32 data = 0xff000000;
+  uInt32 *shade{nullptr}, pitch{0};
 
-  myShadeSurface = myFB.allocateSurface(1, 1, ScalingInterpolation::sharp, &data);
-
-  FBSurface::Attributes& attr = myShadeSurface->attributes();
-
-  attr.blending = true;
-  attr.blendalpha = 35; // darken stopped emulation by 35%
-  myShadeSurface->applyAttributes();
+  myShadeSurface = myFB.allocateSurface(1, 1);
+  myShadeSurface->basePtr(shade, pitch);
+  *shade = 0xff000000;
+  myShadeSurface->setBlending(true, 35); // darken stopped emulation by 35%
 
   // Enable/disable threading in the NTSC TV effects renderer
   myNTSCFilter.enableThreading(myOSystem.settings().getBool("threads"));
@@ -229,13 +226,8 @@ void TIASurface::changeCurrentNTSCAdjustable(int direction)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIASurface::changeScanlineIntensity(int direction)
 {
-  FBSurface::Attributes& attr = mySLineSurface->attributes();
-
-  attr.blendalpha += direction * 2;
-  attr.blendalpha = BSPF::clamp(static_cast<Int32>(attr.blendalpha), 0, 100);
-  mySLineSurface->applyAttributes();
-
-  const uInt32 intensity = attr.blendalpha;
+  const uInt32 intensity = BSPF::clamp(
+      static_cast<Int32>(mySLineSurface->blendAlpha()) + direction * 2, 0, 100);
 
   myOSystem.settings().setValue("tv.scanlines", intensity);
   enableNTSC(ntscEnabled());
@@ -409,15 +401,21 @@ void TIASurface::createScanlineSurface()
   const uInt32 width = pWidth > 1 ? TIA_FRAME_BUFFER_WIDTH * pWidth : 1;
   // TODO: Idea, alternative mask pattern if destination is scaled smaller than mask height?
   const uInt32 height = tia_height(myTIA)* pHeight; // vRepeats are not used here
-  // Copy repeated pattern into surface data
-  std::vector<uInt32> data(static_cast<size_t>(width) * height);
-
-  for(uInt32 i = 0; i < width * height; ++i)
-    data[i] = Patterns[mask].data[(i / width) % (pHeight * vRepeats)][i % pWidth];
+  uInt32 *data{nullptr}, pitch{0};
 
   myFB.deallocateSurface(mySLineSurface);
   mySLineSurface = myFB.allocateSurface(width, height,
-    interpolationModeFromSettings(myOSystem.settings()), data.data());
+    interpolationModeFromSettings(myOSystem.settings()));
+
+  // Repeat the pattern on it
+  mySLineSurface->basePtr(data, pitch);
+  for(uInt32 y = 0; y < height; ++y, data += pitch)
+  {
+    const std::vector<uInt32>& line = Patterns[mask].data[y % (pHeight * vRepeats)];
+
+    for(uInt32 x = 0; x < width; ++x)
+      data[x] = line[x % pWidth];
+  }
 
   //mySLineSurface->setSrcSize(mySLineSurface->width(), height);
   mySLineSurface->setDstRect(myTiaSurface->dstRect());
@@ -443,16 +441,13 @@ void TIASurface::enableNTSC(bool enable)
   // Generate a scanline surface from current scanline pattern
   // Apply current blend to scan line surface
   myScanlinesEnabled = myOSystem.settings().getInt("tv.scanlines") > 0;
-  FBSurface::Attributes& sl_attr = mySLineSurface->attributes();
-  sl_attr.blending = myScanlinesEnabled;
-  sl_attr.blendalpha = myOSystem.settings().getInt("tv.scanlines");
-  mySLineSurface->applyAttributes();
+  mySLineSurface->setBlending(myScanlinesEnabled, myOSystem.settings().getInt("tv.scanlines"));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string TIASurface::effectsInfo() const
 {
-  const FBSurface::Attributes& attr = mySLineSurface->attributes();
+  const uInt32 scanlines = mySLineSurface->blendAlpha();
   ostringstream buf;
 
   if(ntscEnabled())
@@ -463,8 +458,8 @@ string TIASurface::effectsInfo() const
     buf << ", phosphor=" << myPicture.blend;
   else if(!ntscEnabled())
     buf << ", normal mode";
-  if(attr.blendalpha)
-    buf << ", scanlines=" << attr.blendalpha
+  if(scanlines)
+    buf << ", scanlines=" << scanlines
       << "/" << myOSystem.settings().getString("tv.scanmask");
   buf << ", inter=" << (myOSystem.settings().getBool("tia.inter") ? "enabled" : "disabled");
   buf << ", aspect correction=" << (correctAspect() ? "enabled" : "disabled");

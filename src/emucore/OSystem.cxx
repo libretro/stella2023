@@ -19,7 +19,6 @@
 #include "logger.h"
 
 #include "MediaFactory.hxx"
-#include "Sound.hxx"
 
 #ifdef CHEATCODE_SUPPORT
   #include "CheatManager.hxx"
@@ -446,7 +445,25 @@ FBInitStatus OSystem::createFrameBuffer()
 void OSystem::createSound()
 {
   if(!mySound)
-    mySound = MediaFactory::createAudio(*this, myAudioSettings);
+  {
+    sound_host_t host;
+
+    host.data = this;
+    host.message = [] (void* data, const char* text) {
+      static_cast<OSystem*>(data)->frameBuffer().showTextMessage(text);
+    };
+    host.gauge = [] (void* data, const char* what, const char* text, int value, int min, int max) {
+      static_cast<OSystem*>(data)->frameBuffer().showGaugeMessage(what, text,
+          static_cast<float>(value), static_cast<float>(min), static_cast<float>(max));
+    };
+    host.enabled = [] (void* data) {
+      if(console_t* const console = static_cast<OSystem*>(data)->consoleCore())
+        console_open_audio(console);
+    };
+    mySound.reset(sound_new(&myAudioSettings, &host));
+    if(!mySound)
+      throw std::bad_alloc();
+  }
 #ifndef SOUND_SUPPORT
   audio_settings_set(&myAudioSettings, SETTING_AUDIO_ENABLED, false);
 #endif
@@ -623,7 +640,7 @@ bool OSystem::createLauncher(string_view startdir)
   closeConsole();
 
   if(mySound)
-    mySound->pause(true);
+    sound_pause(mySound.get(), true);
 
   mySettings->setValue("tmpromdir", startdir);
   bool status = false;

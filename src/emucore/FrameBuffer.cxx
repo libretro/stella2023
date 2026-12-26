@@ -23,9 +23,8 @@
 #include "OSystem.hxx"
 #include "Settings.hxx"
 #include "tia.h"
-#include "Sound.hxx"
+#include "sound.h"
 #include "audio_settings.h"
-#include "MediaFactory.hxx"
 #include "PNGLibrary.hxx"
 
 #include "FBSurface.hxx"
@@ -66,19 +65,28 @@ FrameBuffer::FrameBuffer(OSystem& osystem)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-FrameBuffer::~FrameBuffer()  // NOLINT (we need an empty d'tor)
+FrameBuffer::~FrameBuffer()
 {
+  // The textures go away along with the renderer
+  video_free(&myVideo);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void FrameBuffer::initialize()
 {
-  // First create the platform-specific backend; it is needed before anything
-  // else can be used
-  myBackend = MediaFactory::createVideoBackend(myOSystem);
+  if(!video_init(&myVideo, myOSystem.settings().core()))
+    throw runtime_error("ERROR: Couldn't initialize SDL video");
 
   // Get desktop resolution and supported renderers
-  myBackend->queryHardware(myFullscreenDisplays, myWindowedDisplays, myRenderers);
+  for(int i = 0; i < myVideo.num_displays; ++i)
+  {
+    const video_display_t& display = myVideo.displays[i];
+
+    myFullscreenDisplays.emplace_back(display.width, display.height);
+    myWindowedDisplays.emplace_back(display.window_width, display.window_height);
+  }
+  for(int i = 0; i < myVideo.num_renderers; ++i)
+    VarList::push_back(myRenderers, myVideo.renderers[i].label, myVideo.renderers[i].name);
 
   const size_t numDisplays = myWindowedDisplays.size();
 
@@ -134,7 +142,7 @@ int FrameBuffer::displayId(BufferType bufferType) const
   int display = 0;
 
   if(bufferType == myBufferType)
-    display = myBackend->getCurrentDisplayIndex();
+    display = video_get_display(&myVideo);
   else
     display = myOSystem.settings().getInt(getDisplayKey(bufferType != BufferType::None
                                           ? bufferType : myBufferType));
@@ -234,7 +242,7 @@ FBInitStatus FrameBuffer::createDisplay(string_view title, BufferType type,
                                         Common::Size size, bool honourHiDPI)
 {
   ++myInitializedCount;
-  myBackend->setTitle(title);
+  video_set_title(&myVideo, string{title}.c_str());
 
   // Always save, maybe only the mode of the window has changed
   saveCurrentWindowPosition();
@@ -299,9 +307,7 @@ FBInitStatus FrameBuffer::createDisplay(string_view title, BufferType type,
   if(!myStatsMsg.surface)
   {
     myStatsMsg.surface = allocateSurface(myStatsMsg.w, myStatsMsg.h);
-    myStatsMsg.surface->attributes().blending = true;
-    myStatsMsg.surface->attributes().blendalpha = 92; //aligned with TimeMachineDialog
-    myStatsMsg.surface->applyAttributes();
+    myStatsMsg.surface->setBlending(true, 92); //aligned with TimeMachineDialog
   }
 
   if(!myMsg.surface)
@@ -318,7 +324,8 @@ FBInitStatus FrameBuffer::createDisplay(string_view title, BufferType type,
   myVidModeHandler.setImageSize(size);
 
   // Initialize video subsystem
-  const string pre_about = myBackend->about();
+  char pre_about[1000], about[1000];
+  video_describe(&myVideo, pre_about, sizeof(pre_about));
   const FBInitStatus status = applyVideoMode();
 
   // Only set phosphor once when ROM is started
@@ -329,16 +336,9 @@ FBInitStatus FrameBuffer::createDisplay(string_view title, BufferType type,
     return status;
 
   // Print initial usage message, but only print it later if the status has changed
-  if(myInitializedCount == 1)
-  {
-    logger_info(myBackend->about().c_str());
-  }
-  else
-  {
-    const string post_about = myBackend->about();
-    if(post_about != pre_about)
-      logger_info(post_about.c_str());
-  }
+  video_describe(&myVideo, about, sizeof(about));
+  if(myInitializedCount == 1 || strcmp(about, pre_about) != 0)
+    logger_info(about);
 
   return status;
 }
@@ -501,7 +501,7 @@ void FrameBuffer::update(UpdateMode mode)
         frames = std::round(std::sqrt(stateFrames));
 
         // Pause sound if saved states were removed or states are too far apart
-        myOSystem.sound().pause(stateFrames > intervalFrames ||
+        sound_pause(myOSystem.sound(), stateFrames > intervalFrames ||
             frames > static_cast<Int32>(audio_settings_buffer_size(&myOSystem.audioSettings()) / 2 + 1));
       }
       redraw |= success;
@@ -513,7 +513,7 @@ void FrameBuffer::update(UpdateMode mode)
       if(!success)
       {
         frames = 0;
-        myOSystem.sound().pause(true);
+        sound_pause(myOSystem.sound(), true);
         myOSystem.eventHandler().enterMenuMode(EventHandlerState::TIMEMACHINE);
       }
       break;  // EventHandlerState::PLAYBACK
@@ -557,7 +557,7 @@ void FrameBuffer::update(UpdateMode mode)
 
   // Push buffers to screen only when necessary
   if(redraw || rerender)
-    myBackend->renderToScreen();
+    video_present(&myVideo);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -582,7 +582,7 @@ void FrameBuffer::updateInEmulationMode(float framesPerSecond)
     drawMessage();
 
   // Push buffers to screen
-  myBackend->renderToScreen();
+  video_present(&myVideo);
 }
 
 #ifdef GUI_SUPPORT
@@ -917,9 +917,9 @@ void FrameBuffer::setPauseDelay()
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 shared_ptr<FBSurface> FrameBuffer::allocateSurface(
-    int w, int h, ScalingInterpolation inter, const uInt32* data)
+    int w, int h, ScalingInterpolation inter)
 {
-  mySurfaceList.push_back(myBackend->createSurface(w, h, inter, data));
+  mySurfaceList.push_back(make_shared<FBSurface>(&myVideo, w, h, inter));
   return mySurfaceList.back();
 }
 
@@ -954,15 +954,9 @@ void FrameBuffer::renderTIA(bool doClear, bool shade)
 void FrameBuffer::setTIAPalette(const PaletteArray& rgb_palette)
 {
   // Create a TIA palette from the raw RGB data
-  PaletteArray tia_palette = {0};
-  for(int i = 0; i < 256; ++i)
-  {
-    const uInt8 r = (rgb_palette[i] >> 16) & 0xff;
-    const uInt8 g = (rgb_palette[i] >> 8) & 0xff;
-    const uInt8 b =  rgb_palette[i] & 0xff;
-
-    tia_palette[i] = mapRGB(r, g, b);
-  }
+  PaletteArray tia_palette;
+  for(size_t i = 0; i < tia_palette.size(); ++i)
+    tia_palette[i] = rgb_palette[i] | 0xff000000;
 
   // Remember the TIA palette; place it at the beginning of the full palette
   std::copy_n(tia_palette.begin(), tia_palette.size(), myFullPalette.begin());
@@ -988,14 +982,9 @@ void FrameBuffer::setUIPalette()
 
   for(size_t i = 0, j = myFullPalette.size() - ui_palette.size();
       i < ui_palette.size(); ++i, ++j)
-  {
-    const uInt8 r = (ui_palette[i] >> 16) & 0xff,
-                g = (ui_palette[i] >> 8) & 0xff,
-                b =  ui_palette[i] & 0xff;
+    myFullPalette[j] = ui_palette[i] | 0xff000000;
 
-    myFullPalette[j] = mapRGB(r, g, b);
-  }
-  FBSurface::setPalette(myFullPalette);
+  surface_set_palette(myFullPalette.data());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1060,13 +1049,17 @@ string FrameBuffer::getPositionKey() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void FrameBuffer::saveCurrentWindowPosition() const
 {
-  if(myBackend)
+  if(myVideo.window)
   {
     myOSystem.settings().setValue(
-      getDisplayKey(), myBackend->getCurrentDisplayIndex());
-    if(myBackend->isCurrentWindowPositioned())
-      myOSystem.settings().setValue(
-        getPositionKey(), myBackend->getCurrentWindowPos());
+      getDisplayKey(), video_get_display(&myVideo));
+    if(video_is_positioned(&myVideo))
+    {
+      Common::Point pos;
+
+      video_get_position(&myVideo, &pos.x, &pos.y);
+      myOSystem.settings().setValue(getPositionKey(), pos);
+    }
   }
 }
 
@@ -1129,7 +1122,7 @@ void FrameBuffer::toggleFullscreen(bool toggle)
         if(state != EventHandlerState::DEBUGGER)
         {
           if(isFullscreen)
-            msg << "enabled (" << myBackend->refreshRate() << " Hz, ";
+            msg << "enabled (" << video_refresh_rate(&myVideo) << " Hz, ";
           else
             msg << "disabled (";
           msg << "Zoom " << round(myActiveVidMode.zoom * 100) << "%)";
@@ -1172,7 +1165,7 @@ void FrameBuffer::toggleAdaptRefresh(bool toggle)
 
     msg << "Adapt refresh rate ";
     msg << (isAdaptRefresh ? "enabled" : "disabled");
-    msg << " (" << myBackend->refreshRate() << " Hz)";
+    msg << " (" << video_refresh_rate(&myVideo) << " Hz)";
 
     showTextMessage(msg.str());
   }
@@ -1309,13 +1302,22 @@ FBInitStatus FrameBuffer::applyVideoMode()
   // Changing the video mode can take some time, during which the last
   // sound played may get 'stuck'
   // So we pause the sound until the operation completes
-  const bool oldPauseState = myOSystem.sound().pause(true);
+  const bool oldPauseState = sound_pause(myOSystem.sound(), true);
   FBInitStatus status = FBInitStatus::FailNotSupported;
 
-  if(myBackend->setVideoMode(mode,
-      myOSystem.settings().getInt(getDisplayKey()),
-      myOSystem.settings().getPoint(getPositionKey()))
-    )
+  const Common::Point pos = myOSystem.settings().getPoint(getPositionKey());
+  video_mode_t videoMode;
+
+  videoMode.width = mode.screenS.w;
+  videoMode.height = mode.screenS.h;
+  videoMode.is_fullscreen = mode.fsIndex != -1;
+  videoMode.display = myOSystem.settings().getInt(getDisplayKey());
+  videoMode.x = pos.x;
+  videoMode.y = pos.y;
+  videoMode.refresh_rate = myOSystem.hasConsole() ?
+    console_refresh_rate(myOSystem.console().core()) : 0;
+
+  if(video_set_mode(&myVideo, &videoMode))
   {
     myActiveVidMode = mode;
     status = FBInitStatus::Success;
@@ -1344,7 +1346,7 @@ FBInitStatus FrameBuffer::applyVideoMode()
     logger_error("ERROR: Couldn't initialize video subsystem");
 
   // Restore sound settings
-  myOSystem.sound().pause(oldPauseState);
+  sound_pause(myOSystem.sound(), oldPauseState);
 
   return status;
 }
@@ -1407,7 +1409,7 @@ void FrameBuffer::setCursorState()
   }
 
   myGrabMouse &= grabMouseAllowed();
-  myBackend->grabMouse(myGrabMouse);
+  video_grab_mouse(myGrabMouse);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

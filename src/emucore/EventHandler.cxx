@@ -21,7 +21,7 @@
 #include "FrameBuffer.hxx"
 #include "OSystem.hxx"
 #include "Settings.hxx"
-#include "Sound.hxx"
+#include "sound.h"
 #ifdef GUI_SUPPORT
 #include "HighScoresManager.hxx"
 #endif
@@ -185,10 +185,10 @@ void EventHandler::stateChanged(void* data, event_state state)
   {
     case EVENT_STATE_EMULATION:
     case EVENT_STATE_PLAYBACK:
-      osystem.sound().pause(false);
+      sound_pause(osystem.sound(), false);
       break;
     case EVENT_STATE_PAUSE:
-      osystem.sound().pause(true);
+      sound_pause(osystem.sound(), true);
       break;
   #ifdef GUI_SUPPORT
     case EVENT_STATE_OPTIONS_MENU:      overlay = &osystem.optionsMenu();     break;
@@ -231,8 +231,8 @@ void EventHandler::adjust(void* data, enum adjustment what, int direction)
 
   switch(what)
   {
-    case ADJUST_VOLUME:         SELF.myOSystem.sound().adjustVolume(direction);  break;
-    case ADJUST_MUTE:           SELF.myOSystem.sound().toggleMute();             break;
+    case ADJUST_VOLUME:         sound_change_volume(SELF.myOSystem.sound(), direction);  break;
+    case ADJUST_MUTE:           sound_toggle_mute(SELF.myOSystem.sound());             break;
 
     case ADJUST_ZOOM:
     case ADJUST_FS_ASPECT:      frameBuffer.switchVideoMode(direction);  break;
@@ -310,7 +310,7 @@ void EventHandler::request(void* data, event_request request, int value)
 
   switch(request)
   {
-    case REQUEST_PAUSE_SOUND:     osystem.sound().pause(value);  break;
+    case REQUEST_PAUSE_SOUND:     sound_pause(osystem.sound(), value);  break;
     case REQUEST_UPDATE_PICTURE:  frameBuffer.update(FrameBuffer::UpdateMode::RERENDER);  break;
     case REQUEST_UPDATE_CURSOR:   frameBuffer.setCursorState();  break;
     case REQUEST_UPDATE_PALETTE:
@@ -384,7 +384,7 @@ bool EventHandler::enterDebugMode()
     return false;
   }
   myOverlay->reStack();
-  myOSystem.sound().mute(true);
+  sound_mute(myOSystem.sound(), true);
 
 #else
   myOSystem.frameBuffer().showTextMessage("Debugger support not included",
@@ -407,7 +407,7 @@ void EventHandler::leaveDebugMode()
 
   event_handler_set_state(&myCore, EVENT_STATE_EMULATION);
   myOSystem.createFrameBuffer();
-  myOSystem.sound().mute(false);
+  sound_mute(myOSystem.sound(), false);
 #endif
 }
 

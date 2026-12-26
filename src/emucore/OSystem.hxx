@@ -24,7 +24,6 @@ class EventHandler;
 class Properties;
 class PropertiesSet;
 #include "rng.h"
-class Sound;
 class HighScoresManager;
 #ifdef CHEATCODE_SUPPORT
   class CheatManager;
@@ -53,6 +52,7 @@ class HighScoresManager;
 #include "EventHandlerConstants.hxx"
 #include "emulation_worker.h"
 #include "fps_meter.h"
+#include "sound.h"
 #include "state_manager.h"
 #include "Settings.hxx"
 #include "logger.h"
@@ -109,7 +109,7 @@ class OSystem
 
       @return The sound object
     */
-    Sound& sound() const { return *mySound; }
+    sound_t* sound() const { return mySound.get(); }
 
     /**
       Get the settings object of the system.
@@ -517,8 +517,8 @@ class OSystem
     // Pointer to the FrameBuffer object
     unique_ptr<FrameBuffer> myFrameBuffer;
 
-    // Pointer to the Sound object
-    unique_ptr<Sound> mySound;
+    // The sound device
+    unique_ptr<sound_t, void (*)(sound_t*)> mySound{nullptr, sound_free};
 
     // Pointer to the Settings object
     unique_ptr<Settings> mySettings;

@@ -338,10 +338,16 @@ typedef struct tia
    uint8_t pos_m1[TIA_FRAME_BUFFER_HEIGHT][TIA_FLICKER_FRAMES];
    uint8_t pos_bl[TIA_FRAME_BUFFER_HEIGHT][TIA_FLICKER_FRAMES];
 
-   /* The frame being drawn, the last complete one, and the one shown. */
-   uint8_t back_buffer[TIA_H_PIXEL * TIA_FRAME_BUFFER_HEIGHT];
-   uint8_t front_buffer[TIA_H_PIXEL * TIA_FRAME_BUFFER_HEIGHT];
-   uint8_t frame_buffer[TIA_H_PIXEL * TIA_FRAME_BUFFER_HEIGHT];
+   /* The frame being drawn. When it is complete, the CPU stops before anything
+      of the next one is drawn. */
+   uint8_t back_buffer[TIA_FRAME_BUFFER_SIZE];
+#ifndef __LIB_RETRO__
+   /* The last complete one, and the one shown, which another thread may read
+      while more of them are made; these two are swapped. */
+   uint8_t *front_buffer;
+   uint8_t *frame_buffer;
+   uint8_t buffers[2][TIA_FRAME_BUFFER_SIZE];
+#endif
 
 #ifdef DEBUGGER_SUPPORT
    /* How every register has been used, and how often it was written and
@@ -474,7 +480,7 @@ void tia_ball_set_enabl_old(tia_t *tia, tia_ball_t *ball, bool enabled);
 /* The frame being drawn, and the one for the screen. */
 #define tia_output_buffer(tia) ((tia)->back_buffer)
 #ifdef __LIB_RETRO__
-#define tia_frame_buffer(tia)  ((tia)->front_buffer)
+#define tia_frame_buffer(tia)  ((tia)->back_buffer)
 #else
 #define tia_frame_buffer(tia)  ((tia)->frame_buffer)
 #endif

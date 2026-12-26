@@ -1045,6 +1045,18 @@
     <ClCompile Include="..\..\common\event_source_sdl.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
+    <ClCompile Include="..\..\common\resampler.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\sound_sdl.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\surface.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\video_sdl.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
     <ClCompile Include="..\..\common\json_text.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
@@ -1063,24 +1075,14 @@
     <ClCompile Include="..\..\..\libretro-common\rthreads\tpool.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
-    <ClCompile Include="..\..\common\audio\ConvolutionBuffer.cxx" />
-    <ClCompile Include="..\..\common\audio\HighPass.cxx" />
-    <ClCompile Include="..\..\common\audio\LanczosResampler.cxx" />
-    <ClCompile Include="..\..\common\audio\SimpleResampler.cxx" />
     <ClCompile Include="..\..\common\Base.cxx" />
     <ClCompile Include="..\..\common\Bezel.cxx" />
     <ClCompile Include="..\..\common\DevSettingsHandler.cxx" />
-    <ClCompile Include="..\..\common\FBBackendSDL2.cxx" />
-    <ClCompile Include="..\..\common\FBSurfaceSDL2.cxx" />
     <ClCompile Include="..\..\common\FSNodeZIP.cxx" />
     <ClCompile Include="..\..\common\HighScoresManager.cxx" />
     <ClCompile Include="..\..\common\JPGLibrary.cxx" />
     <ClCompile Include="..\..\common\main.cxx" />
     <ClCompile Include="..\..\common\PaletteHandler.cxx" />
-    <ClCompile Include="..\..\common\sdl_blitter\BilinearBlitter.cxx" />
-    <ClCompile Include="..\..\common\sdl_blitter\BlitterFactory.cxx" />
-    <ClCompile Include="..\..\common\sdl_blitter\QisBlitter.cxx" />
-    <ClCompile Include="..\..\common\ThreadDebugging.cxx" />
     <ClCompile Include="..\..\common\tv_filters\NTSCFilter.cxx" />
     <ClCompile Include="..\..\common\VideoModeHandler.cxx" />
     <ClCompile Include="..\..\common\ZipHandler.cxx" />
@@ -1352,7 +1354,6 @@
     <ClCompile Include="serial_port_windows.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
-    <ClCompile Include="..\..\common\SoundSDL2.cxx" />
     <ClCompile Include="..\..\emucore\Cart.cxx" />
     <ClCompile Include="..\..\emucore\ConsoleHost.cxx" />
     <ClCompile Include="..\..\emucore\Control.cxx" />
@@ -1451,7 +1452,6 @@
     <ClCompile Include="..\..\gui\EditableWidget.cxx" />
     <ClCompile Include="..\..\gui\EditTextWidget.cxx" />
     <ClCompile Include="..\..\gui\EventMappingWidget.cxx" />
-    <ClCompile Include="..\..\gui\Font.cxx" />
     <ClCompile Include="..\..\gui\GameInfoDialog.cxx" />
     <ClCompile Include="..\..\gui\GlobalPropsDialog.cxx" />
     <ClCompile Include="..\..\gui\HelpDialog.cxx" />
@@ -1475,17 +1475,10 @@
     <ClCompile Include="..\..\gui\Widget.cxx" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\..\common\audio\ConvolutionBuffer.hxx" />
-    <ClInclude Include="..\..\common\audio\HighPass.hxx" />
-    <ClInclude Include="..\..\common\audio\LanczosResampler.hxx" />
-    <ClInclude Include="..\..\common\audio\Resampler.hxx" />
-    <ClInclude Include="..\..\common\audio\SimpleResampler.hxx" />
     <ClInclude Include="..\..\common\Base.hxx" />
     <ClInclude Include="..\..\common\Bezel.hxx" />
     <ClInclude Include="..\..\common\bspf.hxx" />
     <ClInclude Include="..\..\common\DevSettingsHandler.hxx" />
-    <ClInclude Include="..\..\common\FBBackendSDL2.hxx" />
-    <ClInclude Include="..\..\common\FBSurfaceSDL2.hxx" />
     <ClInclude Include="..\..\common\FSNodeFactory.hxx" />
     <ClInclude Include="..\..\common\FSNodeZIP.hxx" />
     <ClInclude Include="..\..\common\HighScoresManager.hxx" />
@@ -1498,14 +1491,9 @@
     <ClInclude Include="..\..\common\PaletteHandler.hxx" />
     <ClInclude Include="..\..\common\PhosphorHandler.hxx" />
     <ClInclude Include="..\..\common\Rect.hxx" />
-    <ClInclude Include="..\..\common\sdl_blitter\BilinearBlitter.hxx" />
-    <ClInclude Include="..\..\common\sdl_blitter\Blitter.hxx" />
-    <ClInclude Include="..\..\common\sdl_blitter\BlitterFactory.hxx" />
-    <ClInclude Include="..\..\common\sdl_blitter\QisBlitter.hxx" />
     <ClInclude Include="..\..\common\SDL_lib.hxx" />
     <ClInclude Include="..\..\common\StellaKeys.hxx" />
     <ClInclude Include="..\..\common\StringParser.hxx" />
-    <ClInclude Include="..\..\common\ThreadDebugging.hxx" />
     <ClInclude Include="..\..\common\TimerManager.hxx" />
     <ClInclude Include="..\..\common\tv_filters\NTSCFilter.hxx" />
     <ClInclude Include="..\..\common\Variant.hxx" />
@@ -1722,7 +1710,6 @@
     </ClInclude>
     <ClInclude Include="..\..\emucore\ControlLowLevel.hxx" />
     <ClInclude Include="..\..\emucore\EventHandlerConstants.hxx" />
-    <ClInclude Include="..\..\emucore\FBBackend.hxx" />
     <ClInclude Include="..\..\emucore\FBSurface.hxx" />
     <ClInclude Include="..\..\emucore\FrameBufferConstants.hxx" />
     <ClInclude Include="..\..\emucore\OSystemStandalone.hxx" />
@@ -1771,7 +1758,6 @@
     <ClInclude Include="HomeFinder.hxx" />
     <ClInclude Include="OSystemWINDOWS.hxx" />
     <ClInclude Include="..\..\common\PNGLibrary.hxx" />
-    <ClInclude Include="..\..\common\SoundSDL2.hxx" />
     <ClInclude Include="..\..\common\Stack.hxx" />
     <ClInclude Include="..\..\common\version.h" />
     <ClInclude Include="..\..\emucore\Cart.hxx" />
@@ -1788,6 +1774,10 @@
     <ClInclude Include="..\..\emucore\PropsSet.hxx" />
     <ClInclude Include="..\..\emucore\rng.h" />
     <ClInclude Include="..\..\emucore\serializer.h" />
+    <ClInclude Include="..\..\common\resampler.h" />
+    <ClInclude Include="..\..\common\sound.h" />
+    <ClInclude Include="..\..\common\surface.h" />
+    <ClInclude Include="..\..\common\video_sdl.h" />
     <ClInclude Include="..\..\common\adjustment_list.h" />
     <ClInclude Include="..\..\common\event_actions.h" />
     <ClInclude Include="..\..\common\event_handler.h" />
@@ -1857,7 +1847,6 @@
     <ClInclude Include="..\..\emucore\tia\tia_audio.h" />
     <ClInclude Include="..\..\emucore\tia\tia_input.h" />
     <ClInclude Include="..\..\emucore\Settings.hxx" />
-    <ClInclude Include="..\..\emucore\Sound.hxx" />
     <ClInclude Include="..\..\debugger\gui\AudioWidget.hxx">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug-NoDebugger|x64'">true</ExcludedFromBuild>
     </ClInclude>

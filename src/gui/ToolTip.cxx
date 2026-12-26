@@ -153,14 +153,15 @@ void ToolTip::show(string_view tip)
                                                 kTextColor)));
   // Calculate maximum width of drawn string lines
   uInt32 width = 0;
-  string inStr{tip};
+  string_view rest{tip};
   for(int i = 0; i < lines; ++i)
   {
-    string leftStr, rightStr;
+    size_t next = 0;
+    const size_t length = font_split_text(&myFont->desc(), rest.data(), rest.size(),
+                                          maxWidth, &next);
 
-    surface()->splitString(*myFont, inStr, maxWidth, leftStr, rightStr);
-    width = std::max(width, static_cast<uInt32>(myFont->getStringWidth(leftStr)));
-    inStr = rightStr;
+    width = std::max(width, static_cast<uInt32>(myFont->getStringWidth(rest.substr(0, length))));
+    rest.remove_prefix(next);
   }
   width += myTextXOfs * 2;
 

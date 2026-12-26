@@ -312,11 +312,9 @@ void TimeMachineDialog::setPosition()
 void TimeMachineDialog::loadConfig()
 {
   // Enable blending (only once is necessary)
-  if(!surface().attributes().blending)
+  if(!surface().isBlended())
   {
-    surface().attributes().blending = true;
-    surface().attributes().blendalpha = 92;
-    surface().applyAttributes();
+    surface().setBlending(true, 92);
   }
 
   initBar();

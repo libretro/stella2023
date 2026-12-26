@@ -171,7 +171,6 @@ MODULES := $(MODULES)
 # After the game specific modules follow the shared modules
 MODULES += \
 	src/common \
-	src/common/audio \
 	src/common/tv_filters \
 	src/emucore \
 	src/emucore/tia \

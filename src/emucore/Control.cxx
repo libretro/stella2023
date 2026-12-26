@@ -21,7 +21,7 @@
 #include "FSNode.hxx"
 #include "OSystem.hxx"
 #include "Settings.hxx"
-#include "Sound.hxx"
+#include "sound.h"
 #include "eeprom.h"
 #include "serial_port.h"
 #include "Control.hxx"
@@ -70,10 +70,11 @@ controller_host_t Controller::host(const OSystem& os)
   };
 
   h.play_wav = [] (void* data, const char* file, uint32_t position, uint32_t length) {
-    osystem(data).sound().playWav(osystem(data).baseDir().getPath() + file, position, length);
+    sound_play_wav(osystem(data).sound(),
+        (osystem(data).baseDir().getPath() + file).c_str(), position, length);
   };
-  h.stop_wav = [] (void* data) { osystem(data).sound().stopWav(); };
-  h.wav_size = [] (void* data) -> uint32_t { return osystem(data).sound().wavSize(); };
+  h.stop_wav = [] (void* data) { sound_stop_wav(osystem(data).sound()); };
+  h.wav_size = [] (void* data) -> uint32_t { return sound_wav_size(osystem(data).sound()); };
   h.file_exists = [] (void* data, const char* file) {
     return FSNode(osystem(data).baseDir().getPath() + file).exists();
   };

@@ -10,8 +10,6 @@ MODULE_OBJS := \
 	src/common/event_actions.o \
 	src/common/event_handler.o \
 	src/common/event_source_sdl.o \
-	src/common/FBBackendSDL2.o \
-	src/common/FBSurfaceSDL2.o \
 	src/common/fps_meter.o \
 	src/common/combo_map.o \
 	src/common/file_lend.o \
@@ -33,16 +31,15 @@ MODULE_OBJS := \
 	src/common/phosphor.o \
 	src/common/picture.o \
 	src/common/PNGLibrary.o \
+	src/common/resampler.o \
 	src/common/rewind.o \
-	src/common/SoundSDL2.o \
+	src/common/sound_sdl.o \
 	src/common/state_manager.o \
 	src/common/stella_db.o \
-	src/common/ThreadDebugging.o \
+	src/common/surface.o \
+	src/common/video_sdl.o \
 	src/common/VideoModeHandler.o \
-	src/common/ZipHandler.o \
-	src/common/sdl_blitter/BilinearBlitter.o \
-	src/common/sdl_blitter/QisBlitter.o \
-	src/common/sdl_blitter/BlitterFactory.o
+	src/common/ZipHandler.o
 
 MODULE_DIRS += \
 	src/common

@@ -31,7 +31,7 @@
 #include "PaletteHandler.hxx"
 #include "tia.h"
 #include "Settings.hxx"
-#include "Sound.hxx"
+#include "sound.h"
 #include "audio_settings.h"
 #include "Widget.hxx"
 #include "Font.hxx"
@@ -566,9 +566,12 @@ void VideoAudioDialog::addAudioTab()
   ypos += lineHeight + VGAP;
 
   // Device
+  items.clear();
+  for(int i = 0; i < sound_num_devices(instance().sound()); ++i)
+    VarList::push_back(items, sound_device_name(instance().sound(), i), i);
   myDevicePopup = new PopUpWidget(myTab, _font, xpos, ypos,
                                   _w - xpos - lwidth - HBORDER - PopUpWidget::dropDownWidth(_font) - 2, lineHeight,
-                                  instance().sound().supportedDevices(),
+                                  items,
                                   "Device", lwidth, kDeviceChanged);
   wid.push_back(myDevicePopup);
   ypos += lineHeight + VGAP;
@@ -802,7 +805,7 @@ void VideoAudioDialog::loadConfig()
 
   // Device
   const uInt32 deviceId = BSPF::clamp(audio_settings_device(&audioSettings), 0U,
-      static_cast<uInt32>(instance().sound().supportedDevices().size() - 1));
+      static_cast<uInt32>(sound_num_devices(instance().sound()) - 1));
   myDevicePopup->setSelected(deviceId);
 
   // Stereo
@@ -946,11 +949,11 @@ void VideoAudioDialog::saveConfig()
 
   // Enabled
   audio_settings_set(&audioSettings, SETTING_AUDIO_ENABLED, mySoundEnableCheckbox->getState());
-  instance().sound().setEnabled(mySoundEnableCheckbox->getState());
+  sound_enable(instance().sound(), mySoundEnableCheckbox->getState());
 
   // Volume
   audio_settings_set(&audioSettings, SETTING_AUDIO_VOLUME, myVolumeSlider->getValue());
-  instance().sound().setVolume(myVolumeSlider->getValue());
+  sound_set_volume(instance().sound(), myVolumeSlider->getValue());
 
   // Device
   audio_settings_set(&audioSettings, SETTING_AUDIO_DEVICE, myDevicePopup->getSelected());

@@ -43,25 +43,8 @@
   #error Unsupported platform!
 #endif
 
-#if defined(SDL_SUPPORT)
-  #include "FBBackendSDL2.hxx"
-#else
-  #error Unsupported backend!
-#endif
-
-#if defined(SOUND_SUPPORT)
-  #if defined(SDL_SUPPORT)
-    #include "SoundSDL2.hxx"
-  #else
-    #include "SoundNull.hxx"
-  #endif
-#else
-  #include "SoundNull.hxx"
-#endif
-
-
 /**
-  This class deals with the different framebuffer/sound/event
+  This class deals with the different OSystem
   implementations for the various ports of Stella, and always returns a
   valid object based on the specific port and restrictions on that port.
 
@@ -99,28 +82,6 @@ class MediaFactory
       settings_r77_init(settings->core());
     #endif
       return settings;
-    }
-
-    static unique_ptr<FBBackend> createVideoBackend(OSystem& osystem)
-    {
-    #if defined(SDL_SUPPORT)
-      return make_unique<FBBackendSDL2>(osystem);
-    #else
-      #error Unsupported platform for FrameBuffer!
-    #endif
-    }
-
-    static unique_ptr<Sound> createAudio(OSystem& osystem, audio_settings_t& audioSettings)
-    {
-    #if defined(SOUND_SUPPORT)
-      #if defined(SOUND_SUPPORT) && defined(SDL_SUPPORT)
-        return make_unique<SoundSDL2>(osystem, audioSettings);
-      #else
-        return make_unique<SoundNull>(osystem);
-      #endif
-    #else
-      return make_unique<SoundNull>(osystem);
-    #endif
     }
 
     static void cleanUp()

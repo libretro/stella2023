@@ -82,20 +82,8 @@
     <Filter Include="Source Files\common">
       <UniqueIdentifier>{5cf38693-725a-47bb-9d44-8227d5e842da}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Source Files\common\audio">
-      <UniqueIdentifier>{000e4a6b-8cd6-43db-8253-8255c7efa706}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Header Files\common\audio">
-      <UniqueIdentifier>{49d8ea64-20c1-45f1-9dc9-b39c17d7cabd}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Header Files\common\sdl_blitter">
-      <UniqueIdentifier>{ee0eac0c-bfb9-4009-bfe2-1da3c7392a3b}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Header Files\common\tv_filters">
       <UniqueIdentifier>{5825497d-8a3a-4d66-8f1a-b8f381d22204}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source Files\common\sdl_blitter">
-      <UniqueIdentifier>{ea74c030-5085-43da-9800-64525764ad3b}</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\common\tv_filters">
       <UniqueIdentifier>{30c7f8db-f036-4f42-8edf-88d7773a05b0}</UniqueIdentifier>
@@ -139,6 +127,18 @@
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
     <ClCompile Include="..\..\emucore\serializer.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\common\resampler.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\common\sound_sdl.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\common\surface.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\common\video_sdl.c">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
     <ClCompile Include="..\..\common\adjustments.c">
@@ -420,9 +420,6 @@
     <ClCompile Include="..\..\gui\EventMappingWidget.cxx">
       <Filter>Source Files\gui</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\gui\Font.cxx">
-      <Filter>Source Files\gui</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\gui\GameInfoDialog.cxx">
       <Filter>Source Files\gui</Filter>
     </ClCompile>
@@ -518,18 +515,6 @@
     </ClCompile>
     <ClCompile Include="..\..\gui\TimeLineWidget.cxx">
       <Filter>Source Files\gui</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\common\audio\SimpleResampler.cxx">
-      <Filter>Source Files\common\audio</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\common\audio\ConvolutionBuffer.cxx">
-      <Filter>Source Files\common\audio</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\common\audio\LanczosResampler.cxx">
-      <Filter>Source Files\common\audio</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\common\audio\HighPass.cxx">
-      <Filter>Source Files\common\audio</Filter>
     </ClCompile>
     <ClCompile Include="..\..\emucore\ProfilingRunner.cxx">
       <Filter>Source Files\emucore</Filter>
@@ -858,15 +843,6 @@
     <ClCompile Include="..\..\common\tv_filters\NTSCFilter.cxx">
       <Filter>Source Files\common\tv_filters</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\common\sdl_blitter\BilinearBlitter.cxx">
-      <Filter>Source Files\common\sdl_blitter</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\common\sdl_blitter\BlitterFactory.cxx">
-      <Filter>Source Files\common\sdl_blitter</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\common\sdl_blitter\QisBlitter.cxx">
-      <Filter>Source Files\common\sdl_blitter</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\debugger\TimerMap.cxx">
       <Filter>Source Files\debugger</Filter>
     </ClCompile>
@@ -999,12 +975,6 @@
     <ClCompile Include="..\..\common\DevSettingsHandler.cxx">
       <Filter>Source Files\common</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\common\FBBackendSDL2.cxx">
-      <Filter>Source Files\common</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\common\FBSurfaceSDL2.cxx">
-      <Filter>Source Files\common</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\common\FSNodeZIP.cxx">
       <Filter>Source Files\common</Filter>
     </ClCompile>
@@ -1021,12 +991,6 @@
       <Filter>Source Files\common</Filter>
     </ClCompile>
     <ClCompile Include="..\..\common\PNGLibrary.cxx">
-      <Filter>Source Files\common</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\common\SoundSDL2.cxx">
-      <Filter>Source Files\common</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\common\ThreadDebugging.cxx">
       <Filter>Source Files\common</Filter>
     </ClCompile>
     <ClCompile Include="..\..\common\VideoModeHandler.cxx">
@@ -1086,6 +1050,18 @@
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\serializer.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\resampler.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\sound.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\surface.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\video_sdl.h">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\adjustment_list.h">
@@ -1293,9 +1269,6 @@
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\Settings.hxx">
-      <Filter>Header Files\emucore</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\Sound.hxx">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\debugger\CartDebug.hxx">
@@ -1514,21 +1487,6 @@
     <ClInclude Include="..\..\gui\TimeLineWidget.hxx">
       <Filter>Header Files\gui</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\common\audio\Resampler.hxx">
-      <Filter>Header Files\common\audio</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\common\audio\SimpleResampler.hxx">
-      <Filter>Header Files\common\audio</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\common\audio\ConvolutionBuffer.hxx">
-      <Filter>Header Files\common\audio</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\common\audio\LanczosResampler.hxx">
-      <Filter>Header Files\common\audio</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\common\audio\HighPass.hxx">
-      <Filter>Header Files\common\audio</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\emucore\ProfilingRunner.hxx">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
@@ -1579,9 +1537,6 @@
     </ClInclude>
     <ClInclude Include="..\..\gui\QuadTariDialog.hxx">
       <Filter>Header Files\gui</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\FBBackend.hxx">
-      <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\gui\UndoHandler.hxx">
       <Filter>Header Files\gui</Filter>
@@ -1883,18 +1838,6 @@
     <ClInclude Include="..\..\common\tv_filters\NTSCFilter.hxx">
       <Filter>Header Files\common\tv_filters</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\common\sdl_blitter\BilinearBlitter.hxx">
-      <Filter>Header Files\common\sdl_blitter</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\common\sdl_blitter\Blitter.hxx">
-      <Filter>Header Files\common\sdl_blitter</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\common\sdl_blitter\BlitterFactory.hxx">
-      <Filter>Header Files\common\sdl_blitter</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\common\sdl_blitter\QisBlitter.hxx">
-      <Filter>Header Files\common\sdl_blitter</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\debugger\TimerMap.hxx">
       <Filter>Header Files\debugger</Filter>
     </ClInclude>
@@ -1914,12 +1857,6 @@
       <Filter>Header Files\common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\DevSettingsHandler.hxx">
-      <Filter>Header Files\common</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\common\FBBackendSDL2.hxx">
-      <Filter>Header Files\common</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\common\FBSurfaceSDL2.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\FSNodeFactory.hxx">
@@ -1964,9 +1901,6 @@
     <ClInclude Include="..\..\common\SDL_lib.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\common\SoundSDL2.hxx">
-      <Filter>Header Files\common</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\common\Stack.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
@@ -1974,9 +1908,6 @@
       <Filter>Header Files\common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\StringParser.hxx">
-      <Filter>Header Files\common</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\common\ThreadDebugging.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\TimerManager.hxx">

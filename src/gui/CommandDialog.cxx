@@ -26,7 +26,7 @@
 #include "OSystem.hxx"
 #include "Widget.hxx"
 #include "audio_settings.h"
-#include "Sound.hxx"
+#include "sound.h"
 #include "TIASurface.hxx"
 #include "CommandDialog.hxx"
 
@@ -219,7 +219,7 @@ void CommandDialog::handleCommand(CommandSender* sender, int cmd,
     case kSoundCmd:
     {
       instance().eventHandler().leaveMenuMode();
-      instance().sound().toggleMute();
+      sound_toggle_mute(instance().sound());
       break;
     }
     case kReloadRomCmd:

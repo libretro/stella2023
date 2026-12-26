@@ -21,6 +21,7 @@
 #include "Console.hxx"
 #include "EventHandler.hxx"
 #include "FBSurface.hxx"
+#include "FrameBuffer.hxx"
 #include "PNGLibrary.hxx"
 #include "PropsSet.hxx"
 
@@ -100,19 +101,15 @@ string Bezel::getName(int& index) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt32 Bezel::borderSize(uInt32 x, uInt32 y, uInt32 size, Int32 step) const
 {
-  uInt32 *pixels{nullptr}, pitch{0};
+  const uInt32* pixels{nullptr};
+  uInt32 pitch{0};
 
-  mySurface->basePtr(pixels, pitch);
+  std::as_const(*mySurface).basePtr(pixels, pitch);
   pixels += x + y * pitch;
 
   for(uInt32 i = 0; i < size; ++i, pixels += step)
-  {
-    uInt8 r{0}, g{0}, b{0}, a{0};
-
-    myFB.getRGBA(*pixels, &r, &g, &b, &a);
-    if(a < 255) // transparent pixel?
+    if(video_alpha(*pixels) < 255) // transparent pixel?
       return i;
-  }
   return size - 1;
 }
 
@@ -234,9 +231,7 @@ void Bezel::apply()
     // Note: Variable bezel window positions are handled in VideoModeHandler::Mode
 
     // Enable blending to allow overlaying the bezel over the TIA output
-    mySurface->attributes().blending = true;
-    mySurface->attributes().blendalpha = 100;
-    mySurface->applyAttributes();
+    mySurface->setBlending(true, 100);
     mySurface->setVisible(true);
   }
   else

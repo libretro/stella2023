@@ -45,7 +45,7 @@ namespace {
   uInt8* jpgRow(void* user, unsigned y)
   {
     uInt32 *s_buf{nullptr}, s_pitch{0};
-    static_cast<const FBSurface*>(user)->basePtr(s_buf, s_pitch);
+    static_cast<FBSurface*>(user)->basePtr(s_buf, s_pitch);
     return reinterpret_cast<uInt8*>(s_buf + static_cast<size_t>(y) * s_pitch);
   }
 } // namespace

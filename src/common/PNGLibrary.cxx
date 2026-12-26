@@ -137,7 +137,7 @@ void PNGLibrary::saveImage(const string& filename, const VariantList& metaData)
     mySnapBuffer.reset(new uInt32[width * height]);
     mySnapBufferSize = width * height;
   }
-  fb.readPixels(reinterpret_cast<uInt8*>(mySnapBuffer.get()), width * 4, rect);
+  fb.readPixels(mySnapBuffer.get(), width * 4, rect);
 
   // And save the image
   saveImageToDisk(filename, mySnapBuffer.get(), width, width, height, metaData);
@@ -165,7 +165,8 @@ void PNGLibrary::saveImage(const string& filename, const FBSurface& surface,
   }
 
   // The encoder reads the surface where it is
-  uInt32 *s_buf{nullptr}, s_pitch{0};
+  const uInt32* s_buf{nullptr};
+  uInt32 s_pitch{0};
   surface.basePtr(s_buf, s_pitch);
 
   saveImageToDisk(filename, s_buf + y * s_pitch + x, s_pitch, width, height,

@@ -34,7 +34,7 @@ class Bezel;
 #include "Rect.hxx"
 #include "Variant.hxx"
 #include "tia_constants.h"
-#include "FBBackend.hxx"
+#include "video_sdl.h"
 #include "FrameBufferConstants.hxx"
 #include "EventHandlerConstants.hxx"
 #include "VideoModeHandler.hxx"
@@ -42,8 +42,7 @@ class Bezel;
 
 /**
   This class encapsulates all video buffers and is the basis for the video
-  display in Stella.  The FBBackend object contained in this class is
-  platform-specific, and most rendering tasks are delegated to it.
+  display in Stella.  The window and the renderer are those of video_sdl.c.
 
   The TIA is drawn here, and all GUI elements (ala ScummVM, which are drawn
   into FBSurfaces), are in turn drawn here as well.
@@ -155,15 +154,13 @@ class FrameBuffer
       @param w      The requested width of the new surface
       @param h      The requested height of the new surface
       @param inter  Interpolation mode
-      @param data   If non-null, use the given data values as a static surface
 
       @return  A pointer to a valid surface object, or nullptr
     */
     shared_ptr<FBSurface> allocateSurface(
       int w,
       int h,
-      ScalingInterpolation inter = ScalingInterpolation::none,
-      const uInt32* data = nullptr
+      ScalingInterpolation inter = ScalingInterpolation::none
     );
 
     /**
@@ -336,60 +333,12 @@ class FrameBuffer
     /**
       Shows or hides the cursor based on the given boolean value.
     */
-    void showCursor(bool show) { myBackend->showCursor(show); }
+    void showCursor(bool show) { video_show_cursor(show); }
 
     /**
       Answers if the display is currently in fullscreen mode.
     */
-    bool fullScreen() const { return myBackend->fullScreen(); }
-
-    /**
-      This method is called to retrieve the R/G/B data from the given pixel.
-
-      @param pixel  The pixel containing R/G/B data
-      @param r      The red component of the color
-      @param g      The green component of the color
-      @param b      The blue component of the color
-    */
-    void getRGB(uInt32 pixel, uInt8* r, uInt8* g, uInt8* b) const {
-      myBackend->getRGB(pixel, r, g, b);
-    }
-
-    /**
-      This method is called to retrieve the R/G/B/A data from the given pixel.
-
-      @param pixel  The pixel containing R/G/B data
-      @param r      The red component of the color
-      @param g      The green component of the color
-      @param b      The blue component of the color
-      @param a      The alpha component of the color.
-    */
-    void getRGBA(uInt32 pixel, uInt8* r, uInt8* g, uInt8* b, uInt8* a) const {
-      myBackend->getRGBA(pixel, r, g, b, a);
-    }
-
-    /**
-      This method is called to map a given R/G/B triple to the screen palette.
-
-      @param r  The red component of the color.
-      @param g  The green component of the color.
-      @param b  The blue component of the color.
-    */
-    uInt32 mapRGB(uInt8 r, uInt8 g, uInt8 b) const {
-      return myBackend->mapRGB(r, g, b);
-    }
-
-    /**
-      This method is called to map a given R/G/B/A triple to the screen palette.
-
-    @param r  The red component of the color.
-    @param g  The green component of the color.
-    @param b  The blue component of the color.
-      @param a  The alpha component of the color.
-    */
-    uInt32 mapRGBA(uInt8 r, uInt8 g, uInt8 b, uInt8 a) const {
-      return myBackend->mapRGBA(r, g, b, a);
-    }
+    bool fullScreen() const { return video_is_fullscreen(&myVideo); }
 
     /**
       This method is called to get the specified ARGB data from the viewable
@@ -401,20 +350,24 @@ class FrameBuffer
       @param pitch   The pitch (in bytes) for the pixel data
       @param rect    The bounding rectangle for the buffer
     */
-    void readPixels(uInt8* buffer, size_t pitch, const Common::Rect& rect) const {
-      myBackend->readPixels(buffer, pitch, rect);
+    void readPixels(uInt32* buffer, size_t pitch, const Common::Rect& rect) const {
+      const video_rect_t r = {
+        static_cast<int>(rect.x()), static_cast<int>(rect.y()),
+        static_cast<int>(rect.w()), static_cast<int>(rect.h())
+      };
+      video_read_pixels(&myVideo, buffer, pitch, &r);
     }
 
     /**
       Clear the framebuffer.
     */
-    void clear() { myBackend->clear(); }
+    void clear() { video_clear(&myVideo); }
 
     /**
       Transform from window to renderer coordinates, x/y direction
      */
-    int scaleX(int x) const { return myBackend->scaleX(x); }
-    int scaleY(int y) const { return myBackend->scaleY(y); }
+    int scaleX(int x) const { return video_scale_x(&myVideo, x); }
+    int scaleY(int y) const { return video_scale_y(&myVideo, y); }
 
   private:
     /**
@@ -505,8 +458,8 @@ class FrameBuffer
     // The parent system for the framebuffer
     OSystem& myOSystem;
 
-    // Backend used for all platform-specific graphics operations
-    unique_ptr<FBBackend> myBackend;
+    // The window and the renderer
+    video_t myVideo{};
 
     // Indicates the number of times the framebuffer was initialized
     uInt32 myInitializedCount{0};

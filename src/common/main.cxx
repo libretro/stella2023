@@ -22,7 +22,6 @@
 #include "EventHandler.hxx"
 #include "FrameBuffer.hxx"
 #include "PropsSet.hxx"
-#include "Sound.hxx"
 #include "Settings.hxx"
 #include "FSNode.hxx"
 #include "OSystem.hxx"
@@ -30,7 +29,6 @@
 #include "TIASurface.hxx"
 #include "ProfilingRunner.hxx"
 
-#include "ThreadDebugging.hxx"
 
 #ifdef DEBUGGER_SUPPORT
   #include "Debugger.hxx"
@@ -202,7 +200,6 @@ int stellaMain(int ac, char* av[])
 int main(int ac, char* av[])
 #endif
 {
-  SET_MAIN_THREAD;
 
   std::ios_base::sync_with_stdio(false);
 

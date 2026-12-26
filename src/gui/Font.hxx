@@ -21,41 +21,19 @@
 #ifndef FONT_HXX
 #define FONT_HXX
 
+#include "surface.h"
 #include "bspf.hxx"
 
-struct BBX
-{
-  Int8 w;
-  Int8 h;
-  Int8 x;
-  Int8 y;
-};
-
-/* builtin C-based proportional/fixed font structure */
-/* based on The Microwindows Project http://microwindows.org */
-struct FontDesc
-{
-  string_view   name;                   /* font name */
-  int           maxwidth;               /* max width in pixels */
-  int           height;                 /* height in pixels */
-  int           fbbw, fbbh, fbbx, fbby;	/* max bounding box */
-  int           ascent;                 /* ascent (baseline) height */
-  int           firstchar;              /* first character in bitmap */
-  int           size;                   /* font size in glyphs */
-  const uInt16* bits;                   /* 16-bit right-padded bitmap data */
-  const uInt32* offset;                 /* offsets into bitmap data*/
-  const uInt8*  width;                  /* character widths or nullptr if fixed */
-  const BBX*    bbx;                    /* character bounding box or nullptr if fixed */
-  int           defaultchar;            /* default char (not glyph index) */
-  long          bits_size;              /* # words of bitmap_t bits */
-};
+// What the files of the fonts are made of
+using BBX = font_box_t;
+using FontDesc = font_desc_t;
 
 namespace GUI {
 
 class Font
 {
   public:
-    explicit Font(const FontDesc& desc);
+    explicit Font(const FontDesc& desc) : myFontDesc{desc} { }
 
     const FontDesc& desc() const { return myFontDesc; }
 
@@ -63,9 +41,11 @@ class Font
     int getLineHeight() const { return myFontDesc.height + 2; }
     int getMaxCharWidth() const { return myFontDesc.maxwidth; }
 
-    int getCharWidth(uInt8 chr) const;
+    int getCharWidth(uInt8 chr) const { return font_char_width(&myFontDesc, chr); }
 
-    int getStringWidth(string_view str) const;
+    int getStringWidth(string_view str) const {
+      return font_text_width(&myFontDesc, str.data(), str.size());
+    }
 
   private:
     FontDesc myFontDesc;

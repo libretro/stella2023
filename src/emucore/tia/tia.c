@@ -1866,8 +1866,9 @@ static void initialize(tia_t *tia)
    tia->frames_since_last_render = 0;
 
    memset(tia->back_buffer, 0, sizeof(tia->back_buffer));
-   memset(tia->front_buffer, 0, sizeof(tia->front_buffer));
-   memset(tia->frame_buffer, 0, sizeof(tia->frame_buffer));
+#ifndef __LIB_RETRO__
+   memset(tia->buffers, 0, sizeof(tia->buffers));
+#endif
 
    memset(tia->pos_p0, 0, sizeof(tia->pos_p0));
    memset(tia->pos_p1, 0, sizeof(tia->pos_p1));
@@ -1935,6 +1936,10 @@ void tia_init(tia_t *tia, system_t *system)
 
    memset(tia, 0, sizeof(*tia));
    tia->system = system;
+#ifndef __LIB_RETRO__
+   tia->front_buffer = tia->buffers[0];
+   tia->frame_buffer = tia->buffers[1];
+#endif
 
    tia->playfield.collision_mask_disabled = ~TIA_COLLISION_PLAYFIELD & 0x7FFF;
    tia->missile0.collision_mask_disabled  = ~TIA_COLLISION_MISSILE0 & 0x7FFF;
@@ -2564,7 +2569,9 @@ static void on_frame_complete(void *data)
       memset(tia->back_buffer + TIA_H_PIXEL * tia->frame_manager->y, 0,
              missing_scanlines * TIA_H_PIXEL);
 
-   memcpy(tia->front_buffer, tia->back_buffer, sizeof(tia->front_buffer));
+#ifndef __LIB_RETRO__
+   memcpy(tia->front_buffer, tia->back_buffer, TIA_FRAME_BUFFER_SIZE);
+#endif
 
    tia->front_buffer_scanlines = tia_scanlines_last_frame(tia);
 
@@ -2631,7 +2638,12 @@ void tia_render_to_frame_buffer(tia_t *tia)
    tia->frames_since_last_render = 0;
 
 #ifndef __LIB_RETRO__
-   memcpy(tia->frame_buffer, tia->front_buffer, sizeof(tia->frame_buffer));
+   {
+      uint8_t *front = tia->front_buffer;
+
+      tia->front_buffer = tia->frame_buffer;
+      tia->frame_buffer = front;
+   }
 #endif
 
    tia->frame_buffer_scanlines = tia->front_buffer_scanlines;
@@ -2639,8 +2651,11 @@ void tia_render_to_frame_buffer(tia_t *tia)
 
 void tia_clear_frame_buffer(tia_t *tia)
 {
-   memset(tia->frame_buffer, 0, sizeof(tia->frame_buffer));
-   memset(tia->front_buffer, 0, sizeof(tia->front_buffer));
+#ifdef __LIB_RETRO__
+   memset(tia->back_buffer, 0, sizeof(tia->back_buffer));
+#else
+   memset(tia->buffers, 0, sizeof(tia->buffers));
+#endif
 }
 
 int16_t *tia_take_audio_frame(tia_t *tia, uint32_t *frames)
@@ -3391,9 +3406,11 @@ bool tia_load(tia_t *tia, serializer_t *in)
 
 bool tia_save_display(const tia_t *tia, serializer_t *out)
 {
-   serializer_put_byte_array(out, tia->frame_buffer, sizeof(tia->frame_buffer));
    serializer_put_byte_array(out, tia->back_buffer, sizeof(tia->back_buffer));
-   serializer_put_byte_array(out, tia->front_buffer, sizeof(tia->front_buffer));
+#ifndef __LIB_RETRO__
+   serializer_put_byte_array(out, tia->frame_buffer, TIA_FRAME_BUFFER_SIZE);
+   serializer_put_byte_array(out, tia->front_buffer, TIA_FRAME_BUFFER_SIZE);
+#endif
    serializer_put_int(out, tia->frames_since_last_render);
 
    return serializer_ok(out);
@@ -3401,9 +3418,11 @@ bool tia_save_display(const tia_t *tia, serializer_t *out)
 
 bool tia_load_display(tia_t *tia, serializer_t *in)
 {
-   serializer_get_byte_array(in, tia->frame_buffer, sizeof(tia->frame_buffer));
    serializer_get_byte_array(in, tia->back_buffer, sizeof(tia->back_buffer));
-   serializer_get_byte_array(in, tia->front_buffer, sizeof(tia->front_buffer));
+#ifndef __LIB_RETRO__
+   serializer_get_byte_array(in, tia->frame_buffer, TIA_FRAME_BUFFER_SIZE);
+   serializer_get_byte_array(in, tia->front_buffer, TIA_FRAME_BUFFER_SIZE);
+#endif
    tia->frames_since_last_render = serializer_get_int(in);
 
    return serializer_ok(in);
