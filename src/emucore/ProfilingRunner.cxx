@@ -119,7 +119,7 @@ bool ProfilingRunner::runOne(const ProfilingRun& run)
   }
 
   rng_t rng = { 0 };
-  const Event event;
+  const events_t events{};
   system_host_t host{};
 
   host.settings = mySettings.core();
@@ -133,7 +133,7 @@ bool ProfilingRunner::runOne(const ProfilingRun& run)
   tia_t* const tia = &machine->tia;
 
   controller_config_t joystick{};
-  joystick.events = &event;
+  joystick.events = &events;
   joystick.system = &machine->system;
   joystick.type = CONTROLLER_JOYSTICK;
   joystick.jack = CONTROLLER_JACK_LEFT;
@@ -146,7 +146,7 @@ bool ProfilingRunner::runOne(const ProfilingRun& run)
     cout << "ERROR: no memory for the controllers\n";
     return false;
   }
-  switches_init(&machine->switches, &event, SWITCH_COLOR | SWITCH_LEFT_A | SWITCH_RIGHT_A, false);
+  switches_init(&machine->switches, &events, SWITCH_COLOR | SWITCH_LEFT_A | SWITCH_RIGHT_A, false);
 
   machine_plug(machine, left.get(), right.get());
   system_initialize(&machine->system);

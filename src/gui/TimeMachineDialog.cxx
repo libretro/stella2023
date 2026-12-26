@@ -433,7 +433,7 @@ void TimeMachineDialog::handleCommand(CommandSender* sender, int cmd,
       break;
 
     case kPlayBack:
-      instance().eventHandler().enterPlayBackMode();
+      event_handler_set_state(instance().eventHandler().core(), EVENT_STATE_PLAYBACK);
       break;
 
     case kUnwind1:

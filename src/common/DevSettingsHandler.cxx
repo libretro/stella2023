@@ -103,7 +103,7 @@ void DevSettingsHandler::saveSettings(SettingsSet set)
   settings.setValue(prefix + "detectedinfo", myDetectedInfo[set]);
   settings.setValue(prefix + "console", myConsole[set] == 1 ? "7800" : "2600");
   if(myOSystem.hasConsole())
-    myOSystem.eventHandler().set7800Mode();
+    event_handler_check_7800(myOSystem.eventHandler().core());
 
   // Randomization
   settings.setValue(prefix + "bankrandom", myRandomBank[set]);

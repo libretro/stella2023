@@ -39,7 +39,6 @@ MODULE_OBJS := \
 	src/emucore/FrameBuffer.o \
 	src/emucore/FBSurface.o \
 	src/emucore/FSNode.o \
-	src/emucore/GlobalKeyHandler.o \
 	src/emucore/machine.o \
 	src/emucore/m6502.o \
 	src/emucore/m6532.o \

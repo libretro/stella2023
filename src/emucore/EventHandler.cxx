@@ -15,28 +15,19 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include <sstream>
-
-#include "logger.h"
-
 #include "Base.hxx"
 #include "Console.hxx"
 #include "PaletteHandler.hxx"
 #include "FrameBuffer.hxx"
 #include "OSystem.hxx"
-#include "Control.hxx"
-#include "PropsSet.hxx"
 #include "Settings.hxx"
 #include "Sound.hxx"
-#include "state_manager.h"
-#include "GlobalKeyHandler.hxx"
 #ifdef GUI_SUPPORT
 #include "HighScoresManager.hxx"
 #endif
-#include "switches.h"
-#include "m6532.h"
 #include "PNGLibrary.hxx"
 #include "TIASurface.hxx"
+#include "event_source_sdl.h"
 
 #include "EventHandler.hxx"
 
@@ -61,40 +52,31 @@
   #include "ScrollBarWidget.hxx"
 #endif
 
-using namespace std::placeholders;
+
+#define SELF (*static_cast<EventHandler*>(static_cast<event_handler_t*>(data)->owner))
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 EventHandler::EventHandler(OSystem& osystem)
   : myOSystem{osystem}
 {
+  myCore.state = EVENT_STATE_NONE;
+  event_source_init();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 EventHandler::~EventHandler()
 {
-  joysticks_free(&myJoysticks);
-  keyboard_free(&myKeyboard);
+  event_source_free();
+  event_handler_free(&myCore);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void EventHandler::initialize()
 {
-  // Create global key handler (handles all global hot keys)
-  myGlobalKeyHandler = make_unique<GlobalKeyHandler>(myOSystem);
+  const event_host_t host = makeHost();
 
-#ifdef GUI_SUPPORT
-  const bool isQwertz = myQwertz;
-#else
-  const bool isQwertz = false;
-#endif
-  keyboard_init(&myKeyboard, &myInputHost, myOSystem.settings().core(), isQwertz);
-  joysticks_init(&myJoysticks, &myInputHost, myOSystem.settings().core(), &myEvent);
-
-  // Make sure the event/action mappings are correctly set,
-  // and fill the ActionList structure with valid values
-  combo_map_load(&myCombos, myOSystem.settings().core());
-  setActionMappings(EventMode::kEmulationMode);
-  setActionMappings(EventMode::kMenuMode);
+  event_handler_init(&myCore, &host, this, myOSystem.settings().core(), myOSystem.states(),
+                     event_source_is_qwertz());
 
   console_load_controller_settings(myOSystem.settings().core());
 
@@ -124,2417 +106,264 @@ void EventHandler::initialize()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::reset(EventHandlerState state)
+void EventHandler::poll(uInt64 time)
 {
-  setState(state);
-  state_manager_reset(myOSystem.states());
-#ifdef IMAGE_SUPPORT
-  myOSystem.png().setContinuousSnapInterval(0);
-#endif
-  myFryingFlag = false;
-
-  // Reset events almost immediately after starting emulation mode
-  // We wait a little while (30 frames), since 'hold' events may be present,
-  // and we want time for the ROM to process them
-  myFramesToClear = state == EventHandlerState::EMULATION ? 30 : 0;
-  // Toggle 7800 mode
-  set7800Mode();
+  event_source_poll(&myCore);
+  event_handler_update(&myCore, time);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::addPhysicalJoystick(const char* name, const joystick_device_t& device)
+event_host_t EventHandler::makeHost()
 {
-#ifdef JOYSTICK_SUPPORT
-  if(!joysticks_add(&myJoysticks, name, &device))
-    return;
+  event_host_t h{};
 
-  setActionMappings(EventMode::kEmulationMode);
-  setActionMappings(EventMode::kMenuMode);
-
-  if(myOverlay)
-    myOverlay->handleEvent(Event::UIReload);
-#endif
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::removePhysicalJoystick(int id)
-{
-#ifdef JOYSTICK_SUPPORT
-  joysticks_remove(&myJoysticks, id);
-
-  if(myOverlay)
-    myOverlay->handleEvent(Event::UIReload);
-#endif
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::mapStelladaptors(string_view saport)
-{
-#ifdef JOYSTICK_SUPPORT
-  joysticks_order_adaptors(&myJoysticks, string{saport}.c_str());
-#endif
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-input_host_t EventHandler::makeInputHost(EventHandler* handler)
-{
-  input_host_t h{};
-  #define SELF (*static_cast<EventHandler*>(data))
-
-  h.data = handler;
-  h.state = [] (void* data) { return static_cast<enum event_state>(SELF.myState); };
-  h.console = [] (void* data) { return SELF.myOSystem.consoleCore(); };
-  h.change_state = [] (void* data, int event) {
-    return SELF.changeStateByEvent(static_cast<Event::Type>(event));
-  };
-  h.event = [] (void* data, int event, int value, bool repeated) {
-    SELF.handleEvent(static_cast<Event::Type>(event), value, repeated);
-  };
-  h.message = [] (void* data, const char* text) {
+  h.input.console = [] (void* data) { return SELF.myOSystem.consoleCore(); };
+  h.input.message = [] (void* data, const char* text) {
     SELF.myOSystem.frameBuffer().showTextMessage(text);
   };
-  h.gauge = [] (void* data, const char* what, const char* text, int value, int min, int max) {
+  h.input.gauge = [] (void* data, const char* what, const char* text, int value, int min, int max) {
     SELF.myOSystem.frameBuffer().showGaugeMessage(what, text, value, min, max);
   };
-  h.key_name = [] (int key) { return StellaKeyName::forKey(static_cast<StellaKey>(key)).data(); };
+  h.input.key_name = [] (int key) {
+    return StellaKeyName::forKey(static_cast<StellaKey>(key)).data();
+  };
 
 #ifdef GUI_SUPPORT
-  h.has_dialog = [] (void* data) { return SELF.hasOverlay(); };
-  h.dialog_key = [] (void* data, int key, int mod, bool pressed, bool repeated) {
+  h.input.has_dialog = [] (void* data) { return SELF.hasOverlay(); };
+  h.input.dialog_key = [] (void* data, int key, int mod, bool pressed, bool repeated) {
     SELF.overlay().handleKeyEvent(static_cast<StellaKey>(key), static_cast<StellaMod>(mod),
                                   pressed, repeated);
   };
-  h.dialog_button = [] (void* data, int stick, int button, bool pressed) {
+  h.input.dialog_button = [] (void* data, int stick, int button, bool pressed) {
     SELF.overlay().handleJoyBtnEvent(stick, button, pressed);
   };
-  h.dialog_axis = [] (void* data, int stick, int axis, int dir, int button) {
+  h.input.dialog_axis = [] (void* data, int stick, int axis, int dir, int button) {
     SELF.overlay().handleJoyAxisEvent(stick, static_cast<JoyAxis>(axis),
                                       static_cast<JoyDir>(dir), button);
   };
-  h.dialog_hat = [] (void* data, int stick, int hat, int dir, int button) {
+  h.input.dialog_hat = [] (void* data, int stick, int hat, int dir, int button) {
     SELF.overlay().handleJoyHatEvent(stick, hat, static_cast<JoyHatDir>(dir), button);
   };
+  h.dialog_text = [] (void* data, char text) { SELF.overlay().handleTextEvent(text); };
+  h.dialog_mouse_move = [] (void* data, int x, int y) {
+    SELF.overlay().handleMouseMotionEvent(x, y);
+  };
+  h.dialog_mouse_button = [] (void* data, enum mouse_button button, bool pressed, int x, int y) {
+    SELF.overlay().handleMouseButtonEvent(static_cast<MouseButton>(button), pressed, x, y);
+  };
+  h.dialog_update = [] (void* data, uint64_t time) { SELF.overlay().updateTime(time); };
 #else
-  h.has_dialog = [] (void*) { return false; };
+  h.input.has_dialog = [] (void*) { return false; };
 #endif
 
-  #undef SELF
+  h.frame = [] (void* data, uint64_t time) {
+  #ifdef CHEATCODE_SUPPORT
+    for(const auto& cheat: SELF.myOSystem.cheat().perFrame())
+      cheat->evaluate();
+  #endif
+  #ifdef IMAGE_SUPPORT
+    if(SELF.myOSystem.png().continuousSnapEnabled())
+      SELF.myOSystem.png().updateTime(time);
+  #endif
+  };
+  h.state_changed = stateChanged;
+  h.enter_debugger = [] (void* data) { return SELF.enterDebugMode(); };
+  h.adjust = adjust;
+  h.ask = ask;
+  h.request = request;
   return h;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::tuneInput(enum input_tuning which, int direction)
+void EventHandler::stateChanged(void* data, event_state state)
 {
-  input_tune(&myInputHost, myOSystem.settings().core(), which, direction);
-}
+  EventHandler& self = SELF;
+  OSystem& osystem = self.myOSystem;
+  DialogContainer* overlay = nullptr;
 
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::toggleModKeys(bool toggle)
-{
-  keyboard_toggle_modifiers(&myKeyboard, toggle);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::toggleAllow4JoyDirections(bool toggle)
-{
-  bool joyAllow4 = myOSystem.settings().getBool("joyallow4");
-
-  if(toggle)
+  switch(state)
   {
-    joyAllow4 = !joyAllow4;
-    allowAllDirections(joyAllow4);
-    myOSystem.settings().setValue("joyallow4", joyAllow4);
-  }
-
-  ostringstream ss;
-  ss << "Allow all 4 joystick directions ";
-  ss << (joyAllow4 ? "enabled" : "disabled");
-  myOSystem.frameBuffer().showTextMessage(ss.str());
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::toggleSAPortOrder(bool toggle)
-{
-#ifdef JOYSTICK_SUPPORT
-  string saport{myOSystem.settings().getString("saport")};
-
-  if(toggle)
-  {
-    if(saport == "lr")
-      saport = "rl";
-    else
-      saport = "lr";
-    mapStelladaptors(saport);
-  }
-
-  if(saport == "lr")
-    myOSystem.frameBuffer().showTextMessage("Stelladaptor ports left/right");
-  else
-    myOSystem.frameBuffer().showTextMessage("Stelladaptor ports right/left");
-#endif
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::set7800Mode()
-{
-  if(myOSystem.hasConsole())
-    myIs7800 = console_check_7800(myOSystem.console().core());
-  else
-    myIs7800 = false;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::toggleUIPalette()
-{
-  myOSystem.settings().setValue("altuipalette", !myOSystem.settings().getBool("altuipalette"));
-  myOSystem.frameBuffer().setUIPalette();
-  myOSystem.frameBuffer().update(FrameBuffer::UpdateMode::REDRAW);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::changeMouseControl(int direction)
-{
-  if(myMouseControl.count)
-    myOSystem.frameBuffer().showTextMessage(mouse_control_change(&myMouseControl, direction));
-  else
-    myOSystem.frameBuffer().showTextMessage("Mouse input is disabled");
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool EventHandler::hasMouseControl() const
-{
-  return myMouseControl.is_used;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::poll(uInt64 time)
-{
-  // Process events from the underlying hardware
-  pollEvent();
-
-  // Update controllers and console switches, and in general all other things
-  // related to emulation
-  if(myState == EventHandlerState::EMULATION)
-  {
-    if(myFramesToClear && --myFramesToClear == 0)
-      myEvent.clear();
-
-    m6532_update(myOSystem.console().riot());
-
-    // One more for the time machine
-    state_manager_update(myOSystem.states(), myOSystem.consoleCore());
-
-  #ifdef CHEATCODE_SUPPORT
-    for(const auto& cheat: myOSystem.cheat().perFrame())
-      cheat->evaluate();
+    case EVENT_STATE_EMULATION:
+    case EVENT_STATE_PLAYBACK:
+      osystem.sound().pause(false);
+      break;
+    case EVENT_STATE_PAUSE:
+      osystem.sound().pause(true);
+      break;
+  #ifdef GUI_SUPPORT
+    case EVENT_STATE_OPTIONS_MENU:      overlay = &osystem.optionsMenu();     break;
+    case EVENT_STATE_COMMAND_MENU:      overlay = &osystem.commandMenu();     break;
+    case EVENT_STATE_HIGH_SCORES_MENU:  overlay = &osystem.highscoresMenu();  break;
+    case EVENT_STATE_MESSAGE_MENU:      overlay = &osystem.messageMenu();     break;
+    case EVENT_STATE_PLUS_ROMS_MENU:    overlay = &osystem.plusRomsMenu();    break;
+    case EVENT_STATE_LAUNCHER:          overlay = &osystem.launcher();        break;
+    case EVENT_STATE_TIME_MACHINE:
+      osystem.timeMachine().requestResize();
+      overlay = &osystem.timeMachine();
+      break;
   #endif
-
-  #ifdef IMAGE_SUPPORT
-    // Handle continuous snapshots
-    if(myOSystem.png().continuousSnapEnabled())
-      myOSystem.png().updateTime(time);
-  #endif
-  }
-#ifdef GUI_SUPPORT
-  else if(myOverlay)
-  {
-    // Update the current dialog container at regular intervals
-    // Used to implement continuous events
-    myOverlay->updateTime(time);
-  }
-#endif
-
-  // Turn off all mouse-related items; if they haven't been taken care of
-  // in the previous ::update() methods, they're now invalid
-  myEvent.set(Event::MouseAxisXMove, 0);
-  myEvent.set(Event::MouseAxisYMove, 0);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::handleTextEvent(char text)
-{
-#ifdef GUI_SUPPORT
-  // Text events are only used in GUI mode
-  if(myOverlay)
-    myOverlay->handleTextEvent(text);
-#endif
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::handleMouseMotionEvent(int x, int y, int xrel, int yrel)
-{
-  // Determine which mode we're in, then send the event to the appropriate place
-  if(myState == EventHandlerState::EMULATION)
-  {
-    if(!mySkipMouseMotion)
-    {
-      myEvent.set(Event::MouseAxisXValue, x); // required for Lightgun controller
-      myEvent.set(Event::MouseAxisYValue, y); // required for Lightgun controller
-      myEvent.set(Event::MouseAxisXMove, xrel);
-      myEvent.set(Event::MouseAxisYMove, yrel);
-    }
-    mySkipMouseMotion = false;
-  }
-#ifdef GUI_SUPPORT
-  else if(myOverlay)
-    myOverlay->handleMouseMotionEvent(x, y);
-#endif
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::handleMouseButtonEvent(MouseButton b, bool pressed,
-                                          int x, int y)
-{
-  // Determine which mode we're in, then send the event to the appropriate place
-  if(myState == EventHandlerState::EMULATION)
-  {
-    switch(b)
-    {
-      case MouseButton::LEFT:
-        myEvent.set(Event::MouseButtonLeftValue, static_cast<int>(pressed));
-        break;
-      case MouseButton::RIGHT:
-        myEvent.set(Event::MouseButtonRightValue, static_cast<int>(pressed));
-        break;
-      default:
-        return;
-    }
-  }
-#ifdef GUI_SUPPORT
-  else if(myOverlay)
-    myOverlay->handleMouseButtonEvent(b, pressed, x, y);
-#endif
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::handleSystemEvent(SystemEvent e, int, int)
-{
-  switch(e)
-  {
-    case SystemEvent::WINDOW_EXPOSED:
-    case SystemEvent::WINDOW_RESIZED:
-      // Force full render update
-      myOSystem.frameBuffer().update(FrameBuffer::UpdateMode::RERENDER);
-      break;
-#if 0
-    case SystemEvent::WINDOW_MINIMIZED:
-      if(myState == EventHandlerState::EMULATION)
-        enterMenuMode(EventHandlerState::OPTIONSMENU);
-      break;
-#endif
-
-    case SystemEvent::WINDOW_FOCUS_GAINED:
-  #ifdef BSPF_UNIX
-      // Used to handle Alt-x key combos; sometimes the key associated with
-      // Alt gets 'stuck'  and is passed to the core for processing
-      if(myKeyboard.alt_tab_count > 0)
-        myKeyboard.alt_tab_count = 2;
-  #endif
-      if(myOSystem.settings().getBool("autopause") && myState == EventHandlerState::PAUSE)
-        setState(EventHandlerState::EMULATION);
-      break;
-
-    case SystemEvent::WINDOW_FOCUS_LOST:
-      if(myOSystem.settings().getBool("autopause") && myState == EventHandlerState::EMULATION
-          && myOSystem.launcherLostFocus())
-        setState(EventHandlerState::PAUSE);
-      break;
-
-    default:  // handle other events as testing requires
-      // cerr << "handleSystemEvent: " << e << '\n';
-      break;
-  }
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-// NOLINTNEXTLINE (readability-function-size)
-void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
-{
-  // Take care of special events that aren't part of the emulation core
-  // or need to be preprocessed before passing them on
-  const bool pressed = (value != 0);
-
-  // Abort if global keys are pressed
-  if(myGlobalKeyHandler->handleEvent(event, pressed, repeated))
-    return;
-
-  switch(event)
-  {
-    ////////////////////////////////////////////////////////////////////////
-    // If enabled, make sure 'impossible' joystick directions aren't allowed
-    case Event::LeftJoystickUp:
-      if(!myAllowAllDirectionsFlag && pressed)
-        myEvent.set(Event::LeftJoystickDown, 0);
-      break;
-
-    case Event::LeftJoystickDown:
-      if(!myAllowAllDirectionsFlag && pressed)
-        myEvent.set(Event::LeftJoystickUp, 0);
-      break;
-
-    case Event::LeftJoystickLeft:
-      if(!myAllowAllDirectionsFlag && pressed)
-        myEvent.set(Event::LeftJoystickRight, 0);
-      break;
-
-    case Event::LeftJoystickRight:
-      if(!myAllowAllDirectionsFlag && pressed)
-        myEvent.set(Event::LeftJoystickLeft, 0);
-      break;
-
-    case Event::RightJoystickUp:
-      if(!myAllowAllDirectionsFlag && pressed)
-        myEvent.set(Event::RightJoystickDown, 0);
-      break;
-
-    case Event::RightJoystickDown:
-      if(!myAllowAllDirectionsFlag && pressed)
-        myEvent.set(Event::RightJoystickUp, 0);
-      break;
-
-    case Event::RightJoystickLeft:
-      if(!myAllowAllDirectionsFlag && pressed)
-        myEvent.set(Event::RightJoystickRight, 0);
-      break;
-
-    case Event::RightJoystickRight:
-      if(!myAllowAllDirectionsFlag && pressed)
-        myEvent.set(Event::RightJoystickLeft, 0);
-      break;
-
-    case Event::QTJoystickThreeUp:
-      if(!myAllowAllDirectionsFlag && pressed)
-        myEvent.set(Event::QTJoystickThreeDown, 0);
-      break;
-
-    case Event::QTJoystickThreeDown:
-      if(!myAllowAllDirectionsFlag && pressed)
-        myEvent.set(Event::QTJoystickThreeUp, 0);
-      break;
-
-    case Event::QTJoystickThreeLeft:
-      if(!myAllowAllDirectionsFlag && pressed)
-        myEvent.set(Event::QTJoystickThreeRight, 0);
-      break;
-
-    case Event::QTJoystickThreeRight:
-      if(!myAllowAllDirectionsFlag && pressed)
-        myEvent.set(Event::QTJoystickThreeLeft, 0);
-      break;
-
-    case Event::QTJoystickFourUp:
-      if(!myAllowAllDirectionsFlag && pressed)
-        myEvent.set(Event::QTJoystickFourDown, 0);
-      break;
-
-    case Event::QTJoystickFourDown:
-      if(!myAllowAllDirectionsFlag && pressed)
-        myEvent.set(Event::QTJoystickFourUp, 0);
-      break;
-
-    case Event::QTJoystickFourLeft:
-      if(!myAllowAllDirectionsFlag && pressed)
-        myEvent.set(Event::QTJoystickFourRight, 0);
-      break;
-
-    case Event::QTJoystickFourRight:
-      if(!myAllowAllDirectionsFlag && pressed)
-        myEvent.set(Event::QTJoystickFourLeft, 0);
-      break;
-
-    ///////////////////////////////////////////////////////////////////////////
-    // Audio & Video events (with global hotkeys)
-    case Event::VolumeDecrease:
-      if(pressed)
-      {
-        myOSystem.sound().adjustVolume(-1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::VOLUME);
-      }
-      return;
-
-    case Event::VolumeIncrease:
-      if(pressed)
-      {
-        myOSystem.sound().adjustVolume(+1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::VOLUME);
-      }
-      return;
-
-    case Event::SoundToggle:
-      if(pressed && !repeated)
-      {
-        myOSystem.sound().toggleMute();
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::VOLUME);
-      }
-      return;
-
-    case Event::VidmodeDecrease:
-      if(pressed)
-      {
-        myOSystem.frameBuffer().switchVideoMode(-1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::ZOOM);
-      }
-      return;
-
-    case Event::VidmodeIncrease:
-      if(pressed)
-      {
-        myOSystem.frameBuffer().switchVideoMode(+1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::ZOOM);
-      }
-      return;
-
-    case Event::ToggleUIPalette:
-      if(pressed && !repeated)
-      {
-        toggleUIPalette();
-      }
-      break;
-
-    case Event::ToggleFullScreen:
-      if(pressed && !repeated)
-      {
-        myOSystem.frameBuffer().toggleFullscreen();
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::FULLSCREEN);
-      }
-      return;
-
-    #ifdef ADAPTABLE_REFRESH_SUPPORT
-    case Event::ToggleAdaptRefresh:
-      if(pressed && !repeated)
-      {
-        myOSystem.frameBuffer().toggleAdaptRefresh();
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::ADAPT_REFRESH);
-      }
-      return;
-    #endif
-
-    case Event::OverscanDecrease:
-      if(pressed)
-      {
-        myOSystem.frameBuffer().changeOverscan(-1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::OVERSCAN);
-      }
-      return;
-
-    case Event::OverscanIncrease:
-      if(pressed)
-      {
-        myOSystem.frameBuffer().changeOverscan(+1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::OVERSCAN);
-      }
-      return;
-
-    case Event::FormatDecrease:
-      if(pressed && !repeated)
-      {
-        console_change_format(myOSystem.console().core(), -1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::TVFORMAT);
-      }
-      return;
-
-    case Event::FormatIncrease:
-      if(pressed && !repeated)
-      {
-        console_change_format(myOSystem.console().core(), +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::TVFORMAT);
-      }
-      return;
-
-    case Event::VCenterDecrease:
-      if(pressed)
-      {
-        console_change_vcenter(myOSystem.console().core(), -1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::VCENTER);
-      }
-      return;
-
-    case Event::VCenterIncrease:
-      if(pressed)
-      {
-        console_change_vcenter(myOSystem.console().core(), +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::VCENTER);
-      }
-      return;
-    case Event::VSizeAdjustDecrease:
-      if(pressed)
-      {
-        console_change_vsize(myOSystem.console().core(), -1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::VSIZE);
-      }
-      return;
-
-    case Event::VSizeAdjustIncrease:
-      if(pressed)
-      {
-        console_change_vsize(myOSystem.console().core(), +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::VSIZE);
-      }
-      return;
-
-    case Event::ToggleCorrectAspectRatio:
-      if(pressed && !repeated)
-      {
-        console_change_aspect_ratio(myOSystem.console().core(), +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::ASPECT_RATIO);
-      }
-      break;
-
-    case Event::PaletteDecrease:
-      if(pressed && !repeated)
-      {
-        myOSystem.frameBuffer().tiaSurface().paletteHandler().cyclePalette(-1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PALETTE);
-      }
-      return;
-
-    case Event::PaletteIncrease:
-      if(pressed && !repeated)
-      {
-        myOSystem.frameBuffer().tiaSurface().paletteHandler().cyclePalette(+1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PALETTE);
-      }
-      return;
-
-    case Event::PreviousVideoMode:
-      if(pressed && !repeated)
-      {
-        myOSystem.frameBuffer().tiaSurface().changeNTSC(-1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::NTSC_PRESET);
-      }
-      return;
-
-    case Event::NextVideoMode:
-      if(pressed && !repeated)
-      {
-        myOSystem.frameBuffer().tiaSurface().changeNTSC(+1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::NTSC_PRESET);
-      }
-      return;
-
-    case Event::VidmodeStd:
-      if(pressed && !repeated)
-      {
-        myOSystem.frameBuffer().tiaSurface().setNTSC(NTSCFilter::Preset::OFF);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::NTSC_PRESET);
-      }
-      return;
-
-    case Event::VidmodeRGB:
-      if(pressed && !repeated)
-      {
-        myOSystem.frameBuffer().tiaSurface().setNTSC(NTSCFilter::Preset::RGB);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::NTSC_PRESET);
-      }
-      return;
-
-    case Event::VidmodeSVideo:
-      if(pressed && !repeated)
-      {
-        myOSystem.frameBuffer().tiaSurface().setNTSC(NTSCFilter::Preset::SVIDEO);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::NTSC_PRESET);
-      }
-      return;
-
-    case Event::VidModeComposite:
-      if(pressed && !repeated)
-      {
-        myOSystem.frameBuffer().tiaSurface().setNTSC(NTSCFilter::Preset::COMPOSITE);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::NTSC_PRESET);
-      }
-      return;
-
-    case Event::VidModeBad:
-      if(pressed && !repeated)
-      {
-        myOSystem.frameBuffer().tiaSurface().setNTSC(NTSCFilter::Preset::BAD);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::NTSC_PRESET);
-      }
-      return;
-
-    case Event::VidModeCustom:
-      if(pressed && !repeated)
-      {
-        myOSystem.frameBuffer().tiaSurface().setNTSC(NTSCFilter::Preset::CUSTOM);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::NTSC_PRESET);
-      }
-      return;
-    case Event::PhosphorDecrease:
-      if(pressed)
-      {
-        console_change_phosphor_blend(myOSystem.console().core(), -1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PHOSPHOR);
-      }
-      return;
-
-    case Event::PhosphorIncrease:
-      if(pressed)
-      {
-        console_change_phosphor_blend(myOSystem.console().core(), +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PHOSPHOR);
-      }
-      return;
-
-    case Event::TogglePhosphor:
-      if(pressed && !repeated)
-      {
-        console_change_phosphor(myOSystem.console().core(), +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PHOSPHOR);
-      }
-      return;
-
-    case Event::PhosphorModeDecrease:
-      if(pressed && !repeated)
-      {
-        console_change_phosphor_mode(myOSystem.console().core(), -1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PHOSPHOR_MODE);
-      }
-      return;
-
-    case Event::PhosphorModeIncrease:
-      if(pressed && !repeated)
-      {
-        console_change_phosphor_mode(myOSystem.console().core(), +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PHOSPHOR_MODE);
-      }
-      return;
-
-    case Event::ScanlinesDecrease:
-      if(pressed)
-      {
-        myOSystem.frameBuffer().tiaSurface().changeScanlineIntensity(-1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::SCANLINES);
-      }
-      return;
-
-    case Event::ScanlinesIncrease:
-      if(pressed)
-      {
-        myOSystem.frameBuffer().tiaSurface().changeScanlineIntensity(+1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::SCANLINES);
-      }
-      return;
-
-    case Event::PreviousScanlineMask:
-      if(pressed && !repeated)
-      {
-        myOSystem.frameBuffer().tiaSurface().cycleScanlineMask(-1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::SCANLINE_MASK);
-      }
-      return;
-
-    case Event::NextScanlineMask:
-      if(pressed && !repeated)
-      {
-        myOSystem.frameBuffer().tiaSurface().cycleScanlineMask(+1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::SCANLINE_MASK);
-      }
-      return;
-
-    case Event::ToggleInter:
-      if(pressed && !repeated)
-      {
-        console_change_interpolation(myOSystem.console().core(), +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::INTERPOLATION);
-      }
-      return;
-
-      ///////////////////////////////////////////////////////////////////////////
-      // Direct key Audio & Video events
-    case Event::PreviousPaletteAttribute:
-      if(pressed)
-      {
-        myOSystem.frameBuffer().tiaSurface().paletteHandler().cycleAdjustable(-1);
-        myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::PALETTE_ATTRIBUTE);
-      }
-      return;
-
-    case Event::NextPaletteAttribute:
-      if(pressed)
-      {
-        myOSystem.frameBuffer().tiaSurface().paletteHandler().cycleAdjustable(+1);
-        myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::PALETTE_ATTRIBUTE);
-      }
-      return;
-
-    case Event::PaletteAttributeDecrease:
-      if(pressed)
-      {
-        myOSystem.frameBuffer().tiaSurface().paletteHandler().changeCurrentAdjustable(-1);
-        myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::PALETTE_ATTRIBUTE);
-      }
-      return;
-
-    case Event::PaletteAttributeIncrease:
-      if(pressed)
-      {
-        myOSystem.frameBuffer().tiaSurface().paletteHandler().changeCurrentAdjustable(+1);
-        myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::PALETTE_ATTRIBUTE);
-      }
-      return;
-
-    case Event::PreviousAttribute:
-      if(pressed)
-      {
-        myOSystem.frameBuffer().tiaSurface().setNTSCAdjustable(-1);
-        myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::NTSC_ATTRIBUTE);
-      }
-      return;
-
-    case Event::NextAttribute:
-      if(pressed)
-      {
-        myOSystem.frameBuffer().tiaSurface().setNTSCAdjustable(+1);
-        myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::NTSC_ATTRIBUTE);
-      }
-      return;
-
-    case Event::DecreaseAttribute:
-      if(pressed)
-      {
-        myOSystem.frameBuffer().tiaSurface().changeCurrentNTSCAdjustable(-1);
-        myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::NTSC_ATTRIBUTE);
-      }
-      return;
-
-    case Event::IncreaseAttribute:
-      if(pressed)
-      {
-        myOSystem.frameBuffer().tiaSurface().changeCurrentNTSCAdjustable(+1);
-        myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::NTSC_ATTRIBUTE);
-      }
-      return;
-
-    ///////////////////////////////////////////////////////////////////////////
-    // Debug events (with global hotkeys)
-    case Event::ToggleFrameStats:
-      if(pressed && !repeated)
-      {
-        myOSystem.frameBuffer().toggleFrameStats();
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::STATS);
-      }
-      return;
-
-    case Event::ToggleP0Collision:
-      if(pressed && !repeated)
-      {
-        console_change_collision(myOSystem.console().core(), P0Bit, +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::P0_CX);
-      }
-      return;
-
-    case Event::ToggleP0Bit:
-      if(pressed && !repeated)
-      {
-        console_change_object(myOSystem.console().core(), P0Bit, +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::P0_ENAM);
-      }
-      return;
-
-    case Event::ToggleP1Collision:
-      if(pressed && !repeated)
-      {
-        console_change_collision(myOSystem.console().core(), P1Bit, +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::P1_CX);
-      }
-      return;
-
-    case Event::ToggleP1Bit:
-      if(pressed && !repeated)
-      {
-        console_change_object(myOSystem.console().core(), P1Bit, +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::P1_ENAM);
-      }
-      return;
-
-    case Event::ToggleM0Collision:
-      if(pressed && !repeated)
-      {
-        console_change_collision(myOSystem.console().core(), M0Bit, +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::M0_CX);
-      }
-      return;
-
-    case Event::ToggleM0Bit:
-      if(pressed && !repeated)
-      {
-        console_change_object(myOSystem.console().core(), M0Bit, +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::M0_ENAM);
-      }
-      return;
-
-    case Event::ToggleM1Collision:
-      if(pressed && !repeated)
-      {
-        console_change_collision(myOSystem.console().core(), M1Bit, +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::M1_CX);
-      }
-      return;
-
-    case Event::ToggleM1Bit:
-      if(pressed && !repeated)
-      {
-        console_change_object(myOSystem.console().core(), M1Bit, +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::M1_ENAM);
-      }
-      return;
-
-    case Event::ToggleBLCollision:
-      if(pressed && !repeated)
-      {
-        console_change_collision(myOSystem.console().core(), BLBit, +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::BL_CX);
-      }
-      return;
-
-    case Event::ToggleBLBit:
-      if(pressed && !repeated)
-      {
-        console_change_object(myOSystem.console().core(), BLBit, +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::BL_ENAM);
-      }
-      return;
-
-    case Event::TogglePFCollision:
-      if(pressed && !repeated)
-      {
-        console_change_collision(myOSystem.console().core(), PFBit, +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PF_CX);
-      }
-      return;
-
-    case Event::TogglePFBit:
-      if(pressed && !repeated)
-      {
-        console_change_object(myOSystem.console().core(), PFBit, +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PF_ENAM);
-      }
-      return;
-
-    case Event::ToggleCollisions:
-      if(pressed && !repeated)
-      {
-        console_change_collision(myOSystem.console().core(), 0, +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::ALL_CX);
-      }
-      return;
-
-    case Event::ToggleBits:
-      if(pressed && !repeated)
-      {
-        console_change_object(myOSystem.console().core(), 0, +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::ALL_ENAM);
-      }
-      return;
-
-    case Event::ToggleFixedColors:
-      if(pressed && !repeated)
-      {
-        console_change_fixed_colors(myOSystem.console().core(), +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::FIXED_COL);
-      }
-      return;
-
-    case Event::ToggleColorLoss:
-      if(pressed && !repeated)
-      {
-        console_change_color_loss(myOSystem.console().core(), +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::COLOR_LOSS);
-      }
-      return;
-
-    case Event::ToggleDeveloperSet:
-      if(pressed && !repeated)
-      {
-        console_change_developer(myOSystem.console().core(), +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::DEVELOPER);
-      }
-      break;
-
-    case Event::ToggleJitter:
-      if(pressed && !repeated)
-      {
-        console_change_jitter(myOSystem.console().core(), +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::JITTER_SENSE);
-      }
-      return;
-
-    case Event::JitterSenseDecrease:
-      if(pressed)
-      {
-        console_change_jitter_sense(myOSystem.console().core(), -1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::JITTER_SENSE);
-      }
-      return;
-
-    case Event::JitterSenseIncrease:
-      if(pressed)
-      {
-        console_change_jitter_sense(myOSystem.console().core(), +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::JITTER_SENSE);
-      }
-      return;
-
-    case Event::JitterRecDecrease:
-      if(pressed)
-      {
-        console_change_jitter_recovery(myOSystem.console().core(), -1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::JITTER_REC);
-      }
-      return;
-
-    case Event::JitterRecIncrease:
-      if(pressed)
-      {
-        console_change_jitter_recovery(myOSystem.console().core(), +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::JITTER_REC);
-      }
-      return;
-
-    ///////////////////////////////////////////////////////////////////////////
-    // Input events
-    case Event::DecreaseDeadzone:
-      if(pressed)
-      {
-        tuneInput(INPUT_DIGITAL_DEAD_ZONE, -1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::DIGITAL_DEADZONE);
-      }
-      return;
-
-    case Event::IncreaseDeadzone:
-      if(pressed)
-      {
-        tuneInput(INPUT_DIGITAL_DEAD_ZONE, +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::DIGITAL_DEADZONE);
-      }
-      return;
-
-    case Event::DecAnalogDeadzone:
-      if(pressed)
-      {
-        tuneInput(INPUT_ANALOG_DEAD_ZONE, -1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::ANALOG_DEADZONE);
-      }
-      return;
-
-    case Event::IncAnalogDeadzone:
-      if(pressed)
-      {
-        tuneInput(INPUT_ANALOG_DEAD_ZONE, +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::ANALOG_DEADZONE);
-      }
-      return;
-
-    case Event::DecAnalogSense:
-      if(pressed)
-      {
-        tuneInput(INPUT_PADDLE_SENSITIVITY, -1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::ANALOG_SENSITIVITY);
-      }
-      return;
-
-    case Event::IncAnalogSense:
-      if(pressed)
-      {
-        tuneInput(INPUT_PADDLE_SENSITIVITY, +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::ANALOG_SENSITIVITY);
-      }
-      return;
-
-    case Event::DecAnalogLinear:
-      if(pressed)
-      {
-        tuneInput(INPUT_PADDLE_LINEARITY, -1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::ANALOG_LINEARITY);
-      }
-      return;
-
-    case Event::IncAnalogLinear:
-      if(pressed)
-      {
-        tuneInput(INPUT_PADDLE_LINEARITY, +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::ANALOG_LINEARITY);
-      }
-      return;
-
-    case Event::DecDejtterAveraging:
-      if(pressed)
-      {
-        tuneInput(INPUT_DEJITTER_AVERAGING, -1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::DEJITTER_AVERAGING);
-      }
-      return;
-
-    case Event::IncDejtterAveraging:
-      if(pressed)
-      {
-        tuneInput(INPUT_DEJITTER_AVERAGING, +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::DEJITTER_AVERAGING);
-      }
-      return;
-
-    case Event::DecDejtterReaction:
-      if(pressed)
-      {
-        tuneInput(INPUT_DEJITTER_REACTION, -1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::DEJITTER_REACTION);
-      }
-      return;
-
-    case Event::IncDejtterReaction:
-      if(pressed)
-      {
-        tuneInput(INPUT_DEJITTER_REACTION, +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::DEJITTER_REACTION);
-      }
-      return;
-
-    case Event::DecDigitalSense:
-      if(pressed)
-      {
-        tuneInput(INPUT_DIGITAL_SENSITIVITY, -1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::DIGITAL_SENSITIVITY);
-      }
-      return;
-
-    case Event::IncDigitalSense:
-      if(pressed)
-      {
-        tuneInput(INPUT_DIGITAL_SENSITIVITY, +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::DIGITAL_SENSITIVITY);
-      }
-      return;
-
-    case Event::ToggleAutoFire:
-      if(pressed && !repeated)
-      {
-        console_change_auto_fire(myOSystem.console().core(), +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::AUTO_FIRE);
-      }
-      return;
-
-    case Event::DecreaseAutoFire:
-      if(pressed)
-      {
-        console_change_auto_fire_rate(myOSystem.console().core(), -1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::AUTO_FIRE);
-      }
-      return;
-
-    case Event::IncreaseAutoFire:
-      if(pressed)
-      {
-        console_change_auto_fire_rate(myOSystem.console().core(), +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::AUTO_FIRE);
-      }
-      return;
-
-    case Event::ToggleFourDirections:
-      if(pressed && !repeated)
-      {
-        toggleAllow4JoyDirections();
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::FOUR_DIRECTIONS);
-      }
-      return;
-
-    case Event::ToggleKeyCombos:
-      if(pressed && !repeated)
-      {
-        toggleModKeys();
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::MOD_KEY_COMBOS);
-      }
-      return;
-
-    case Event::ToggleSAPortOrder:
-      if(pressed && !repeated)
-      {
-        toggleSAPortOrder();
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::SA_PORT_ORDER);
-      }
-      return;
-
-    case Event::PrevMouseAsController:
-      if(pressed && !repeated)
-      {
-        changeMouseControllerMode(-1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::USE_MOUSE);
-      }
-      return;
-
-    case Event::NextMouseAsController:
-      if(pressed && !repeated)
-      {
-        changeMouseControllerMode(+1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::USE_MOUSE);
-      }
-      return;
-
-    case Event::DecMousePaddleSense:
-      if(pressed)
-      {
-        tuneInput(INPUT_MOUSE_SENSITIVITY, -1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PADDLE_SENSITIVITY);
-      }
-      return;
-
-    case Event::IncMousePaddleSense:
-      if(pressed)
-      {
-        tuneInput(INPUT_MOUSE_SENSITIVITY, +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PADDLE_SENSITIVITY);
-      }
-      return;
-
-    case Event::DecMouseTrackballSense:
-      if(pressed)
-      {
-        tuneInput(INPUT_TRACKBALL_SENSITIVITY, -1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::TRACKBALL_SENSITIVITY);
-      }
-      return;
-
-    case Event::IncMouseTrackballSense:
-      if(pressed)
-      {
-        tuneInput(INPUT_TRACKBALL_SENSITIVITY, +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::TRACKBALL_SENSITIVITY);
-      }
-      return;
-
-    case Event::DecreaseDrivingSense:
-      if(pressed)
-      {
-        tuneInput(INPUT_DRIVING_SENSITIVITY, -1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::DRIVING_SENSITIVITY);
-      }
-      return;
-
-    case Event::IncreaseDrivingSense:
-      if(pressed)
-      {
-        tuneInput(INPUT_DRIVING_SENSITIVITY, +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::DRIVING_SENSITIVITY);
-      }
-      return;
-
-    case Event::PreviousCursorVisbility:
-      if(pressed && !repeated)
-      {
-        changeMouseCursor(-1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::MOUSE_CURSOR);
-      }
-      return;
-
-    case Event::NextCursorVisbility:
-      if(pressed && !repeated)
-      {
-        changeMouseCursor(+1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::MOUSE_CURSOR);
-      }
-      return;
-
-    case Event::ToggleGrabMouse:
-      if(pressed && !repeated && !myOSystem.frameBuffer().fullScreen())
-      {
-        myOSystem.frameBuffer().toggleGrabMouse();
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::GRAB_MOUSE);
-      }
-      return;
-
-    case Event::PreviousLeftPort:
-      if(pressed && !repeated)
-      {
-        console_change_left_controller(myOSystem.console().core(), -1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::LEFT_PORT);
-      }
-      return;
-
-    case Event::NextLeftPort:
-      if(pressed && !repeated)
-      {
-        console_change_left_controller(myOSystem.console().core(), +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::LEFT_PORT);
-      }
-
-      return;
-
-    case Event::PreviousRightPort:
-      if(pressed && !repeated)
-      {
-        console_change_right_controller(myOSystem.console().core(), -1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::RIGHT_PORT);
-      }
-      return;
-
-    case Event::NextRightPort:
-      if(pressed && !repeated)
-      {
-        console_change_right_controller(myOSystem.console().core(), +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::RIGHT_PORT);
-      }
-      return;
-
-    case Event::ToggleSwapPorts:
-      if(pressed && !repeated)
-      {
-        console_change_swap_ports(myOSystem.console().core(), +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::SWAP_PORTS);
-      }
-      return;
-
-    case Event::ToggleSwapPaddles:
-      if(pressed && !repeated)
-      {
-        console_change_swap_paddles(myOSystem.console().core(), +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::SWAP_PADDLES);
-      }
-      return;
-
-    case Event::DecreasePaddleCenterX:
-      if(pressed)
-      {
-        console_change_paddle_center_x(myOSystem.console().core(), -1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PADDLE_CENTER_X);
-      }
-      return;
-
-    case Event::IncreasePaddleCenterX:
-      if(pressed)
-      {
-        console_change_paddle_center_x(myOSystem.console().core(), +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PADDLE_CENTER_X);
-      }
-      return;
-
-    case Event::DecreasePaddleCenterY:
-      if(pressed)
-      {
-        console_change_paddle_center_y(myOSystem.console().core(), -1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PADDLE_CENTER_Y);
-      }
-      return;
-
-    case Event::IncreasePaddleCenterY:
-      if(pressed)
-      {
-        console_change_paddle_center_y(myOSystem.console().core(), +1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PADDLE_CENTER_Y);
-      }
-      return;
-
-    case Event::PreviousMouseControl:
-      if(pressed && !repeated)
-      {
-        changeMouseControl(-1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::MOUSE_CONTROL);
-      }
-      return;
-
-    case Event::NextMouseControl:
-      if(pressed && !repeated)
-      {
-        changeMouseControl(+1);
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::MOUSE_CONTROL);
-      }
-      return;
-
-    ///////////////////////////////////////////////////////////////////////////
-    // State events
-    case Event::SaveState:
-      if(pressed && !repeated)
-      {
-        state_manager_save(myOSystem.states(), myOSystem.consoleCore(), -1);
-        myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::STATE);
-      }
-      return;
-
-    case Event::SaveAllStates:
-      if(pressed && !repeated)
-      {
-        state_manager_save_all(myOSystem.states(), myOSystem.consoleCore());
-        myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::STATE);
-      }
-      return;
-
-    case Event::PreviousState:
-      if(pressed)
-      {
-        state_manager_change_slot(myOSystem.states(), -1);
-        myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::STATE);
-      }
-      return;
-
-    case Event::NextState:
-      if(pressed)
-      {
-        state_manager_change_slot(myOSystem.states(), +1);
-        myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::STATE);
-      }
-      return;
-
-    case Event::ToggleAutoSlot:
-      if(pressed && !repeated)
-      {
-        state_manager_toggle_auto_slot(myOSystem.states());
-        myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::STATE);
-      }
-      return;
-
-    case Event::LoadState:
-      if(pressed && !repeated)
-      {
-        state_manager_load(myOSystem.states(), myOSystem.consoleCore(), -1);
-        myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::STATE);
-      }
-      return;
-
-    case Event::LoadAllStates:
-      if(pressed && !repeated)
-      {
-        state_manager_load_all(myOSystem.states(), myOSystem.consoleCore());
-        myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::STATE);
-      }
-      return;
-
-    case Event::RewindPause:
-      if(pressed) state_manager_back(myOSystem.states(), myOSystem.consoleCore(), 1);
-      if (myState == EventHandlerState::EMULATION)
-        setState(EventHandlerState::PAUSE);
-      return;
-
-    case Event::UnwindPause:
-      if(pressed) state_manager_forward(myOSystem.states(), myOSystem.consoleCore(), 1);
-      if (myState == EventHandlerState::EMULATION)
-        setState(EventHandlerState::PAUSE);
-      return;
-
-    case Event::Rewind1Menu:
-      if(pressed) enterTimeMachineMenuMode(1, false);
-      return;
-
-    case Event::Rewind10Menu:
-      if(pressed) enterTimeMachineMenuMode(10, false);
-      return;
-
-    case Event::RewindAllMenu:
-      if(pressed) enterTimeMachineMenuMode(1000, false);
-      return;
-
-    case Event::Unwind1Menu:
-      if(pressed) enterTimeMachineMenuMode(1, true);
-      return;
-
-    case Event::Unwind10Menu:
-      if(pressed) enterTimeMachineMenuMode(10, true);
-      return;
-
-    case Event::UnwindAllMenu:
-      if(pressed) enterTimeMachineMenuMode(1000, true);
-      return;
-
-    ///////////////////////////////////////////////////////////////////////////
-    // Misc events
-    case Event::DecreaseSpeed:
-      if(pressed)
-      {
-        console_change_speed(myOSystem.console().core(), -1);
-        myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::CHANGE_SPEED);
-      }
-      return;
-
-    case Event::IncreaseSpeed:
-      if(pressed)
-      {
-        console_change_speed(myOSystem.console().core(), +1);
-        myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::CHANGE_SPEED);
-      }
-      return;
-
-    case Event::ToggleTurbo:
-      if(pressed && !repeated)
-      {
-        console_change_turbo(myOSystem.console().core(), +1);
-        myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::CHANGE_SPEED);
-      }
-      return;
-
-    case Event::Fry:
-      if(!repeated) myFryingFlag = pressed;
-      return;
-
-    case Event::ReloadConsole:
-      if(pressed && !repeated) myOSystem.reloadConsole(true);
-      return;
-
-    case Event::PreviousMultiCartRom:
-      if(pressed && !repeated) myOSystem.reloadConsole(false);
-      return;
-
-    case Event::ToggleTimeMachine:
-      if(pressed && !repeated) myOSystem.toggleTimeMachine();
-      return;
-
-    case Event::ToggleBezel:
-      if(pressed && !repeated)
-      {
-        myOSystem.frameBuffer().toggleBezel();
-        myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::BEZEL);
-      }
-      return;
-
-  #ifdef IMAGE_SUPPORT
-    case Event::ToggleContSnapshots:
-      if(pressed && !repeated) myOSystem.png().toggleContinuousSnapshots(false);
-      return;
-
-    case Event::ToggleContSnapshotsFrame:
-      if(pressed && !repeated) myOSystem.png().toggleContinuousSnapshots(true);
-      return;
-  #endif
-
-    case Event::TakeSnapshot:
-      if(pressed && !repeated) myOSystem.frameBuffer().tiaSurface().saveSnapShot();
-      return;
-
-    case Event::ExitMode:
-      // Special handling for Escape key
-      // Basically, exit whichever mode we're currently in
-      switch(myState)
-      {
-        case EventHandlerState::PAUSE:
-          if(pressed && !repeated) changeStateByEvent(Event::TogglePauseMode);
-          return;
-
-        case EventHandlerState::CMDMENU:
-          if(pressed && !repeated) changeStateByEvent(Event::CmdMenuMode);
-          return;
-
-        case EventHandlerState::TIMEMACHINE:
-          if(pressed && !repeated) changeStateByEvent(Event::TimeMachineMode);
-          return;
-
-        case EventHandlerState::PLAYBACK:
-          if(pressed && !repeated) changeStateByEvent(Event::TogglePlayBackMode);
-          return;
-
-        case EventHandlerState::EMULATION:
-          if(pressed && !repeated)
-          {
-#ifdef GUI_SUPPORT
-            if (myOSystem.settings().getBool("confirmexit"))
-            {
-              StringList msg;
-              const string saveOnExit{myOSystem.settings().getString("saveonexit")};
-              const bool activeTM = myOSystem.settings().getBool(
-                myOSystem.settings().getBool("dev.settings") ? "dev.timemachine" : "plr.timemachine");
-
-
-              msg.emplace_back("Do you really want to exit emulation?");
-              if (saveOnExit != "all" || !activeTM)
-              {
-                msg.emplace_back("");
-                msg.emplace_back("You will lose all your progress.");
-              }
-              MessageMenu::setMessage("Exit Emulation", msg, true);
-              enterMenuMode(EventHandlerState::MESSAGEMENU);
-            }
-            else
-#endif
-              exitEmulation(true);
-
-          }
-          return;
-
-#ifdef GUI_SUPPORT
-        case EventHandlerState::MESSAGEMENU:
-          if(pressed && !repeated)
-          {
-            leaveMenuMode();
-            if (myOSystem.messageMenu().confirmed())
-              exitEmulation(true);
-          }
-          return;
-#endif
-        default:
-          return;
-      }
-
-    case Event::ExitGame:
-      exitEmulation(true);
-      return;
-
-    case Event::Quit:
-      if(pressed && !repeated)
-      {
-        saveKeyMapping();
-        saveJoyMapping();
-        if (myState != EventHandlerState::LAUNCHER)
-          exitEmulation();
-        else
-          exitLauncher();
-        myOSystem.quit();
-      }
-      return;
-
-    case Event::StartPauseMode:
-      if(pressed && !repeated && myState == EventHandlerState::EMULATION)
-        setState(EventHandlerState::PAUSE);
-      return;
-
-    ////////////////////////////////////////////////////////////////////////
-    // A combo event is simply multiple calls to handleEvent, once for
-    // each event it contains
-    case Event::Combo1:
-    case Event::Combo2:
-    case Event::Combo3:
-    case Event::Combo4:
-    case Event::Combo5:
-    case Event::Combo6:
-    case Event::Combo7:
-    case Event::Combo8:
-    case Event::Combo9:
-    case Event::Combo10:
-    case Event::Combo11:
-    case Event::Combo12:
-    case Event::Combo13:
-    case Event::Combo14:
-    case Event::Combo15:
-    case Event::Combo16:
-    {
-      const int combo = event - Event::Combo1;
-      for(int i = 0; i < EVENTS_PER_COMBO; ++i)
-        if(myCombos.events[combo][i] != Event::NoType)
-          handleEvent(static_cast<Event::Type>(myCombos.events[combo][i]), pressed, repeated);
-      return;
-    }
-
-    ////////////////////////////////////////////////////////////////////////
-    // Events which relate to switches()
-    case Event::ConsoleColor:
-      if(pressed && !repeated)
-      {
-        myEvent.set(Event::ConsoleBlackWhite, 0);
-        myEvent.set(Event::ConsoleColor, 1);
-        myOSystem.frameBuffer().showTextMessage(myIs7800 ? "Pause released" : "Color Mode");
-        switches_update(myOSystem.console().switches());
-      }
-      return;
-    case Event::ConsoleBlackWhite:
-      if(pressed && !repeated)
-      {
-        myEvent.set(Event::ConsoleBlackWhite, 1);
-        myEvent.set(Event::ConsoleColor, 0);
-        myOSystem.frameBuffer().showTextMessage(myIs7800 ? "Pause pushed" : "B/W Mode");
-        switches_update(myOSystem.console().switches());
-      }
-      return;
-    case Event::ConsoleColorToggle:
-      if(pressed && !repeated)
-      {
-        if(switches_is_set(myOSystem.console().switches(), SWITCH_COLOR))
-        {
-          myEvent.set(Event::ConsoleBlackWhite, 1);
-          myEvent.set(Event::ConsoleColor, 0);
-          myOSystem.frameBuffer().showTextMessage(myIs7800 ? "Pause pushed" : "B/W Mode");
-        }
-        else
-        {
-          myEvent.set(Event::ConsoleBlackWhite, 0);
-          myEvent.set(Event::ConsoleColor, 1);
-          myOSystem.frameBuffer().showTextMessage(myIs7800 ? "Pause released" : "Color Mode");
-        }
-        switches_update(myOSystem.console().switches());
-      }
-      return;
-    case Event::Console7800Pause: // only works in 7800 mode
-      if(myIs7800 && !repeated)
-      {
-        // Press and release pause button
-        if(pressed)
-          myOSystem.frameBuffer().showTextMessage("Pause pressed");
-        myEvent.set(Event::Console7800Pause, pressed);
-        switches_update(myOSystem.console().switches());
-      }
-      return;
-
-    case Event::ConsoleLeftDiffA:
-      if(pressed && !repeated)
-      {
-        myEvent.set(Event::ConsoleLeftDiffA, 1);
-        myEvent.set(Event::ConsoleLeftDiffB, 0);
-        myOSystem.frameBuffer().showTextMessage(GUI::LEFT_DIFFICULTY + " A");
-        switches_update(myOSystem.console().switches());
-      }
-      return;
-    case Event::ConsoleLeftDiffB:
-      if(pressed && !repeated)
-      {
-        myEvent.set(Event::ConsoleLeftDiffA, 0);
-        myEvent.set(Event::ConsoleLeftDiffB, 1);
-        myOSystem.frameBuffer().showTextMessage(GUI::LEFT_DIFFICULTY + " B");
-        switches_update(myOSystem.console().switches());
-      }
-      return;
-    case Event::ConsoleLeftDiffToggle:
-      if(pressed && !repeated)
-      {
-        if(switches_is_set(myOSystem.console().switches(), SWITCH_LEFT_A))
-        {
-          myEvent.set(Event::ConsoleLeftDiffA, 0);
-          myEvent.set(Event::ConsoleLeftDiffB, 1);
-          myOSystem.frameBuffer().showTextMessage(GUI::LEFT_DIFFICULTY + " B");
-        }
-        else
-        {
-          myEvent.set(Event::ConsoleLeftDiffA, 1);
-          myEvent.set(Event::ConsoleLeftDiffB, 0);
-          myOSystem.frameBuffer().showTextMessage(GUI::LEFT_DIFFICULTY + " A");
-        }
-        switches_update(myOSystem.console().switches());
-      }
-      return;
-
-    case Event::ConsoleRightDiffA:
-      if(pressed && !repeated)
-      {
-        myEvent.set(Event::ConsoleRightDiffA, 1);
-        myEvent.set(Event::ConsoleRightDiffB, 0);
-        myOSystem.frameBuffer().showTextMessage(GUI::RIGHT_DIFFICULTY + " A");
-        switches_update(myOSystem.console().switches());
-      }
-      return;
-    case Event::ConsoleRightDiffB:
-      if(pressed && !repeated)
-      {
-        myEvent.set(Event::ConsoleRightDiffA, 0);
-        myEvent.set(Event::ConsoleRightDiffB, 1);
-        myOSystem.frameBuffer().showTextMessage(GUI::RIGHT_DIFFICULTY + " B");
-        switches_update(myOSystem.console().switches());
-      }
-      return;
-    case Event::ConsoleRightDiffToggle:
-      if(pressed && !repeated)
-      {
-        if(switches_is_set(myOSystem.console().switches(), SWITCH_RIGHT_A))
-        {
-          myEvent.set(Event::ConsoleRightDiffA, 0);
-          myEvent.set(Event::ConsoleRightDiffB, 1);
-          myOSystem.frameBuffer().showTextMessage(GUI::RIGHT_DIFFICULTY + " B");
-        }
-        else
-        {
-          myEvent.set(Event::ConsoleRightDiffA, 1);
-          myEvent.set(Event::ConsoleRightDiffB, 0);
-          myOSystem.frameBuffer().showTextMessage(GUI::RIGHT_DIFFICULTY + " A");
-        }
-        switches_update(myOSystem.console().switches());
-      }
-      return;
-
-    ////////////////////////////////////////////////////////////////////////
-    case Event::NoType:  // Ignore unmapped events
-      return;
-
-    default:
-      break;
-  }
-
-  // Otherwise, pass it to the emulation core
-  if(!repeated)
-    myEvent.set(event, value);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::handleConsoleStartupEvents()
-{
-  if(myOSystem.settings().getBool("holdreset"))
-    handleEvent(Event::ConsoleReset);
-
-  if(myOSystem.settings().getBool("holdselect"))
-    handleEvent(Event::ConsoleSelect);
-
-  const string_view holdjoy0 = myOSystem.settings().getString("holdjoy0");
-
-  if(BSPF::containsIgnoreCase(holdjoy0, "U"))
-    handleEvent(Event::LeftJoystickUp);
-  if(BSPF::containsIgnoreCase(holdjoy0, "D"))
-    handleEvent(Event::LeftJoystickDown);
-  if(BSPF::containsIgnoreCase(holdjoy0, "L"))
-    handleEvent(Event::LeftJoystickLeft);
-  if(BSPF::containsIgnoreCase(holdjoy0, "R"))
-    handleEvent(Event::LeftJoystickRight);
-  if(BSPF::containsIgnoreCase(holdjoy0, "F"))
-    handleEvent(Event::LeftJoystickFire);
-
-  const string_view holdjoy1 = myOSystem.settings().getString("holdjoy1");
-  if(BSPF::containsIgnoreCase(holdjoy1, "U"))
-    handleEvent(Event::RightJoystickUp);
-  if(BSPF::containsIgnoreCase(holdjoy1, "D"))
-    handleEvent(Event::RightJoystickDown);
-  if(BSPF::containsIgnoreCase(holdjoy1, "L"))
-    handleEvent(Event::RightJoystickLeft);
-  if(BSPF::containsIgnoreCase(holdjoy1, "R"))
-    handleEvent(Event::RightJoystickRight);
-  if(BSPF::containsIgnoreCase(holdjoy1, "F"))
-    handleEvent(Event::RightJoystickFire);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool EventHandler::changeStateByEvent(Event::Type type)
-{
-  bool handled = true;
-
-  switch(type)
-  {
-    case Event::TogglePauseMode:
-      if(myState == EventHandlerState::EMULATION || myState == EventHandlerState::PLAYBACK)
-        setState(EventHandlerState::PAUSE);
-      else if(myState == EventHandlerState::PAUSE)
-        setState(EventHandlerState::EMULATION);
-      else
-        handled = false;
-      break;
-
-    case Event::OptionsMenuMode:
-      if (myState == EventHandlerState::EMULATION || myState == EventHandlerState::PAUSE
-          || myState == EventHandlerState::TIMEMACHINE || myState == EventHandlerState::PLAYBACK)
-        enterMenuMode(EventHandlerState::OPTIONSMENU);
-      else
-        handled = false;
-      break;
-
-    case Event::CmdMenuMode:
-      if(myState == EventHandlerState::EMULATION || myState == EventHandlerState::PAUSE
-         || myState == EventHandlerState::TIMEMACHINE || myState == EventHandlerState::PLAYBACK)
-        enterMenuMode(EventHandlerState::CMDMENU);
-      else if(myState == EventHandlerState::CMDMENU && !myOSystem.settings().getBool("minimal_ui"))
-        // The extra check for "minimal_ui" allows mapping e.g. right joystick fire
-        //  to open the command dialog and navigate there using that fire button
-        leaveMenuMode();
-      else
-        handled = false;
-      break;
-
-#ifdef GUI_SUPPORT
-    case Event::HighScoresMenuMode:
-      if (myState == EventHandlerState::EMULATION || myState == EventHandlerState::PAUSE
-          || myState == EventHandlerState::TIMEMACHINE)
-      {
-        if (myOSystem.highScores().enabled())
-          enterMenuMode(EventHandlerState::HIGHSCORESMENU);
-        else
-          myOSystem.frameBuffer().showTextMessage("No high scores data defined");
-      }
-      else if(myState == EventHandlerState::HIGHSCORESMENU)
-        leaveMenuMode();
-      else
-        handled = false;
-      break;
-
-    case Event::PlusRomsSetupMode:
-      if(myState == EventHandlerState::EMULATION || myState == EventHandlerState::PAUSE
-          || myState == EventHandlerState::TIMEMACHINE || myState == EventHandlerState::PLAYBACK)
-        enterMenuMode(EventHandlerState::PLUSROMSMENU);
-      else if(myState == EventHandlerState::PLUSROMSMENU)
-        leaveMenuMode();
-      else
-        handled = false;
-      break;
-
-#endif // GUI_SUPPORT
-
-    case Event::TimeMachineMode:
-      if(myState == EventHandlerState::EMULATION || myState == EventHandlerState::PAUSE
-         || myState == EventHandlerState::PLAYBACK)
-        enterTimeMachineMenuMode(0, false);
-      else if(myState == EventHandlerState::TIMEMACHINE)
-        leaveMenuMode();
-      else
-        handled = false;
-      break;
-
-    case Event::TogglePlayBackMode:
-      if (myState == EventHandlerState::EMULATION || myState == EventHandlerState::PAUSE
-          || myState == EventHandlerState::TIMEMACHINE)
-        enterPlayBackMode();
-      else if (myState == EventHandlerState::PLAYBACK)
-    #ifdef GUI_SUPPORT
-        enterMenuMode(EventHandlerState::TIMEMACHINE);
-    #else
-        setState(EventHandlerState::PAUSE);
-    #endif
-      else
-        handled = false;
-      break;
-
-    case Event::DebuggerMode:
   #ifdef DEBUGGER_SUPPORT
-      if(myState == EventHandlerState::EMULATION || myState == EventHandlerState::PAUSE
-         || myState == EventHandlerState::TIMEMACHINE || myState == EventHandlerState::PLAYBACK)
-        enterDebugMode();
-      else if(myState == EventHandlerState::DEBUGGER && myOSystem.debugger().canExit())
-        leaveDebugMode();
-      else
-        handled = false;
+    case EVENT_STATE_DEBUGGER:          overlay = &osystem.debugger();        break;
   #endif
-      break;
-
-    default:
-      handled = false;
-  }
-
-  return handled;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-string EventHandler::getMappingDesc(Event::Type event, EventMode mode) const
-{
-  char text[512];
-
-  keyboard_describe(&myKeyboard, event, static_cast<int>(mode), text, sizeof(text));
-  return text;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-string EventHandler::describeMappings(Event::Type event, EventMode mode) const
-{
-  string text = getMappingDesc(event, mode);
-
-#ifdef JOYSTICK_SUPPORT
-  char joyText[512];
-
-  joysticks_describe(&myJoysticks, event, static_cast<int>(mode), joyText, sizeof(joyText));
-  if(joyText[0])
-    text += (text.empty() ? "" : ", ") + string{joyText};
-#endif
-
-  return text.empty() ? "None" : text;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::setActionMappings(EventMode mode)
-{
-  switch(mode)
-  {
-    case EventMode::kEmulationMode:
-      // Fill the EmulActionList with the current key and joystick mappings
-      for(auto& item: ourEmulActionList)
-      {
-        item.key = describeMappings(item.event, mode);
-      }
-      break;
-    case EventMode::kMenuMode:
-      // Fill the MenuActionList with the current key and joystick mappings
-      for(auto& item: ourMenuActionList)
-      {
-        item.key = describeMappings(item.event, mode);
-      }
-      break;
-    default:
-      return;
-  }
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::removePhysicalJoystickFromDatabase(string_view name)
-{
-#ifdef JOYSTICK_SUPPORT
-  joysticks_forget(&myJoysticks, string{name}.c_str());
-#endif
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::setPhysicalJoystickPortInDatabase(string_view name,
-                                                     enum joystick_port port)
-{
-#ifdef JOYSTICK_SUPPORT
-  joysticks_set_port(&myJoysticks, string{name}.c_str(), port);
-#endif
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool EventHandler::addKeyMapping(Event::Type event, EventMode mode, StellaKey key, StellaMod mod)
-{
-  const bool mapped = keyboard_map(&myKeyboard, event, static_cast<int>(mode), key, mod);
-  if(mapped)
-    setActionMappings(mode);
-
-  return mapped;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool EventHandler::addJoyMapping(Event::Type event, EventMode mode,
-                                 int stick, int button, JoyAxis axis, JoyDir adir,
-                                 bool updateMenus)
-{
-#ifdef JOYSTICK_SUPPORT
-  const bool mapped = joysticks_map(&myJoysticks, event, static_cast<int>(mode),
-    stick, button, static_cast<int>(axis), static_cast<int>(adir), JOY_NONE, JOY_HAT_CENTER);
-  if (mapped && updateMenus)
-    setActionMappings(mode);
-
-  return mapped;
-#else
-  return false;
-#endif
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool EventHandler::addJoyHatMapping(Event::Type event, EventMode mode,
-                                    int stick, int button, int hat, JoyHatDir dir,
-                                    bool updateMenus)
-{
-#ifdef JOYSTICK_SUPPORT
-  const bool mapped = joysticks_map(&myJoysticks, event, static_cast<int>(mode),
-    stick, button, JOY_NONE, JOY_DIR_NONE, hat, static_cast<int>(dir));
-  if (mapped && updateMenus)
-    setActionMappings(mode);
-
-  return mapped;
-#else
-  return false;
-#endif
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::eraseMapping(Event::Type event, EventMode mode)
-{
-  // Erase the KeyEvent array
-  keyboard_erase(&myKeyboard, event, static_cast<int>(mode));
-
-#ifdef JOYSTICK_SUPPORT
-  // Erase the joystick mapping arrays
-  joysticks_erase(&myJoysticks, event, static_cast<int>(mode));
-#endif
-
-  setActionMappings(mode);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::setDefaultMapping(Event::Type event, EventMode mode)
-{
-  setDefaultKeymap(event, mode);
-  setDefaultJoymap(event, mode);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::setDefaultKeymap(Event::Type event, EventMode mode)
-{
-  keyboard_set_default(&myKeyboard, event, static_cast<int>(mode));
-  setActionMappings(mode);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::setDefaultJoymap(Event::Type event, EventMode mode)
-{
-#ifdef JOYSTICK_SUPPORT
-  joysticks_set_default(&myJoysticks, event, static_cast<int>(mode));
-  setActionMappings(mode);
-#endif
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::saveKeyMapping()
-{
-  keyboard_save(&myKeyboard);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::saveJoyMapping()
-{
-#ifdef JOYSTICK_SUPPORT
-  joysticks_save(&myJoysticks);
-#endif
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-StringList EventHandler::getActionList(EventMode mode)
-{
-  StringList l;
-  switch(mode)
-  {
-    case EventMode::kEmulationMode:
-      for(const auto& item: ourEmulActionList)
-        l.push_back(item.action);
-      break;
-    case EventMode::kMenuMode:
-      for(const auto& item: ourMenuActionList)
-        l.push_back(item.action);
-      break;
     default:
       break;
   }
-  return l;
+
+  // In the emulation, the keyboard is just one large joystick
+  self.myOverlay = overlay;
+  if(state != EVENT_STATE_NONE)
+    event_source_enable_text(overlay != nullptr);
+
+  osystem.stateChanged(static_cast<EventHandlerState>(state));
+  osystem.frameBuffer().stateChanged(static_cast<EventHandlerState>(state));
+  osystem.frameBuffer().setCursorState();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-StringList EventHandler::getActionList(Event::Group group)
+void EventHandler::adjust(void* data, enum adjustment what, int direction)
 {
-  switch(group)
+  FrameBuffer& frameBuffer = SELF.myOSystem.frameBuffer();
+  TIASurface& surface = frameBuffer.tiaSurface();
+  PaletteHandler& palette = surface.paletteHandler();
+  const auto filter = [&](NTSCFilter::Adjustables which) {
+    surface.changeNTSCAdjustable(static_cast<int>(which), direction);
+  };
+
+  switch(what)
   {
-    case Event::Group::Menu:
-      return getActionList(EventMode::kMenuMode);
+    case ADJUST_VOLUME:         SELF.myOSystem.sound().adjustVolume(direction);  break;
+    case ADJUST_MUTE:           SELF.myOSystem.sound().toggleMute();             break;
 
-    case Event::Group::Emulation:
-      return getActionList(EventMode::kEmulationMode);
+    case ADJUST_ZOOM:
+    case ADJUST_FS_ASPECT:      frameBuffer.switchVideoMode(direction);  break;
+    case ADJUST_FULLSCREEN:     frameBuffer.toggleFullscreen(direction); break;
+  #ifdef ADAPTABLE_REFRESH_SUPPORT
+    case ADJUST_ADAPT_REFRESH:  frameBuffer.toggleAdaptRefresh(direction);  break;
+  #endif
+    case ADJUST_OVERSCAN:       frameBuffer.changeOverscan(direction);   break;
+    case ADJUST_BEZEL:          frameBuffer.toggleBezel(direction);      break;
+    case ADJUST_GRAB_MOUSE:     frameBuffer.toggleGrabMouse(direction);  break;
+    case ADJUST_STATS:          frameBuffer.toggleFrameStats(direction); break;
 
-    case Event::Group::Misc:
-      return getActionList(MiscEvents);
+    case ADJUST_PALETTE:              palette.cyclePalette(direction);  break;
+    case ADJUST_PALETTE_PHASE:        palette.changeAdjustable(PaletteHandler::PHASE_SHIFT, direction); break;
+    case ADJUST_PALETTE_RED_SCALE:    palette.changeAdjustable(PaletteHandler::RED_SCALE, direction);   break;
+    case ADJUST_PALETTE_RED_SHIFT:    palette.changeAdjustable(PaletteHandler::RED_SHIFT, direction);   break;
+    case ADJUST_PALETTE_GREEN_SCALE:  palette.changeAdjustable(PaletteHandler::GREEN_SCALE, direction); break;
+    case ADJUST_PALETTE_GREEN_SHIFT:  palette.changeAdjustable(PaletteHandler::GREEN_SHIFT, direction); break;
+    case ADJUST_PALETTE_BLUE_SCALE:   palette.changeAdjustable(PaletteHandler::BLUE_SCALE, direction);  break;
+    case ADJUST_PALETTE_BLUE_SHIFT:   palette.changeAdjustable(PaletteHandler::BLUE_SHIFT, direction);  break;
+    case ADJUST_PALETTE_HUE:          palette.changeAdjustable(PaletteHandler::HUE, direction);         break;
+    case ADJUST_PALETTE_SATURATION:   palette.changeAdjustable(PaletteHandler::SATURATION, direction);  break;
+    case ADJUST_PALETTE_CONTRAST:     palette.changeAdjustable(PaletteHandler::CONTRAST, direction);    break;
+    case ADJUST_PALETTE_BRIGHTNESS:   palette.changeAdjustable(PaletteHandler::BRIGHTNESS, direction);  break;
+    case ADJUST_PALETTE_GAMMA:        palette.changeAdjustable(PaletteHandler::GAMMA, direction);       break;
+    case ADJUST_PALETTE_ATTRIBUTE:         palette.changeCurrentAdjustable(direction);  break;
+    case ADJUST_PALETTE_ATTRIBUTE_SELECT:  palette.cycleAdjustable(direction);          break;
 
-    case Event::Group::AudioVideo:
-      return getActionList(AudioVideoEvents);
+    case ADJUST_NTSC_PRESET:      surface.changeNTSC(direction);  break;
+    case ADJUST_NTSC_SELECT:      surface.setNTSC(static_cast<NTSCFilter::Preset>(direction));  break;
+    case ADJUST_NTSC_SHARPNESS:   filter(NTSCFilter::Adjustables::SHARPNESS);   break;
+    case ADJUST_NTSC_RESOLUTION:  filter(NTSCFilter::Adjustables::RESOLUTION);  break;
+    case ADJUST_NTSC_ARTIFACTS:   filter(NTSCFilter::Adjustables::ARTIFACTS);   break;
+    case ADJUST_NTSC_FRINGING:    filter(NTSCFilter::Adjustables::FRINGING);    break;
+    case ADJUST_NTSC_BLEEDING:    filter(NTSCFilter::Adjustables::BLEEDING);    break;
+    case ADJUST_NTSC_ATTRIBUTE:         surface.changeCurrentNTSCAdjustable(direction);  break;
+    case ADJUST_NTSC_ATTRIBUTE_SELECT:  surface.setNTSCAdjustable(direction);            break;
 
-    case Event::Group::States:
-      return getActionList(StateEvents);
-
-    case Event::Group::Console:
-      return getActionList(ConsoleEvents);
-
-    case Event::Group::Joystick:
-      return getActionList(JoystickEvents);
-
-    case Event::Group::Paddles:
-      return getActionList(PaddlesEvents);
-
-    case Event::Group::Keyboard:
-      return getActionList(KeyboardEvents);
-
-    case Event::Group::Driving:
-      return getActionList(DrivingEvents);
-
-    case Event::Group::Devices:
-      return getActionList(DevicesEvents);
-
-    case Event::Group::Debug:
-      return getActionList(DebugEvents);
-
-    case Event::Group::Combo:
-      return getActionList(ComboEvents);
-
+    case ADJUST_SCANLINES:      surface.changeScanlineIntensity(direction);  break;
+    case ADJUST_SCANLINE_MASK:  surface.cycleScanlineMask(direction);        break;
     default:
-      return {}; // ToDo
+      break;
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool EventHandler::ask(void* data, event_question question)
+{
+  OSystem& osystem = SELF.myOSystem;
+
+  switch(question)
+  {
+    case ASK_IS_FULLSCREEN:       return osystem.frameBuffer().fullScreen();
+    case ASK_CAN_GRAB_MOUSE:      return osystem.frameBuffer().grabMouseAllowed();
+    case ASK_IS_MESSAGE_SHOWN:    return osystem.frameBuffer().messageShown();
+    case ASK_HAS_LAUNCHER:        return osystem.launcherUsed();
+    case ASK_HAS_LOST_FOCUS:      return osystem.launcherLostFocus();
+  #ifdef GUI_SUPPORT
+    case ASK_HAS_HIGH_SCORES:     return osystem.highScores().enabled();
+    case ASK_IS_CONFIRMED:        return osystem.messageMenu().confirmed();
+  #endif
+  #ifdef DEBUGGER_SUPPORT
+    case ASK_CAN_LEAVE_DEBUGGER:  return osystem.debugger().canExit();
+  #endif
+    default:                      return false;
   }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-StringList EventHandler::getActionList(const Event::EventSet& events,
-                                       EventMode mode)
+void EventHandler::request(void* data, event_request request, int value)
 {
-  StringList l;
+  EventHandler& self = SELF;
+  OSystem& osystem = self.myOSystem;
+  FrameBuffer& frameBuffer = osystem.frameBuffer();
 
-  switch(mode)
+  switch(request)
   {
-    case EventMode::kMenuMode:
-      for(const auto& item: ourMenuActionList)
-        for(const auto& event : events)
-          if(item.event == event)
-          {
-            l.push_back(item.action);
-            break;
-          }
+    case REQUEST_PAUSE_SOUND:     osystem.sound().pause(value);  break;
+    case REQUEST_UPDATE_PICTURE:  frameBuffer.update(FrameBuffer::UpdateMode::RERENDER);  break;
+    case REQUEST_UPDATE_CURSOR:   frameBuffer.setCursorState();  break;
+    case REQUEST_UPDATE_PALETTE:
+      frameBuffer.setUIPalette();
+      frameBuffer.update(FrameBuffer::UpdateMode::REDRAW);
       break;
+    case REQUEST_SNAPSHOT:        frameBuffer.tiaSurface().saveSnapShot();  break;
+    case REQUEST_LOAD_ROM:        osystem.reloadConsole(value);  break;
+    case REQUEST_LEAVE_DEBUGGER:  self.leaveDebugMode();  break;
+    case REQUEST_OPEN_LAUNCHER:   osystem.createLauncher();  break;
+    case REQUEST_QUIT:            osystem.quit();  break;
 
-    default:
-      for(const auto& item: ourEmulActionList)
-        for(const auto& event : events)
-          if(item.event == event)
-          {
-            l.push_back(item.action);
-            break;
-          }
-  }
-  return l;
-}
+  #ifdef IMAGE_SUPPORT
+    case REQUEST_SNAPSHOTS:       osystem.png().toggleContinuousSnapshots(value);  break;
+    case REQUEST_STOP_SNAPSHOTS:  osystem.png().setContinuousSnapInterval(0);  break;
+  #endif
+  #ifdef DEBUGGER_SUPPORT
+    case REQUEST_SAVE_DEBUGGER:   osystem.debugger().quit();  break;
+  #endif
 
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-VariantList EventHandler::getComboList()
-{
-  // For now, this only works in emulation mode
-  VariantList l;
-  ostringstream buf;
-
-  VarList::push_back(l, "None", "-1");
-  for(uInt32 i = 0; i < ourEmulActionList.size(); ++i)
-  {
-    const Event::Type event = EventHandler::ourEmulActionList[i].event;
-    // exclude combos events
-    if(event < Event::Combo1 || event > Event::Combo16)
+  #ifdef GUI_SUPPORT
+    case REQUEST_SHOW_DIALOG:     self.myOverlay->reStack();  break;
+    case REQUEST_CLOSE_DIALOG:    self.myOverlay->removeDialog();  break;
+    case REQUEST_RELOAD_DIALOG:
+      if(self.myOverlay)
+        self.myOverlay->handleEvent(Event::UIReload);
+      break;
+    case REQUEST_CLOSE_LAUNCHER:  osystem.launcher().quit();  break;
+    case REQUEST_TIME_MACHINE:    osystem.timeMachine().setEnterWinds(value);  break;
+    case REQUEST_ASK_EXIT:
     {
-      buf << i;
-      VarList::push_back(l, EventHandler::ourEmulActionList[i].action, buf.str());
-      buf.str("");
-    }
-  }
-  return l;
-}
+      StringList msg;
 
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-StringList EventHandler::getComboListForEvent(Event::Type event) const
-{
-  StringList l;
-  ostringstream buf;
-  if(event >= Event::Combo1 && event <= Event::Combo16)
-  {
-    const int combo = event - Event::Combo1;
-    for(uInt32 i = 0; i < EVENTS_PER_COMBO; ++i)
-    {
-      const int e = myCombos.events[combo][i];
-      for(uInt32 j = 0; j < ourEmulActionList.size(); ++j)
+      msg.emplace_back("Do you really want to exit emulation?");
+      if(value)
       {
-        if(EventHandler::ourEmulActionList[j].event == e)
-        {
-          buf << j;
-          l.push_back(buf.str());
-          buf.str("");
-        }
+        msg.emplace_back("");
+        msg.emplace_back("You will lose all your progress.");
       }
-      // Make sure entries are 1-to-1, using '-1' to indicate Event::NoType
-      if(i == l.size())
-        l.emplace_back("-1");
-    }
-  }
-  return l;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::setComboListForEvent(Event::Type event, const StringList& events)
-{
-  if(event >= Event::Combo1 && event <= Event::Combo16)
-  {
-    assert(events.size() == EVENTS_PER_COMBO);
-    const int combo = event - Event::Combo1;
-    for(uInt32 i = 0; i < EVENTS_PER_COMBO; ++i)
-    {
-      const uInt32 idx = BSPF::stoi(events[i]);
-      if(idx < ourEmulActionList.size())
-        myCombos.events[combo][i] = EventHandler::ourEmulActionList[idx].event;
-      else
-        myCombos.events[combo][i] = Event::NoType;
-    }
-    combo_map_save(&myCombos, myOSystem.settings().core());
-  }
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-int EventHandler::getEmulActionListIndex(int idx, const Event::EventSet& events)
-{
-  // idx = index into intersection set of 'events' and 'ourEmulActionList'
-  //   ordered by 'ourEmulActionList'!
-  Event::Type event = Event::NoType;
-
-  for(auto& alist: ourEmulActionList)
-  {
-    for(const auto& item : events)
-      if(alist.event == item)
-      {
-        idx--;
-        if(idx < 0)
-          event = item;
-        break;
-      }
-    if(idx < 0)
-      break;
-  }
-
-  for(uInt32 i = 0; i < ourEmulActionList.size(); ++i)
-    if(EventHandler::ourEmulActionList[i].event == event)
-      return i;
-
-  return -1;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-int EventHandler::getActionListIndex(int idx, Event::Group group)
-{
-  switch(group)
-  {
-    case Event::Group::Menu:
-      return idx;
-
-    case Event::Group::Emulation:
-      return idx;
-
-    case Event::Group::Misc:
-      return getEmulActionListIndex(idx, MiscEvents);
-
-    case Event::Group::AudioVideo:
-      return getEmulActionListIndex(idx, AudioVideoEvents);
-
-    case Event::Group::States:
-      return getEmulActionListIndex(idx, StateEvents);
-
-    case Event::Group::Console:
-      return getEmulActionListIndex(idx, ConsoleEvents);
-
-    case Event::Group::Joystick:
-      return getEmulActionListIndex(idx, JoystickEvents);
-
-    case Event::Group::Paddles:
-      return getEmulActionListIndex(idx, PaddlesEvents);
-
-    case Event::Group::Keyboard:
-      return getEmulActionListIndex(idx, KeyboardEvents);
-
-    case Event::Group::Driving:
-      return getEmulActionListIndex(idx, DrivingEvents);
-
-    case Event::Group::Devices:
-      return getEmulActionListIndex(idx, DevicesEvents);
-
-    case Event::Group::Debug:
-      return getEmulActionListIndex(idx, DebugEvents);
-
-    case Event::Group::Combo:
-      return getEmulActionListIndex(idx, ComboEvents);
-
-    default:
-      return -1;
-  }
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Event::Type EventHandler::eventAtIndex(int idx, Event::Group group)
-{
-  const int index = getActionListIndex(idx, group);
-
-  if(group == Event::Group::Menu)
-  {
-    if(index < 0 || index >= static_cast<int>(ourMenuActionList.size()))
-      return Event::NoType;
-    else
-      return ourMenuActionList[index].event;
-  }
-  else
-  {
-    if(index < 0 || index >= static_cast<int>(ourEmulActionList.size()))
-      return Event::NoType;
-    else
-      return ourEmulActionList[index].event;
-  }
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-string EventHandler::actionAtIndex(int idx, Event::Group group)
-{
-  const int index = getActionListIndex(idx, group);
-
-  if(group == Event::Group::Menu)
-  {
-    if(index < 0 || index >= static_cast<int>(ourMenuActionList.size()))
-      return EmptyString;
-    else
-      return ourMenuActionList[index].action;
-  }
-  else
-  {
-    if(index < 0 || index >= static_cast<int>(ourEmulActionList.size()))
-      return EmptyString;
-    else
-      return ourEmulActionList[index].action;
-  }
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-string EventHandler::keyAtIndex(int idx, Event::Group group)
-{
-  const int index = getActionListIndex(idx, group);
-
-  if(group == Event::Group::Menu)
-  {
-    if(index < 0 || index >= static_cast<int>(ourMenuActionList.size()))
-      return EmptyString;
-    else
-      return ourMenuActionList[index].key;
-  }
-  else
-  {
-    if(index < 0 || index >= static_cast<int>(ourEmulActionList.size()))
-      return EmptyString;
-    else
-      return ourEmulActionList[index].key;
-  }
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::setMouseControllerMode(string_view enable)
-{
-  if(myOSystem.hasConsole())
-  {
-    const console_t* const console = myOSystem.console().core();
-
-    mouse_control_init(&myMouseControl, console->controllers[0], console->controllers[1],
-                       console->config.properties, string{enable}.c_str());
-  }
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::changeMouseControllerMode(int direction)
-{
-  constexpr int NUM_MODES = 3;
-  const string MODES[NUM_MODES] = {"always", "analog", "never"};
-  const string MSG[NUM_MODES] = {"all", "analog", "no"};
-  string usemouse{myOSystem.settings().getString("usemouse")};
-
-  int i = 0;
-  for(const auto& mode : MODES)
-  {
-    if(mode == usemouse)
-    {
-      i = BSPF::clampw(i + direction, 0, NUM_MODES - 1);
-      usemouse = MODES[i];
+      MessageMenu::setMessage("Exit Emulation", msg, true);
       break;
     }
-    ++i;
+  #endif
+    default:
+      break;
   }
-  myOSystem.settings().setValue("usemouse", usemouse);
-  setMouseControllerMode(usemouse);
-  myOSystem.frameBuffer().setCursorState(); // if necessary change grab mouse
-
-  ostringstream ss;
-  ss << "Mouse controls " << MSG[i] << " devices";
-  myOSystem.frameBuffer().showTextMessage(ss.str());
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::changeMouseCursor(int direction)
-{
-  const int cursor = BSPF::clampw(myOSystem.settings().getInt("cursor") + direction, 0, 3);
-
-  myOSystem.settings().setValue("cursor", cursor);
-  myOSystem.frameBuffer().setCursorState();
-
-  ostringstream ss;
-  ss << "Mouse cursor visibilility: "
-    << ((cursor & 2) ? "+" : "-") << "UI, "
-    << ((cursor & 1) ? "+" : "-") << "Emulation";
-  myOSystem.frameBuffer().showTextMessage(ss.str());
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::enterMenuMode(EventHandlerState state)
-{
-#ifdef GUI_SUPPORT
-  setState(state);
-  myOverlay->reStack();
-  myOSystem.sound().pause(true);
-#endif
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::leaveMenuMode()
-{
-#ifdef GUI_SUPPORT
-  myOverlay->removeDialog(); // remove the base dialog from dialog stack
-  setState(EventHandlerState::EMULATION);
-  myOSystem.sound().pause(false);
-#endif
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool EventHandler::enterDebugMode()
 {
 #ifdef DEBUGGER_SUPPORT
-  if(myState == EventHandlerState::DEBUGGER || !myOSystem.hasConsole())
+  if(myCore.state == EVENT_STATE_DEBUGGER || !myOSystem.hasConsole())
     return false;
 
   // Make sure debugger starts in a consistent state
@@ -2542,13 +371,13 @@ bool EventHandler::enterDebugMode()
   // mode, since it takes care of locking the debugger state, which will
   // probably be modified below
   myOSystem.debugger().setStartState();
-  setState(EventHandlerState::DEBUGGER);
+  event_handler_set_state(&myCore, EVENT_STATE_DEBUGGER);
 
   const FBInitStatus fbstatus = myOSystem.createFrameBuffer();
   if(fbstatus != FBInitStatus::Success)
   {
     myOSystem.debugger().setQuitState();
-    setState(EventHandlerState::EMULATION);
+    event_handler_set_state(&myCore, EVENT_STATE_EMULATION);
     if(fbstatus == FBInitStatus::FailTooLarge)
       myOSystem.frameBuffer().showTextMessage("Debugger window too large for screen",
                                               MessagePosition::BottomCenter, true);
@@ -2570,640 +399,127 @@ void EventHandler::leaveDebugMode()
 {
 #ifdef DEBUGGER_SUPPORT
   // paranoia: this should never happen:
-  if(myState != EventHandlerState::DEBUGGER)
+  if(myCore.state != EVENT_STATE_DEBUGGER)
     return;
 
   // Make sure debugger quits in a consistent state
   myOSystem.debugger().setQuitState();
 
-  setState(EventHandlerState::EMULATION);
+  event_handler_set_state(&myCore, EVENT_STATE_EMULATION);
   myOSystem.createFrameBuffer();
   myOSystem.sound().mute(false);
 #endif
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::enterTimeMachineMenuMode(uInt32 numWinds, bool unwind)
+void EventHandler::enableTextEvents(bool enable)
 {
-#ifdef GUI_SUPPORT
-  // add one extra state if we are in Time Machine mode
-  // TODO: maybe remove this state if we leave the menu at this new state
-  state_manager_add(myOSystem.states(), myOSystem.consoleCore(), "enter Time Machine dialog");
-
-  if(numWinds)
-    // hande winds and display wind message (numWinds != 0) in time machine dialog
-    myOSystem.timeMachine().setEnterWinds(unwind ? numWinds : -numWinds);
-
-  enterMenuMode(EventHandlerState::TIMEMACHINE);
-#endif
+  event_source_enable_text(enable);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::enterPlayBackMode()
+void EventHandler::copyText(const string& text) const
 {
-#ifdef GUI_SUPPORT
-  setState(EventHandlerState::PLAYBACK);
-#endif
+  event_source_copy_text(text.c_str());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::setState(EventHandlerState state)
+string EventHandler::pasteText(string& text) const
 {
-  myState = state;
+  char* const clipboard = event_source_paste_text();
 
-  // Normally, the usage of modifier keys is determined by 'modcombo'
-  // For certain ROMs it may be forced off, whatever the setting
-  myKeyboard.use_modifiers = myOSystem.settings().getBool("modcombo");
+  text = clipboard ? clipboard : "";
+  event_source_free_text(clipboard);
+  return text;
+}
 
-  // Only enable text input in GUI modes, since in emulation mode the
-  // keyboard acts as one large joystick with many (single) buttons
-  myOverlay = nullptr;
-  switch(myState)
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+string EventHandler::getMappingDesc(Event::Type event, EventMode mode) const
+{
+  char text[512];
+
+  keyboard_describe(&myCore.keyboard, event, static_cast<int>(mode), text, sizeof(text));
+  return text;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+StringList EventHandler::getActionList(Event::Group group)
+{
+  StringList l;
+
+  for(int i = 0; const event_action_t* action = event_action_get(static_cast<event_group>(group), i); ++i)
+    l.emplace_back(action->text);
+  return l;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Event::Type EventHandler::eventAtIndex(int idx, Event::Group group)
+{
+  const event_action_t* const action = event_action_get(static_cast<event_group>(group), idx);
+
+  return action ? static_cast<Event::Type>(action->event) : Event::NoType;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+string EventHandler::actionAtIndex(int idx, Event::Group group)
+{
+  const event_action_t* const action = event_action_get(static_cast<event_group>(group), idx);
+
+  return action ? action->text : EmptyString;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+string EventHandler::keyAtIndex(int idx, Event::Group group) const
+{
+  const event_action_t* const action = event_action_get(static_cast<event_group>(group), idx);
+  char text[1024];
+
+  if(!action)
+    return EmptyString;
+  event_handler_describe(&myCore, action->event, group == Event::Group::Menu ?
+    EVENT_MODE_MENU : EVENT_MODE_EMULATION, text, sizeof(text));
+  return text;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+VariantList EventHandler::getComboList()
+{
+  VariantList l;
+
+  VarList::push_back(l, "None", "-1");
+  for(int i = 0; const event_action_t* action = event_action_get(EVENT_GROUP_EMULATION, i); ++i)
+    if(action->group != EVENT_GROUP_COMBO)
+      VarList::push_back(l, action->text, std::to_string(i));
+  return l;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+StringList EventHandler::getComboListForEvent(Event::Type event) const
+{
+  StringList l;
+
+  if(event >= Event::Combo1 && event <= Event::Combo16)
+    for(const int e: myCore.combos.events[event - Event::Combo1])
+    {
+      int index = 0;
+      const event_action_t* action = nullptr;
+
+      while((action = event_action_get(EVENT_GROUP_EMULATION, index)) && action->event != e)
+        ++index;
+      l.push_back(std::to_string(action ? index : -1));
+    }
+  return l;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void EventHandler::setComboListForEvent(Event::Type event, const StringList& events)
+{
+  if(event >= Event::Combo1 && event <= Event::Combo16)
   {
-    case EventHandlerState::EMULATION:
-    case EventHandlerState::PLAYBACK:
-      myOSystem.sound().pause(false);
-      enableTextEvents(false);
-      break;
-
-    case EventHandlerState::PAUSE:
-      myOSystem.sound().pause(true);
-      enableTextEvents(false);
-      break;
-
-  #ifdef GUI_SUPPORT
-    case EventHandlerState::OPTIONSMENU:
-      myOverlay = &myOSystem.optionsMenu();
-      enableTextEvents(true);
-      break;
-
-    case EventHandlerState::CMDMENU:
-      myOverlay = &myOSystem.commandMenu();
-      enableTextEvents(true);
-      break;
-
-    case EventHandlerState::HIGHSCORESMENU:
-      myOverlay = &myOSystem.highscoresMenu();
-      enableTextEvents(true);
-      break;
-
-    case EventHandlerState::MESSAGEMENU:
-      myOverlay = &myOSystem.messageMenu();
-      enableTextEvents(true);
-      break;
-
-    case EventHandlerState::PLUSROMSMENU:
-      myOverlay = &myOSystem.plusRomsMenu();
-      enableTextEvents(true);
-      break;
-
-    case EventHandlerState::TIMEMACHINE:
-      myOSystem.timeMachine().requestResize();
-      myOverlay = &myOSystem.timeMachine();
-      enableTextEvents(true);
-      break;
-
-    case EventHandlerState::LAUNCHER:
-      myOverlay = &myOSystem.launcher();
-      enableTextEvents(true);
-      break;
-  #endif
-
-  #ifdef DEBUGGER_SUPPORT
-    case EventHandlerState::DEBUGGER:
-      myOverlay = &myOSystem.debugger();
-      enableTextEvents(true);
-      break;
-  #endif
-
-    case EventHandlerState::NONE:
-    default:
-      break;
-  }
-
-  // Inform various subsystems about the new state
-  myOSystem.stateChanged(myState); // does nothing
-  myOSystem.frameBuffer().stateChanged(myState); // ignores state
-  myOSystem.frameBuffer().setCursorState(); // en/disables cursor for UI and emulation states
-
-  // Sometimes an extraneous mouse motion event is generated
-  // after a state change, which should be supressed
-  mySkipMouseMotion = true;
-
-  // Erase any previously set events, since a state change implies
-  // that old events are now invalid
-  myEvent.clear();
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::exitLauncher()
-{
-#ifdef GUI_SUPPORT
-  myOSystem.launcher().quit();
-#endif
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::exitEmulation(bool checkLauncher)
-{
-  const string saveOnExit{myOSystem.settings().getString("saveonexit")};
-  const bool activeTM = myOSystem.settings().getBool(
-    myOSystem.settings().getBool("dev.settings") ? "dev.timemachine" : "plr.timemachine");
-
-  if (saveOnExit == "all" && activeTM)
-    handleEvent(Event::SaveAllStates);
-  else if (saveOnExit == "current")
-    handleEvent(Event::SaveState);
-
-#if DEBUGGER_SUPPORT
-  myOSystem.debugger().quit();
-#endif
-
-  if (checkLauncher)
-  {
-    // Go back to the launcher, or immediately quit
-    if (myOSystem.settings().getBool("exitlauncher") ||
-        myOSystem.launcherUsed())
-      myOSystem.createLauncher();
-    else
-      handleEvent(Event::Quit);
+    assert(events.size() == COMBO_MAX_EVENTS);
+    for(int i = 0; i < COMBO_MAX_EVENTS; ++i)
+      myCore.combos.events[event - Event::Combo1][i] =
+        eventAtIndex(BSPF::stoi(events[i]), Event::Group::Emulation);
+    combo_map_save(&myCore.combos, myOSystem.settings().core());
   }
 }
-
-#if defined(__clang__)
-  #pragma clang diagnostic ignored "-Wmissing-field-initializers"
-#elif defined(__GNUC__) || defined(__GNUG__)
-  #pragma GCC diagnostic ignored "-Wmissing-field-initializers"
-#endif
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-EventHandler::EmulActionList EventHandler::ourEmulActionList = { {
-  { Event::Quit,                    "Quit"                                  },
-  { Event::ReloadConsole,           "Reload current ROM/load next game"     },
-  { Event::PreviousMultiCartRom,    "Load previous multicart game"          },
-  { Event::ExitMode,                "Exit current Stella menu/mode"         },
-  { Event::OptionsMenuMode,         "Enter Options menu UI"                 },
-  { Event::CmdMenuMode,             "Toggle Commands menu UI"               },
-#ifdef IMAGE_SUPPORT
-  { Event::ToggleBezel,             "Toggle bezel display"                  },
-#endif
-  { Event::HighScoresMenuMode,      "Toggle High Scores UI"                 },
-  { Event::PlusRomsSetupMode,       "Toggle PlusROMs setup UI"              },
-  { Event::TogglePauseMode,         "Toggle Pause mode"                     },
-  { Event::StartPauseMode,          "Start Pause mode"                      },
-  { Event::Fry,                     "Fry cartridge"                         },
-  { Event::DecreaseSpeed,           "Decrease emulation speed"              },
-  { Event::IncreaseSpeed,           "Increase emulation speed"              },
-  { Event::ToggleTurbo,             "Toggle 'Turbo' mode"                   },
-  { Event::DebuggerMode,            "Toggle Debugger mode"                  },
-
-  { Event::ConsoleSelect,           "Select"                                },
-  { Event::ConsoleReset,            "Reset"                                 },
-  { Event::ConsoleColor,            "Color TV"                              },
-  { Event::ConsoleBlackWhite,       "Black & White TV"                      },
-  { Event::ConsoleColorToggle,      "Toggle Color / B&W TV"                 },
-  { Event::Console7800Pause,        "7800 Pause Key"                        },
-  { Event::ConsoleLeftDiffA,        "Left Difficulty A"                     },
-  { Event::ConsoleLeftDiffB,        "Left Difficulty B"                     },
-  { Event::ConsoleLeftDiffToggle,   "Toggle Left Difficulty"                },
-  { Event::ConsoleRightDiffA,       "Right Difficulty A"                    },
-  { Event::ConsoleRightDiffB,       "Right Difficulty B"                    },
-  { Event::ConsoleRightDiffToggle,  "Toggle Right Difficulty"               },
-  { Event::SaveState,               "Save state"                            },
-  { Event::SaveAllStates,           "Save all TM states of current game"    },
-  { Event::PreviousState,           "Change to previous state slot"         },
-  { Event::NextState,               "Change to next state slot"             },
-  { Event::ToggleAutoSlot,          "Toggle automatic state slot change"    },
-  { Event::LoadState,               "Load state"                            },
-  { Event::LoadAllStates,           "Load saved TM states for current game" },
-
-#ifdef IMAGE_SUPPORT
-  { Event::TakeSnapshot,            "Snapshot"                              },
-  { Event::ToggleContSnapshots,     "Save continuous snapsh. (as defined)"  },
-  { Event::ToggleContSnapshotsFrame,"Save continuous snapsh. (every frame)" },
-#endif
-  // Global keys:
-  { Event::PreviousSettingGroup,    "Select previous setting group"         },
-  { Event::NextSettingGroup,        "Select next setting group"             },
-  { Event::PreviousSetting,         "Select previous setting"               },
-  { Event::NextSetting,             "Select next setting"                   },
-  { Event::SettingDecrease,         "Decrease current setting"              },
-  { Event::SettingIncrease,         "Increase current setting"              },
-
-  // Controllers:
-  { Event::LeftJoystickUp,          "Left Joystick Up"                      },
-  { Event::LeftJoystickDown,        "Left Joystick Down"                    },
-  { Event::LeftJoystickLeft,        "Left Joystick Left"                    },
-  { Event::LeftJoystickRight,       "Left Joystick Right"                   },
-  { Event::LeftJoystickFire,        "Left Joystick Fire"                    },
-  { Event::LeftJoystickFire5,       "Left Top Booster Button, Button 'C'"   },
-  { Event::LeftJoystickFire9,       "Left Handle Grip Trigger, Button '3'"  },
-
-  { Event::RightJoystickUp,         "Right Joystick Up"                     },
-  { Event::RightJoystickDown,       "Right Joystick Down"                   },
-  { Event::RightJoystickLeft,       "Right Joystick Left"                   },
-  { Event::RightJoystickRight,      "Right Joystick Right"                  },
-  { Event::RightJoystickFire,       "Right Joystick Fire"                   },
-  { Event::RightJoystickFire5,      "Right Top Booster Button, Button 'C'"  },
-  { Event::RightJoystickFire9,      "Right Handle Grip Trigger, Button '3'" },
-
-  { Event::QTJoystickThreeUp,       "QuadTari Joystick 3 Up"                },
-  { Event::QTJoystickThreeDown,     "QuadTari Joystick 3 Down"              },
-  { Event::QTJoystickThreeLeft,     "QuadTari Joystick 3 Left"              },
-  { Event::QTJoystickThreeRight,    "QuadTari Joystick 3 Right"             },
-  { Event::QTJoystickThreeFire,     "QuadTari Joystick 3 Fire"              },
-
-  { Event::QTJoystickFourUp,        "QuadTari Joystick 4 Up"                },
-  { Event::QTJoystickFourDown,      "QuadTari Joystick 4 Down"              },
-  { Event::QTJoystickFourLeft,      "QuadTari Joystick 4 Left"              },
-  { Event::QTJoystickFourRight,     "QuadTari Joystick 4 Right"             },
-  { Event::QTJoystickFourFire,      "QuadTari Joystick 4 Fire"              },
-
-  { Event::LeftPaddleAAnalog,       "Left Paddle A Analog"                  },
-  { Event::LeftPaddleAIncrease,     "Left Paddle A Turn Left"               },
-  { Event::LeftPaddleADecrease,     "Left Paddle A Turn Right"              },
-  { Event::LeftPaddleAFire,         "Left Paddle A Fire"                    },
-
-  { Event::LeftPaddleBAnalog,       "Left Paddle B Analog"                  },
-  { Event::LeftPaddleBIncrease,     "Left Paddle B Turn Left"               },
-  { Event::LeftPaddleBDecrease,     "Left Paddle B Turn Right"              },
-  { Event::LeftPaddleBFire,         "Left Paddle B Fire"                    },
-
-  { Event::RightPaddleAAnalog,      "Right Paddle A Analog"                 },
-  { Event::RightPaddleAIncrease,    "Right Paddle A Turn Left"              },
-  { Event::RightPaddleADecrease,    "Right Paddle A Turn Right"             },
-  { Event::RightPaddleAFire,        "Right Paddle A Fire"                   },
-
-  { Event::RightPaddleBAnalog,      "Right Paddle B Analog"                 },
-  { Event::RightPaddleBIncrease,    "Right Paddle B Turn Left"              },
-  { Event::RightPaddleBDecrease,    "Right Paddle B Turn Right"             },
-  { Event::RightPaddleBFire,        "Right Paddle B Fire"                   },
-
-  { Event::QTPaddle3AFire,          "QuadTari Paddle 3A Fire"               },
-  { Event::QTPaddle3BFire,          "QuadTari Paddle 3B Fire"               },
-  { Event::QTPaddle4AFire,          "QuadTari Paddle 4A Fire"               },
-  { Event::QTPaddle4BFire,          "QuadTari Paddle 4B Fire"               },
-
-  { Event::LeftKeyboard1,           "Left Keyboard 1"                       },
-  { Event::LeftKeyboard2,           "Left Keyboard 2"                       },
-  { Event::LeftKeyboard3,           "Left Keyboard 3"                       },
-  { Event::LeftKeyboard4,           "Left Keyboard 4"                       },
-  { Event::LeftKeyboard5,           "Left Keyboard 5"                       },
-  { Event::LeftKeyboard6,           "Left Keyboard 6"                       },
-  { Event::LeftKeyboard7,           "Left Keyboard 7"                       },
-  { Event::LeftKeyboard8,           "Left Keyboard 8"                       },
-  { Event::LeftKeyboard9,           "Left Keyboard 9"                       },
-  { Event::LeftKeyboardStar,        "Left Keyboard *"                       },
-  { Event::LeftKeyboard0,           "Left Keyboard 0"                       },
-  { Event::LeftKeyboardPound,       "Left Keyboard #"                       },
-
-  { Event::RightKeyboard1,          "Right Keyboard 1"                      },
-  { Event::RightKeyboard2,          "Right Keyboard 2"                      },
-  { Event::RightKeyboard3,          "Right Keyboard 3"                      },
-  { Event::RightKeyboard4,          "Right Keyboard 4"                      },
-  { Event::RightKeyboard5,          "Right Keyboard 5"                      },
-  { Event::RightKeyboard6,          "Right Keyboard 6"                      },
-  { Event::RightKeyboard7,          "Right Keyboard 7"                      },
-  { Event::RightKeyboard8,          "Right Keyboard 8"                      },
-  { Event::RightKeyboard9,          "Right Keyboard 9"                      },
-  { Event::RightKeyboardStar,       "Right Keyboard *"                      },
-  { Event::RightKeyboard0,          "Right Keyboard 0"                      },
-  { Event::RightKeyboardPound,      "Right Keyboard #"                      },
-
-  { Event::LeftDrivingAnalog,       "Left Driving Analog"                   },
-  { Event::LeftDrivingCCW,          "Left Driving Turn Left"                },
-  { Event::LeftDrivingCW,           "Left Driving Turn Right"               },
-  { Event::LeftDrivingFire,         "Left Driving Fire"                     },
-
-  { Event::RightDrivingAnalog,      "Right Driving Analog"                  },
-  { Event::RightDrivingCCW,         "Right Driving Turn Left"               },
-  { Event::RightDrivingCW,          "Right Driving Turn Right"              },
-  { Event::RightDrivingFire,        "Right Driving Fire"                    },
-
-  // Video
-  { Event::ToggleInter,             "Toggle display interpolation"          },
-  { Event::VidmodeDecrease,         "Previous zoom level"                   },
-  { Event::VidmodeIncrease,         "Next zoom level"                       },
-  { Event::ToggleFullScreen,        "Toggle fullscreen"                     },
-#ifdef ADAPTABLE_REFRESH_SUPPORT
-  { Event::ToggleAdaptRefresh,      "Toggle fullscreen refresh rate adapt"  },
-#endif
-  { Event::OverscanDecrease,        "Decrease overscan in fullscreen mode"  },
-  { Event::OverscanIncrease,        "Increase overscan in fullscreen mode"  },
-  { Event::ToggleCorrectAspectRatio,"Toggle aspect ratio correct scaling"   },
-  { Event::VSizeAdjustDecrease,     "Decrease vertical display size"        },
-  { Event::VSizeAdjustIncrease,     "Increase vertical display size"        },
-  { Event::VCenterDecrease,         "Move display up"                       },
-  { Event::VCenterIncrease,         "Move display down"                     },
-  { Event::FormatDecrease,          "Decrease TV format"                    },
-  { Event::FormatIncrease,          "Increase TV format"                    },
-    // Palette settings
-  { Event::PaletteDecrease,         "Switch to previous palette"            },
-  { Event::PaletteIncrease,         "Switch to next palette"                },
-  { Event::PreviousPaletteAttribute,"Select previous palette attribute"     },
-  { Event::NextPaletteAttribute,    "Select next palette attribute"         },
-  { Event::PaletteAttributeDecrease,"Decrease selected palette attribute"   },
-  { Event::PaletteAttributeIncrease,"Increase selected palette attribute"   },
-  // Blargg TV effects:
-  { Event::VidmodeStd,              "Disable TV effects"                    },
-  { Event::VidmodeRGB,              "Select 'RGB' preset"                   },
-  { Event::VidmodeSVideo,           "Select 'S-Video' preset"               },
-  { Event::VidModeComposite,        "Select 'Composite' preset"             },
-  { Event::VidModeBad,              "Select 'Badly adjusted' preset"        },
-  { Event::VidModeCustom,           "Select 'Custom' preset"                },
-  { Event::PreviousVideoMode,       "Select previous TV effect mode preset" },
-  { Event::NextVideoMode,           "Select next TV effect mode preset"     },
-  { Event::PreviousAttribute,       "Select previous 'Custom' attribute"    },
-  { Event::NextAttribute,           "Select next 'Custom' attribute"        },
-  { Event::DecreaseAttribute,       "Decrease selected 'Custom' attribute"  },
-  { Event::IncreaseAttribute,       "Increase selected 'Custom' attribute"  },
-  // Other TV effects
-  { Event::TogglePhosphor,          "Toggle 'phosphor' effect"              },
-  { Event::PhosphorModeDecrease,    "Decrease 'phosphor' enabling mode"     },
-  { Event::PhosphorModeIncrease,    "Increase 'phosphor' enabling mode"     },
-  { Event::PhosphorDecrease,        "Decrease 'phosphor' blend"             },
-  { Event::PhosphorIncrease,        "Increase 'phosphor' blend"             },
-  { Event::ScanlinesDecrease,       "Decrease scanlines"                    },
-  { Event::ScanlinesIncrease,       "Increase scanlines"                    },
-  { Event::PreviousScanlineMask,    "Switch to previous scanline mask"      },
-  { Event::NextScanlineMask,        "Switch to next scanline mask"          },
-  // Audio
-  { Event::SoundToggle,             "Toggle sound"                          },
-  { Event::VolumeDecrease,          "Decrease volume"                       },
-  { Event::VolumeIncrease,          "Increase volume"                       },
-
-  // Devices & Ports:
-  { Event::DecreaseDeadzone,        "Decrease digital dead zone"            },
-  { Event::IncreaseDeadzone,        "Increase digital dead zone"            },
-  { Event::DecAnalogDeadzone,       "Decrease analog dead zone"             },
-  { Event::IncAnalogDeadzone,       "Increase analog dead zone"             },
-  { Event::DecAnalogSense,          "Decrease analog paddle sensitivity"    },
-  { Event::IncAnalogSense,          "Increase analog paddle sensitivity"    },
-  { Event::DecAnalogLinear,         "Decrease analog paddle linearity"      },
-  { Event::IncAnalogLinear,         "Increase analog paddle linearity"      },
-  { Event::DecDejtterAveraging,     "Decrease paddle dejitter averaging"    },
-  { Event::IncDejtterAveraging,     "Increase paddle dejitter averaging"    },
-  { Event::DecDejtterReaction,      "Decrease paddle dejitter reaction"     },
-  { Event::IncDejtterReaction,      "Increase paddle dejitter reaction"     },
-  { Event::DecDigitalSense,         "Decrease digital paddle sensitivity"   },
-  { Event::IncDigitalSense,         "Increase digital paddle sensitivity"   },
-  { Event::ToggleAutoFire,          "Toggle auto fire"                      },
-  { Event::DecreaseAutoFire,        "Decrease auto fire speed"              },
-  { Event::IncreaseAutoFire,        "Increase auto fire speed"              },
-  { Event::ToggleFourDirections,    "Toggle allow four joystick directions" },
-  { Event::ToggleKeyCombos,         "Toggle use of modifier key combos"     },
-  { Event::ToggleSAPortOrder,       "Swap Stelladaptor port ordering"       },
-  // Devices & Ports related properties
-  { Event::PreviousLeftPort,        "Select previous left controller"       },
-  { Event::NextLeftPort,            "Select next left controller"           },
-  { Event::PreviousRightPort,       "Select previous right controller"      },
-  { Event::NextRightPort,           "Select next right controller"          },
-  { Event::ToggleSwapPorts,         "Toggle swap ports"                     },
-  { Event::ToggleSwapPaddles,       "Toggle swap paddles"                   },
-
-  // Mouse
-  { Event::PrevMouseAsController,   "Select previous mouse controls"        },
-  { Event::NextMouseAsController,   "Select next mouse controls"            },
-  { Event::DecMousePaddleSense,     "Decrease mouse paddle sensitivity"     },
-  { Event::IncMousePaddleSense,     "Increase mouse paddle sensitivity"     },
-  { Event::DecMouseTrackballSense,  "Decrease mouse trackball sensitivity"  },
-  { Event::IncMouseTrackballSense,  "Increase mouse trackball sensitivity"  },
-  { Event::DecreaseDrivingSense,    "Decrease driving sensitivity"          },
-  { Event::IncreaseDrivingSense,    "Increase driving sensitivity"          },
-  { Event::PreviousCursorVisbility, "Select prev. cursor visibility mode"   },
-  { Event::NextCursorVisbility,     "Select next cursor visibility mode"    },
-  { Event::ToggleGrabMouse,         "Toggle grab mouse"                     },
-  // Mouse related properties
-  { Event::PreviousMouseControl,    "Select previous mouse emulation mode"  },
-  { Event::NextMouseControl,        "Select next mouse emulation mode"      },
-  { Event::DecreaseMouseAxesRange,  "Decrease mouse axes range"             },
-  { Event::IncreaseMouseAxesRange,  "Increase mouse axes range"             },
-
-  // Time Machine
-  { Event::ToggleTimeMachine,       "Toggle 'Time Machine' mode"            },
-  { Event::TimeMachineMode,         "Toggle 'Time Machine' UI"              },
-  { Event::RewindPause,             "Rewind one state & enter Pause mode"   },
-  { Event::Rewind1Menu,             "Rewind one state & enter TM UI"        },
-  { Event::Rewind10Menu,            "Rewind 10 states & enter TM UI"        },
-  { Event::RewindAllMenu,           "Rewind all states & enter TM UI"       },
-  { Event::UnwindPause,             "Unwind one state & enter Pause mode"   },
-  { Event::Unwind1Menu,             "Unwind one state & enter TM UI"        },
-  { Event::Unwind10Menu,            "Unwind 10 states & enter TM UI"        },
-  { Event::UnwindAllMenu,           "Unwind all states & enter TM UI"       },
-  { Event::TogglePlayBackMode,      "Toggle 'Time Machine' playback mode"   },
-
-  // Developer:
-  { Event::ToggleDeveloperSet,      "Toggle developer settings sets"        },
-  { Event::ToggleFrameStats,        "Toggle frame stats"                    },
-  { Event::ToggleP0Bit,             "Toggle TIA Player0 object"             },
-  { Event::ToggleP0Collision,       "Toggle TIA Player0 collisions"         },
-  { Event::ToggleP1Bit,             "Toggle TIA Player1 object"             },
-  { Event::ToggleP1Collision,       "Toggle TIA Player1 collisions"         },
-  { Event::ToggleM0Bit,             "Toggle TIA Missile0 object"            },
-  { Event::ToggleM0Collision,       "Toggle TIA Missile0 collisions"        },
-  { Event::ToggleM1Bit,             "Toggle TIA Missile1 object"            },
-  { Event::ToggleM1Collision,       "Toggle TIA Missile1 collisions"        },
-  { Event::ToggleBLBit,             "Toggle TIA Ball object"                },
-  { Event::ToggleBLCollision,       "Toggle TIA Ball collisions"            },
-  { Event::TogglePFBit,             "Toggle TIA Playfield object"           },
-  { Event::TogglePFCollision,       "Toggle TIA Playfield collisions"       },
-  { Event::ToggleBits,              "Toggle all TIA objects"                },
-  { Event::ToggleCollisions,        "Toggle all TIA collisions"             },
-  { Event::ToggleFixedColors,       "Toggle TIA 'Fixed Debug Colors' mode"  },
-  { Event::ToggleColorLoss,         "Toggle PAL color-loss effect"          },
-  { Event::ToggleJitter,            "Toggle TV scanline 'Jitter' effect"    },
-  { Event::JitterSenseDecrease,     "Decrease TV 'Jitter' sensitivity"      },
-  { Event::JitterSenseIncrease,     "Increase TV 'Jitter' sensitivity"      },
-  { Event::JitterRecDecrease,       "Decrease TV 'Jitter' roll"             },
-  { Event::JitterRecIncrease,       "Increase TV 'Jitter' roll"             },
-
-  // Combo
-  { Event::Combo1,                  "Combo 1"                               },
-  { Event::Combo2,                  "Combo 2"                               },
-  { Event::Combo3,                  "Combo 3"                               },
-  { Event::Combo4,                  "Combo 4"                               },
-  { Event::Combo5,                  "Combo 5"                               },
-  { Event::Combo6,                  "Combo 6"                               },
-  { Event::Combo7,                  "Combo 7"                               },
-  { Event::Combo8,                  "Combo 8"                               },
-  { Event::Combo9,                  "Combo 9"                               },
-  { Event::Combo10,                 "Combo 10"                              },
-  { Event::Combo11,                 "Combo 11"                              },
-  { Event::Combo12,                 "Combo 12"                              },
-  { Event::Combo13,                 "Combo 13"                              },
-  { Event::Combo14,                 "Combo 14"                              },
-  { Event::Combo15,                 "Combo 15"                              },
-  { Event::Combo16,                 "Combo 16"                              },
-} };
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-EventHandler::MenuActionList EventHandler::ourMenuActionList = { {
-  { Event::UIHelp,                  "Open context-sensitive help"           },
-
-  { Event::UIUp,                    "Move Up"                               },
-  { Event::UIDown,                  "Move Down"                             },
-  { Event::UILeft,                  "Move Left"                             },
-  { Event::UIRight,                 "Move Right"                            },
-
-  { Event::UIHome,                  "Home"                                  },
-  { Event::UIEnd,                   "End"                                   },
-  { Event::UIPgUp,                  "Page Up"                               },
-  { Event::UIPgDown,                "Page Down"                             },
-
-  { Event::UIOK,                    "OK"                                    },
-  { Event::UICancel,                "Cancel"                                },
-  { Event::UISelect,                "Select item"                           },
-
-  { Event::UINavPrev,               "Previous object"                       },
-  { Event::UINavNext,               "Next object"                           },
-  { Event::UITabPrev,               "Previous tab"                          },
-  { Event::UITabNext,               "Next tab"                              },
-
-  { Event::UIPrevDir,               "Parent directory"                      },
-  { Event::ToggleFullScreen,        "Toggle fullscreen"                     },
-  { Event::ToggleUIPalette,         "Toggle UI theme"                       },
-  { Event::Quit,                    "Quit"                                  }
-} };
-
-// Event groups
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-const Event::EventSet EventHandler::MiscEvents = {
-  Event::Quit, Event::ReloadConsole, Event::Fry, Event::StartPauseMode,
-  Event::TogglePauseMode, Event::OptionsMenuMode, Event::CmdMenuMode,
-  Event::ToggleBezel, Event::PlusRomsSetupMode, Event::ExitMode,
-  Event::ToggleTurbo, Event::DecreaseSpeed, Event::IncreaseSpeed,
-  Event::TakeSnapshot, Event::ToggleContSnapshots, Event::ToggleContSnapshotsFrame,
-  // Event::MouseAxisXMove, Event::MouseAxisYMove,
-  // Event::MouseButtonLeftValue, Event::MouseButtonRightValue,
-  Event::HighScoresMenuMode,
-  Event::PreviousMultiCartRom,
-  Event::PreviousSettingGroup, Event::NextSettingGroup,
-  Event::PreviousSetting, Event::NextSetting,
-  Event::SettingDecrease, Event::SettingIncrease,
-};
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-const Event::EventSet EventHandler::AudioVideoEvents = {
-  Event::VolumeDecrease, Event::VolumeIncrease, Event::SoundToggle,
-  Event::VidmodeDecrease, Event::VidmodeIncrease,
-  Event::ToggleFullScreen, Event::ToggleAdaptRefresh,
-  Event::OverscanDecrease, Event::OverscanIncrease,
-  Event::FormatDecrease, Event::FormatIncrease,
-  Event::VCenterDecrease, Event::VCenterIncrease,
-  Event::VSizeAdjustDecrease, Event::VSizeAdjustIncrease, Event::ToggleCorrectAspectRatio,
-  Event::PaletteDecrease, Event::PaletteIncrease,
-  Event::PreviousPaletteAttribute, Event::NextPaletteAttribute,
-  Event::PaletteAttributeDecrease, Event::PaletteAttributeIncrease,
-  Event::VidmodeStd, Event::VidmodeRGB, Event::VidmodeSVideo, Event::VidModeComposite, Event::VidModeBad, Event::VidModeCustom,
-  Event::PreviousVideoMode, Event::NextVideoMode,
-  Event::PreviousAttribute, Event::NextAttribute, Event::DecreaseAttribute, Event::IncreaseAttribute,
-  Event::PhosphorDecrease, Event::PhosphorIncrease, Event::TogglePhosphor,
-  Event::PhosphorModeDecrease, Event::PhosphorModeIncrease,
-  Event::ScanlinesDecrease, Event::ScanlinesIncrease,
-  Event::PreviousScanlineMask, Event::NextScanlineMask,
-  Event::ToggleInter,
-};
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-const Event::EventSet EventHandler::StateEvents = {
-  Event::NextState, Event::PreviousState, Event::LoadState, Event::SaveState,
-  Event::TimeMachineMode, Event::RewindPause, Event::UnwindPause, Event::ToggleTimeMachine,
-  Event::Rewind1Menu, Event::Rewind10Menu, Event::RewindAllMenu,
-  Event::Unwind1Menu, Event::Unwind10Menu, Event::UnwindAllMenu,
-  Event::TogglePlayBackMode,
-  Event::SaveAllStates, Event::LoadAllStates, Event::ToggleAutoSlot,
-};
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-const Event::EventSet EventHandler::ConsoleEvents = {
-  Event::ConsoleColor, Event::ConsoleBlackWhite,
-  Event::ConsoleLeftDiffA, Event::ConsoleLeftDiffB,
-  Event::ConsoleRightDiffA, Event::ConsoleRightDiffB,
-  Event::ConsoleSelect, Event::ConsoleReset,
-  Event::ConsoleLeftDiffToggle, Event::ConsoleRightDiffToggle, Event::ConsoleColorToggle,
-  Event::Console7800Pause,
-};
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-const Event::EventSet EventHandler::JoystickEvents = {
-  Event::LeftJoystickUp, Event::LeftJoystickDown, Event::LeftJoystickLeft, Event::LeftJoystickRight,
-  Event::LeftJoystickFire, Event::LeftJoystickFire5, Event::LeftJoystickFire9,
-  Event::RightJoystickUp, Event::RightJoystickDown, Event::RightJoystickLeft, Event::RightJoystickRight,
-  Event::RightJoystickFire, Event::RightJoystickFire5, Event::RightJoystickFire9,
-  Event::QTJoystickThreeUp, Event::QTJoystickThreeDown, Event::QTJoystickThreeLeft, Event::QTJoystickThreeRight,
-  Event::QTJoystickThreeFire,
-  Event::QTJoystickFourUp, Event::QTJoystickFourDown, Event::QTJoystickFourLeft, Event::QTJoystickFourRight,
-  Event::QTJoystickFourFire,
-};
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-const Event::EventSet EventHandler::PaddlesEvents = {
-  Event::LeftPaddleADecrease, Event::LeftPaddleAIncrease, Event::LeftPaddleAAnalog, Event::LeftPaddleAFire,
-  Event::LeftPaddleBDecrease, Event::LeftPaddleBIncrease, Event::LeftPaddleBAnalog, Event::LeftPaddleBFire,
-  Event::RightPaddleADecrease, Event::RightPaddleAIncrease, Event::RightPaddleAAnalog, Event::RightPaddleAFire,
-  Event::RightPaddleBDecrease, Event::RightPaddleBIncrease, Event::RightPaddleBAnalog, Event::RightPaddleBFire,
-  Event::QTPaddle3AFire, Event::QTPaddle3BFire,Event::QTPaddle4AFire,Event::QTPaddle4BFire,
-};
-
-const Event::EventSet EventHandler::KeyboardEvents = {
-  Event::LeftKeyboard1, Event::LeftKeyboard2, Event::LeftKeyboard3,
-  Event::LeftKeyboard4, Event::LeftKeyboard5, Event::LeftKeyboard6,
-  Event::LeftKeyboard7, Event::LeftKeyboard8, Event::LeftKeyboard9,
-  Event::LeftKeyboardStar, Event::LeftKeyboard0, Event::LeftKeyboardPound,
-
-  Event::RightKeyboard1, Event::RightKeyboard2, Event::RightKeyboard3,
-  Event::RightKeyboard4, Event::RightKeyboard5, Event::RightKeyboard6,
-  Event::RightKeyboard7, Event::RightKeyboard8, Event::RightKeyboard9,
-  Event::RightKeyboardStar, Event::RightKeyboard0, Event::RightKeyboardPound,
-};
-
-const Event::EventSet EventHandler::DrivingEvents = {
-  Event::LeftDrivingAnalog, Event::LeftDrivingCCW, Event::LeftDrivingCW,
-  Event::LeftDrivingFire, Event::RightDrivingAnalog, Event::RightDrivingCCW,
-  Event::RightDrivingCW, Event::RightDrivingFire,
-};
-
-const Event::EventSet EventHandler::DevicesEvents = {
-  Event::DecreaseDeadzone, Event::IncreaseDeadzone,
-  Event::DecAnalogDeadzone, Event::IncAnalogDeadzone,
-  Event::DecAnalogSense, Event::IncAnalogSense,
-  Event::DecAnalogLinear, Event::IncAnalogLinear,
-  Event::DecDejtterAveraging, Event::IncDejtterAveraging,
-  Event::DecDejtterReaction, Event::IncDejtterReaction,
-  Event::DecDigitalSense, Event::IncDigitalSense,
-  Event::ToggleAutoFire, Event::DecreaseAutoFire, Event::IncreaseAutoFire,
-  Event::ToggleFourDirections, Event::ToggleKeyCombos, Event::ToggleSAPortOrder,
-  Event::PrevMouseAsController, Event::NextMouseAsController,
-  Event::DecMousePaddleSense, Event::IncMousePaddleSense,
-  Event::DecMouseTrackballSense, Event::IncMouseTrackballSense,
-  Event::DecreaseDrivingSense, Event::IncreaseDrivingSense,
-  Event::PreviousCursorVisbility, Event::NextCursorVisbility,
-  Event::ToggleGrabMouse,
-  Event::PreviousLeftPort, Event::NextLeftPort,
-  Event::PreviousRightPort, Event::NextRightPort,
-  Event::ToggleSwapPorts, Event::ToggleSwapPaddles,
-  Event::DecreasePaddleCenterX, Event::IncreasePaddleCenterX,
-  Event::DecreasePaddleCenterY, Event::IncreasePaddleCenterY,
-  Event::PreviousMouseControl, Event::NextMouseControl,
-  Event::DecreaseMouseAxesRange, Event::IncreaseMouseAxesRange,
-};
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-const Event::EventSet EventHandler::ComboEvents = {
-  Event::Combo1, Event::Combo2, Event::Combo3, Event::Combo4,
-  Event::Combo5, Event::Combo6, Event::Combo7, Event::Combo8,
-  Event::Combo9, Event::Combo10, Event::Combo11, Event::Combo12,
-  Event::Combo13, Event::Combo14, Event::Combo15, Event::Combo16,
-};
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-const Event::EventSet EventHandler::DebugEvents = {
-  Event::DebuggerMode, Event::ToggleDeveloperSet,
-  Event::ToggleFrameStats,
-  Event::ToggleP0Collision, Event::ToggleP0Bit, Event::ToggleP1Collision, Event::ToggleP1Bit,
-  Event::ToggleM0Collision, Event::ToggleM0Bit, Event::ToggleM1Collision, Event::ToggleM1Bit,
-  Event::ToggleBLCollision, Event::ToggleBLBit, Event::TogglePFCollision, Event::TogglePFBit,
-  Event::ToggleCollisions, Event::ToggleBits, Event::ToggleFixedColors,
-  Event::ToggleColorLoss,
-  Event::ToggleJitter, Event::JitterSenseDecrease,Event::JitterSenseIncrease,
-  Event::JitterRecDecrease,Event::JitterRecIncrease,
-};

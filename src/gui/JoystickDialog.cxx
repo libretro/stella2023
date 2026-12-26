@@ -90,7 +90,7 @@ void JoystickDialog::loadConfig()
   myJoyPorts.clear();
 
   StringList sticks;
-  const joystick_input_t& joysticks = instance().eventHandler().physicalJoysticks();
+  const joystick_input_t& joysticks = instance().eventHandler().core()->joysticks;
   for(int i = 0; i < joysticks.count; ++i)
   {
     sticks.emplace_back(joysticks.list[i]->name);
@@ -124,14 +124,14 @@ void JoystickDialog::handleCommand(CommandSender* sender, int cmd, int data, int
 
     case kPortCmd:
       myJoyPorts[myJoyList->getSelected()] = myJoyPort->getSelected();
-      instance().eventHandler().setPhysicalJoystickPortInDatabase(
-          myJoyList->getSelectedString(),
+      joysticks_set_port(&instance().eventHandler().core()->joysticks,
+          string{myJoyList->getSelectedString()}.c_str(),
           static_cast<enum joystick_port>(myJoyPort->getSelected()));
       break;
 
     case kRemoveCmd:
-      instance().eventHandler().removePhysicalJoystickFromDatabase(
-          myJoyList->getSelectedString());
+      joysticks_forget(&instance().eventHandler().core()->joysticks,
+          string{myJoyList->getSelectedString()}.c_str());
       loadConfig();
       break;
 

@@ -141,6 +141,18 @@
     <ClCompile Include="..\..\emucore\serializer.c">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\common\adjustments.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\common\event_actions.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\common\event_handler.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\common\event_source_sdl.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\common\combo_map.c">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
@@ -576,9 +588,6 @@
     <ClCompile Include="..\..\gui\PlusRomsSetupDialog.cxx">
       <Filter>Source Files\gui</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\emucore\GlobalKeyHandler.cxx">
-      <Filter>Source Files\emucore</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\gui\LauncherFileListWidget.cxx">
       <Filter>Source Files\gui</Filter>
     </ClCompile>
@@ -990,9 +999,6 @@
     <ClCompile Include="..\..\common\DevSettingsHandler.cxx">
       <Filter>Source Files\common</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\common\EventHandlerSDL2.cxx">
-      <Filter>Source Files\common</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\common\FBBackendSDL2.cxx">
       <Filter>Source Files\common</Filter>
     </ClCompile>
@@ -1080,6 +1086,18 @@
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\serializer.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\adjustment_list.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\event_actions.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\event_handler.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\event_source_sdl.h">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\combo_map.h">
@@ -1589,9 +1607,6 @@
     <ClInclude Include="..\..\gui\PlusRomsSetupDialog.hxx">
       <Filter>Header Files\gui</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\emucore\GlobalKeyHandler.hxx">
-      <Filter>Header Files\emucore</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\gui\LauncherFileListWidget.hxx">
       <Filter>Header Files\gui</Filter>
     </ClInclude>
@@ -1899,9 +1914,6 @@
       <Filter>Header Files\common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\DevSettingsHandler.hxx">
-      <Filter>Header Files\common</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\common\EventHandlerSDL2.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\FBBackendSDL2.hxx">

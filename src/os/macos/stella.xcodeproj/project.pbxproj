@@ -270,8 +270,6 @@
 		DC6DC5E2273C2A5E00F64413 /* PlusRomsSetupDialog.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC6DC5DC273C2A5E00F64413 /* PlusRomsSetupDialog.cxx */; };
 		DC6DC5E3273C2A5E00F64413 /* OptionsMenu.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC6DC5DD273C2A5E00F64413 /* OptionsMenu.hxx */; };
 		DC6DC5E4273C2A5E00F64413 /* PlusRomsMenu.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC6DC5DE273C2A5E00F64413 /* PlusRomsMenu.cxx */; };
-		DC6DC5E7273C2BED00F64413 /* GlobalKeyHandler.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC6DC5E5273C2BED00F64413 /* GlobalKeyHandler.cxx */; };
-		DC6DC5E8273C2BED00F64413 /* GlobalKeyHandler.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC6DC5E6273C2BED00F64413 /* GlobalKeyHandler.hxx */; };
 		DC6DC5EC273C2C3A00F64413 /* DevSettingsHandler.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC6DC5E9273C2C3A00F64413 /* DevSettingsHandler.cxx */; };
 		DC6DC5ED273C2C3A00F64413 /* DevSettingsHandler.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC6DC5EA273C2C3A00F64413 /* DevSettingsHandler.hxx */; };
 		DC6DC5EE273C2C3A00F64413 /* jsonDefinitions.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC6DC5EB273C2C3A00F64413 /* jsonDefinitions.hxx */; };
@@ -456,8 +454,6 @@
 		DCF4907A1A0ECE5B00A67AA9 /* Vec.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DCF490791A0ECE5B00A67AA9 /* Vec.hxx */; };
 		DCF7F127223D796000701A47 /* ProfilingRunner.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DCF7F124223D795F00701A47 /* ProfilingRunner.cxx */; };
 		DCF7F129223D796000701A47 /* ProfilingRunner.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DCF7F126223D795F00701A47 /* ProfilingRunner.hxx */; };
-		DCFF14CD18B0260300A20364 /* EventHandlerSDL2.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DCFF14CB18B0260300A20364 /* EventHandlerSDL2.cxx */; };
-		DCFF14CE18B0260300A20364 /* EventHandlerSDL2.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DCFF14CC18B0260300A20364 /* EventHandlerSDL2.hxx */; };
 		DCFFE59D12100E1400DFA000 /* ComboDialog.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DCFFE59B12100E1400DFA000 /* ComboDialog.cxx */; };
 		DCFFE59E12100E1400DFA000 /* ComboDialog.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DCFFE59C12100E1400DFA000 /* ComboDialog.hxx */; };
 		E050876E25A1337400E4B62A /* OSystemStandalone.cxx in Sources */ = {isa = PBXBuildFile; fileRef = E050876C25A1337400E4B62A /* OSystemStandalone.cxx */; };
@@ -509,6 +505,10 @@
 		DCA71180F1C0D0E000000001 /* md5.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71181F1C0D0E000000001 /* md5.c */; };
 		DCA71150F1C0D0E000000001 /* file_lend.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71151F1C0D0E000000001 /* file_lend.c */; };
 		DCA71160F1C0D0E000000001 /* json_text.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71161F1C0D0E000000001 /* json_text.c */; };
+		DCA719D0F1C0D0E000000001 /* adjustments.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA719D1F1C0D0E000000001 /* adjustments.c */; };
+		DCA719E0F1C0D0E000000001 /* event_actions.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA719E1F1C0D0E000000001 /* event_actions.c */; };
+		DCA71A00F1C0D0E000000001 /* event_handler.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71A01F1C0D0E000000001 /* event_handler.c */; };
+		DCA71A20F1C0D0E000000001 /* event_source_sdl.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71A21F1C0D0E000000001 /* event_source_sdl.c */; };
 		DCA718E0F1C0D0E000000001 /* combo_map.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA718E1F1C0D0E000000001 /* combo_map.c */; };
 		DCA71900F1C0D0E000000001 /* input_map.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71901F1C0D0E000000001 /* input_map.c */; };
 		DCA71920F1C0D0E000000001 /* input_names.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71921F1C0D0E000000001 /* input_names.c */; };
@@ -907,8 +907,6 @@
 		DC6DC5DC273C2A5E00F64413 /* PlusRomsSetupDialog.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = PlusRomsSetupDialog.cxx; sourceTree = "<group>"; };
 		DC6DC5DD273C2A5E00F64413 /* OptionsMenu.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = OptionsMenu.hxx; sourceTree = "<group>"; };
 		DC6DC5DE273C2A5E00F64413 /* PlusRomsMenu.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = PlusRomsMenu.cxx; sourceTree = "<group>"; };
-		DC6DC5E5273C2BED00F64413 /* GlobalKeyHandler.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GlobalKeyHandler.cxx; sourceTree = "<group>"; };
-		DC6DC5E6273C2BED00F64413 /* GlobalKeyHandler.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = GlobalKeyHandler.hxx; sourceTree = "<group>"; };
 		DC6DC5E9273C2C3A00F64413 /* DevSettingsHandler.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = DevSettingsHandler.cxx; sourceTree = "<group>"; };
 		DC6DC5EA273C2C3A00F64413 /* DevSettingsHandler.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = DevSettingsHandler.hxx; sourceTree = "<group>"; };
 		DC6DC5EB273C2C3A00F64413 /* jsonDefinitions.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = jsonDefinitions.hxx; sourceTree = "<group>"; };
@@ -1095,8 +1093,6 @@
 		DCF490791A0ECE5B00A67AA9 /* Vec.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = Vec.hxx; sourceTree = "<group>"; };
 		DCF7F124223D795F00701A47 /* ProfilingRunner.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ProfilingRunner.cxx; sourceTree = "<group>"; };
 		DCF7F126223D795F00701A47 /* ProfilingRunner.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = ProfilingRunner.hxx; sourceTree = "<group>"; };
-		DCFF14CB18B0260300A20364 /* EventHandlerSDL2.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = EventHandlerSDL2.cxx; sourceTree = "<group>"; };
-		DCFF14CC18B0260300A20364 /* EventHandlerSDL2.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = EventHandlerSDL2.hxx; sourceTree = "<group>"; };
 		DCFFE59B12100E1400DFA000 /* ComboDialog.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ComboDialog.cxx; sourceTree = "<group>"; };
 		DCFFE59C12100E1400DFA000 /* ComboDialog.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = ComboDialog.hxx; sourceTree = "<group>"; };
 		E050876C25A1337400E4B62A /* OSystemStandalone.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = OSystemStandalone.cxx; sourceTree = "<group>"; };
@@ -1151,6 +1147,14 @@
 		DCA71181F1C0D0E000000001 /* md5.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = md5.c; path = "../../../libretro-common/utils/md5.c"; sourceTree = SOURCE_ROOT; };
 		DCA71151F1C0D0E000000001 /* file_lend.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = file_lend.c; path = "../../common/file_lend.c"; sourceTree = SOURCE_ROOT; };
 		DCA71161F1C0D0E000000001 /* json_text.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = json_text.c; path = "../../common/json_text.c"; sourceTree = SOURCE_ROOT; };
+		DCA719C1F1C0D0E000000001 /* adjustment_list.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = adjustment_list.h; path = "../../common/adjustment_list.h"; sourceTree = SOURCE_ROOT; };
+		DCA719D1F1C0D0E000000001 /* adjustments.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = adjustments.c; path = "../../common/adjustments.c"; sourceTree = SOURCE_ROOT; };
+		DCA719E1F1C0D0E000000001 /* event_actions.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = event_actions.c; path = "../../common/event_actions.c"; sourceTree = SOURCE_ROOT; };
+		DCA719F1F1C0D0E000000001 /* event_actions.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = event_actions.h; path = "../../common/event_actions.h"; sourceTree = SOURCE_ROOT; };
+		DCA71A01F1C0D0E000000001 /* event_handler.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = event_handler.c; path = "../../common/event_handler.c"; sourceTree = SOURCE_ROOT; };
+		DCA71A11F1C0D0E000000001 /* event_handler.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = event_handler.h; path = "../../common/event_handler.h"; sourceTree = SOURCE_ROOT; };
+		DCA71A21F1C0D0E000000001 /* event_source_sdl.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = event_source_sdl.c; path = "../../common/event_source_sdl.c"; sourceTree = SOURCE_ROOT; };
+		DCA71A31F1C0D0E000000001 /* event_source_sdl.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = event_source_sdl.h; path = "../../common/event_source_sdl.h"; sourceTree = SOURCE_ROOT; };
 		DCA718E1F1C0D0E000000001 /* combo_map.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = combo_map.c; path = "../../common/combo_map.c"; sourceTree = SOURCE_ROOT; };
 		DCA718F1F1C0D0E000000001 /* combo_map.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = combo_map.h; path = "../../common/combo_map.h"; sourceTree = SOURCE_ROOT; };
 		DCA71901F1C0D0E000000001 /* input_map.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = input_map.c; path = "../../common/input_map.c"; sourceTree = SOURCE_ROOT; };
@@ -1584,8 +1588,6 @@
 				DCC527D810B9DA6A005E1287 /* bspf.hxx */,
 				DC6DC5E9273C2C3A00F64413 /* DevSettingsHandler.cxx */,
 				DC6DC5EA273C2C3A00F64413 /* DevSettingsHandler.hxx */,
-				DCFF14CB18B0260300A20364 /* EventHandlerSDL2.cxx */,
-				DCFF14CC18B0260300A20364 /* EventHandlerSDL2.hxx */,
 				DCB60ACD2543100900A5C1D2 /* FBBackendSDL2.cxx */,
 				DCB60ACE2543100900A5C1D2 /* FBBackendSDL2.hxx */,
 				DC73BD831915E5B1003FAFAD /* FBSurfaceSDL2.cxx */,
@@ -1654,6 +1656,14 @@
 				DCA71181F1C0D0E000000001 /* md5.c */,
 				DCA71151F1C0D0E000000001 /* file_lend.c */,
 				DCA71161F1C0D0E000000001 /* json_text.c */,
+				DCA719C1F1C0D0E000000001 /* adjustment_list.h */,
+				DCA719D1F1C0D0E000000001 /* adjustments.c */,
+				DCA719E1F1C0D0E000000001 /* event_actions.c */,
+				DCA719F1F1C0D0E000000001 /* event_actions.h */,
+				DCA71A01F1C0D0E000000001 /* event_handler.c */,
+				DCA71A11F1C0D0E000000001 /* event_handler.h */,
+				DCA71A21F1C0D0E000000001 /* event_source_sdl.c */,
+				DCA71A31F1C0D0E000000001 /* event_source_sdl.h */,
 				DCA718E1F1C0D0E000000001 /* combo_map.c */,
 				DCA718F1F1C0D0E000000001 /* combo_map.h */,
 				DCA71901F1C0D0E000000001 /* input_map.c */,
@@ -1841,8 +1851,6 @@
 				DC5AAC271FCB24AB00C420A6 /* FrameBufferConstants.hxx */,
 				2DDBEB7208457B7D00812C11 /* FSNode.cxx */,
 				2DDBEB7308457B7D00812C11 /* FSNode.hxx */,
-				DC6DC5E5273C2BED00F64413 /* GlobalKeyHandler.cxx */,
-				DC6DC5E6273C2BED00F64413 /* GlobalKeyHandler.hxx */,
 				DCC527CA10B9DA19005E1287 /* CpuHooks.cxx */,
 				DCC527CB10B9DA19005E1287 /* CpuHooks.hxx */,
 				2DE2DF7E0627AE33006BEC99 /* md5_text.c */,
@@ -2411,8 +2419,6 @@
 				DC96162D1F817830008A2206 /* AmigaMouseWidget.hxx in Headers */,
 				DCAACB17188D636F00A4D282 /* CartDFWidget.hxx in Headers */,
 				DC368F5918A2FB710084199C /* SoundSDL2.hxx in Headers */,
-				DC6DC5E8273C2BED00F64413 /* GlobalKeyHandler.hxx in Headers */,
-				DCFF14CE18B0260300A20364 /* EventHandlerSDL2.hxx in Headers */,
 				DC047FEF1A4A6F3600348F0F /* JoystickDialog.hxx in Headers */,
 				CFE3F60E1E84A9A200A8204E /* CartCDFWidget.hxx in Headers */,
 			);
@@ -2703,6 +2709,10 @@
 				DCA71180F1C0D0E000000001 /* md5.c in Sources */,
 				DCA71150F1C0D0E000000001 /* file_lend.c in Sources */,
 				DCA71160F1C0D0E000000001 /* json_text.c in Sources */,
+				DCA719D0F1C0D0E000000001 /* adjustments.c in Sources */,
+				DCA719E0F1C0D0E000000001 /* event_actions.c in Sources */,
+				DCA71A00F1C0D0E000000001 /* event_handler.c in Sources */,
+				DCA71A20F1C0D0E000000001 /* event_source_sdl.c in Sources */,
 				DCA718E0F1C0D0E000000001 /* combo_map.c in Sources */,
 				DCA71900F1C0D0E000000001 /* input_map.c in Sources */,
 				DCA71920F1C0D0E000000001 /* input_names.c in Sources */,
@@ -2784,7 +2794,6 @@
 				DCAAE5E21715887B0080BB82 /* CartF0Widget.cxx in Sources */,
 				DCAAE5E41715887B0080BB82 /* CartF4SCWidget.cxx in Sources */,
 				DC2AADB0194F389C0026C7A4 /* TIASurface.cxx in Sources */,
-				DC6DC5E7273C2BED00F64413 /* GlobalKeyHandler.cxx in Sources */,
 				DCAAE5E61715887B0080BB82 /* CartF4Widget.cxx in Sources */,
 				DCAAE5E81715887B0080BB82 /* CartF6SCWidget.cxx in Sources */,
 				DCAAE5EA1715887B0080BB82 /* CartF6Widget.cxx in Sources */,
@@ -2824,7 +2833,6 @@
 				DCAACB16188D636F00A4D282 /* CartDFWidget.cxx in Sources */,
 				E0D4153D25A120340031A8D6 /* settings_macos.m in Sources */,
 				DC368F5818A2FB710084199C /* SoundSDL2.cxx in Sources */,
-				DCFF14CD18B0260300A20364 /* EventHandlerSDL2.cxx in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -53,9 +53,9 @@ KeyboardWidget::KeyboardWidget(GuiObject* boss, const GUI::Font& font,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void KeyboardWidget::loadConfig()
 {
-  const Event& event = instance().eventHandler().event();
+  const events_t* const events = &instance().eventHandler().core()->events;
   for(int i = 0; i < 12; ++i)
-    myBox[i]->setState(event.get(myEvent[i]));
+    myBox[i]->setState(events_get(events, myEvent[i]));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

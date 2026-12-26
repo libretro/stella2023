@@ -172,7 +172,8 @@ void EventMappingWidget::updateActions()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void EventMappingWidget::setDefaults()
 {
-  instance().eventHandler().setDefaultMapping(Event::NoType, myEventMode);
+  event_handler_set_default(instance().eventHandler().core(), EVENT_NoType,
+                            static_cast<int>(myEventMode));
   drawKeyMapping();
 }
 
@@ -220,7 +221,8 @@ void EventMappingWidget::eraseRemapping()
 
   const Event::Type event =
     EventHandler::eventAtIndex(myActionSelected, myEventGroup);
-  instance().eventHandler().eraseMapping(event, myEventMode);
+  event_handler_erase(instance().eventHandler().core(), event,
+                      static_cast<int>(myEventMode));
 
   drawKeyMapping();
 }
@@ -233,7 +235,8 @@ void EventMappingWidget::resetRemapping()
 
   const Event::Type event =
     EventHandler::eventAtIndex(myActionSelected, myEventGroup);
-  instance().eventHandler().setDefaultMapping(event, myEventMode);
+  event_handler_set_default(instance().eventHandler().core(), event,
+                            static_cast<int>(myEventMode));
 
   drawKeyMapping();
 }
@@ -268,7 +271,7 @@ void EventMappingWidget::drawKeyMapping()
   if(myActionSelected >= 0)
   {
     myKeyMapping->setTextColor(kTextColor);
-    myKeyMapping->setText(EventHandler::keyAtIndex(myActionSelected, myEventGroup));
+    myKeyMapping->setText(instance().eventHandler().keyAtIndex(myActionSelected, myEventGroup));
   }
 }
 
@@ -325,11 +328,20 @@ bool EventMappingWidget::handleKeyUp(StellaKey key, StellaMod mod)
       if(myMod & KBDM_GUI)
         myMod |= KBDM_GUI;
     }
-    if (instance().eventHandler().addKeyMapping(event, myEventMode,
-        static_cast<StellaKey>(myLastKey), static_cast<StellaMod>(myMod)))
+    if (keyboard_map(&instance().eventHandler().core()->keyboard, event,
+        static_cast<int>(myEventMode), myLastKey, myMod))
       stopRemapping();
   }
   return true;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool EventMappingWidget::mapJoystick(Event::Type event, int stick, int button,
+                                     JoyAxis axis, JoyDir adir, int hat, JoyHatDir hdir)
+{
+  return joysticks_map(&instance().eventHandler().core()->joysticks, event,
+      static_cast<int>(myEventMode), stick, button, static_cast<int>(axis),
+      static_cast<int>(adir), hat, static_cast<int>(hdir));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -351,18 +363,17 @@ void EventMappingWidget::handleJoyUp(int stick, int button)
   {
     if (myLastStick == stick && myLastButton == button)
     {
-      EventHandler& eh = instance().eventHandler();
       const Event::Type event =
           EventHandler::eventAtIndex(myActionSelected, myEventGroup);
 
       // map either button/hat, solo button or button/axis combinations
       if(myLastHat != -1)
       {
-        if(eh.addJoyHatMapping(event, myEventMode, stick, button, myLastHat, myLastHatDir))
+        if(mapJoystick(event, stick, button, JoyAxis::NONE, JoyDir::NONE, myLastHat, myLastHatDir))
           stopRemapping();
       }
       else
-        if (eh.addJoyMapping(event, myEventMode, stick, button, myLastAxis, myLastDir))
+        if (mapJoystick(event, stick, button, myLastAxis, myLastDir, JOY_NONE, JoyHatDir::CENTER))
           stopRemapping();
     }
   }
@@ -388,11 +399,10 @@ void EventMappingWidget::handleJoyAxis(int stick, JoyAxis axis, JoyDir adir, int
     // stick and axis, but turns the axis 'off'
     else if(myLastStick == stick && axis == myLastAxis && adir == JoyDir::NONE)
     {
-      EventHandler& eh = instance().eventHandler();
       const Event::Type event =
           EventHandler::eventAtIndex(myActionSelected, myEventGroup);
 
-      if(eh.addJoyMapping(event, myEventMode, stick, myLastButton, axis, myLastDir))
+      if(mapJoystick(event, stick, myLastButton, axis, myLastDir, JOY_NONE, JoyHatDir::CENTER))
         stopRemapping();
     }
   }
@@ -420,11 +430,10 @@ bool EventMappingWidget::handleJoyHat(int stick, int hat, JoyHatDir hdir, int bu
     // stick and hat, but centers the hat
     else if(myLastStick == stick && hat == myLastHat && hdir == JoyHatDir::CENTER)
     {
-      EventHandler& eh = instance().eventHandler();
       const Event::Type event =
           EventHandler::eventAtIndex(myActionSelected, myEventGroup);
 
-      if(eh.addJoyHatMapping(event, myEventMode, stick, myLastButton, hat, myLastHatDir))
+      if(mapJoystick(event, stick, myLastButton, JoyAxis::NONE, JoyDir::NONE, hat, myLastHatDir))
       {
         stopRemapping();
         return true;

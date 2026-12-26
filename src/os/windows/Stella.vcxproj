@@ -1033,6 +1033,18 @@
     <ClCompile Include="..\..\common\keyboard_input.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
+    <ClCompile Include="..\..\common\adjustments.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\event_actions.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\event_handler.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\event_source_sdl.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
     <ClCompile Include="..\..\common\json_text.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
@@ -1058,7 +1070,6 @@
     <ClCompile Include="..\..\common\Base.cxx" />
     <ClCompile Include="..\..\common\Bezel.cxx" />
     <ClCompile Include="..\..\common\DevSettingsHandler.cxx" />
-    <ClCompile Include="..\..\common\EventHandlerSDL2.cxx" />
     <ClCompile Include="..\..\common\FBBackendSDL2.cxx" />
     <ClCompile Include="..\..\common\FBSurfaceSDL2.cxx" />
     <ClCompile Include="..\..\common\FSNodeZIP.cxx" />
@@ -1290,7 +1301,6 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug-NoDebugger|x64'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="..\..\emucore\FBSurface.cxx" />
-    <ClCompile Include="..\..\emucore\GlobalKeyHandler.cxx" />
     <ClCompile Include="..\..\emucore\OSystemStandalone.cxx" />
     <ClCompile Include="..\..\emucore\ProfilingRunner.cxx" />
     <ClCompile Include="..\..\emucore\TIASurface.cxx" />
@@ -1474,7 +1484,6 @@
     <ClInclude Include="..\..\common\Bezel.hxx" />
     <ClInclude Include="..\..\common\bspf.hxx" />
     <ClInclude Include="..\..\common\DevSettingsHandler.hxx" />
-    <ClInclude Include="..\..\common\EventHandlerSDL2.hxx" />
     <ClInclude Include="..\..\common\FBBackendSDL2.hxx" />
     <ClInclude Include="..\..\common\FBSurfaceSDL2.hxx" />
     <ClInclude Include="..\..\common\FSNodeFactory.hxx" />
@@ -1716,7 +1725,6 @@
     <ClInclude Include="..\..\emucore\FBBackend.hxx" />
     <ClInclude Include="..\..\emucore\FBSurface.hxx" />
     <ClInclude Include="..\..\emucore\FrameBufferConstants.hxx" />
-    <ClInclude Include="..\..\emucore\GlobalKeyHandler.hxx" />
     <ClInclude Include="..\..\emucore\OSystemStandalone.hxx" />
     <ClInclude Include="..\..\emucore\ProfilingRunner.hxx" />
     <ClInclude Include="..\..\emucore\TIASurface.hxx" />
@@ -1780,6 +1788,10 @@
     <ClInclude Include="..\..\emucore\PropsSet.hxx" />
     <ClInclude Include="..\..\emucore\rng.h" />
     <ClInclude Include="..\..\emucore\serializer.h" />
+    <ClInclude Include="..\..\common\adjustment_list.h" />
+    <ClInclude Include="..\..\common\event_actions.h" />
+    <ClInclude Include="..\..\common\event_handler.h" />
+    <ClInclude Include="..\..\common\event_source_sdl.h" />
     <ClInclude Include="..\..\common\combo_map.h" />
     <ClInclude Include="..\..\common\input_map.h" />
     <ClInclude Include="..\..\common\input_names.h" />

@@ -514,7 +514,7 @@ void RiotWidget::handleCommand(CommandSender* sender, int cmd, int data, int id)
       const string& prefix = settings.getBool("dev.settings") ? "dev." : "plr.";
 
       settings.setValue(prefix + "console", myConsole->getSelectedTag());
-      instance().eventHandler().set7800Mode();
+      event_handler_check_7800(instance().eventHandler().core());
       break;
     }
 

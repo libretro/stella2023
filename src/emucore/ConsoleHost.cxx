@@ -47,7 +47,7 @@ Console::Console(OSystem& osystem, cartridge_t* cart, const Properties& props,
   config.audio_settings = &myOSystem.audioSettings();
   config.properties = myProperties.core();
   config.cart = cart;
-  config.events = &myOSystem.eventHandler().event();
+  config.events = &myOSystem.eventHandler().core()->events;
   config.rng = myOSystem.random();
   config.seed = static_cast<uInt32>(TimerManager::getTicks());
   config.rom_name = myRomName.c_str();
@@ -57,8 +57,8 @@ Console::Console(OSystem& osystem, cartridge_t* cart, const Properties& props,
     throw std::bad_alloc();
   updateControllers();
 
-  myOSystem.eventHandler().allowAllDirections(
-      myOSystem.settings().getBool("joyallow4"));
+  myOSystem.eventHandler().core()->allow_all_directions =
+      myOSystem.settings().getBool("joyallow4");
 
   // Some carts have an associated nvram file
   if(cart->ops->set_nvram_file)
@@ -81,10 +81,10 @@ void Console::updateControllers()
   myRightControl = make_unique<Controller>(myCore->controllers[1]);
 
   // now that we know the controllers, enable the event mappings
-  EventHandler& eventHandler = myOSystem.eventHandler();
-  eventHandler.enableEmulationKeyMappings();
-  eventHandler.enableEmulationJoyMappings();
-  eventHandler.setMouseControllerMode(myOSystem.settings().getString("usemouse"));
+  event_handler_t* const input = myOSystem.eventHandler().core();
+  keyboard_enable_controllers(&input->keyboard);
+  joysticks_enable_controllers(&input->joysticks);
+  event_handler_use_mouse(input, settings_get(myOSystem.settings().core(), "usemouse"));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -152,10 +152,10 @@ console_host_t Console::host(Console& console)
 
   h.map_controller = [] (void* data, controller_type type, controller_jack jack,
                          controller_type first, controller_type second) {
-    EventHandler& eventHandler = self(data).myOSystem.eventHandler();
+    event_handler_t* const input = self(data).myOSystem.eventHandler().core();
 
-    eventHandler.defineKeyControllerMappings(type, jack, first, second);
-    eventHandler.defineJoyControllerMappings(type, jack, first, second);
+    input_controllers_define(&input->keyboard.controllers, type, jack, first, second);
+    input_controllers_define(&input->joysticks.controllers, type, jack, first, second);
   };
   h.controllers_changed = [] (void* data) {
     // The first ones are still about to be handed over

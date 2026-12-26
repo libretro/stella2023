@@ -495,16 +495,18 @@ void InputDialog::saveConfig()
   settings.setValue("autofirerate", rate);
   controller_set_auto_fire_rate(rate, true);
 
+  event_handler_t* const input = instance().eventHandler().core();
+
   // Allow all 4 joystick directions
   const bool allowall4 = myAllowAll4->getState();
   settings.setValue("joyallow4", allowall4);
-  instance().eventHandler().allowAllDirections(allowall4);
+  input->allow_all_directions = allowall4;
 
   // Enable/disable modifier key-combos
   settings.setValue("modcombo", myModCombo->getState());
 
   // Left & right ports
-  instance().eventHandler().mapStelladaptors(mySAPort->getState() ? "rl" : "lr");
+  joysticks_order_adaptors(&input->joysticks, mySAPort->getState() ? "rl" : "lr");
 
   // AtariVox serial port
   settings.setValue("avoxport", myAVoxPort->getText());
@@ -513,7 +515,7 @@ void InputDialog::saveConfig()
   // Use mouse as a controller
   const string& usemouse = myMouseControl->getSelectedTag().toString();
   settings.setValue("usemouse", usemouse);
-  instance().eventHandler().setMouseControllerMode(usemouse);
+  event_handler_use_mouse(input, usemouse.c_str());
 
   sensitivity = myMPaddleSpeed->getValue();
   settings.setValue("msense", sensitivity);
@@ -540,8 +542,7 @@ void InputDialog::saveConfig()
   settings.setValue("grabmouse", grab);
   instance().frameBuffer().enableGrabMouse(grab);
 
-  instance().eventHandler().saveKeyMapping();
-  instance().eventHandler().saveJoyMapping();
+  event_handler_save(input);
 //  instance().saveConfig();
 }
 

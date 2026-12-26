@@ -44,7 +44,6 @@
 #endif
 
 #if defined(SDL_SUPPORT)
-  #include "EventHandlerSDL2.hxx"
   #include "FBBackendSDL2.hxx"
 #else
   #error Unsupported backend!
@@ -121,15 +120,6 @@ class MediaFactory
       #endif
     #else
       return make_unique<SoundNull>(osystem);
-    #endif
-    }
-
-    static unique_ptr<EventHandler> createEventHandler(OSystem& osystem)
-    {
-    #if defined(SDL_SUPPORT)
-      return make_unique<EventHandlerSDL2>(osystem);
-    #else
-      #error Unsupported platform for EventHandler!
     #endif
     }
 

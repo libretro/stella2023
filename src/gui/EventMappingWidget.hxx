@@ -77,6 +77,8 @@ class EventMappingWidget : public Widget, public CommandSender
     bool isRemapping() { return myRemapStatus; }
 
     void drawKeyMapping();
+    bool mapJoystick(Event::Type event, int stick, int button, JoyAxis axis,
+                     JoyDir adir, int hat, JoyHatDir hdir);
     void enableButtons(bool state);
 
   private:

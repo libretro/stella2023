@@ -165,7 +165,7 @@ bool OSystem::initialize(const std::vector<settings_option_t>& options)
   }
 
   // Create the event handler for the system
-  myEventHandler = MediaFactory::createEventHandler(*this);
+  myEventHandler = make_unique<EventHandler>(*this);
   myEventHandler->initialize();
 
   if(!state_manager_init(&myStates, mySettings->core(), myStateDir.getPath().c_str(),
@@ -476,7 +476,7 @@ string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom
   // Create an instance of the 2600 game console
   ostringstream buf;
 
-  myEventHandler->handleConsoleStartupEvents();
+  event_handler_send_startup(myEventHandler->core());
 
   try
   {
@@ -500,7 +500,7 @@ string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom
     myCheatManager->loadCheats(myRomMD5);
   #endif
     myEventHandler->reset(EventHandlerState::EMULATION);
-    myEventHandler->setMouseControllerMode(mySettings->getString("usemouse"));
+    event_handler_use_mouse(myEventHandler->core(), settings_get(mySettings->core(), "usemouse"));
     if(createFrameBuffer() != FBInitStatus::Success)  // Takes care of initializeVideo()
     {
       logger_error("ERROR: Couldn't create framebuffer for console");
@@ -536,7 +536,7 @@ string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom
 
     myFrameBuffer->setCursorState();
 
-    myEventHandler->handleConsoleStartupEvents();
+    event_handler_send_startup(myEventHandler->core());
     m6532_update(myConsole->riot());
 
   #ifdef DEBUGGER_SUPPORT

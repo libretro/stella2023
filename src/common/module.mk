@@ -6,7 +6,10 @@ MODULE_OBJS := \
 	src/common/Base.o \
         src/common/Bezel.o \
 	src/common/DevSettingsHandler.o \
-	src/common/EventHandlerSDL2.o \
+	src/common/adjustments.o \
+	src/common/event_actions.o \
+	src/common/event_handler.o \
+	src/common/event_source_sdl.o \
 	src/common/FBBackendSDL2.o \
 	src/common/FBSurfaceSDL2.o \
 	src/common/fps_meter.o \
