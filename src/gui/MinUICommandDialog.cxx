@@ -24,11 +24,11 @@
 #include "state_manager.h"
 #include "HighScoresManager.hxx"
 #include "HighScoresDialog.hxx"
+#include "FrameBuffer.hxx"
 #include "OSystem.hxx"
 #include "Widget.hxx"
 #include "StellaSettingsDialog.hxx"
 #include "OptionsDialog.hxx"
-#include "TIASurface.hxx"
 
 #include "MinUICommandDialog.hxx"
 
@@ -140,7 +140,7 @@ void MinUICommandDialog::loadConfig()
   // Column 3
   updateTVFormat();
   myStretchButton->setLabel(instance().settings().getBool("tia.fs_stretch") ? "Stretched" : "4:3 Format");
-  myPhosphorButton->setLabel(instance().frameBuffer().tiaSurface().phosphorEnabled() ? "Phosphor On" : "Phosphor Off");
+  myPhosphorButton->setLabel(instance().frameBuffer().core()->view.picture.phosphor ? "Phosphor On" : "Phosphor Off");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

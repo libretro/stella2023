@@ -31,6 +31,14 @@ RETRO_BEGIN_DECLS
 #define PICTURE_MAX_WIDTH  NTSC_FILTER_WIDTH(160)
 #define PICTURE_MAX_HEIGHT 320
 
+/* The settings of the phosphor effect */
+#define PHOSPHOR_SETTING_MODE  "tv.phosphor"
+#define PHOSPHOR_SETTING_BLEND "tv.phosblend"
+#define PHOSPHOR_BY_ROM        "byrom"
+#define PHOSPHOR_ALWAYS        "always"
+#define PHOSPHOR_AUTO_ON       "autoon"
+#define PHOSPHOR_AUTO          "auto"
+
 /**
   Turns the colors that the TIA puts out into pixels, the way a TV would.
 */

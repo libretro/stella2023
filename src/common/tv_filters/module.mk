@@ -1,7 +1,6 @@
 MODULE := src/common/tv_filters
 
 MODULE_OBJS := \
-	src/common/tv_filters/NTSCFilter.o \
 	src/common/tv_filters/ntsc_filter.o
 
 MODULE_DIRS += \

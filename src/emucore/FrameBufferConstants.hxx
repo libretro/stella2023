@@ -18,6 +18,7 @@
 #ifndef FRAMEBUFFER_CONSTANTS_HXX
 #define FRAMEBUFFER_CONSTANTS_HXX
 
+#include "display.h"
 #include "tia_constants.h"
 #include "bspf.hxx"
 
@@ -36,10 +37,10 @@ enum class FBInitStatus {
 };
 
 enum class BufferType {
-  None,
-  Launcher,
-  Emulator,
-  Debugger
+  None = DISPLAY_NONE,
+  Launcher = DISPLAY_LAUNCHER,
+  Emulator = DISPLAY_EMULATOR,
+  Debugger = DISPLAY_DEBUGGER
 };
 
 enum class ScalingInterpolation {
@@ -50,74 +51,58 @@ enum class ScalingInterpolation {
 
 // Positions for onscreen/overlaid messages
 enum class MessagePosition {
-  TopLeft,
-  TopCenter,
-  TopRight,
-  MiddleLeft,
-  MiddleCenter,
-  MiddleRight,
-  BottomLeft,
-  BottomCenter,
-  BottomRight
+  TopLeft = MESSAGE_TOP_LEFT,
+  TopCenter = MESSAGE_TOP_CENTER,
+  TopRight = MESSAGE_TOP_RIGHT,
+  MiddleLeft = MESSAGE_MIDDLE_LEFT,
+  MiddleCenter = MESSAGE_MIDDLE_CENTER,
+  MiddleRight = MESSAGE_MIDDLE_RIGHT,
+  BottomLeft = MESSAGE_BOTTOM_LEFT,
+  BottomCenter = MESSAGE_BOTTOM_CENTER,
+  BottomRight = MESSAGE_BOTTOM_RIGHT
 };
 
-// Colors indices to use for the various GUI elements
-// Abstract away what a color actually is, so we can easily change it in
-// the future, if necessary
+// Colors indices to use for the various GUI elements, see ui_palette.h
 using ColorId = uInt32;
 static constexpr ColorId
-  // *** Base colors ***
-  kColor = 256,
-  kBGColor = 257,
-  kBGColorLo = 258,
-  kBGColorHi = 259,
-  kShadowColor = 260,
-  // *** Text colors ***
-  kTextColor = 261,
-  kTextColorHi = 262,
-  kTextColorEm = 263,
-  kTextColorInv = 264,
-  kTextColorLink = 265,
-  // *** UI elements(dialog and widgets) ***
-  kDlgColor = 266,
-  kWidColor = 267,
-  kWidColorHi = 268,
-  kWidFrameColor = 269,
-  // *** Button colors ***
-  kBtnColor = 270,
-  kBtnColorHi = 271,
-  kBtnBorderColor = 272,
-  kBtnBorderColorHi = 273,
-  kBtnTextColor = 274,
-  kBtnTextColorHi = 275,
-  // *** Checkbox colors ***
-  kCheckColor = 276,
-  // *** Scrollbar colors ***
-  kScrollColor = 277,
-  kScrollColorHi = 278,
-  // *** Debugger colors ***
-  kDbgChangedColor = 279,
-  kDbgChangedTextColor = 280,
-  kDbgColorHi = 281,
-  kDbgColorRed = 282, // Note: this must be < 0x11e (286)! (see PromptWidget::putcharIntern)
-  // *** Slider colors ***
-  kSliderColor = 283,
-  kSliderColorHi = 284,
-  kSliderBGColor = 285,
-  kSliderBGColorHi = 286,
-  kSliderBGColorLo = 287,
-  // *** Other colors ***
-  kColorInfo = 288,
-  kColorTitleBar = 289,
-  kColorTitleText = 290,
-  kNumColors = 291,
+  kColor = UI_COLOR,
+  kBGColor = UI_BGCOLOR,
+  kBGColorLo = UI_BGCOLOR_LO,
+  kBGColorHi = UI_BGCOLOR_HI,
+  kShadowColor = UI_SHADOW_COLOR,
+  kTextColor = UI_TEXT_COLOR,
+  kTextColorHi = UI_TEXT_COLOR_HI,
+  kTextColorEm = UI_TEXT_COLOR_EM,
+  kTextColorInv = UI_TEXT_COLOR_INV,
+  kTextColorLink = UI_TEXT_COLOR_LINK,
+  kDlgColor = UI_DLG_COLOR,
+  kWidColor = UI_WID_COLOR,
+  kWidColorHi = UI_WID_COLOR_HI,
+  kWidFrameColor = UI_WID_FRAME_COLOR,
+  kBtnColor = UI_BTN_COLOR,
+  kBtnColorHi = UI_BTN_COLOR_HI,
+  kBtnBorderColor = UI_BTN_BORDER_COLOR,
+  kBtnBorderColorHi = UI_BTN_BORDER_COLOR_HI,
+  kBtnTextColor = UI_BTN_TEXT_COLOR,
+  kBtnTextColorHi = UI_BTN_TEXT_COLOR_HI,
+  kCheckColor = UI_CHECK_COLOR,
+  kScrollColor = UI_SCROLL_COLOR,
+  kScrollColorHi = UI_SCROLL_COLOR_HI,
+  kDbgChangedColor = UI_DBG_CHANGED_COLOR,
+  kDbgChangedTextColor = UI_DBG_CHANGED_TEXT_COLOR,
+  kDbgColorHi = UI_DBG_COLOR_HI,
+  kDbgColorRed = UI_DBG_COLOR_RED,
+  kSliderColor = UI_SLIDER_COLOR,
+  kSliderColorHi = UI_SLIDER_COLOR_HI,
+  kSliderBGColor = UI_SLIDER_BGCOLOR,
+  kSliderBGColorHi = UI_SLIDER_BGCOLOR_HI,
+  kSliderBGColorLo = UI_SLIDER_BGCOLOR_LO,
+  kColorInfo = UI_COLOR_INFO,
+  kColorTitleBar = UI_COLOR_TITLE_BAR,
+  kColorTitleText = UI_COLOR_TITLE_TEXT,
+  kNumColors = UI_NUM_COLORS,
   kNone = 0  // placeholder to represent default/no color
 ;
-
-// Palette for normal TIA, UI and both combined
-using PaletteArray = std::array<uInt32, kColor>;
-using UIPaletteArray = std::array<uInt32, kNumColors-kColor>;
-using FullPaletteArray = std::array<uInt32, kNumColors>;
 
 // Text alignment modes for drawString()
 enum class TextAlign {

@@ -15,16 +15,15 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
+#include "FrameBuffer.hxx"
 #include "OSystem.hxx"
 #include "Console.hxx"
 #include "EventHandler.hxx"
 #include "Launcher.hxx"
 #include "PropsSet.hxx"
 #include "rom_detect.h"
-#include "NTSCFilter.hxx"
 #include "PopUpWidget.hxx"
 #include "MessageBox.hxx"
-#include "TIASurface.hxx"
 
 #include "StellaSettingsDialog.hxx"
 
@@ -133,11 +132,11 @@ void StellaSettingsDialog::addVideoOptions(WidgetArray& wid, int xpos, int& ypos
   const int swidth = _font.getMaxCharWidth() * 11;
 
   // TV Mode
-  VarList::push_back(items, "Disabled", static_cast<uInt32>(NTSCFilter::Preset::OFF));
-  VarList::push_back(items, "RGB", static_cast<uInt32>(NTSCFilter::Preset::RGB));
-  VarList::push_back(items, "S-Video", static_cast<uInt32>(NTSCFilter::Preset::SVIDEO));
-  VarList::push_back(items, "Composite", static_cast<uInt32>(NTSCFilter::Preset::COMPOSITE));
-  VarList::push_back(items, "Bad adjust", static_cast<uInt32>(NTSCFilter::Preset::BAD));
+  VarList::push_back(items, "Disabled", static_cast<uInt32>(NTSC_PRESET_OFF));
+  VarList::push_back(items, "RGB", static_cast<uInt32>(NTSC_PRESET_RGB));
+  VarList::push_back(items, "S-Video", static_cast<uInt32>(NTSC_PRESET_SVIDEO));
+  VarList::push_back(items, "Composite", static_cast<uInt32>(NTSC_PRESET_COMPOSITE));
+  VarList::push_back(items, "Bad adjust", static_cast<uInt32>(NTSC_PRESET_BAD));
   const int pwidth = _font.getStringWidth("Right bottom");
   const int lwidth = _font.getStringWidth("Scanline intensity ");
 
@@ -235,7 +234,7 @@ void StellaSettingsDialog::loadConfig()
   myTVScanIntense->setValue(valueToLevel(settings.getInt("tv.scanlines")));
 
   // TV phosphor blend
-  myTVPhosLevel->setValue(valueToLevel(settings.getInt(PhosphorHandler::SETTING_BLEND)));
+  myTVPhosLevel->setValue(valueToLevel(settings.getInt(PHOSPHOR_SETTING_BLEND)));
 
   // TV overscan
   myTVOverscan->setValue(settings.getInt("tia.fs_overscan"));
@@ -263,7 +262,7 @@ void StellaSettingsDialog::saveConfig()
   // UI palette
   settings.setValue("uipalette",
     myThemePopup->getSelectedTag().toString());
-  instance().frameBuffer().setUIPalette();
+  display_set_ui_palette(instance().frameBuffer().core());
   instance().frameBuffer().update(FrameBuffer::UpdateMode::REDRAW);
 
   // Dialog position
@@ -274,10 +273,10 @@ void StellaSettingsDialog::saveConfig()
     myTVMode->getSelectedTag().toString());
 
   // TV phosphor mode
-  instance().settings().setValue(PhosphorHandler::SETTING_MODE,
-    myTVPhosLevel->getValue() > 0 ? PhosphorHandler::VALUE_ALWAYS : PhosphorHandler::VALUE_BYROM);
+  instance().settings().setValue(PHOSPHOR_SETTING_MODE,
+    myTVPhosLevel->getValue() > 0 ? PHOSPHOR_ALWAYS : PHOSPHOR_BY_ROM);
   // TV phosphor blend
-  instance().settings().setValue(PhosphorHandler::SETTING_BLEND,
+  instance().settings().setValue(PHOSPHOR_SETTING_BLEND,
     levelToValue(myTVPhosLevel->getValue()));
 
   // TV scanline intensity and interpolation
@@ -305,7 +304,7 @@ void StellaSettingsDialog::saveConfig()
   instance().createFrameBuffer();
 
   // ... and apply potential setting changes to the TIA surface
-  instance().frameBuffer().tiaSurface().updateSurfaceSettings();
+  tia_view_update_scaling(instance().frameBuffer().core());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -317,7 +316,7 @@ void StellaSettingsDialog::setDefaults()
   myPositionPopup->setSelected("0");
 
   // TV effects
-  myTVMode->setSelected("RGB", static_cast<uInt32>(NTSCFilter::Preset::RGB));
+  myTVMode->setSelected("RGB", static_cast<uInt32>(NTSC_PRESET_RGB));
   // TV scanline intensity
   myTVScanIntense->setValue(3); // 18
   // TV phosphor blend

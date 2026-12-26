@@ -4,7 +4,8 @@ MODULE_OBJS := \
 	src/common/audio_queue.o \
 	src/common/audio_settings.o \
 	src/common/Base.o \
-        src/common/Bezel.o \
+	src/common/bezel.o \
+	src/common/display.o \
 	src/common/DevSettingsHandler.o \
 	src/common/adjustments.o \
 	src/common/event_actions.o \
@@ -27,7 +28,6 @@ MODULE_OBJS := \
 	src/common/main.o \
 	src/common/mouse_control.o \
 	src/common/palette.o \
-	src/common/PaletteHandler.o \
 	src/common/phosphor.o \
 	src/common/picture.o \
 	src/common/PNGLibrary.o \
@@ -37,8 +37,9 @@ MODULE_OBJS := \
 	src/common/state_manager.o \
 	src/common/stella_db.o \
 	src/common/surface.o \
+	src/common/tia_view.o \
+	src/common/ui_palette.o \
 	src/common/video_sdl.o \
-	src/common/VideoModeHandler.o \
 	src/common/ZipHandler.o
 
 MODULE_DIRS += \

@@ -31,8 +31,7 @@ class TabWidget;
 class OSystem;
 
 #include "Dialog.hxx"
-#include "PaletteHandler.hxx"
-#include "NTSCFilter.hxx"
+#include "display.h"
 #include "bspf.hxx"
 
 class VideoAudioDialog : public Dialog
@@ -53,8 +52,14 @@ class VideoAudioDialog : public Dialog
     void addBezelTab();
     void addAudioTab();
 
-    void handleTVModeChange(NTSCFilter::Preset);
-    void loadTVAdjustables(NTSCFilter::Preset preset);
+    void handleTVModeChange(ntsc_preset preset);
+    void loadTVAdjustables(ntsc_preset preset);
+
+    // By enum palette_adjustable, and the place in ntsc_setup_t
+    SliderWidget* paletteSlider(int which) const;
+    SliderWidget* filterSlider(int which) const;
+    // Which phase shift there is
+    console_timing paletteTiming() const;
     void handleRendererChanged();
     void handlePaletteChange();
     void handleShiftChanged(SliderWidget* widget);
@@ -155,7 +160,7 @@ class VideoAudioDialog : public Dialog
     SliderWidget*     myDpcPitch{nullptr};
 
     string            myPalette;
-    PaletteHandler::Adjustable myPaletteAdj;
+    palette_t         myOldPalette;
 
     enum {
       kRendererChanged    = 'VDRe',

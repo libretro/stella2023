@@ -36,7 +36,6 @@
 #include "Font.hxx"
 
 #include "FrameBuffer.hxx"
-#include "TIASurface.hxx"
 #include "switches.h"
 #include "audio_settings.h"
 #include "bspf.hxx"
@@ -805,14 +804,14 @@ void GameInfoDialog::loadEmulationProperties(const Properties& props)
     myFormatDetected->setLabel("");
 
   // if phosphor is always enabled, disable game specific phosphor settings
-  const string mode{instance().settings().getString(PhosphorHandler::SETTING_MODE)};
+  const string mode{instance().settings().getString(PHOSPHOR_SETTING_MODE)};
   const bool usePhosphor = props.get(PROP_DISPLAY_PHOSPHOR) == "YES";
   myPhosphor->setState(usePhosphor);
-  if (mode == PhosphorHandler::VALUE_ALWAYS)
+  if (mode == PHOSPHOR_ALWAYS)
     myPhosphor->setLabel("Phosphor (enabled for all ROMs");
-  else if (mode == PhosphorHandler::VALUE_AUTO)
+  else if (mode == PHOSPHOR_AUTO)
     myPhosphor->setLabel("Phosphor (auto-enabled/disabled for all ROMs)");
-  else if (mode == PhosphorHandler::VALUE_AUTO_ON)
+  else if (mode == PHOSPHOR_AUTO_ON)
     myPhosphor->setLabel("Phosphor (auto-enabled for all ROMs)");
   else
     myPhosphor->setLabel("Phosphor");
@@ -884,6 +883,17 @@ void GameInfoDialog::loadControllerProperties(const Properties& props)
   updateControllerStates();
 }
 
+#ifdef IMAGE_SUPPORT
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+string GameInfoDialog::findBezel(const Properties& props) const
+{
+  char name[BEZEL_NAME_SIZE];
+
+  bezel_find(props.core(), instance().bezelDir().getPath().c_str(), false, name);
+  return name;
+}
+#endif
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void GameInfoDialog::loadCartridgeProperties(const Properties& props)
 {
@@ -900,7 +910,7 @@ void GameInfoDialog::loadCartridgeProperties(const Properties& props)
   string bezelName{props.get(PROP_BEZEL_NAME)};
   if(bezelName.empty())
   {
-    bezelName = Bezel::getName(instance().bezelDir().getPath(), props);
+    bezelName = findBezel(props);
     if(bezelName != "default")
       autoSelected = true;
     else
@@ -1031,7 +1041,7 @@ void GameInfoDialog::saveProperties()
   myGameProperties.set(PROP_CART_URL, myUrl->getText());
 #ifdef IMAGE_SUPPORT
   // avoid saving auto-selected bezel names:
-  if(myBezelName->getText() == Bezel::getName(instance().bezelDir().getPath(), myGameProperties))
+  if(myBezelName->getText() == findBezel(myGameProperties))
     myGameProperties.reset(PROP_BEZEL_NAME);
   else
     myGameProperties.set(PROP_BEZEL_NAME, myBezelName->getText());
@@ -1056,7 +1066,8 @@ void GameInfoDialog::saveConfig()
 
     // update 'Emulation' tab settings immediately
     console_set_format(instance().console().core(), static_cast<display_format>(myFormat->getSelected()), false);
-    instance().frameBuffer().tiaSurface().enablePhosphor(myPhosphor->getState(), myPPBlend->getValue());
+    picture_enable_phosphor(&instance().frameBuffer().core()->view.picture,
+                            myPhosphor->getState(), myPPBlend->getValue());
     tia_set_vcenter(instance().console().tia(), myVCenter->getValue());
     console_open_audio(instance().console().core());
 
@@ -1202,7 +1213,7 @@ void GameInfoDialog::updateMultiCart()
 
   // if phosphor is always enabled, disable game specific phosphor settings
   const bool globalPhosphor = isMulti
-    || instance().settings().getString(PhosphorHandler::SETTING_MODE) != PhosphorHandler::VALUE_BYROM;
+    || instance().settings().getString(PHOSPHOR_SETTING_MODE) != PHOSPHOR_BY_ROM;
   myPhosphor->setEnabled(!globalPhosphor);
   myPPBlend->setEnabled(!globalPhosphor && myPhosphor->getState());
 

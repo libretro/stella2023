@@ -23,12 +23,12 @@
 #include "cart_enhanced.h"
 #include "Dialog.hxx"
 #include "BrowserDialog.hxx"
+#include "FrameBuffer.hxx"
 #include "OSystem.hxx"
 #include "EditTextWidget.hxx"
 #include "PopUpWidget.hxx"
 #include "ColorWidget.hxx"
 #include "Console.hxx"
-#include "PaletteHandler.hxx"
 #include "tia.h"
 #include "Settings.hxx"
 #include "sound.h"
@@ -36,8 +36,6 @@
 #include "Widget.hxx"
 #include "Font.hxx"
 #include "TabWidget.hxx"
-#include "NTSCFilter.hxx"
-#include "TIASurface.hxx"
 
 #include "VideoAudioDialog.hxx"
 
@@ -138,7 +136,7 @@ void VideoAudioDialog::addDisplayTab()
   // TIA zoom levels (will be dynamically filled later)
   myTIAZoom = new SliderWidget(myTab, _font, xpos, ypos - 1, swidth, lineHeight,
                                "Zoom ", lwidth, 0, fontWidth * 4, "%");
-  myTIAZoom->setMinValue(200); myTIAZoom->setStepValue(FrameBuffer::ZOOM_STEPS * 100);
+  myTIAZoom->setMinValue(200); myTIAZoom->setStepValue(DISPLAY_ZOOM_STEP * 100);
   myTIAZoom->setToolTip(Event::VidmodeDecrease, Event::VidmodeIncrease);
   wid.push_back(myTIAZoom);
   ypos += lineHeight + VGAP;
@@ -225,11 +223,11 @@ void VideoAudioDialog::addPaletteTab()
 
   // TIA Palette
   items.clear();
-  VarList::push_back(items, "Standard", PaletteHandler::SETTING_STANDARD);
-  VarList::push_back(items, "z26", PaletteHandler::SETTING_Z26);
+  VarList::push_back(items, "Standard", palette_type_name(PALETTE_STANDARD));
+  VarList::push_back(items, "z26", palette_type_name(PALETTE_Z26));
   if (instance().checkUserPalette())
-    VarList::push_back(items, "User", PaletteHandler::SETTING_USER);
-  VarList::push_back(items, "Custom", PaletteHandler::SETTING_CUSTOM);
+    VarList::push_back(items, "User", palette_type_name(PALETTE_USER));
+  VarList::push_back(items, "Custom", palette_type_name(PALETTE_CUSTOM));
   myTIAPalette = new PopUpWidget(myTab, _font, xpos, ypos, pwidth,
                                  lineHeight, items, "Palette ", lwidth, kPaletteChanged);
   myTIAPalette->setToolTip(Event::PaletteDecrease, Event::PaletteIncrease);
@@ -263,8 +261,8 @@ void VideoAudioDialog::addPaletteTab()
   myTVRedShift =
     new SliderWidget(myTab, _font, xposr, ypos - 1, rgbsWidth, lineHeight,
                      "", 0, kRedShiftChanged, fontWidth * 6);
-  myTVRedShift->setMinValue((PaletteHandler::DEF_RGB_SHIFT - PaletteHandler::MAX_RGB_SHIFT) * 10);
-  myTVRedShift->setMaxValue((PaletteHandler::DEF_RGB_SHIFT + PaletteHandler::MAX_RGB_SHIFT) * 10);
+  myTVRedShift->setMinValue(-PALETTE_MAX_RGB_SHIFT * 10);
+  myTVRedShift->setMaxValue(PALETTE_MAX_RGB_SHIFT * 10);
   myTVRedShift->setTickmarkIntervals(2);
   myTVRedShift->setToolTip("Adjust red shift of 'Custom' palette.");
   wid.push_back(myTVRedShift);
@@ -282,8 +280,8 @@ void VideoAudioDialog::addPaletteTab()
   myTVGreenShift =
     new SliderWidget(myTab, _font, xposr, ypos - 1, rgbsWidth, lineHeight,
                      "", 0, kGreenShiftChanged, fontWidth * 6);
-  myTVGreenShift->setMinValue((PaletteHandler::DEF_RGB_SHIFT - PaletteHandler::MAX_RGB_SHIFT) * 10);
-  myTVGreenShift->setMaxValue((PaletteHandler::DEF_RGB_SHIFT + PaletteHandler::MAX_RGB_SHIFT) * 10);
+  myTVGreenShift->setMinValue(-PALETTE_MAX_RGB_SHIFT * 10);
+  myTVGreenShift->setMaxValue(PALETTE_MAX_RGB_SHIFT * 10);
   myTVGreenShift->setTickmarkIntervals(2);
   myTVGreenShift->setToolTip("Adjust green shift of 'Custom' palette.");
   wid.push_back(myTVGreenShift);
@@ -301,8 +299,8 @@ void VideoAudioDialog::addPaletteTab()
   myTVBlueShift =
     new SliderWidget(myTab, _font, xposr, ypos - 1, rgbsWidth, lineHeight,
                      "", 0, kBlueShiftChanged, fontWidth * 6);
-  myTVBlueShift->setMinValue((PaletteHandler::DEF_RGB_SHIFT - PaletteHandler::MAX_RGB_SHIFT) * 10);
-  myTVBlueShift->setMaxValue((PaletteHandler::DEF_RGB_SHIFT + PaletteHandler::MAX_RGB_SHIFT) * 10);
+  myTVBlueShift->setMinValue(-PALETTE_MAX_RGB_SHIFT * 10);
+  myTVBlueShift->setMaxValue(PALETTE_MAX_RGB_SHIFT * 10);
   myTVBlueShift->setTickmarkIntervals(2);
   myTVBlueShift->setToolTip("Adjust blue shift of 'Custom' palette.");
   wid.push_back(myTVBlueShift);
@@ -357,12 +355,12 @@ void VideoAudioDialog::addTVEffectsTab()
   const int tabID = myTab->addTab("TV Effects", TabWidget::AUTO_WIDTH);
 
   items.clear();
-  VarList::push_back(items, "Disabled", static_cast<uInt32>(NTSCFilter::Preset::OFF));
-  VarList::push_back(items, "RGB", static_cast<uInt32>(NTSCFilter::Preset::RGB));
-  VarList::push_back(items, "S-Video", static_cast<uInt32>(NTSCFilter::Preset::SVIDEO));
-  VarList::push_back(items, "Composite", static_cast<uInt32>(NTSCFilter::Preset::COMPOSITE));
-  VarList::push_back(items, "Bad adjust", static_cast<uInt32>(NTSCFilter::Preset::BAD));
-  VarList::push_back(items, "Custom", static_cast<uInt32>(NTSCFilter::Preset::CUSTOM));
+  VarList::push_back(items, "Disabled", static_cast<uInt32>(NTSC_PRESET_OFF));
+  VarList::push_back(items, "RGB", static_cast<uInt32>(NTSC_PRESET_RGB));
+  VarList::push_back(items, "S-Video", static_cast<uInt32>(NTSC_PRESET_SVIDEO));
+  VarList::push_back(items, "Composite", static_cast<uInt32>(NTSC_PRESET_COMPOSITE));
+  VarList::push_back(items, "Bad adjust", static_cast<uInt32>(NTSC_PRESET_BAD));
+  VarList::push_back(items, "Custom", static_cast<uInt32>(NTSC_PRESET_CUSTOM));
   myTVMode = new PopUpWidget(myTab, _font, xpos, ypos, pwidth, lineHeight,
                              items, "TV mode ", 0, kTVModeChanged);
   myTVMode->setToolTip(Event::PreviousVideoMode, Event::NextVideoMode);
@@ -384,10 +382,10 @@ void VideoAudioDialog::addTVEffectsTab()
 
   // TV Phosphor effect
   items.clear();
-  VarList::push_back(items, "by ROM", PhosphorHandler::VALUE_BYROM);
-  VarList::push_back(items, "always", PhosphorHandler::VALUE_ALWAYS);
-  VarList::push_back(items, "auto on", PhosphorHandler::VALUE_AUTO_ON);
-  VarList::push_back(items, "auto on/off", PhosphorHandler::VALUE_AUTO);
+  VarList::push_back(items, "by ROM", PHOSPHOR_BY_ROM);
+  VarList::push_back(items, "always", PHOSPHOR_ALWAYS);
+  VarList::push_back(items, "auto on", PHOSPHOR_AUTO_ON);
+  VarList::push_back(items, "auto on/off", PHOSPHOR_AUTO);
   myTVPhosphor = new PopUpWidget(myTab, _font, xpos, ypos,
                                  _font.getStringWidth("auto on/off"), lineHeight,
                                  items, "Phosphor ", 0, kPhosphorChanged);
@@ -410,11 +408,11 @@ void VideoAudioDialog::addTVEffectsTab()
   myTVScanIntense->setToolTip(Event::ScanlinesDecrease, Event::ScanlinesIncrease);
 
   items.clear();
-  VarList::push_back(items, "Standard", TIASurface::SETTING_STANDARD);
-  VarList::push_back(items, "Thin lines", TIASurface::SETTING_THIN);
-  VarList::push_back(items, "Pixelated", TIASurface::SETTING_PIXELS);
-  VarList::push_back(items, "Aperture Gr.", TIASurface::SETTING_APERTURE);
-  VarList::push_back(items, "MAME", TIASurface::SETTING_MAME);
+  VarList::push_back(items, "Standard", "standard");
+  VarList::push_back(items, "Thin lines", "thin");
+  VarList::push_back(items, "Pixelated", "pixels");
+  VarList::push_back(items, "Aperture Gr.", "aperture");
+  VarList::push_back(items, "MAME", "mame");
 
   xpos = myTVScanIntense->getRight() + fontWidth * 2;
   pwidth = _w - HBORDER - xpos - fontWidth * 5 - PopUpWidget::dropDownWidth(_font) - 2 * 2;
@@ -682,8 +680,8 @@ void VideoAudioDialog::loadConfig()
   // TIA zoom levels
   // These are dynamically loaded, since they depend on the size of
   // the desktop and which renderer we're using
-  const float minZoom = instance().frameBuffer().supportedTIAMinZoom(); // or 2 if we allow lower values
-  const float maxZoom = instance().frameBuffer().supportedTIAMaxZoom();
+  const float minZoom = display_min_zoom(instance().frameBuffer().core()); // or 2 if we allow lower values
+  const float maxZoom = display_max_zoom(instance().frameBuffer().core());
 
   myTIAZoom->setMinValue(minZoom * 100);
   myTIAZoom->setMaxValue(maxZoom * 100);
@@ -712,42 +710,32 @@ void VideoAudioDialog::loadConfig()
   // Palettes tab
   // TIA Palette
   myPalette = settings.getString("palette");
-  myTIAPalette->setSelected(myPalette, PaletteHandler::SETTING_STANDARD);
+  myTIAPalette->setSelected(myPalette, palette_type_name(PALETTE_STANDARD));
 
   // Palette adjustables
   const bool isPAL = instance().hasConsole()
     && instance().console().timing() == CONSOLE_PAL;
 
-  instance().frameBuffer().tiaSurface().paletteHandler().getAdjustables(myPaletteAdj);
+  myOldPalette = instance().frameBuffer().core()->view.palette;
   if(isPAL)
   {
     myPhaseShift->setLabel("PAL phase");
-    myPhaseShift->setMinValue((PaletteHandler::DEF_PAL_SHIFT - PaletteHandler::MAX_PHASE_SHIFT) * 10);
-    myPhaseShift->setMaxValue((PaletteHandler::DEF_PAL_SHIFT + PaletteHandler::MAX_PHASE_SHIFT) * 10);
+    myPhaseShift->setMinValue((PALETTE_PAL_SHIFT - PALETTE_MAX_PHASE_SHIFT) * 10);
+    myPhaseShift->setMaxValue((PALETTE_PAL_SHIFT + PALETTE_MAX_PHASE_SHIFT) * 10);
     myPhaseShift->setTickmarkIntervals(4);
     myPhaseShift->setToolTip("Adjust PAL phase shift of 'Custom' palette.");
-    myPhaseShift->setValue(myPaletteAdj.phasePal);
   }
   else
   {
     myPhaseShift->setLabel("NTSC phase");
-    myPhaseShift->setMinValue((PaletteHandler::DEF_NTSC_SHIFT - PaletteHandler::MAX_PHASE_SHIFT) * 10);
-    myPhaseShift->setMaxValue((PaletteHandler::DEF_NTSC_SHIFT + PaletteHandler::MAX_PHASE_SHIFT) * 10);
+    myPhaseShift->setMinValue((PALETTE_NTSC_SHIFT - PALETTE_MAX_PHASE_SHIFT) * 10);
+    myPhaseShift->setMaxValue((PALETTE_NTSC_SHIFT + PALETTE_MAX_PHASE_SHIFT) * 10);
     myPhaseShift->setTickmarkIntervals(4);
     myPhaseShift->setToolTip("Adjust NTSC phase shift of 'Custom' palette.");
-    myPhaseShift->setValue(myPaletteAdj.phaseNtsc);
   }
-  myTVRedScale->setValue(myPaletteAdj.redScale);
-  myTVRedShift->setValue(myPaletteAdj.redShift);
-  myTVGreenScale->setValue(myPaletteAdj.greenScale);
-  myTVGreenShift->setValue(myPaletteAdj.greenShift);
-  myTVBlueScale->setValue(myPaletteAdj.blueScale);
-  myTVBlueShift->setValue(myPaletteAdj.blueShift);
-  myTVHue->setValue(myPaletteAdj.hue);
-  myTVBright->setValue(myPaletteAdj.brightness);
-  myTVContrast->setValue(myPaletteAdj.contrast);
-  myTVSatur->setValue(myPaletteAdj.saturation);
-  myTVGamma->setValue(myPaletteAdj.gamma);
+  for(int i = 0; i < PALETTE_NUM_ADJUSTABLES; ++i)
+    paletteSlider(i)->setValue(palette_get_adjustable(&myOldPalette,
+        static_cast<palette_adjustable>(i), paletteTiming()));
   handlePaletteChange();
   colorPalette();
 
@@ -761,19 +749,19 @@ void VideoAudioDialog::loadConfig()
   myTVMode->setSelected(
     settings.getString("tv.filter"), "0");
   const int preset = settings.getInt("tv.filter");
-  handleTVModeChange(static_cast<NTSCFilter::Preset>(preset));
+  handleTVModeChange(static_cast<ntsc_preset>(preset));
 
   // TV Custom adjustables
-  loadTVAdjustables(NTSCFilter::Preset::CUSTOM);
+  loadTVAdjustables(NTSC_PRESET_CUSTOM);
 
   // TV phosphor mode & blend
-  myTVPhosphor->setSelected(settings.getString(PhosphorHandler::SETTING_MODE), PhosphorHandler::VALUE_BYROM);
-  myTVPhosLevel->setValue(settings.getInt(PhosphorHandler::SETTING_BLEND));
+  myTVPhosphor->setSelected(settings.getString(PHOSPHOR_SETTING_MODE), PHOSPHOR_BY_ROM);
+  myTVPhosLevel->setValue(settings.getInt(PHOSPHOR_SETTING_BLEND));
   handlePhosphorChange();
 
   // TV scanline intensity & mask
   myTVScanIntense->setValue(settings.getInt("tv.scanlines"));
-  myTVScanMask->setSelected(settings.getString("tv.scanmask"), TIASurface::SETTING_STANDARD);
+  myTVScanMask->setSelected(settings.getString("tv.scanmask"), "standard");
 
   /////////////////////////////////////////////////////////////////////////////
 #ifdef IMAGE_SUPPORT
@@ -881,7 +869,7 @@ void VideoAudioDialog::saveConfig()
   settings.setValue("tia.vsizeadjust", newAdjust);
 
   logger_debug("Saving palette settings...");
-  instance().frameBuffer().tiaSurface().paletteHandler().saveConfig(settings);
+  tia_view_save_palette(instance().frameBuffer().core());
 
   // Autodetection
   settings.setValue("detectpal60", myDetectPal60->getState());
@@ -892,20 +880,16 @@ void VideoAudioDialog::saveConfig()
   // TV Mode
   settings.setValue("tv.filter", myTVMode->getSelectedTag().toString());
   // TV Custom adjustables
-  NTSCFilter::Adjustable ntscAdj;
-  ntscAdj.sharpness = myTVSharp->getValue();
-  ntscAdj.resolution = myTVRes->getValue();
-  ntscAdj.artifacts = myTVArtifacts->getValue();
-  ntscAdj.fringing = myTVFringe->getValue();
-  ntscAdj.bleed = myTVBleed->getValue();
-  instance().frameBuffer().tiaSurface().ntsc().setCustomAdjustables(ntscAdj);
+  for(int i = 0; i < FILTER_NUM_ADJUSTABLES; ++i)
+    filter_set_adjustable(&instance().frameBuffer().core()->view.picture.ntsc.custom, i,
+                          filterSlider(i)->getValue());
 
   logger_debug("Saving TV effects options ...");
-  instance().frameBuffer().tiaSurface().ntsc().saveConfig(settings);
+  tia_view_save_filter(instance().frameBuffer().core());
 
   // TV phosphor mode & blend
-  settings.setValue(PhosphorHandler::SETTING_MODE, myTVPhosphor->getSelectedTag());
-  settings.setValue(PhosphorHandler::SETTING_BLEND, myTVPhosLevel->getValueLabel() == "Off"
+  settings.setValue(PHOSPHOR_SETTING_MODE, myTVPhosphor->getSelectedTag());
+  settings.setValue(PHOSPHOR_SETTING_BLEND, myTVPhosLevel->getValueLabel() == "Off"
                     ? "0" : myTVPhosLevel->getValueLabel());
 
   // TV scanline intensity & mask
@@ -941,7 +925,7 @@ void VideoAudioDialog::saveConfig()
   instance().createFrameBuffer();
 
   // ... and apply potential setting changes to the TIA surface
-  instance().frameBuffer().tiaSurface().updateSurfaceSettings();
+  tia_view_update_scaling(instance().frameBuffer().core());
 
   /////////////////////////////////////////////////////////////////////////////
   // Audio tab
@@ -1019,16 +1003,16 @@ void VideoAudioDialog::setDefaults()
       const bool isPAL = instance().hasConsole()
         && instance().console().timing() == CONSOLE_PAL;
 
-      myTIAPalette->setSelected(PaletteHandler::SETTING_STANDARD);
+      myTIAPalette->setSelected(palette_type_name(PALETTE_STANDARD));
       myPhaseShift->setValue(isPAL
-                             ? PaletteHandler::DEF_PAL_SHIFT * 10
-                             : PaletteHandler::DEF_NTSC_SHIFT * 10);
+                             ? PALETTE_PAL_SHIFT * 10
+                             : PALETTE_NTSC_SHIFT * 10);
       myTVRedScale->setValue(50);
-      myTVRedShift->setValue(PaletteHandler::DEF_RGB_SHIFT);
+      myTVRedShift->setValue(0);
       myTVGreenScale->setValue(50);
-      myTVGreenShift->setValue(PaletteHandler::DEF_RGB_SHIFT);
+      myTVGreenShift->setValue(0);
       myTVBlueScale->setValue(50);
-      myTVBlueShift->setValue(PaletteHandler::DEF_RGB_SHIFT);
+      myTVBlueShift->setValue(0);
       myTVHue->setValue(50);
       myTVSatur->setValue(50);
       myTVContrast->setValue(50);
@@ -1046,17 +1030,17 @@ void VideoAudioDialog::setDefaults()
       myTVMode->setSelected("0", "0");
 
       // TV phosphor mode & blend
-      myTVPhosphor->setSelected(PhosphorHandler::VALUE_BYROM);
+      myTVPhosphor->setSelected(PHOSPHOR_BY_ROM);
       myTVPhosLevel->setValue(50);
 
       // TV scanline intensity & mask
       myTVScanIntense->setValue(0);
-      myTVScanMask->setSelected(TIASurface::SETTING_STANDARD);
+      myTVScanMask->setSelected("standard");
 
       // Make sure that mutually-exclusive items are not enabled at the same time
-      handleTVModeChange(NTSCFilter::Preset::OFF);
+      handleTVModeChange(NTSC_PRESET_OFF);
       handlePhosphorChange();
-      loadTVAdjustables(NTSCFilter::Preset::CUSTOM);
+      loadTVAdjustables(NTSC_PRESET_CUSTOM);
       break;
     }
     case 3: // Bezels
@@ -1095,9 +1079,9 @@ void VideoAudioDialog::setDefaults()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void VideoAudioDialog::handleTVModeChange(NTSCFilter::Preset preset)
+void VideoAudioDialog::handleTVModeChange(ntsc_preset preset)
 {
-  const bool enable = preset == NTSCFilter::Preset::CUSTOM;
+  const bool enable = preset == NTSC_PRESET_CUSTOM;
 
   myTVSharp->setEnabled(enable);
   myTVRes->setEnabled(enable);
@@ -1112,15 +1096,39 @@ void VideoAudioDialog::handleTVModeChange(NTSCFilter::Preset preset)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void VideoAudioDialog::loadTVAdjustables(NTSCFilter::Preset preset)
+void VideoAudioDialog::loadTVAdjustables(ntsc_preset preset)
 {
-  NTSCFilter::Adjustable adj;
-  instance().frameBuffer().tiaSurface().ntsc().getAdjustables(adj, preset);
-  myTVSharp->setValue(adj.sharpness);
-  myTVRes->setValue(adj.resolution);
-  myTVArtifacts->setValue(adj.artifacts);
-  myTVFringe->setValue(adj.fringing);
-  myTVBleed->setValue(adj.bleed);
+  const ntsc_setup_t& setup = preset == NTSC_PRESET_CUSTOM
+    ? instance().frameBuffer().core()->view.picture.ntsc.custom : ntsc_setups[preset];
+
+  for(int i = 0; i < FILTER_NUM_ADJUSTABLES; ++i)
+    filterSlider(i)->setValue(filter_get_adjustable(&setup, i));
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+SliderWidget* VideoAudioDialog::filterSlider(int which) const
+{
+  SliderWidget* const sliders[FILTER_NUM_ADJUSTABLES] = {
+    myTVSharp, myTVRes, myTVArtifacts, myTVFringe, myTVBleed
+  };
+  return sliders[which];
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+SliderWidget* VideoAudioDialog::paletteSlider(int which) const
+{
+  SliderWidget* const sliders[PALETTE_NUM_ADJUSTABLES] = {
+    myPhaseShift, myTVRedScale, myTVGreenScale, myTVBlueScale,
+    myTVRedShift, myTVGreenShift, myTVBlueShift,
+    myTVHue, myTVSatur, myTVContrast, myTVBright, myTVGamma
+  };
+  return sliders[which];
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+console_timing VideoAudioDialog::paletteTiming() const
+{
+  return instance().hasConsole() ? instance().console().timing() : CONSOLE_NTSC;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1162,36 +1170,13 @@ void VideoAudioDialog::handlePaletteUpdate()
   instance().settings().setValue("palette",
                                   myTIAPalette->getSelectedTag().toString());
   // Palette adjustables
-  PaletteHandler::Adjustable paletteAdj;
-  const bool isPAL = instance().hasConsole()
-    && instance().console().timing() == CONSOLE_PAL;
-
-  if(isPAL)
-  {
-    paletteAdj.phaseNtsc = myPaletteAdj.phaseNtsc; // unchanged
-    paletteAdj.phasePal = myPhaseShift->getValue();
-  }
-  else
-  {
-    paletteAdj.phaseNtsc = myPhaseShift->getValue();
-    paletteAdj.phasePal = myPaletteAdj.phasePal; // unchanged
-  }
-  paletteAdj.redScale   = myTVRedScale->getValue();
-  paletteAdj.redShift   = myTVRedShift->getValue();
-  paletteAdj.greenScale = myTVGreenScale->getValue();
-  paletteAdj.greenShift = myTVGreenShift->getValue();
-  paletteAdj.blueScale  = myTVBlueScale->getValue();
-  paletteAdj.blueShift  = myTVBlueShift->getValue();
-  paletteAdj.hue        = myTVHue->getValue();
-  paletteAdj.saturation = myTVSatur->getValue();
-  paletteAdj.contrast   = myTVContrast->getValue();
-  paletteAdj.brightness = myTVBright->getValue();
-  paletteAdj.gamma      = myTVGamma->getValue();
-  instance().frameBuffer().tiaSurface().paletteHandler().setAdjustables(paletteAdj);
+  for(int i = 0; i < PALETTE_NUM_ADJUSTABLES; ++i)
+    palette_set_adjustable(&instance().frameBuffer().core()->view.palette,
+        static_cast<palette_adjustable>(i), paletteTiming(), paletteSlider(i)->getValue());
 
   if(instance().hasConsole())
   {
-    instance().frameBuffer().tiaSurface().paletteHandler().setPalette();
+    tia_view_update_palette(instance().frameBuffer().core());
 
     constexpr int NUM_LUMA = 8;
     constexpr int NUM_CHROMA = 16;
@@ -1228,7 +1213,7 @@ void VideoAudioDialog::handleOverscanChange()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void VideoAudioDialog::handlePhosphorChange()
 {
-  myTVPhosLevel->setEnabled(myTVPhosphor->getSelectedTag() != PhosphorHandler::VALUE_BYROM);
+  myTVPhosLevel->setEnabled(myTVPhosphor->getSelectedTag() != PHOSPHOR_BY_ROM);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1259,8 +1244,9 @@ void VideoAudioDialog::handleCommand(CommandSender* sender, int cmd,
 
     case GuiObject::kCloseCmd:
       // restore palette settings
-      instance().frameBuffer().tiaSurface().paletteHandler().setAdjustables(myPaletteAdj);
-      instance().frameBuffer().tiaSurface().paletteHandler().setPalette(myPalette);
+      instance().frameBuffer().core()->view.palette = myOldPalette;
+      instance().settings().setValue("palette", myPalette);
+      tia_view_update_palette(instance().frameBuffer().core());
       Dialog::handleCommand(sender, cmd, data, 0);
       break;
 
@@ -1319,18 +1305,18 @@ void VideoAudioDialog::handleCommand(CommandSender* sender, int cmd,
       break;
 
     case kTVModeChanged:
-      handleTVModeChange(static_cast<NTSCFilter::Preset>(myTVMode->getSelectedTag().toInt()));
+      handleTVModeChange(static_cast<ntsc_preset>(myTVMode->getSelectedTag().toInt()));
       break;
 
-    case kCloneCompositeCmd: loadTVAdjustables(NTSCFilter::Preset::COMPOSITE);
+    case kCloneCompositeCmd: loadTVAdjustables(NTSC_PRESET_COMPOSITE);
       break;
-    case kCloneSvideoCmd: loadTVAdjustables(NTSCFilter::Preset::SVIDEO);
+    case kCloneSvideoCmd: loadTVAdjustables(NTSC_PRESET_SVIDEO);
       break;
-    case kCloneRGBCmd: loadTVAdjustables(NTSCFilter::Preset::RGB);
+    case kCloneRGBCmd: loadTVAdjustables(NTSC_PRESET_RGB);
       break;
-    case kCloneBadCmd: loadTVAdjustables(NTSCFilter::Preset::BAD);
+    case kCloneBadCmd: loadTVAdjustables(NTSC_PRESET_BAD);
       break;
-    case kCloneCustomCmd: loadTVAdjustables(NTSCFilter::Preset::CUSTOM);
+    case kCloneCustomCmd: loadTVAdjustables(NTSC_PRESET_CUSTOM);
       break;
 
     case kScanlinesChanged:

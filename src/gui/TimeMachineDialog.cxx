@@ -24,7 +24,6 @@
 #include "Widget.hxx"
 #include "state_manager.h"
 #include "TimeLineWidget.hxx"
-#include "TIASurface.hxx"
 
 #include "Console.hxx"
 #include "tia.h"

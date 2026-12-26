@@ -306,7 +306,7 @@ bool RomImageWidget::loadPng(const string& fileName)
   try
   {
     VariantList metaData;
-    instance().png().loadImage(fileName, *mySurface, metaData);
+    instance().png().loadImage(fileName, mySurface->core(), metaData);
 
     // Retrieve label for loaded image
     myLabel.clear();

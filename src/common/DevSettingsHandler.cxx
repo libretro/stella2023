@@ -168,7 +168,7 @@ void DevSettingsHandler::saveSettings(SettingsSet set)
 void DevSettingsHandler::applySettings(SettingsSet set)
 {
   // *** Emulation tab ***
-  myOSystem.frameBuffer().showFrameStats(myFrameStats[set]);
+  display_show_stats(myOSystem.frameBuffer().core(), myFrameStats[set]);
 
   if(myOSystem.hasConsole())
   {

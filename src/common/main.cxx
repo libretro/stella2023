@@ -26,7 +26,6 @@
 #include "FSNode.hxx"
 #include "OSystem.hxx"
 #include "PNGLibrary.hxx"
-#include "TIASurface.hxx"
 #include "ProfilingRunner.hxx"
 
 

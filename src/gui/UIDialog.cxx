@@ -490,7 +490,7 @@ void UIDialog::saveConfig()
                     myPalette1Popup->getSelectedTag().toString());
   settings.setValue("uipalette2",
                     myPalette2Popup->getSelectedTag().toString());
-  instance().frameBuffer().setUIPalette();
+  display_set_ui_palette(instance().frameBuffer().core());
   instance().frameBuffer().update(FrameBuffer::UpdateMode::REDRAW);
 
   // Dialog font

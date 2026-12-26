@@ -1057,6 +1057,18 @@
     <ClCompile Include="..\..\common\video_sdl.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
+    <ClCompile Include="..\..\common\bezel.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\display.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\tia_view.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\ui_palette.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
     <ClCompile Include="..\..\common\json_text.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
@@ -1076,15 +1088,11 @@
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
     <ClCompile Include="..\..\common\Base.cxx" />
-    <ClCompile Include="..\..\common\Bezel.cxx" />
     <ClCompile Include="..\..\common\DevSettingsHandler.cxx" />
     <ClCompile Include="..\..\common\FSNodeZIP.cxx" />
     <ClCompile Include="..\..\common\HighScoresManager.cxx" />
     <ClCompile Include="..\..\common\JPGLibrary.cxx" />
     <ClCompile Include="..\..\common\main.cxx" />
-    <ClCompile Include="..\..\common\PaletteHandler.cxx" />
-    <ClCompile Include="..\..\common\tv_filters\NTSCFilter.cxx" />
-    <ClCompile Include="..\..\common\VideoModeHandler.cxx" />
     <ClCompile Include="..\..\common\ZipHandler.cxx" />
     <ClCompile Include="..\..\debugger\BreakpointMap.cxx">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug-NoDebugger|x64'">true</ExcludedFromBuild>
@@ -1305,7 +1313,6 @@
     <ClCompile Include="..\..\emucore\FBSurface.cxx" />
     <ClCompile Include="..\..\emucore\OSystemStandalone.cxx" />
     <ClCompile Include="..\..\emucore\ProfilingRunner.cxx" />
-    <ClCompile Include="..\..\emucore\TIASurface.cxx" />
     <ClCompile Include="..\..\gui\ColorWidget.cxx" />
     <ClCompile Include="..\..\gui\DeveloperDialog.cxx" />
     <ClCompile Include="..\..\gui\EmulationDialog.cxx" />
@@ -1476,7 +1483,6 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\common\Base.hxx" />
-    <ClInclude Include="..\..\common\Bezel.hxx" />
     <ClInclude Include="..\..\common\bspf.hxx" />
     <ClInclude Include="..\..\common\DevSettingsHandler.hxx" />
     <ClInclude Include="..\..\common\FSNodeFactory.hxx" />
@@ -1488,17 +1494,13 @@
     <ClInclude Include="..\..\common\image_text.h" />
     <ClInclude Include="..\..\common\jsonDefinitions.hxx" />
     <ClInclude Include="..\..\common\MediaFactory.hxx" />
-    <ClInclude Include="..\..\common\PaletteHandler.hxx" />
-    <ClInclude Include="..\..\common\PhosphorHandler.hxx" />
     <ClInclude Include="..\..\common\Rect.hxx" />
     <ClInclude Include="..\..\common\SDL_lib.hxx" />
     <ClInclude Include="..\..\common\StellaKeys.hxx" />
     <ClInclude Include="..\..\common\StringParser.hxx" />
     <ClInclude Include="..\..\common\TimerManager.hxx" />
-    <ClInclude Include="..\..\common\tv_filters\NTSCFilter.hxx" />
     <ClInclude Include="..\..\common\Variant.hxx" />
     <ClInclude Include="..\..\common\Vec.hxx" />
-    <ClInclude Include="..\..\common\VideoModeHandler.hxx" />
     <ClInclude Include="..\..\common\ZipHandler.hxx" />
     <ClInclude Include="..\..\debugger\BreakpointMap.hxx">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug-NoDebugger|x64'">true</ExcludedFromBuild>
@@ -1714,7 +1716,6 @@
     <ClInclude Include="..\..\emucore\FrameBufferConstants.hxx" />
     <ClInclude Include="..\..\emucore\OSystemStandalone.hxx" />
     <ClInclude Include="..\..\emucore\ProfilingRunner.hxx" />
-    <ClInclude Include="..\..\emucore\TIASurface.hxx" />
     <ClInclude Include="..\..\gui\ColorWidget.hxx" />
     <ClInclude Include="..\..\gui\ConsoleBFont.hxx" />
     <ClInclude Include="..\..\gui\ConsoleMediumBFont.hxx" />
@@ -1774,6 +1775,9 @@
     <ClInclude Include="..\..\emucore\PropsSet.hxx" />
     <ClInclude Include="..\..\emucore\rng.h" />
     <ClInclude Include="..\..\emucore\serializer.h" />
+    <ClInclude Include="..\..\common\bezel.h" />
+    <ClInclude Include="..\..\common\display.h" />
+    <ClInclude Include="..\..\common\ui_palette.h" />
     <ClInclude Include="..\..\common\resampler.h" />
     <ClInclude Include="..\..\common\sound.h" />
     <ClInclude Include="..\..\common\surface.h" />

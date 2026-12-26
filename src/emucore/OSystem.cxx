@@ -43,7 +43,6 @@
 #include "palette.h"
 #include "rom_detect.h"
 #include "FrameBuffer.hxx"
-#include "TIASurface.hxx"
 #include "tia_constants.h"
 #include "Settings.hxx"
 #include "PropsSet.hxx"
@@ -271,7 +270,7 @@ void OSystem::saveConfig()
 {
   // Ask all subsystems to save their settings
   if(myFrameBuffer && mySettings)
-    myFrameBuffer->saveConfig(settings());
+    display_save(myFrameBuffer->core());
 
   if(mySettings)
   {
@@ -551,7 +550,7 @@ string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom
     buf << '\n' << getROMInfo(*myConsole);
     logger_info(buf.str().c_str());
 
-    myFrameBuffer->setCursorState();
+    display_update_cursor(myFrameBuffer->core());
 
     event_handler_send_startup(myEventHandler->core());
     m6532_update(myConsole->riot());
@@ -650,7 +649,7 @@ bool OSystem::createLauncher(string_view startdir)
   if(createFrameBuffer() == FBInitStatus::Success)
   {
     myLauncher->reStack();
-    myFrameBuffer->setCursorState();
+    display_update_cursor(myFrameBuffer->core());
 
     status = true;
   }
@@ -890,7 +889,7 @@ double OSystem::dispatchEmulation()
 
   // Render the frame. This may block, but emulation will continue to run on
   // the worker, so the audio pipeline is kept fed :)
-  if (framePending) myFrameBuffer->updateInEmulationMode(myFpsMeter.fps);
+  if (framePending) display_show_frame(myFrameBuffer->core(), myFpsMeter.fps);
 
   // Stop the worker and wait until it has finished
   const uInt64 totalCycles = emulation_worker_stop(&myWorker);

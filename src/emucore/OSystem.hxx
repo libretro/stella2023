@@ -95,6 +95,7 @@ class OSystem
       @return The event handler
     */
     EventHandler& eventHandler() const { return *myEventHandler; }
+    bool hasEventHandler() const { return myEventHandler != nullptr; }
 
     /**
       Get the frame buffer of the system.
@@ -102,7 +103,6 @@ class OSystem
       @return The frame buffer
     */
     FrameBuffer& frameBuffer() const { return *myFrameBuffer; }
-    bool hasFrameBuffer() const { return myFrameBuffer.get() != nullptr; }
 
     /**
       Get the sound object of the system.

@@ -61,6 +61,8 @@ class GameInfoDialog : public Dialog, public CommandSender
     void loadControllerProperties(const Properties& props);
     // load the properties for the 'Cartridge' tab
     void loadCartridgeProperties(const Properties& props);
+    // the name of the bezel that fits the name of the ROM
+    string findBezel(const Properties& props) const;
     // load the properties for the 'High Scores' tab
     void loadHighScoresProperties(const Properties& props);
     // load the properties of the 'High Scores' tab

@@ -540,7 +540,7 @@ void InputDialog::saveConfig()
   const bool enableGrab = state != 1 && state != 3;
   const bool grab = enableGrab ? myGrabMouse->getState() : false;
   settings.setValue("grabmouse", grab);
-  instance().frameBuffer().enableGrabMouse(grab);
+  display_update_cursor(instance().frameBuffer().core());
 
   event_handler_save(input);
 //  instance().saveConfig();

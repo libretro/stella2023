@@ -19,7 +19,6 @@
 #include "Console.hxx"
 #include "FrameBuffer.hxx"
 #include "RadioButtonWidget.hxx"
-#include "TIASurface.hxx"
 
 #include "EmulationDialog.hxx"
 
@@ -252,7 +251,8 @@ void EmulationDialog::saveConfig()
     instance().console().initializeVideo();
     instance().createFrameBuffer();
 
-    instance().frameBuffer().tiaSurface().ntsc().enableThreading(myUseThreads->getState());
+    ntsc_filter_enable_threads(&instance().frameBuffer().core()->view.picture.ntsc,
+                               myUseThreads->getState());
   }
 }
 

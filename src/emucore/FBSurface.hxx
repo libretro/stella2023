@@ -37,6 +37,9 @@ class FBSurface
     FBSurface(video_t* video, int width, int height, ScalingInterpolation inter);
     ~FBSurface() { video_surface_free(&myCore); }
 
+    video_surface_t& core() { return myCore; }
+    const surface_t& image() const { return myCore.image; }
+
     // The pixels, and how many of them there are from one line to the next
     void basePtr(uInt32*& pixels, uInt32& pitch) {
       myCore.image.is_changed = true;
@@ -163,7 +166,6 @@ class FBSurface
       surface_clear(&myCore.image, x, y, w, h);
     }
 
-    void reload() { video_surface_reload(&myCore); }
     void resize(int width, int height);
     void setScalingInterpolation(ScalingInterpolation inter) {
       myCore.scaling = static_cast<video_scaling>(inter);

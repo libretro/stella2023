@@ -169,9 +169,13 @@ void RomInfoWidget::parseProperties(const FSNode& node, bool full)
 #if defined(DEBUG_BUILD) && defined(IMAGE_SUPPORT)
     // Debug bezel properties:
     if(myProperties.get(PROP_BEZEL_NAME).empty())
-      myRomInfo.push_back("*Bezel: " + Bezel::getName(instance().bezelDir().getPath(), myProperties));
+    {
+      char name[BEZEL_NAME_SIZE];
+      bezel_find(myProperties.core(), instance().bezelDir().getPath().c_str(), false, name);
+      myRomInfo.push_back(string{"*Bezel: "} + name);
+    }
     else
-      myRomInfo.push_back(" Bezel: " + myProperties.get(PROP_BEZEL_NAME));
+      myRomInfo.push_back(string{" Bezel: "} + myProperties.get(PROP_BEZEL_NAME));
 #endif
   }
 

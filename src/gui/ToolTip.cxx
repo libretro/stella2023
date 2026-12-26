@@ -35,12 +35,6 @@ ToolTip::ToolTip(Dialog& dialog, const GUI::Font& font)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-ToolTip::~ToolTip()
-{
-  myDialog.instance().frameBuffer().deallocateSurface(mySurface);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void ToolTip::setFont(const GUI::Font& font)
 {
   myFont = &font;
@@ -53,8 +47,6 @@ void ToolTip::setFont(const GUI::Font& font)
   myWidth = fontWidth * MAX_COLUMNS + myTextXOfs * 2;
   myHeight = fontHeight * MAX_ROWS + myTextYOfs * 2;
 
-  // unallocate
-  myDialog.instance().frameBuffer().deallocateSurface(mySurface);
   mySurface = nullptr;
 }
 

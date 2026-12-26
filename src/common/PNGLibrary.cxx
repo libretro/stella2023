@@ -28,7 +28,6 @@
 #include "FrameBuffer.hxx"
 #include "FBSurface.hxx"
 #include "Props.hxx"
-#include "TIASurface.hxx"
 #include "version.h"
 #include "PNGLibrary.hxx"
 
@@ -39,7 +38,7 @@ PNGLibrary::PNGLibrary(OSystem& osystem)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void PNGLibrary::loadImage(const string& filename, FBSurface& surface,
+void PNGLibrary::loadImage(const string& filename, video_surface_t& surface,
                            VariantList& metaData)
 {
   file_lend file;
@@ -77,8 +76,10 @@ void PNGLibrary::loadImage(const string& filename, FBSurface& surface,
   try
   {
     // First determine if we need to resize the surface
-    if(info.width > surface.width() || info.height > surface.height())
-      surface.resize(info.width, info.height);
+    if((static_cast<int>(info.width) > surface.image.width ||
+        static_cast<int>(info.height) > surface.image.height) &&
+       !video_surface_resize(&surface, info.width, info.height))
+      throw std::bad_alloc();
 
     // Read the meta data we got
     metaData.clear();
@@ -95,13 +96,12 @@ void PNGLibrary::loadImage(const string& filename, FBSurface& surface,
   }
 
   // Decode the entire image in one go, directly into the surface
-  uInt32 *s_buf{nullptr}, s_pitch{0};
-  surface.basePtr(s_buf, s_pitch);
+  surface.image.is_changed = true;
 
   void* pixels{nullptr};
   unsigned width{0}, height{0};
   int result = IMAGE_PROCESS_ERROR;
-  if(rpng_set_output(png, s_buf, s_pitch))
+  if(rpng_set_output(png, surface.image.pixels, surface.image.width))
     do
       result = rpng_process_image(png, &pixels, file.size, &width, &height, false);
     while(result == IMAGE_PROCESS_NEXT);
@@ -112,22 +112,19 @@ void PNGLibrary::loadImage(const string& filename, FBSurface& surface,
 
   // The source dimensions are set here; the destination dimensions are
   // set by whoever owns the surface
-  surface.setSrcPos(0, 0);
-  surface.setSrcSize(info.width, info.height);
+  surface.src = {0, 0, static_cast<int>(info.width), static_cast<int>(info.height)};
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void PNGLibrary::saveImage(const string& filename, const VariantList& metaData)
 {
-  const FrameBuffer& fb = myOSystem.frameBuffer();
-
-  const Common::Rect& rectUnscaled = fb.imageRect();
-  const Common::Rect rect(
-    Common::Point(fb.scaleX(rectUnscaled.x()), fb.scaleY(rectUnscaled.y())),
-    fb.scaleX(rectUnscaled.w()), fb.scaleY(rectUnscaled.h())
-  );
-
-  const size_t width = rect.w(), height = rect.h();
+  const display_t* const display = myOSystem.frameBuffer().core();
+  const video_rect_t& image = display->mode.image;
+  const video_rect_t rect = {
+    video_scale_x(&display->video, image.x), video_scale_y(&display->video, image.y),
+    video_scale_x(&display->video, image.w), video_scale_y(&display->video, image.h)
+  };
+  const size_t width = rect.w, height = rect.h;
 
   // Get framebuffer pixel data (we get ARGB format)
   if(width * height > mySnapBufferSize)
@@ -137,7 +134,7 @@ void PNGLibrary::saveImage(const string& filename, const VariantList& metaData)
     mySnapBuffer.reset(new uInt32[width * height]);
     mySnapBufferSize = width * height;
   }
-  fb.readPixels(mySnapBuffer.get(), width * 4, rect);
+  video_read_pixels(&display->video, mySnapBuffer.get(), width * 4, &rect);
 
   // And save the image
   saveImageToDisk(filename, mySnapBuffer.get(), width, width, height, metaData);
@@ -151,11 +148,11 @@ void PNGLibrary::saveImage(const string& filename, const VariantList& metaData)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void PNGLibrary::saveImage(const string& filename, const FBSurface& surface,
+void PNGLibrary::saveImage(const string& filename, const surface_t& surface,
                            const Common::Rect& rect, const VariantList& metaData)
 {
   // Do we want the entire surface or just a section?
-  size_t x = 0, y = 0, width = surface.width(), height = surface.height();
+  size_t x = 0, y = 0, width = surface.width, height = surface.height;
   if(!rect.empty())
   {
     x = std::min<size_t>(rect.x(), width);
@@ -165,12 +162,8 @@ void PNGLibrary::saveImage(const string& filename, const FBSurface& surface,
   }
 
   // The encoder reads the surface where it is
-  const uInt32* s_buf{nullptr};
-  uInt32 s_pitch{0};
-  surface.basePtr(s_buf, s_pitch);
-
-  saveImageToDisk(filename, s_buf + y * s_pitch + x, s_pitch, width, height,
-                  metaData);
+  saveImageToDisk(filename, surface.pixels + y * surface.width + x, surface.width,
+                  width, height, metaData);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -311,29 +304,35 @@ void PNGLibrary::takeSnapshot(uInt32 number)
       : string_view{myOSystem.romFile().getName()}};
   VarList::push_back(metaData, "ROM Name", name);
   VarList::push_back(metaData, "ROM MD5", myOSystem.console().properties().get(PROP_CART_MD5));
-  VarList::push_back(metaData, "TV Effects", myOSystem.frameBuffer().tiaSurface().effectsInfo());
+
+  display_t* const display = myOSystem.frameBuffer().core();
+  char effects[256];
+  tia_view_describe(display, effects, sizeof(effects));
+  VarList::push_back(metaData, "TV Effects", effects);
 
   // Now create a PNG snapshot
   string message = "Snapshot saved";
   if(myOSystem.settings().getBool("ss1x"))
   {
+    surface_t surface;
+
     try
     {
-      Common::Rect rect;
-      const FBSurface& surface =
-        myOSystem.frameBuffer().tiaSurface().baseSurface(rect);
-      PNGLibrary::saveImage(filename, surface, rect, metaData);
+      if(!tia_view_copy(display, &surface))
+        throw runtime_error("Not enough memory for the snapshot");
+      PNGLibrary::saveImage(filename, surface, Common::Rect(), metaData);
     }
     catch(const runtime_error& e)
     {
       message = e.what();
     }
+    surface_free(&surface);
   }
   else
   {
     // Make sure we have a 'clean' image, with no onscreen messages
-    myOSystem.frameBuffer().enableMessages(false);
-    myOSystem.frameBuffer().tiaSurface().renderForSnapshot();
+    display_enable_messages(display, false);
+    tia_view_render_snapshot(display);
 
     try
     {
@@ -345,7 +344,7 @@ void PNGLibrary::takeSnapshot(uInt32 number)
     }
 
     // Re-enable old messages
-    myOSystem.frameBuffer().enableMessages(true);
+    display_enable_messages(display, true);
   }
   myOSystem.frameBuffer().showTextMessage(message);
 }

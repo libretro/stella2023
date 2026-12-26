@@ -17,7 +17,6 @@
 
 #include "Base.hxx"
 #include "Console.hxx"
-#include "PaletteHandler.hxx"
 #include "FrameBuffer.hxx"
 #include "OSystem.hxx"
 #include "Settings.hxx"
@@ -26,7 +25,6 @@
 #include "HighScoresManager.hxx"
 #endif
 #include "PNGLibrary.hxx"
-#include "TIASurface.hxx"
 #include "event_source_sdl.h"
 
 #include "EventHandler.hxx"
@@ -102,7 +100,7 @@ void EventHandler::initialize()
 
   // Default phosphor blend
   properties_set_default_blend(
-      settings_get(myOSystem.settings().core(), PhosphorHandler::SETTING_BLEND));
+      settings_get(myOSystem.settings().core(), PHOSPHOR_SETTING_BLEND));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -215,67 +213,21 @@ void EventHandler::stateChanged(void* data, event_state state)
     event_source_enable_text(overlay != nullptr);
 
   osystem.stateChanged(static_cast<EventHandlerState>(state));
-  osystem.frameBuffer().stateChanged(static_cast<EventHandlerState>(state));
-  osystem.frameBuffer().setCursorState();
+  display_state_changed(osystem.frameBuffer().core());
+  display_update_cursor(osystem.frameBuffer().core());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void EventHandler::adjust(void* data, enum adjustment what, int direction)
 {
-  FrameBuffer& frameBuffer = SELF.myOSystem.frameBuffer();
-  TIASurface& surface = frameBuffer.tiaSurface();
-  PaletteHandler& palette = surface.paletteHandler();
-  const auto filter = [&](NTSCFilter::Adjustables which) {
-    surface.changeNTSCAdjustable(static_cast<int>(which), direction);
-  };
+  OSystem& osystem = SELF.myOSystem;
 
-  switch(what)
-  {
-    case ADJUST_VOLUME:         sound_change_volume(SELF.myOSystem.sound(), direction);  break;
-    case ADJUST_MUTE:           sound_toggle_mute(SELF.myOSystem.sound());             break;
-
-    case ADJUST_ZOOM:
-    case ADJUST_FS_ASPECT:      frameBuffer.switchVideoMode(direction);  break;
-    case ADJUST_FULLSCREEN:     frameBuffer.toggleFullscreen(direction); break;
-  #ifdef ADAPTABLE_REFRESH_SUPPORT
-    case ADJUST_ADAPT_REFRESH:  frameBuffer.toggleAdaptRefresh(direction);  break;
-  #endif
-    case ADJUST_OVERSCAN:       frameBuffer.changeOverscan(direction);   break;
-    case ADJUST_BEZEL:          frameBuffer.toggleBezel(direction);      break;
-    case ADJUST_GRAB_MOUSE:     frameBuffer.toggleGrabMouse(direction);  break;
-    case ADJUST_STATS:          frameBuffer.toggleFrameStats(direction); break;
-
-    case ADJUST_PALETTE:              palette.cyclePalette(direction);  break;
-    case ADJUST_PALETTE_PHASE:        palette.changeAdjustable(PaletteHandler::PHASE_SHIFT, direction); break;
-    case ADJUST_PALETTE_RED_SCALE:    palette.changeAdjustable(PaletteHandler::RED_SCALE, direction);   break;
-    case ADJUST_PALETTE_RED_SHIFT:    palette.changeAdjustable(PaletteHandler::RED_SHIFT, direction);   break;
-    case ADJUST_PALETTE_GREEN_SCALE:  palette.changeAdjustable(PaletteHandler::GREEN_SCALE, direction); break;
-    case ADJUST_PALETTE_GREEN_SHIFT:  palette.changeAdjustable(PaletteHandler::GREEN_SHIFT, direction); break;
-    case ADJUST_PALETTE_BLUE_SCALE:   palette.changeAdjustable(PaletteHandler::BLUE_SCALE, direction);  break;
-    case ADJUST_PALETTE_BLUE_SHIFT:   palette.changeAdjustable(PaletteHandler::BLUE_SHIFT, direction);  break;
-    case ADJUST_PALETTE_HUE:          palette.changeAdjustable(PaletteHandler::HUE, direction);         break;
-    case ADJUST_PALETTE_SATURATION:   palette.changeAdjustable(PaletteHandler::SATURATION, direction);  break;
-    case ADJUST_PALETTE_CONTRAST:     palette.changeAdjustable(PaletteHandler::CONTRAST, direction);    break;
-    case ADJUST_PALETTE_BRIGHTNESS:   palette.changeAdjustable(PaletteHandler::BRIGHTNESS, direction);  break;
-    case ADJUST_PALETTE_GAMMA:        palette.changeAdjustable(PaletteHandler::GAMMA, direction);       break;
-    case ADJUST_PALETTE_ATTRIBUTE:         palette.changeCurrentAdjustable(direction);  break;
-    case ADJUST_PALETTE_ATTRIBUTE_SELECT:  palette.cycleAdjustable(direction);          break;
-
-    case ADJUST_NTSC_PRESET:      surface.changeNTSC(direction);  break;
-    case ADJUST_NTSC_SELECT:      surface.setNTSC(static_cast<NTSCFilter::Preset>(direction));  break;
-    case ADJUST_NTSC_SHARPNESS:   filter(NTSCFilter::Adjustables::SHARPNESS);   break;
-    case ADJUST_NTSC_RESOLUTION:  filter(NTSCFilter::Adjustables::RESOLUTION);  break;
-    case ADJUST_NTSC_ARTIFACTS:   filter(NTSCFilter::Adjustables::ARTIFACTS);   break;
-    case ADJUST_NTSC_FRINGING:    filter(NTSCFilter::Adjustables::FRINGING);    break;
-    case ADJUST_NTSC_BLEEDING:    filter(NTSCFilter::Adjustables::BLEEDING);    break;
-    case ADJUST_NTSC_ATTRIBUTE:         surface.changeCurrentNTSCAdjustable(direction);  break;
-    case ADJUST_NTSC_ATTRIBUTE_SELECT:  surface.setNTSCAdjustable(direction);            break;
-
-    case ADJUST_SCANLINES:      surface.changeScanlineIntensity(direction);  break;
-    case ADJUST_SCANLINE_MASK:  surface.cycleScanlineMask(direction);        break;
-    default:
-      break;
-  }
+  if(what == ADJUST_VOLUME)
+    sound_change_volume(osystem.sound(), direction);
+  else if(what == ADJUST_MUTE)
+    sound_toggle_mute(osystem.sound());
+  else
+    display_adjust(osystem.frameBuffer().core(), what, direction);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -286,8 +238,8 @@ bool EventHandler::ask(void* data, event_question question)
   switch(question)
   {
     case ASK_IS_FULLSCREEN:       return osystem.frameBuffer().fullScreen();
-    case ASK_CAN_GRAB_MOUSE:      return osystem.frameBuffer().grabMouseAllowed();
-    case ASK_IS_MESSAGE_SHOWN:    return osystem.frameBuffer().messageShown();
+    case ASK_CAN_GRAB_MOUSE:      return display_can_grab_mouse(osystem.frameBuffer().core());
+    case ASK_IS_MESSAGE_SHOWN:    return osystem.frameBuffer().core()->message.is_shown;
     case ASK_HAS_LAUNCHER:        return osystem.launcherUsed();
     case ASK_HAS_LOST_FOCUS:      return osystem.launcherLostFocus();
   #ifdef GUI_SUPPORT
@@ -312,12 +264,12 @@ void EventHandler::request(void* data, event_request request, int value)
   {
     case REQUEST_PAUSE_SOUND:     sound_pause(osystem.sound(), value);  break;
     case REQUEST_UPDATE_PICTURE:  frameBuffer.update(FrameBuffer::UpdateMode::RERENDER);  break;
-    case REQUEST_UPDATE_CURSOR:   frameBuffer.setCursorState();  break;
+    case REQUEST_UPDATE_CURSOR:   display_update_cursor(frameBuffer.core());  break;
     case REQUEST_UPDATE_PALETTE:
-      frameBuffer.setUIPalette();
+      display_set_ui_palette(frameBuffer.core());
       frameBuffer.update(FrameBuffer::UpdateMode::REDRAW);
       break;
-    case REQUEST_SNAPSHOT:        frameBuffer.tiaSurface().saveSnapShot();  break;
+    case REQUEST_SNAPSHOT:        frameBuffer.core()->view.has_snapshot = true;  break;
     case REQUEST_LOAD_ROM:        osystem.reloadConsole(value);  break;
     case REQUEST_LEAVE_DEBUGGER:  self.leaveDebugMode();  break;
     case REQUEST_OPEN_LAUNCHER:   osystem.createLauncher();  break;

@@ -47,7 +47,7 @@ class PNGLibrary
              runtime_error is thrown containing a more detailed
              error message.
     */
-    void loadImage(const string& filename, FBSurface& surface,
+    void loadImage(const string& filename, video_surface_t& surface,
                    VariantList& metaData);
 
     /**
@@ -77,7 +77,7 @@ class PNGLibrary
              otherwise a runtime_error is thrown containing a
              more detailed error message.
     */
-    static void saveImage(const string& filename, const FBSurface& surface,
+    static void saveImage(const string& filename, const surface_t& surface,
                           const Common::Rect& rect = Common::Rect{},
                           const VariantList& metaData = VariantList{});
 

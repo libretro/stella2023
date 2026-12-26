@@ -29,7 +29,6 @@
 #include "DebuggerParser.hxx"
 #include "PNGLibrary.hxx"
 #include "TIADebug.hxx"
-#include "TIASurface.hxx"
 #include "tia.h"
 #include "TimerManager.hxx"
 #include "frame-manager/frame_manager.h"
@@ -117,7 +116,7 @@ void TiaOutputWidget::saveSnapshot(int execDepth, string_view execPrefix,
   string message = "Snapshot saved";
   try
   {
-    PNGLibrary::saveImage(sspath.str(), s, rect);
+    PNGLibrary::saveImage(sspath.str(), s.image(), rect);
   }
   catch(const runtime_error& e)
   {
@@ -258,7 +257,7 @@ void TiaOutputWidget::drawWidget(bool hilite)
   const bool visible = tia_electron_beam_pos(instance().console().tia(), &scanx, &scany);
   const uInt32 scanoffset = width * scany + scanx;
   const uInt8* tiaOutputBuffer = tia_output_buffer(instance().console().tia());
-  const TIASurface& tiaSurface = instance().frameBuffer().tiaSurface();
+  const uInt32* const palette = instance().frameBuffer().core()->view.picture.palette;
 
   for(uInt32 y = 0, i = yStart * width; y < height; ++y)
   {
@@ -266,7 +265,7 @@ void TiaOutputWidget::drawWidget(bool hilite)
     for(uInt32 x = 0; x < width; ++x, ++i)
     {
       const uInt8 shift = i >= scanoffset ? 1 : 0;
-      const uInt32 pixel = tiaSurface.mapIndexedPixel(tiaOutputBuffer[i], shift);
+      const uInt32 pixel = palette[tiaOutputBuffer[i] | shift];
       *line_ptr++ = pixel;
       *line_ptr++ = pixel;
     }

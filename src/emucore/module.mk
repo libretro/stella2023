@@ -54,7 +54,6 @@ MODULE_OBJS := \
 	src/emucore/serializer.o \
 	src/emucore/settings.o \
 	src/emucore/settings_usage.o \
-	src/emucore/TIASurface.o \
 	src/emucore/thumbulator.o
 
 MODULE_DIRS += \

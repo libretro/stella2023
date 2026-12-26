@@ -97,6 +97,8 @@ typedef struct video
    int num_displays;
    video_renderer_t renderers[VIDEO_MAX_RENDERERS];
    int num_renderers;
+
+   struct video_surface *surfaces;     /* all that there are */
 } video_t;
 
 /* From coordinates of the window to those of the renderer */
@@ -142,7 +144,9 @@ enum video_scaling
 typedef struct video_surface
 {
    surface_t image;
-   video_t *video;            /* lent */
+   video_t *video;            /* lent; NULL if it is gone */
+   struct video_surface *next;
+   struct video_surface **link;        /* what leads to this one */
    video_rect_t src;          /* of the image */
    video_rect_t dst;          /* of the window */
    enum video_scaling scaling;
@@ -164,14 +168,22 @@ typedef struct video_surface
    int scaled_height;
 } video_surface_t;
 
-/* False if there is no memory */
+/* False if there is no memory. It may not be moved. */
 bool video_surface_init(video_surface_t *surface, video_t *video, int width, int height,
       enum video_scaling scaling);
+/* One that has no pixels of its own: they are written to what is lent for each
+   picture, all of 'src' in lines that are 'pitch' pixels apart. NULL if that
+   isn't possible now. */
+void video_surface_init_stream(video_surface_t *surface, video_t *video, int width, int height,
+      enum video_scaling scaling);
+uint32_t *video_surface_lock(video_surface_t *surface, int *pitch);
+void video_surface_unlock(video_surface_t *surface);
+/* Also for one that is empty, or was never made */
 void video_surface_free(video_surface_t *surface);
 /* It is empty then, and shown as large as it is. */
 bool video_surface_resize(video_surface_t *surface, int width, int height);
-/* Makes new textures */
-void video_surface_reload(video_surface_t *surface);
+/* Makes new textures for all of them */
+void video_reload_surfaces(video_t *video);
 /* False if nothing was drawn */
 bool video_surface_render(video_surface_t *surface);
 

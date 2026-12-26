@@ -44,7 +44,7 @@ class ToolTip
     static constexpr uInt32 MAX_LEN = MAX_COLUMNS * MAX_ROWS;
 
     ToolTip(Dialog& dialog, const GUI::Font& font);
-    ~ToolTip();
+    ~ToolTip() = default;
 
     void setFont(const GUI::Font& font);
 

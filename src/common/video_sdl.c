@@ -170,8 +170,22 @@ static void destroy_renderer(video_t *video)
    video->renderer_number++;
 }
 
+static void free_textures(video_surface_t *surface);
+
 void video_free(video_t *video)
 {
+   /* Their owners may keep them a bit longer. */
+   while (video->surfaces)
+   {
+      video_surface_t *surface = video->surfaces;
+
+      free_textures(surface);
+      video->surfaces = surface->next;
+      surface->video  = NULL;
+      surface->link   = NULL;
+      surface->next   = NULL;
+   }
+
    destroy_renderer(video);
    if (video->window)
    {
@@ -233,6 +247,7 @@ static void find_position(const video_t *video, const video_mode_t *mode, int *x
    *y = SDL_max(SDL_min(*y, y2 - 50), y1 + 50);
 }
 
+#ifndef BSPF_MACOS
 /* How far a rate is from being a multiple of that of the game, which may also be
    rounded up (59.94 Hz) */
 static double get_deviation(int rate, int game_rate)
@@ -280,6 +295,7 @@ static bool find_mode(int display, int game_rate, SDL_DisplayMode *best)
    }
    return found;
 }
+#endif
 
 static bool has_target_support(video_t *video)
 {
@@ -339,7 +355,9 @@ bool video_set_mode(video_t *video, const video_mode_t *mode)
    SDL_DisplayMode adapted;
    bool is_adapted   = false;
    const int display = SDL_min(video->num_displays - 1, mode->display);
+#ifndef BSPF_MACOS
    const int rate    = mode->refresh_rate;
+#endif
 
    if (!SDL_WasInit(SDL_INIT_VIDEO))
       return false;
@@ -521,14 +539,28 @@ static void set_size(video_surface_t *surface, int width, int height)
    surface->dst   = surface->src;
 }
 
-bool video_surface_init(video_surface_t *surface, video_t *video, int width, int height,
+void video_surface_init_stream(video_surface_t *surface, video_t *video, int width, int height,
       enum video_scaling scaling)
 {
    memset(surface, 0, sizeof(*surface));
-   surface->video   = video;
-   surface->scaling = scaling;
-   surface->alpha   = 100;
+   surface->video        = video;
+   surface->scaling      = scaling;
+   surface->alpha        = 100;
+   surface->image.width  = width;
+   surface->image.height = height;
    set_size(surface, width, height);
+
+   surface->next = video->surfaces;
+   surface->link = &video->surfaces;
+   if (surface->next)
+      surface->next->link = &surface->next;
+   video->surfaces = surface;
+}
+
+bool video_surface_init(video_surface_t *surface, video_t *video, int width, int height,
+      enum video_scaling scaling)
+{
+   video_surface_init_stream(surface, video, width, height, scaling);
    return surface_init(&surface->image, width, height);
 }
 
@@ -554,7 +586,14 @@ static void free_textures(video_surface_t *surface)
 
 void video_surface_free(video_surface_t *surface)
 {
-   free_textures(surface);
+   if (surface->video)
+   {
+      free_textures(surface);
+      *surface->link = surface->next;
+      if (surface->next)
+         surface->next->link = surface->link;
+   }
+   surface->video = NULL;
    surface_free(&surface->image);
 }
 
@@ -565,9 +604,12 @@ bool video_surface_resize(video_surface_t *surface, int width, int height)
    return surface_init(&surface->image, width, height);
 }
 
-void video_surface_reload(video_surface_t *surface)
+void video_reload_surfaces(video_t *video)
 {
-   free_textures(surface);
+   video_surface_t *surface;
+
+   for (surface = video->surfaces; surface; surface = surface->next)
+      free_textures(surface);
 }
 
 static SDL_Texture *create_texture(video_surface_t *surface, int access, int width, int height,
@@ -609,21 +651,24 @@ static void check_textures(video_surface_t *surface, int dst_width, int dst_heig
    surface->scaled_height   = height;
 }
 
-static bool update_texture(video_surface_t *surface)
+/* The next one, which isn't shown */
+static SDL_Texture *get_next_texture(video_surface_t *surface)
+{
+   const int i = !surface->current;
+
+   if (!surface->textures[i])
+      surface->textures[i] = create_texture(surface, SDL_TEXTUREACCESS_STREAMING, surface->width,
+            surface->height, surface->used_scaling == VIDEO_SMOOTH);
+   return surface->textures[i];
+}
+
+/* Now it is */
+static bool use_next_texture(video_surface_t *surface)
 {
    const int i            = !surface->current;
    SDL_Renderer *renderer = surface->video->renderer;
-   const bool is_sharp    = surface->used_scaling == VIDEO_SHARP;
 
-   if (!surface->textures[i] && !(surface->textures[i] = create_texture(surface,
-               SDL_TEXTUREACCESS_STREAMING, surface->width, surface->height,
-               surface->used_scaling == VIDEO_SMOOTH)))
-      return false;
-   SDL_UpdateTexture(surface->textures[i], NULL, surface->image.pixels +
-         (size_t)surface->src.y * surface->image.width + surface->src.x,
-         surface->image.width * (int)sizeof(uint32_t));
-
-   if (is_sharp)
+   if (surface->used_scaling == VIDEO_SHARP)
    {
       if (!surface->scaled[i] && !(surface->scaled[i] = create_texture(surface,
                   SDL_TEXTUREACCESS_TARGET, surface->scaled_width, surface->scaled_height, true)))
@@ -638,23 +683,62 @@ static bool update_texture(video_surface_t *surface)
    return true;
 }
 
+static bool upload(video_surface_t *surface)
+{
+   SDL_Texture *texture;
+   const surface_t *image = &surface->image;
+
+   if (!image->pixels || !(texture = get_next_texture(surface)))
+      return false;
+   SDL_UpdateTexture(texture, NULL, image->pixels + (size_t)surface->src.y * image->width +
+         surface->src.x, image->width * (int)sizeof(uint32_t));
+   return use_next_texture(surface);
+}
+
+/* False if it can't be shown. Where it is, if it is */
+static bool prepare(video_surface_t *surface, SDL_Rect *dst)
+{
+   const video_t *video = surface->video;
+
+   if (!video || !video->renderer || surface->is_hidden ||
+         surface->src.w <= 0 || surface->src.h <= 0 ||
+         surface->src.x + surface->src.w > surface->image.width ||
+         surface->src.y + surface->src.h > surface->image.height)
+      return false;
+   dst->x = video_scale_x(video, surface->dst.x);
+   dst->y = video_scale_y(video, surface->dst.y);
+   dst->w = video_scale_x(video, surface->dst.w);
+   dst->h = video_scale_y(video, surface->dst.h);
+   check_textures(surface, dst->w, dst->h);
+   return true;
+}
+
+uint32_t *video_surface_lock(video_surface_t *surface, int *pitch)
+{
+   int bytes;
+   void *pixels;
+   SDL_Rect dst;
+   SDL_Texture *texture;
+
+   if (!prepare(surface, &dst) || !(texture = get_next_texture(surface)) ||
+         SDL_LockTexture(texture, NULL, &pixels, &bytes))
+      return NULL;
+   *pitch = bytes / (int)sizeof(uint32_t);
+   return (uint32_t*)pixels;
+}
+
+void video_surface_unlock(video_surface_t *surface)
+{
+   SDL_UnlockTexture(surface->textures[!surface->current]);
+   use_next_texture(surface);
+}
+
 bool video_surface_render(video_surface_t *surface)
 {
    SDL_Rect dst;
    SDL_Texture *texture;
-   video_t *video = surface->video;
 
-   if (surface->is_hidden || !video->renderer || surface->src.w <= 0 || surface->src.h <= 0 ||
-         surface->src.x + surface->src.w > surface->image.width ||
-         surface->src.y + surface->src.h > surface->image.height)
-      return false;
-   dst.x = video_scale_x(video, surface->dst.x);
-   dst.y = video_scale_y(video, surface->dst.y);
-   dst.w = video_scale_x(video, surface->dst.w);
-   dst.h = video_scale_y(video, surface->dst.h);
-
-   check_textures(surface, dst.w, dst.h);
-   if (surface->image.is_changed && !update_texture(surface))
+   if (!prepare(surface, &dst) || (surface->image.is_changed && !upload(surface)))
       return false;
 
    texture = surface->used_scaling == VIDEO_SHARP ? surface->scaled[surface->current] :
@@ -662,5 +746,5 @@ bool video_surface_render(video_surface_t *surface)
    SDL_SetTextureBlendMode(texture, surface->is_blended ? SDL_BLENDMODE_BLEND :
          SDL_BLENDMODE_NONE);
    SDL_SetTextureAlphaMod(texture, (Uint8)(surface->is_blended ? surface->alpha * 255 / 100 : 255));
-   return !SDL_RenderCopy(video->renderer, texture, NULL, &dst);
+   return !SDL_RenderCopy(surface->video->renderer, texture, NULL, &dst);
 }

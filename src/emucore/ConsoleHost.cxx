@@ -21,7 +21,6 @@
 #include "Settings.hxx"
 #include "sound.h"
 #include "state_manager.h"
-#include "TIASurface.hxx"
   #include "TimerManager.hxx"
 #include "version.h"
 
@@ -100,7 +99,7 @@ FBInitStatus Console::initializeVideo()
       BufferType::Emulator, size, false);
 
   if(status == FBInitStatus::Success)
-    myOSystem.frameBuffer().showFrameStats(
+    display_show_stats(myOSystem.frameBuffer().core(),
         settings_mode_get_bool(settings.core(), "stats"));
   return status;
 }
@@ -134,16 +133,16 @@ console_host_t Console::host(Console& console)
     return true;
   };
   h.filter_changed = [] (void* data) {
-    self(data).myOSystem.frameBuffer().tiaSurface().updateSurfaceSettings();
+    tia_view_update_scaling(self(data).myOSystem.frameBuffer().core());
   };
   h.set_phosphor = [] (void* data, bool enable, int blend) {
-    self(data).myOSystem.frameBuffer().tiaSurface().enablePhosphor(enable, blend);
+    picture_enable_phosphor(&self(data).myOSystem.frameBuffer().core()->view.picture, enable, blend);
   };
   h.has_phosphor = [] (void* data) {
-    return self(data).myOSystem.frameBuffer().tiaSurface().phosphorEnabled();
+    return self(data).myOSystem.frameBuffer().core()->view.picture.phosphor;
   };
   h.phosphor_detected = [] (void* data, bool enable) {
-    self(data).myOSystem.frameBuffer().tiaSurface().enablePhosphor(enable);
+    picture_enable_phosphor(&self(data).myOSystem.frameBuffer().core()->view.picture, enable, -1);
   };
 
   h.open_audio = [] (void* data, audio_queue_t* queue, const emulation_timing_t* timing) {
@@ -167,7 +166,7 @@ console_host_t Console::host(Console& console)
     OSystem& osystem = self(data).myOSystem;
     const settings_t* settings = osystem.settings().core();
 
-    osystem.frameBuffer().showFrameStats(settings_mode_get_bool(settings, "stats"));
+    display_show_stats(osystem.frameBuffer().core(), settings_mode_get_bool(settings, "stats"));
     state_manager_mode_changed(osystem.states());
   };
   h.is_recording = [] (void* data) {

@@ -16,18 +16,17 @@
 //============================================================================
 
 #include "Console.hxx"
-#include "PaletteHandler.hxx"
 #include "tia.h"
 #include "switches.h"
 #include "Dialog.hxx"
 #include "Font.hxx"
 #include "EventHandler.hxx"
 #include "state_manager.h"
+#include "FrameBuffer.hxx"
 #include "OSystem.hxx"
 #include "Widget.hxx"
 #include "audio_settings.h"
 #include "sound.h"
-#include "TIASurface.hxx"
 #include "CommandDialog.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -128,7 +127,7 @@ void CommandDialog::loadConfig()
   // Column 3
   updateTVFormat();
   updatePalette();
-  myPhosphorButton->setLabel(instance().frameBuffer().tiaSurface().phosphorEnabled() ? "Phosphor On" : "Phosphor Off");
+  myPhosphorButton->setLabel(instance().frameBuffer().core()->view.picture.phosphor ? "Phosphor On" : "Phosphor Off");
   mySoundButton->setLabel(audio_settings_enabled(&instance().audioSettings()) ? "Sound On" : "Sound Off");
 }
 
@@ -207,7 +206,7 @@ void CommandDialog::handleCommand(CommandSender* sender, int cmd,
       break;
 
     case kPaletteCmd:
-      instance().frameBuffer().tiaSurface().paletteHandler().cyclePalette();
+      tia_view_change_palette(instance().frameBuffer().core(), 1);
       updatePalette();
       break;
 
@@ -273,11 +272,11 @@ void CommandDialog::updatePalette()
   string palette, label;
 
   palette = instance().settings().getString("palette");
-  if(BSPF::equalsIgnoreCase(palette, PaletteHandler::SETTING_STANDARD))
+  if(BSPF::equalsIgnoreCase(palette, palette_type_name(PALETTE_STANDARD)))
     label = "Stella Palette";
-  else if(BSPF::equalsIgnoreCase(palette, PaletteHandler::SETTING_Z26))
+  else if(BSPF::equalsIgnoreCase(palette, palette_type_name(PALETTE_Z26)))
     label = "Z26 Palette";
-  else if(BSPF::equalsIgnoreCase(palette, PaletteHandler::SETTING_USER))
+  else if(BSPF::equalsIgnoreCase(palette, palette_type_name(PALETTE_USER)))
     label = "User Palette";
   else
     label = "Custom Palette";

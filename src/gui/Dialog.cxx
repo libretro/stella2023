@@ -67,13 +67,6 @@ Dialog::Dialog(OSystem& instance, DialogContainer& parent,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Dialog::~Dialog()
 {
-  if(instance().hasFrameBuffer())
-  {
-    instance().frameBuffer().deallocateSurface(_surface);
-    instance().frameBuffer().deallocateSurface(_shadeSurface);
-  }
-  else
-    cerr << "!!! framebuffer not available\n";
 
   clear();
 }
