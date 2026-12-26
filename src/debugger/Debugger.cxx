@@ -922,9 +922,9 @@ void Debugger::unlockSystem()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool Debugger::canExit() const
+bool Debugger::canExit()
 {
-  return baseDialogIsActive();
+  return app_dialogs_can_resize(core());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

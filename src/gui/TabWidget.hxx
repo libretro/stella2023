@@ -13,104 +13,48 @@
 //
 // See the file "License.txt" for information on usage and redistribution of
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
+//
+//   Based on code from ScummVM - Scumm Interpreter
+//   Copyright (C) 2002-2004 The ScummVM project
 //============================================================================
 
 #ifndef TAB_WIDGET_HXX
 #define TAB_WIDGET_HXX
 
-#include "bspf.hxx"
-
-#include "Command.hxx"
 #include "Widget.hxx"
 
-class TabWidget : public Widget, public CommandSender
+class TabWidget : public CoreWidget
 {
   public:
-    static constexpr int NO_WIDTH = 0;
-    static constexpr int AUTO_WIDTH = -1;
+    static constexpr int NO_WIDTH = TAB_NO_WIDTH;
+    static constexpr int AUTO_WIDTH = TAB_AUTO_WIDTH;
 
-    enum {
-      kTabChangedCmd = 'TBCH'
-    };
+    enum { kTabChangedCmd = TABS_CHANGED };
 
   public:
-    TabWidget(GuiObject* boss, const GUI::Font& font, int x, int y, int w, int h);
-    ~TabWidget() override;
+    TabWidget(GuiObject* boss, const GUI::Font& font, int x, int y, int w, int h)
+      : CoreWidget(boss, font, &tabs_new(boss->object(), &font.desc(), x, y, w, h)->widget) { }
 
-// use Dialog::releaseFocus() when changing to another tab
+    tabs_t* tabs() const { return reinterpret_cast<tabs_t*>(widget()); }
 
-// Problem: how to add items to a tab?
-// First off, widget should allow non-dialog bosses, (i.e. also other widgets)
-// Could add a common base class for Widgets and Dialogs.
-// Then you add tabs using the following method, which returns a unique ID
-    int addTab(string_view title, int tabWidth = NO_WIDTH);
-// Maybe we need to remove tabs again? Hm
-    //void removeTab(int tabID);
-// Setting the active tab:
-    void setActiveTab(int tabID, bool show = false);
-    void enableTab(int tabID, bool enable = true);
-    void activateTabs();
-    void cycleTab(int direction);
-// setActiveTab changes the value of _firstWidget. This means Widgets added afterwards
-// will be added to the active tab.
-    void setParentWidget(int tabID, Widget* parent);
-    Widget* parentWidget(int tabID);
+    // Widgets which are added afterwards belong to the new tab
+    int addTab(string_view title, int tabWidth = NO_WIDTH) {
+      return tabs_add(tabs(), string{title}.c_str(), tabWidth);
+    }
+    void setActiveTab(int tabID, bool show = false) { tabs_activate(tabs(), tabID, show); }
+    void enableTab(int tabID, bool enable = true) { tabs()->tabs[tabID].is_disabled = !enable; }
+    void activateTabs() { tabs_announce(tabs()); }
 
-    int getTabWidth()  { return _tabWidth;  }
-    int getTabHeight() { return _tabHeight; }
-    int getActiveTab() { return _activeTab; }
+    void setParentWidget(int tabID, Widget* parent) { tabs()->tabs[tabID].parent = parent->widget(); }
+    // The help on a tab
+    void setTabHelpAnchor(int tabID, string_view helpAnchor, bool debugger = false) {
+      gui_set_help(&tabs_get_parent(tabs(), tabID)->object,
+                   debugger ? GUI_HELP_DEBUGGER_DOCS : GUI_HELP_DOCS, string{helpAnchor}.c_str());
+    }
 
-    void loadConfig() override;
-
-  protected:
-    void handleMouseDown(int x, int y, MouseButton b, int clickCount) override;
-    void handleMouseEntered() override {}
-    void handleMouseLeft() override {}
-
-    void handleCommand(CommandSender* sender, int cmd, int data, int id) override;
-    bool handleEvent(Event::Type event) override;
-
-    void drawWidget(bool hilite) override;
-    Widget* findWidget(int x, int y) override;
-    int getChildY() const override;
-
-  private:
-    struct Tab {
-      string title;
-      Widget* firstWidget{nullptr};
-      Widget* parentWidget{nullptr};
-      bool enabled{true};
-      int tabWidth{0};
-
-      explicit Tab(string_view t, int tw = NO_WIDTH,
-          Widget* first = nullptr, Widget* parent = nullptr, bool e = true)
-        : title{t}, firstWidget{first}, parentWidget{parent}, enabled{e},
-          tabWidth{tw} { }
-    };
-    using TabList = vector<Tab>;
-
-    TabList _tabs;
-    int     _tabWidth{40};
-    int     _tabHeight{1};
-    int     _activeTab{-1};
-    bool    _firstTime{true};
-
-    enum {
-      kTabLeftOffset = 0,
-      kTabSpacing = 1,
-      kTabPadding = 4
-    };
-
-  private:
-    void updateActiveTab();
-
-  private:
-    // Following constructors and assignment operators not supported
-    TabWidget() = delete;
-    TabWidget(const TabWidget&) = delete;
-    TabWidget(TabWidget&&) = delete;
-    TabWidget& operator=(const TabWidget&) = delete;
-    TabWidget& operator=(TabWidget&&) = delete;
+    int getTabWidth()  { return tabs()->tab_width;  }
+    int getTabHeight() { return tabs()->tab_height; }
+    int getActiveTab() { return tabs()->active; }
 };
 
 #endif

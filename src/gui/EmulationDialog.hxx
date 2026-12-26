@@ -18,7 +18,6 @@
 #ifndef EMULATION_DIALOG_HXX
 #define EMULATION_DIALOG_HXX
 
-class RadioButtonGroup;
 
 #include "Dialog.hxx"
 
@@ -45,7 +44,7 @@ class EmulationDialog : public Dialog
     CheckboxWidget*   myUseThreads{nullptr};
     CheckboxWidget*   myAutoPauseWidget{nullptr};
     CheckboxWidget*   myConfirmExitWidget{nullptr};
-    RadioButtonGroup* mySaveOnExitGroup{nullptr};
+    radio_group_t* mySaveOnExitGroup{nullptr};
     CheckboxWidget*   myAutoSlotWidget{nullptr};
 
     enum {

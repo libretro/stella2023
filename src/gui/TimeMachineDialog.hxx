@@ -21,7 +21,6 @@
 class CommandSender;
 class DialogContainer;
 class OSystem;
-class TimeLineWidget;
 
 #include "Dialog.hxx"
 

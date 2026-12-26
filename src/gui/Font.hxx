@@ -21,34 +21,47 @@
 #ifndef FONT_HXX
 #define FONT_HXX
 
-#include "surface.h"
+#include "fonts.h"
 #include "bspf.hxx"
 
-// What the files of the fonts are made of
-using BBX = font_box_t;
 using FontDesc = font_desc_t;
 
 namespace GUI {
 
+// The fonts there are, see fonts.h
+inline const FontDesc& stellaDesc = gui_fonts[FONT_STELLA];
+inline const FontDesc& consoleDesc = gui_fonts[FONT_CONSOLE];
+inline const FontDesc& consoleBDesc = gui_fonts[FONT_CONSOLE_BOLD];
+inline const FontDesc& consoleMediumDesc = gui_fonts[FONT_CONSOLE_MEDIUM];
+inline const FontDesc& consoleMediumBDesc = gui_fonts[FONT_CONSOLE_MEDIUM_BOLD];
+inline const FontDesc& stellaMediumDesc = gui_fonts[FONT_STELLA_MEDIUM];
+inline const FontDesc& stellaLargeDesc = gui_fonts[FONT_STELLA_LARGE];
+inline const FontDesc& stella12x24tDesc = gui_fonts[FONT_STELLA_12X24];
+inline const FontDesc& stella14x28tDesc = gui_fonts[FONT_STELLA_14X28];
+inline const FontDesc& stella16x32tDesc = gui_fonts[FONT_STELLA_16X32];
+
+/**
+  One of these fonts, for the C++ code of the dialogs and the debugger.
+*/
 class Font
 {
   public:
-    explicit Font(const FontDesc& desc) : myFontDesc{desc} { }
+    explicit Font(const FontDesc& desc) : myFontDesc{&desc} { }
 
-    const FontDesc& desc() const { return myFontDesc; }
+    const FontDesc& desc() const { return *myFontDesc; }
 
-    int getFontHeight() const { return myFontDesc.height; }
-    int getLineHeight() const { return myFontDesc.height + 2; }
-    int getMaxCharWidth() const { return myFontDesc.maxwidth; }
+    int getFontHeight() const { return myFontDesc->height; }
+    int getLineHeight() const { return font_line_height(myFontDesc); }
+    int getMaxCharWidth() const { return myFontDesc->maxwidth; }
 
-    int getCharWidth(uInt8 chr) const { return font_char_width(&myFontDesc, chr); }
+    int getCharWidth(uInt8 chr) const { return font_char_width(myFontDesc, chr); }
 
     int getStringWidth(string_view str) const {
-      return font_text_width(&myFontDesc, str.data(), str.size());
+      return font_text_width(myFontDesc, str.data(), str.size());
     }
 
   private:
-    FontDesc myFontDesc;
+    const FontDesc* const myFontDesc;
 
   private:
     // Following constructors and assignment operators not supported

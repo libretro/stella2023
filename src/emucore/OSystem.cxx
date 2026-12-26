@@ -25,7 +25,6 @@
 #include "MessageMenu.hxx"
 #include "OptionsMenu.hxx"
 #include "PlusRomsMenu.hxx"
-#include "ScrollBarWidget.hxx"
 #include "TimeMachine.hxx"
 #ifdef DEBUGGER_SUPPORT
   #include "Debugger.hxx"
@@ -62,12 +61,6 @@ void OSystem::createDialogs()
 
   // Set quick select delay when typing characters in listwidgets
   FileListWidget::setQuickSelectDelay(set.getInt("listdelay"));
-  // Set number of lines a mousewheel will scroll
-  ScrollBarWidget::setWheelLines(set.getInt("mwheel"));
-  // Mouse double click, and delay and rate of the controllers
-  DialogContainer::setDoubleClickDelay(set.getInt("mdouble"));
-  DialogContainer::setControllerDelay(set.getInt("inpDelay"));
-  DialogContainer::setControllerRate(set.getInt("inpRate"));
   // Integer to string conversions (for HEX) use upper or lower-case
   Common::Base::setHexUppercase(set.getBool("dbg.uhex"));
 
@@ -159,9 +152,6 @@ string OSystem::getROMMD5(const FSNode& rom)
 
 namespace {
   OSystem& of(app_gui_t* gui) { return *reinterpret_cast<OSystem*>(gui); }
-  DialogContainer& of(app_dialogs_t* dialogs) {
-    return *reinterpret_cast<DialogContainer*>(dialogs);
-  }
 } // namespace
 
 app_gui_t* app_gui_new(app_t* app)
@@ -177,9 +167,12 @@ void app_gui_controllers_changed(app_gui_t* gui) { of(gui).controllersChanged();
 
 app_dialogs_t* app_gui_dialogs(app_gui_t* gui, event_state state)
 {
-  if(state == EVENT_STATE_TIME_MACHINE)
-    of(gui).timeMachine().requestResize();
-  return reinterpret_cast<app_dialogs_t*>(of(gui).dialogs(state));
+  DialogContainer* const dialogs = of(gui).dialogs(state);
+
+  if(!dialogs)
+    return nullptr;
+  dialogs->requestResize();
+  return dialogs->core();
 }
 
 display_status app_gui_open_launcher(app_gui_t* gui) { return of(gui).launcher().initializeVideo(); }
@@ -204,46 +197,6 @@ void app_gui_ask_exit(app_gui_t*, bool loses_progress)
 
 bool app_gui_is_confirmed(app_gui_t* gui)          { return of(gui).messageMenu().confirmed(); }
 void app_gui_set_winds(app_gui_t* gui, int winds)  { of(gui).timeMachine().setEnterWinds(winds); }
-
-void app_dialogs_show(app_dialogs_t* dialogs)      { of(dialogs).reStack(); }
-void app_dialogs_close(app_dialogs_t* dialogs)     { of(dialogs).removeDialog(); }
-void app_dialogs_reload(app_dialogs_t* dialogs)    { of(dialogs).handleEvent(Event::UIReload); }
-bool app_dialogs_update(app_dialogs_t* dialogs)
-{
-  of(dialogs).tick();
-  return of(dialogs).needsRedraw();
-}
-void app_dialogs_draw(app_dialogs_t* dialogs, bool all)  { of(dialogs).draw(all); }
-void app_dialogs_render(app_dialogs_t* dialogs)          { of(dialogs).render(); }
-bool app_dialogs_can_resize(app_dialogs_t* dialogs) { return of(dialogs).baseDialogIsActive(); }
-
-void app_dialogs_time(app_dialogs_t* dialogs, uint64_t time) { of(dialogs).updateTime(time); }
-void app_dialogs_text(app_dialogs_t* dialogs, char text)     { of(dialogs).handleTextEvent(text); }
-void app_dialogs_key(app_dialogs_t* dialogs, int key, int mod, bool pressed, bool repeated)
-{
-  of(dialogs).handleKeyEvent(static_cast<StellaKey>(key), static_cast<StellaMod>(mod),
-                             pressed, repeated);
-}
-void app_dialogs_button(app_dialogs_t* dialogs, int stick, int button, bool pressed)
-{
-  of(dialogs).handleJoyBtnEvent(stick, button, pressed);
-}
-void app_dialogs_axis(app_dialogs_t* dialogs, int stick, int axis, int dir, int button)
-{
-  of(dialogs).handleJoyAxisEvent(stick, static_cast<JoyAxis>(axis), static_cast<JoyDir>(dir), button);
-}
-void app_dialogs_hat(app_dialogs_t* dialogs, int stick, int hat, int dir, int button)
-{
-  of(dialogs).handleJoyHatEvent(stick, hat, static_cast<JoyHatDir>(dir), button);
-}
-void app_dialogs_mouse_move(app_dialogs_t* dialogs, int x, int y)
-{
-  of(dialogs).handleMouseMotionEvent(x, y);
-}
-void app_dialogs_mouse_button(app_dialogs_t* dialogs, mouse_button button, bool pressed, int x, int y)
-{
-  of(dialogs).handleMouseButtonEvent(static_cast<MouseButton>(button), pressed, x, y);
-}
 
 #ifdef DEBUGGER_SUPPORT
 display_status app_gui_open_debugger(app_gui_t* gui) { return of(gui).debugger().initializeVideo(); }

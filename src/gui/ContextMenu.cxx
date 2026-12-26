@@ -22,7 +22,6 @@
 #include "Font.hxx"
 #include "Dialog.hxx"
 #include "DialogContainer.hxx"
-#include "ScrollBarWidget.hxx"
 #include "PopUpWidget.hxx"
 #include "ContextMenu.hxx"
 
@@ -35,6 +34,7 @@ ContextMenu::ContextMenu(GuiObject* boss, const GUI::Font& font,
     _cmd{cmd},
     _maxWidth{width}
 {
+  setNoShading();
   setArrows();
   addItems(items);
 }
@@ -270,9 +270,9 @@ void ContextMenu::handleMouseWheel(int x, int y, int direction)
   if(_showScroll)
   {
     if(direction < 0)
-      scrollUp(ScrollBarWidget::getWheelLines());
+      scrollUp(instance().settings().getInt("mwheel"));
     else if(direction > 0)
-      scrollDown(ScrollBarWidget::getWheelLines());
+      scrollDown(instance().settings().getInt("mwheel"));
   }
 }
 

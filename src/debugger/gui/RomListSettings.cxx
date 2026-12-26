@@ -35,6 +35,8 @@ RomListSettings::RomListSettings(GuiObject* boss, const GUI::Font& font)
   int xpos = 8, ypos = 8;
   WidgetArray wid;
 
+  setNoShading();
+
   // Set PC to current line
   auto* setPC =
     new ButtonWidget(this, font, xpos, ypos, buttonWidth, buttonHeight,

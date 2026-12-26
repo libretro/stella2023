@@ -21,27 +21,28 @@
 #ifndef DIALOG_HXX
 #define DIALOG_HXX
 
-class FBSurface;
 class OSystem;
 class DialogContainer;
 class TabWidget;
 class CommandSender;
-class ToolTip;
 
+#include "FBSurface.hxx"
 #include "Widget.hxx"
 #include "GuiObject.hxx"
 #include "StellaKeys.hxx"
 #include "EventHandlerConstants.hxx"
+#include "gui_dialog.h"
 #include "bspf.hxx"
 
 /**
-  This is the base class for all dialog boxes.
+  This is the base class for all dialog boxes that are still C++; what they do
+  if it isn't overridden is in gui_dialog.c.
 
   @author  Stephen Anthony
 */
 class Dialog : public GuiObject
 {
-  friend class DialogContainer;
+  friend struct DialogBridge;
 
   public:
     // Current Stella mode
@@ -55,55 +56,44 @@ class Dialog : public GuiObject
            string_view title = "", int x = 0, int y = 0, int w = 0, int h = 0);
     ~Dialog() override;
 
-    void clear();
-    void open();
-    void close();
+    dialog_t* core() const { return myCore; }
 
-    bool isVisible() const override { return _visible; }
+    void clear() { dialog_clear(myCore); }
+    void open()  { dialog_open(myCore); }
+    void close() { dialog_close(myCore); }
 
-    virtual void setPosition();
-    virtual void drawDialog();
+    virtual void setPosition() { dialog_default_place(myCore); }
+    virtual void drawDialog()  { dialog_default_draw(myCore); }
     virtual void loadConfig()  { }
     virtual void saveConfig()  { }
     virtual void setDefaults() { }
 
-    void setDirty() override;
-    void setDirtyChain() override;
-    void redraw(bool force = false);
-    void drawChain() override;
-    void render();
+    void redraw(bool force = false) { dialog_redraw(myCore, force); }
 
-    void tick() override;
+    virtual void tick() { dialog_default_tick(myCore); }
 
     void addFocusWidget(Widget* w) override;
     int addToFocusList(const WidgetArray& list) override;
     int addToFocusList(const WidgetArray& list, const TabWidget* w, int tabId);
-    void addBGroupToFocusList(const WidgetArray& list) { _buttonGroup = list; }
+    void addBGroupToFocusList(const WidgetArray& list);
     void addTabWidget(TabWidget* w);
-    void addDefaultWidget(ButtonWidget* w) { _defaultWidget = w; }
-    void addExtraWidget(ButtonWidget* w)   { _extraWidget = w;   }
-    void addOKWidget(ButtonWidget* w)      { _okWidget = w;      }
-    void addCancelWidget(ButtonWidget* w)  { _cancelWidget = w;  }
-    void setFocus(const Widget* w);
+    void addDefaultWidget(ButtonWidget* w) { setButton(_defaultWidget, myCore->default_button, w); }
+    void addExtraWidget(ButtonWidget* w)   { setButton(_extraWidget, myCore->extra_button, w); }
+    void addOKWidget(ButtonWidget* w)      { setButton(_okWidget, myCore->ok_button, w); }
+    void addCancelWidget(ButtonWidget* w)  { setButton(_cancelWidget, myCore->cancel_button, w); }
+    void setFocus(const Widget* w) { dialog_set_focus(myCore, w ? w->widget() : nullptr); }
 
     /** Returns the base surface associated with this dialog. */
-    FBSurface& surface() const { return *_surface; }
+    FBSurface& surface() const { return FBSurface::of(myCore->surface); }
 
     /**
-      This method is called each time the main Dialog::render is called.
+      This method is called each time the dialog is rendered.
       It is called *after* the dialog has been rendered, so it can be
       used to render another surface on top of it, among other things.
     */
-    void addRenderCallback(const RenderCallback& callback);
+    void addRenderCallback(const RenderCallback& callback) { _renderCallback = callback; }
 
-    void setTitle(string_view title);
-    bool hasTitle() { return !_title.empty(); }
-
-    void initHelp();
-    void setHelpAnchor(string_view helpAnchor, bool debugger = false);
-    void setHelpURL(string_view helpURL);
-
-    virtual bool isShading() const { return true; }
+    void setTitle(string_view title) { dialog_set_title(myCore, string{title}.c_str()); }
 
     /**
       Determine the maximum width/height of a dialog based on the minimum
@@ -133,47 +123,76 @@ class Dialog : public GuiObject
     */
     bool shouldResize(uInt32& w, uInt32& h) const;
 
-    ToolTip& tooltip() { return *_toolTip; }
+    // The text that is shown for the widget at the mouse
+    void hideToolTip() { tip_hide(&myCore->tip); }
+    void setToolTipFont(const GUI::Font& font) { tip_set_font(&myCore->tip, &font.desc()); }
 
     int lineHeight() const { return _font.getLineHeight(); }
     int fontHeight() const { return _font.getFontHeight(); }
     int fontWidth() const { return _font.getMaxCharWidth(); }
-    int buttonHeight() const { return lineHeight() * 1.25; }
+    int buttonHeight() const { return dialog_button_height(myCore); }
     int buttonWidth(string_view label) const {
-      return _font.getStringWidth(label) + fontWidth() * 2.5;
+      return dialog_button_width(myCore, string{label}.c_str());
     }
-    int buttonGap() const { return fontWidth(); }
-    int hBorder() const { return fontWidth() * 1.25; }
-    int vBorder() const { return fontHeight() / 2; }
-    int vGap() const { return fontHeight() / 4; }
-    int indent() const { return fontWidth() * 2; }
+    int buttonGap() const { return dialog_button_gap(myCore); }
+    int hBorder() const { return dialog_h_border(myCore); }
+    int vBorder() const { return dialog_v_border(myCore); }
+    int vGap() const { return dialog_v_gap(myCore); }
+    int indent() const { return dialog_indent(myCore); }
 
   protected:
     enum {
-      kHelpCmd = 'DlHp'
+      kHelpCmd = GUI_COMMAND_HELP
     };
 
-    void draw() override { }
-    void releaseFocus() override;
-
-    virtual void handleText(char text);
-    virtual void handleKeyDown(StellaKey key, StellaMod modifiers, bool repeated = false);
-    virtual void handleKeyUp(StellaKey key, StellaMod modifiers);
-    virtual void handleMouseDown(int x, int y, MouseButton b, int clickCount);
-    virtual void handleMouseUp(int x, int y, MouseButton b, int clickCount);
-    virtual void handleMouseWheel(int x, int y, int direction);
-    virtual void handleMouseMoved(int x, int y);
-    virtual bool handleMouseClicks(int x, int y, MouseButton b);
-    virtual void handleJoyDown(int stick, int button, bool longPress = false);
-    virtual void handleJoyUp(int stick, int button);
-    virtual void handleJoyAxis(int stick, JoyAxis axis, JoyDir adir, int button = JOY_CTRL_NONE);
-    virtual bool handleJoyHat(int stick, int hat, JoyHatDir hdir, int button = JOY_CTRL_NONE);
+    virtual void handleText(char text) { dialog_default_text(myCore, text); }
+    virtual void handleKeyDown(StellaKey key, StellaMod modifiers, bool repeated = false) {
+      dialog_default_key_down(myCore, key, modifiers, repeated);
+    }
+    virtual void handleKeyUp(StellaKey key, StellaMod modifiers) {
+      dialog_default_key_up(myCore, key, modifiers);
+    }
+    virtual void handleMouseDown(int x, int y, MouseButton b, int clickCount) {
+      dialog_default_mouse_down(myCore, x, y, static_cast<mouse_button>(b), clickCount);
+    }
+    virtual void handleMouseUp(int x, int y, MouseButton b, int clickCount) {
+      dialog_default_mouse_up(myCore, x, y, static_cast<mouse_button>(b), clickCount);
+    }
+    virtual void handleMouseWheel(int x, int y, int direction) {
+      dialog_default_mouse_wheel(myCore, x, y, direction);
+    }
+    virtual void handleMouseMoved(int x, int y) { dialog_default_mouse_moved(myCore, x, y); }
+    virtual bool handleMouseClicks(int x, int y, MouseButton b) {
+      return dialog_default_mouse_repeats(myCore, x, y, static_cast<mouse_button>(b));
+    }
+    virtual void handleJoyDown(int stick, int button, bool longPress = false) {
+      dialog_default_joy_down(myCore, stick, button, longPress);
+    }
+    virtual void handleJoyUp(int stick, int button) {
+      dialog_default_joy_up(myCore, stick, button);
+    }
+    virtual void handleJoyAxis(int stick, JoyAxis axis, JoyDir adir, int button = JOY_CTRL_NONE) {
+      dialog_default_joy_axis(myCore, stick, static_cast<int>(axis), static_cast<int>(adir), button);
+    }
+    virtual bool handleJoyHat(int stick, int hat, JoyHatDir hdir, int button = JOY_CTRL_NONE) {
+      return dialog_default_joy_hat(myCore, stick, hat, static_cast<int>(hdir), button);
+    }
     virtual void handleEvent(Event::Type event) {}
-    void handleCommand(CommandSender* sender, int cmd, int data, int id) override;
-    virtual Event::Type getJoyAxisEvent(int stick, JoyAxis axis, JoyDir adir, int button);
+    void handleCommand(CommandSender* sender, int cmd, int data, int id) override {
+      dialog_default_command(myCore, cmd, data, id);
+    }
+    virtual Event::Type getJoyAxisEvent(int stick, JoyAxis axis, JoyDir adir, int button) {
+      return static_cast<Event::Type>(dialog_default_axis_event(myCore, stick,
+        static_cast<int>(axis), static_cast<int>(adir), button));
+    }
 
-    Widget* findWidget(int x, int y) const; // Find the widget at pos x,y if any
-
+    // To the widget that has the focus; returns whether it was for it
+    bool sendToFocus(Event::Type event) {
+      return myCore->focused && widget_event(myCore->focused, event);
+    }
+    bool sendToFocus(StellaKey key, StellaMod mod) {
+      return myCore->focused && widget_key_down(myCore->focused, key, mod);
+    }
 
     void addOKBGroup(WidgetArray& wid, const GUI::Font& font,
                      string_view okText = "OK",
@@ -189,10 +208,11 @@ class Dialog : public GuiObject
                                    string_view okText = "OK",
                                    string_view cancelText = "Cancel",
                                    string_view defaultsText = "Defaults",
-                                   bool focusOKButton = true);
+                                   bool focusOKButton = true) {
+      addDefaultsExtraOKCancelBGroup(wid, font, "", 0, okText, cancelText, defaultsText,
+                                     focusOKButton);
+    }
 
-    // NOTE: This method, and the three above it, are due to be refactored at some
-    //       point, since the parameter list is kind of getting ridiculous
     void addDefaultsExtraOKCancelBGroup(WidgetArray& wid, const GUI::Font& font,
                                         string_view extraText, int extraCmd,
                                         string_view okText = "OK",
@@ -200,80 +220,42 @@ class Dialog : public GuiObject
                                         string_view defaultsText = "Defaults",
                                         bool focusOKButton = true);
 
-    void processCancelWithoutWidget(bool state = true) { _processCancel = state; }
+    void processCancelWithoutWidget(bool state = true) { myCore->can_cancel = state; }
     virtual void processCancel() { close(); }
 
+    // Doesn't darken the dialog below
+    void setNoShading() { myCore->has_no_shade = true; }
+
     /** Define the size (allowed) for the dialog. */
-    void setSize(uInt32 w, uInt32 h, uInt32 max_w, uInt32 max_h);
-    void positionAt(uInt32 pos);
+    void setSize(uInt32 w, uInt32 h, uInt32 max_w, uInt32 max_h) {
+      dialog_set_size(myCore, w, h, max_w, max_h);
+    }
+    void positionAt(uInt32 pos) { dialog_place_at(myCore, pos); }
 
     virtual bool repeatEnabled() { return true; }
 
   private:
-    void buildCurrentFocusList(int tabID = -1);
-    bool handleNavEvent(Event::Type e, bool repeated = false);
-    void getTabIdForWidget(const Widget* w);
-    bool cycleTab(int direction);
-    string getHelpURL() const override;
-    bool hasHelp() const override { return !getHelpURL().empty(); }
-    void openHelp();
+    static void setButton(ButtonWidget*& button, widget_t*& core, ButtonWidget* w) {
+      button = w;
+      core = w ? w->widget() : nullptr;
+    }
+    // C++ widgets for the buttons that were made
+    ButtonWidget* wrap(const GUI::Font& font, widget_t* core);
+    void wrapButtons(WidgetArray& wid, const GUI::Font& font, widget_list_t& list);
+
+  private:
+    dialog_t* const myCore;
+    RenderCallback _renderCallback;
 
   protected:
     const GUI::Font& _font;
 
-    Widget* _mouseWidget{nullptr};
-    Widget* _focusedWidget{nullptr};
-    Widget* _dragWidget{nullptr};
     ButtonWidget* _defaultWidget{nullptr};
     ButtonWidget* _extraWidget{nullptr};
     ButtonWidget* _okWidget{nullptr};
     ButtonWidget* _cancelWidget{nullptr};
 
-    bool    _visible{false};
-    bool    _processCancel{false};
-    string  _title;
-    int     _th{0};
-    int     _layer{0};
-    unique_ptr<ToolTip> _toolTip;
-    string  _helpAnchor;
-    string  _helpURL;
-    bool    _debuggerHelp{false};
-    ButtonWidget* _helpWidget{nullptr};
-
-  private:
-    struct Focus {
-      Widget* widget{nullptr};
-      WidgetArray list;
-
-      explicit Focus(Widget* w = nullptr) : widget{w} { }
-    };
-    using FocusList = vector<Focus>;
-
-    struct TabFocus {
-      TabWidget* widget{nullptr};
-      FocusList focus;
-      uInt32 currentTab{0};
-
-      explicit TabFocus(TabWidget* w = nullptr) : widget{w} { }
-
-      void appendFocusList(WidgetArray& list);
-      void saveCurrentFocus(Widget* w);
-      Widget* getNewFocus();
-    };
-    using TabFocusList = vector<TabFocus>;
-
-    Focus        _myFocus;    // focus for base dialog
-    TabFocusList _myTabList;  // focus for each tab (if any)
-
-    WidgetArray _buttonGroup;
-    shared_ptr<FBSurface> _surface;
-    shared_ptr<FBSurface> _shadeSurface;
-
-    int _tabID{0};
-    uInt32 _max_w{0}; // maximum wanted width
-    uInt32 _max_h{0}; // maximum wanted height
-
-    RenderCallback _renderCallback;
+    int& _th;
 
   private:
     // Following constructors and assignment operators not supported

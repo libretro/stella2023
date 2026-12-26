@@ -13,75 +13,38 @@
 //
 // See the file "License.txt" for information on usage and redistribution of
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
+//
+//   Based on code from ScummVM - Scumm Interpreter
+//   Copyright (C) 2002-2004 The ScummVM project
 //============================================================================
 
 #ifndef SCROLL_BAR_WIDGET_HXX
 #define SCROLL_BAR_WIDGET_HXX
 
-class GuiObject;
-
 #include "Widget.hxx"
-#include "Command.hxx"
-#include "bspf.hxx"
 
-class ScrollBarWidget : public Widget, public CommandSender
+class ScrollBarWidget : public CoreWidget
 {
   public:
     ScrollBarWidget(GuiObject* boss, const GUI::Font& font,
-                    int x, int y, int w, int h);
-    ~ScrollBarWidget() override = default;
+                    int x, int y, int w, int h)
+      : ScrollBarWidget(boss, font, scroll_bar_new(boss->object(), &font.desc(), x, y, w, h)) { }
 
-    void recalc();
-    void handleMouseWheel(int x, int y, int direction) override;
+    void recalc() { scroll_bar_update(&myBar); }
 
-    static void setWheelLines(int lines) { _WHEEL_LINES = lines; }
-    static int  getWheelLines()          { return _WHEEL_LINES;  }
-    static int scrollBarWidth(const GUI::Font& font)
-    {
-      return font.getFontHeight() < 24 ? 15 : 23;
-    }
+    static int scrollBarWidth(const GUI::Font& font) { return scroll_bar_width(&font.desc()); }
 
   private:
-    void drawWidget(bool hilite) override;
-    void checkBounds(int old_pos);
+    ScrollBarWidget(GuiObject* boss, const GUI::Font& font, scroll_bar_t* bar)
+      : CoreWidget(boss, font, &bar->widget), myBar{*bar} { }
 
-    void handleMouseDown(int x, int y, MouseButton b, int clickCount) override;
-    void handleMouseUp(int x, int y, MouseButton b, int clickCount) override;
-    void handleMouseMoved(int x, int y) override;
-    bool handleMouseClicks(int x, int y, MouseButton b) override;
-    void handleMouseLeft() override;
-    void setArrows();
+    scroll_bar_t& myBar;
 
   public:
-    int _numEntries{0};
-    int _entriesPerPage{0};
-    int _currentPos{0};
-    int _wheel_lines{0};
-
-  private:
-    enum class Part { None, UpArrow, DownArrow, Slider, PageUp, PageDown };
-
-    Part _part{Part::None};
-    Part _draggingPart{Part::None};
-    int _sliderHeight{0};
-    int _sliderPos{0};
-    int _sliderDeltaMouseDownPos{0};
-    int _upDownWidth{0};
-    int _upDownHeight{0};
-    int _upDownBoxHeight{0};
-    int _scrollBarWidth{0};
-    const uInt32* _upImg{nullptr};
-    const uInt32* _downImg{nullptr};
-
-    static int _WHEEL_LINES;
-
-  private:
-    // Following constructors and assignment operators not supported
-    ScrollBarWidget() = delete;
-    ScrollBarWidget(const ScrollBarWidget&) = delete;
-    ScrollBarWidget(ScrollBarWidget&&) = delete;
-    ScrollBarWidget& operator=(const ScrollBarWidget&) = delete;
-    ScrollBarWidget& operator=(ScrollBarWidget&&) = delete;
+    int& _numEntries{myBar.count};
+    int& _entriesPerPage{myBar.per_page};
+    int& _currentPos{myBar.pos};
+    int& _wheel_lines{myBar.wheel_lines};
 };
 
 #endif

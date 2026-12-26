@@ -23,7 +23,6 @@ class GuiObject;
 class EditTextWidget;
 class PopUpWidget;
 class StaticTextWidget;
-class RadioButtonGroup;
 class TabWidget;
 class SliderWidget;
 class QuadTariDialog;
@@ -104,9 +103,9 @@ class GameInfoDialog : public Dialog, public CommandSender
     CheckboxWidget*   mySound{nullptr};
 
     // Console properties
-    RadioButtonGroup* myLeftDiffGroup{nullptr};
-    RadioButtonGroup* myRightDiffGroup{nullptr};
-    RadioButtonGroup* myTVTypeGroup{nullptr};
+    radio_group_t* myLeftDiffGroup{nullptr};
+    radio_group_t* myRightDiffGroup{nullptr};
+    radio_group_t* myTVTypeGroup{nullptr};
 
     // Controller properties
     StaticTextWidget* myLeftPortLabel{nullptr};

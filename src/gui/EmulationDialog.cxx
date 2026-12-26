@@ -20,7 +20,6 @@
 #include "OSystem.hxx"
 #include "Console.hxx"
 #include "FrameBuffer.hxx"
-#include "RadioButtonWidget.hxx"
 
 #include "EmulationDialog.hxx"
 
@@ -140,7 +139,7 @@ EmulationDialog::EmulationDialog(OSystem& osystem, DialogContainer& parent,
   new StaticTextWidget(this, font, HBORDER, ypos + 1,
                        "When entering/exiting emulation:");
   ypos += lineHeight + VGAP;
-  mySaveOnExitGroup = new RadioButtonGroup();
+  mySaveOnExitGroup = radio_group_new();
   auto* r = new RadioButtonWidget(this, font, xpos, ypos + 1,
                                   "Do nothing", mySaveOnExitGroup);
   wid.push_back(r);
@@ -201,7 +200,7 @@ void EmulationDialog::loadConfig()
 
   // Save on exit
   const string saveOnExit{settings.getString("saveonexit")};
-  mySaveOnExitGroup->setSelected(saveOnExit == "all" ? 2 : saveOnExit == "current" ? 1 : 0);
+  radio_group_select(mySaveOnExitGroup, saveOnExit == "all" ? 2 : saveOnExit == "current" ? 1 : 0);
   // Automatically change save state slots
   myAutoSlotWidget->setState(settings.getBool("autoslot"));
 }
@@ -239,7 +238,7 @@ void EmulationDialog::saveConfig()
   settings.setValue("confirmexit", myConfirmExitWidget->getState());
 
   // Save on exit
-  const int saveOnExit = mySaveOnExitGroup->getSelected();
+  const int saveOnExit = mySaveOnExitGroup->selected;
   settings.setValue("saveonexit",
                     saveOnExit == 0 ? "none" : saveOnExit == 1 ? "current" : "all");
   // Automatically change save state slots
@@ -271,7 +270,7 @@ void EmulationDialog::setDefaults()
   myAutoPauseWidget->setState(false);
   myConfirmExitWidget->setState(false);
 
-  mySaveOnExitGroup->setSelected(0);
+  radio_group_select(mySaveOnExitGroup, 0);
   myAutoSlotWidget->setState(false);
 }
 

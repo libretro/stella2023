@@ -20,7 +20,6 @@
 #include "EditTextWidget.hxx"
 #include "FBSurface.hxx"
 #include "FileListWidget.hxx"
-#include "Icons.hxx"
 #include "OSystem.hxx"
 
 #include "NavigationWidget.hxx"
@@ -40,11 +39,11 @@ NavigationWidget::NavigationWidget(GuiObject* boss, const GUI::Font& font,
       fontWidth    = _font.getMaxCharWidth(),
       BTN_GAP      = fontWidth / 4;
     const bool smallIcon = lineHeight < 26;
-    const GUI::Icon& homeIcon = smallIcon ? GUI::icon_home_small : GUI::icon_home_large;
-    const GUI::Icon& prevIcon = smallIcon ? GUI::icon_prev_small : GUI::icon_prev_large;
-    const GUI::Icon& nextIcon = smallIcon ? GUI::icon_next_small : GUI::icon_next_large;
-    const GUI::Icon& upIcon = smallIcon ? GUI::icon_up_small : GUI::icon_up_large;
-    const int iconWidth = homeIcon.width();
+    const icon_t& homeIcon = smallIcon ? icon_home_small : icon_home_large;
+    const icon_t& prevIcon = smallIcon ? icon_prev_small : icon_prev_large;
+    const icon_t& nextIcon = smallIcon ? icon_next_small : icon_next_large;
+    const icon_t& upIcon = smallIcon ? icon_up_small : icon_up_large;
+    const int iconWidth = homeIcon.w;
     const int buttonWidth = iconWidth + ((fontWidth + 1) & ~0b1) + 1; // round up to next odd
     const int buttonHeight = h;
 #ifndef BSPF_MACOS
@@ -295,7 +294,7 @@ NavigationWidget::PathWidget::FolderLinkWidget::FolderLinkWidget(
   _bgcolor = kDlgColor;
   _bgcolorhi = kBtnColorHi;
   _textcolor = kTextColor;
-  _align = TextAlign::Center;
+  setAlign(TextAlign::Center);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -305,6 +304,6 @@ void NavigationWidget::PathWidget::FolderLinkWidget::drawWidget(bool hilite)
 
   if(hilite)
     s.frameRect(_x, _y, _w, _h, kBtnBorderColorHi);
-  s.drawString(_font, _label, _x + 1, _y + (_h - _font.getFontHeight()) / 2 , _w,
-    hilite ? _textcolorhi : _textcolor, _align);
+  s.drawString(_font, getLabel(), _x + 1, _y + (_h - _font.getFontHeight()) / 2 , _w,
+    hilite ? _textcolorhi : _textcolor, TextAlign::Center);
 }

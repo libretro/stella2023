@@ -9,6 +9,13 @@ MODULE_OBJS := \
 	src/emucore/FSNode.o \
 	src/emucore/FrameBuffer.o \
 	src/emucore/OSystem.o \
+	src/gui/gui_dialog.o \
+	src/gui/dialogs.o \
+	src/gui/fonts.o \
+	src/gui/icons.o \
+	src/gui/tip.o \
+	src/gui/gui_widget.o \
+	src/gui/widgets.o \
         src/gui/AboutDialog.o \
         src/gui/BrowserDialog.o \
         src/gui/CheckListWidget.o \
@@ -52,19 +59,14 @@ MODULE_OBJS := \
         src/gui/ProgressDialog.o \
         src/gui/QuadTariDialog.o \
         src/gui/R77HelpDialog.o \
-        src/gui/RadioButtonWidget.o \
         src/gui/RomAuditDialog.o \
         src/gui/RomImageWidget.o \
         src/gui/RomInfoWidget.o \
-        src/gui/ScrollBarWidget.o \
         src/gui/SnapshotDialog.o \
         src/gui/StellaSettingsDialog.o \
         src/gui/StringListWidget.o \
-        src/gui/TabWidget.o \
-        src/gui/TimeLineWidget.o \
         src/gui/TimeMachineDialog.o \
         src/gui/TimeMachine.o \
-        src/gui/ToolTip.o \
         src/gui/UndoHandler.o \
         src/gui/UIDialog.o \
         src/gui/VideoAudioDialog.o \

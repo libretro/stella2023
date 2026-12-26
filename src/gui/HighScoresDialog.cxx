@@ -208,7 +208,7 @@ HighScoresDialog::HighScoresDialog(OSystem& osystem, DialogContainer& parent,
   _defaultWidget->setToolTip("Click to reset all high scores of this variation.");
   addToFocusList(wid);
 
-  _focusedWidget = _okWidget; // start with focus on 'Save' button
+  core()->focused = core()->ok_button; // start with focus on 'Save' button
 
   setHelpAnchor("Highscores");
 }

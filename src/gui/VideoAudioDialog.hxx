@@ -23,7 +23,6 @@ class CheckboxWidget;
 class ColorWidget;
 class DialogContainer;
 class PopUpWidget;
-class RadioButtonGroup;
 class SliderWidget;
 class StaticTextWidget;
 class EditTextWidget;

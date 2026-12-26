@@ -44,21 +44,14 @@ void TimeMachine::requestResize()
   if(myWidth != w)
   {
     myWidth = w;
-    Dialog* oldPtr = myBaseDialog;
+    const dialog_t* const oldPtr = myBaseDialog->core();
     const Int32 enterWinds = static_cast<TimeMachineDialog*>(myBaseDialog)->getEnterWinds();
     delete myBaseDialog;
     myBaseDialog = new TimeMachineDialog(myOSystem, *this, myWidth);
     setEnterWinds(enterWinds);
-    Dialog* newPtr = myBaseDialog;
 
-    // Update the container stack; it may contain a reference to the old pointer
-    if(oldPtr != newPtr)
-    {
-      myDialogStack.applyAll([&oldPtr,&newPtr](Dialog*& d){
-        if(d == oldPtr)
-          d = newPtr;
-        });
-    }
+    // Update the container stack; it may contain a reference to the old one
+    dialogs_replace(core(), oldPtr, myBaseDialog->core());
   }
 }
 

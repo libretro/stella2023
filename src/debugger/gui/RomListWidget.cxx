@@ -21,7 +21,6 @@
 #include "DiStella.hxx"
 #include "Widget.hxx"
 #include "Dialog.hxx"
-#include "ToolTip.hxx"
 #include "StellaKeys.hxx"
 #include "FBSurface.hxx"
 #include "Font.hxx"
@@ -247,7 +246,7 @@ void RomListWidget::handleMouseDown(int x, int y, MouseButton b, int clickCount)
     // Set selected and add menu at current x,y mouse location
     _selectedItem = findItem(x, y);
     scrollToSelected();
-    dialog().tooltip().hide();
+    dialog().hideToolTip();
     myMenu->show(x + getAbsX(), y + getAbsY(),
                  dialog().surface().dstRect(), _selectedItem);
   }
@@ -498,7 +497,7 @@ string RomListWidget::getToolTip(const Common::Point& pos) const
   }
   ostringstream buf;
 
-  buf << _toolTipText
+  buf << toolTipText()
     << "$" << Common::Base::toString(val, Common::Base::Fmt::_16)
     << " = #" << val;
   if(val < 0x100)
@@ -662,7 +661,7 @@ void RomListWidget::startEditMode()
       return;
 
     _editMode = true;
-    dialog().tooltip().hide();
+    dialog().hideToolTip();
     switch(myDisasm->list[_selectedItem].type)
     {
       case SYSTEM_ACCESS_GFX:

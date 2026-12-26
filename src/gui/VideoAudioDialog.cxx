@@ -202,7 +202,7 @@ void VideoAudioDialog::addDisplayTab()
   // Add items for tab 0
   addToFocusList(wid, myTab, tabID);
 
-  myTab->parentWidget(tabID)->setHelpAnchor("VideoAudioDisplay");
+  myTab->setTabHelpAnchor(tabID, "VideoAudioDisplay");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -333,7 +333,7 @@ void VideoAudioDialog::addPaletteTab()
   // Add items for tab 1
   addToFocusList(wid, myTab, tabID);
 
-  myTab->parentWidget(tabID)->setHelpAnchor("VideoAudioPalettes");
+  myTab->setTabHelpAnchor(tabID, "VideoAudioPalettes");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -444,7 +444,7 @@ void VideoAudioDialog::addTVEffectsTab()
   // Add items for tab 2
   addToFocusList(wid, myTab, tabID);
 
-  myTab->parentWidget(tabID)->setHelpAnchor("VideoAudioEffects");
+  myTab->setTabHelpAnchor(tabID, "VideoAudioEffects");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -528,7 +528,7 @@ void VideoAudioDialog::addBezelTab()
 
   // Add items for tab 3
 
-  myTab->parentWidget(tabID)->setHelpAnchor("VideoAudioBezels");
+  myTab->setTabHelpAnchor(tabID, "VideoAudioBezels");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -662,7 +662,7 @@ void VideoAudioDialog::addAudioTab()
   // Add items for tab 4
   addToFocusList(wid, myTab, tabID);
 
-  myTab->parentWidget(tabID)->setHelpAnchor("VideoAudioAudio");
+  myTab->setTabHelpAnchor(tabID, "VideoAudioAudio");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

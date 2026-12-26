@@ -18,7 +18,6 @@
 #include "Cart.hxx"
 #include "Widget.hxx"
 #include "Dialog.hxx"
-#include "ToolTip.hxx"
 #include "Settings.hxx"
 #include "StellaKeys.hxx"
 #include "EventHandler.hxx"
@@ -40,11 +39,6 @@
 #include "MessageBox.hxx"
 #include "Debugger.hxx"
 #include "DebuggerParser.hxx"
-#include "ConsoleFont.hxx"
-#include "ConsoleBFont.hxx"
-#include "ConsoleMediumFont.hxx"
-#include "ConsoleMediumBFont.hxx"
-#include "StellaMediumFont.hxx"
 #include "OptionsDialog.hxx"
 #include "BrowserDialog.hxx"
 #include "frame-manager/frame_manager.h"
@@ -98,7 +92,7 @@ void DebuggerDialog::loadConfig()
 
 void DebuggerDialog::saveConfig()
 {
-  myFocusedWidget = _focusedWidget;
+  myFocusedWidget = Widget::of(core()->focused);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -111,7 +105,7 @@ void DebuggerDialog::handleKeyDown(StellaKey key, StellaMod mod, bool repeated)
   }
 
   // Process widget keys first
-  if(_focusedWidget && _focusedWidget->handleKeyDown(key, mod))
+  if(sendToFocus(key, mod))
     return;
 
   // special debugger keys first (cannot be remapped)
@@ -431,7 +425,7 @@ void DebuggerDialog::createFont()
         break;
     }
   }
-  tooltip().setFont(*myNFont);
+  setToolTipFont(*myNFont);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

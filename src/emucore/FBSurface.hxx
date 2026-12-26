@@ -37,6 +37,12 @@ class FBSurface
     FBSurface(video_t* video, int width, int height, ScalingInterpolation inter);
     ~FBSurface() { video_surface_free(&myCore); }
 
+    // One that is C, for as long as it exists
+    static FBSurface& of(video_surface_t& core) {
+      static_assert(sizeof(FBSurface) == sizeof(video_surface_t));
+      return reinterpret_cast<FBSurface&>(core);
+    }
+
     video_surface_t& core() { return myCore; }
     const surface_t& image() const { return myCore.image; }
 

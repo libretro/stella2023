@@ -279,7 +279,7 @@ class Debugger : public DialogContainer
       Answers whether the debugger can be exited.  Currently this only
       happens when no other dialogs are active.
     */
-    bool canExit() const;
+    bool canExit();
 
     /**
       Return (and possibly create) the bottom-most dialog of this container.

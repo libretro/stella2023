@@ -113,15 +113,6 @@ class FrameBuffer
     const GUI::Font& infoFont() const { return *myInfoFont; }
     const GUI::Font& smallFont() const { return *mySmallFont; }
     const GUI::Font& launcherFont() const { return *myLauncherFont; }
-
-    /**
-      Get the font description from the font name
-
-      @param name  The settings name of the font
-
-      @return  The description of the font
-    */
-    static FontDesc getFontDesc(string_view name);
   #endif
 
     bool fullScreen() const { return video_is_fullscreen(&myCore.video); }

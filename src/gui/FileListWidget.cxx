@@ -719,14 +719,14 @@ string FileListWidget::getToolTip(const Common::Point& pos) const
     return EmptyString;
 
   if(_includeSubDirs && static_cast<int>(_dirList.size()) > idx)
-    return _toolTipText + _dirList[idx];
+    return toolTipText() + _dirList[idx];
 
   const string value = _list[idx];
 
   if(static_cast<uInt32>(_font.getStringWidth(value)) > rect.w() - iconWidth())
-    return _toolTipText + value;
+    return toolTipText() + value;
   else
-    return _toolTipText;
+    return toolTipText();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

@@ -25,7 +25,7 @@ class DialogContainer;
 #include "StellaKeys.hxx"
 #include "Variant.hxx"
 #include "event_actions.h"
-#include "app_gui.h"
+#include "gui_dialog.h"
 #include "event_handler.h"
 #include "event_source_sdl.h"
 #include "bspf.hxx"
@@ -69,7 +69,7 @@ class EventHandler
 
     // The dialogs in use, if there are any
     DialogContainer& overlay() const {
-      return *reinterpret_cast<DialogContainer*>(myApp->dialogs);
+      return *static_cast<DialogContainer*>(myApp->dialogs->owner);
     }
     bool hasOverlay() const { return myApp->dialogs != nullptr; }
 

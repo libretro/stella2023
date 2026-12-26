@@ -30,7 +30,6 @@
 #include "TabWidget.hxx"
 #include "Widget.hxx"
 #include "Font.hxx"
-#include "StellaMediumFont.hxx"
 #include "LauncherDialog.hxx"
 #ifdef DEBUGGER_SUPPORT
   #include "DebuggerDialog.hxx"
@@ -201,7 +200,7 @@ UIDialog::UIDialog(OSystem& osystem, DialogContainer& parent,
   // Add items for tab 0
   addToFocusList(wid, myTab, tabID);
 
-  myTab->parentWidget(tabID)->setHelpAnchor("UserInterface");
+  myTab->setTabHelpAnchor(tabID, "UserInterface");
 
   //////////////////////////////////////////////////////////
   // 2) Launcher options
@@ -324,7 +323,7 @@ UIDialog::UIDialog(OSystem& osystem, DialogContainer& parent,
   // Add items for tab 1
   addToFocusList(wid, myTab, tabID);
 
-  myTab->parentWidget(tabID)->setHelpAnchor("ROMInfo");
+  myTab->setTabHelpAnchor(tabID, "ROMInfo");
 
   //////////////////////////////////////////////////////////
   // All ROM settings are disabled while in game mode
@@ -495,7 +494,7 @@ void UIDialog::saveConfig()
 
   // Dialog font
   settings.setValue("dialogfont",
-                    myDialogFontPopup->getSelectedTag().toString());
+                    myDialogFontPopup->getSelectedTag().toCString());
 
   // Enable HiDPI mode
   settings.setValue("hidpi", myHidpiWidget->getState());
@@ -512,19 +511,15 @@ void UIDialog::saveConfig()
 
   // Mouse wheel lines
   settings.setValue("mwheel", myWheelLinesSlider->getValue());
-  ScrollBarWidget::setWheelLines(myWheelLinesSlider->getValue());
 
   // Mouse double click
   settings.setValue("mdouble", myDoubleClickSlider->getValue());
-  DialogContainer::setDoubleClickDelay(myDoubleClickSlider->getValue());
 
   // Controller input delay
   settings.setValue("ctrldelay", myControllerDelaySlider->getValue());
-  DialogContainer::setControllerDelay(myControllerDelaySlider->getValue());
 
   // Controller input rate
   settings.setValue("ctrlrate", myControllerRateSlider->getValue());
-  DialogContainer::setControllerRate(myControllerRateSlider->getValue());
 
   // Flush changes to disk and inform the OSystem
   instance().saveConfig();
@@ -675,8 +670,8 @@ void UIDialog::handleLauncherSize()
 {
   // Determine minimal launcher sizebased on the default font
   //  So what fits with default font should fit for any font.
-  const FontDesc& fd = FrameBuffer::getFontDesc(
-      myDialogFontPopup->getSelectedTag().toString());
+  const FontDesc& fd = *font_by_name(
+      myDialogFontPopup->getSelectedTag().toCString());
   const int w = std::max(FBMinimum::Width, FBMinimum::Width *
       fd.maxwidth / GUI::stellaMediumDesc.maxwidth);
   const int h = std::max(FBMinimum::Height, FBMinimum::Height *

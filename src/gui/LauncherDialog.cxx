@@ -35,7 +35,6 @@
 #include "WhatsNewDialog.hxx"
 #include "ProgressDialog.hxx"
 #include "MessageBox.hxx"
-#include "ToolTip.hxx"
 #include "TimerManager.hxx"
 #include "OSystem.hxx"
 #include "FrameBuffer.hxx"
@@ -49,15 +48,6 @@
 #include "tia_constants.h"
 #include "Settings.hxx"
 #include "Font.hxx"
-#include "StellaFont.hxx"
-#include "ConsoleBFont.hxx"
-#include "ConsoleMediumBFont.hxx"
-#include "StellaMediumFont.hxx"
-#include "StellaLargeFont.hxx"
-#include "Stella12x24tFont.hxx"
-#include "Stella14x28tFont.hxx"
-#include "Stella16x32tFont.hxx"
-#include "Icons.hxx"
 #include "version.h"
 #include "platform_sdl.h"
 #include "LauncherDialog.hxx"
@@ -89,7 +79,7 @@ LauncherDialog::LauncherDialog(OSystem& osystem, DialogContainer& parent,
     addButtonWidgets(ypos);
   myNavigationBar->setList(myList);
 
-  tooltip().setFont(_font);
+  setToolTipFont(_font);
 
   applyFiltering();
   setHelpAnchor("ROMInfo");
@@ -129,18 +119,18 @@ void LauncherDialog::addFilteringWidgets(int& ypos)
     const bool smallIcon = lineHeight < 26;
 
     // Figure out general icon button size
-    const GUI::Icon& reloadIcon = smallIcon ? GUI::icon_reload_small : GUI::icon_reload_large;
-    const GUI::Icon& randomIcon = smallIcon ? GUI::icon_random_small : GUI::icon_random_large;
-    const GUI::Icon& dummyIcon = reloadIcon;  //-- used for sizing all the other icons
-    const int iconWidth = dummyIcon.width();
+    const icon_t& reloadIcon = smallIcon ? icon_reload_small : icon_reload_large;
+    const icon_t& randomIcon = smallIcon ? icon_random_small : icon_random_large;
+    const icon_t& dummyIcon = reloadIcon;  //-- used for sizing all the other icons
+    const int iconWidth = dummyIcon.w;
     const int iconGap = ((fontWidth + 1) & ~0b1) + 1; // round up to next even
     const int iconButtonWidth = iconWidth + iconGap;
-    const int randomButtonWidth = randomIcon.width() + iconGap;
+    const int randomButtonWidth = randomIcon.w + iconGap;
 
     int xpos = HBORDER;
 
     // Setup some constants for Settings button - icon, label, and width
-    const GUI::Icon& settingsIcon = smallIcon ? GUI::icon_settings_small : GUI::icon_settings_large;
+    const icon_t& settingsIcon = smallIcon ? icon_settings_small : icon_settings_large;
     const string lblSettings = "Options" + ELLIPSIS;
     const int lwSettings = _font.getStringWidth(lblSettings);
     const int bwSettings = iconButtonWidth + lwSettings + btnGap * 2 + 1;   // Button width for Options button
@@ -249,8 +239,8 @@ void LauncherDialog::addPathWidgets(int& ypos)
   const int lwFound = _font.getStringWidth(lblFound);
 
   // Setup some constants for Help button
-  const GUI::Icon& helpIcon = smallIcon ? GUI::icon_help_small : GUI::icon_help_large;
-  const int iconWidth = helpIcon.width();
+  const icon_t& helpIcon = smallIcon ? icon_help_small : icon_help_large;
+  const int iconWidth = helpIcon.w;
   const int iconGap = ((fontWidth + 1) & ~0b1) + 1; // round up to next even
   const int buttonWidth = iconWidth + iconGap;
   const int wNav = _w - HBORDER * 2 - (myUseMinimalUI ? lwFound + LBL_GAP : buttonWidth + BTN_GAP);
@@ -646,15 +636,17 @@ void LauncherDialog::setRomInfoFont(const Common::Size& area)
 {
   // TODO: Perhaps offer a setting to override the font used?
 
-  const FontDesc FONTS[7] = {
-    GUI::stella16x32tDesc, GUI::stella14x28tDesc, GUI::stella12x24tDesc,
-    GUI::stellaLargeDesc, GUI::stellaMediumDesc,
-    GUI::consoleMediumBDesc, GUI::consoleBDesc
+  constexpr std::array<gui_font, 7> FONTS = {
+    FONT_STELLA_16X32, FONT_STELLA_14X28, FONT_STELLA_12X24,
+    FONT_STELLA_LARGE, FONT_STELLA_MEDIUM,
+    FONT_CONSOLE_MEDIUM_BOLD, FONT_CONSOLE_BOLD
   };
 
   // Try to pick a font that works best, based on the available area
-  for(const auto& font: FONTS)
+  for(const auto id: FONTS)
   {
+    const FontDesc& font = gui_fonts[id];
+
     // only use fonts <= launcher fonts
     if(Dialog::fontHeight() >= font.height)
     {
@@ -873,12 +865,12 @@ void LauncherDialog::handleKeyDown(StellaKey key, StellaMod mod, bool repeated)
 
       case KBDK_F11: // front ("LOAD")
         // convert unused previous item key into page-up event
-        _focusedWidget->handleEvent(Event::UIPgUp);
+        sendToFocus(Event::UIPgUp);
         break;
 
       case KBDK_F1: // front ("MODE")
         // convert unused next item key into page-down event
-        _focusedWidget->handleEvent(Event::UIPgDown);
+        sendToFocus(Event::UIPgDown);
         break;
 
       default:
@@ -1336,9 +1328,9 @@ void LauncherDialog::toggleSubDirs(bool toggle)
   if(mySubDirsButton)
   {
     const bool smallIcon = Dialog::lineHeight() < 26;
-    const GUI::Icon& subdirsIcon = subdirs
-      ? smallIcon ? GUI::icon_subdirs_small_on : GUI::icon_subdirs_large_on
-      : smallIcon ? GUI::icon_subdirs_small_off : GUI::icon_subdirs_large_off;
+    const icon_t& subdirsIcon = subdirs
+      ? smallIcon ? icon_subdirs_small_on : icon_subdirs_large_on
+      : smallIcon ? icon_subdirs_small_off : icon_subdirs_large_off;
 
     mySubDirsButton->setIcon(subdirsIcon);
   }

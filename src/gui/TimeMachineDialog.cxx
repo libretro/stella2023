@@ -23,7 +23,6 @@
 #include "OSystem.hxx"
 #include "Widget.hxx"
 #include "state_manager.h"
-#include "TimeLineWidget.hxx"
 
 #include "Console.hxx"
 #include "tia.h"
@@ -230,7 +229,7 @@ TimeMachineDialog::TimeMachineDialog(OSystem& osystem, DialogContainer& parent,
     tl_x = xpos + myCurrentIdxWidget->getWidth() + 8,
     tl_y = ypos + (myCurrentIdxWidget->getHeight() - tl_h) / 2 - 1,
     tl_w = myLastIdxWidget->getAbsX() - tl_x - 8;
-  myTimeline = new TimeLineWidget(this, font, tl_x, tl_y, tl_w, tl_h, "", 0, kTimeline);
+  myTimeline = new TimeLineWidget(this, font, tl_x, tl_y, tl_w, tl_h, "", kTimeline);
   myTimeline->setMinValue(0);
   ypos += rowHeight;
 

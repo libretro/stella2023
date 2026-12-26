@@ -23,7 +23,6 @@
 #include "Control.hxx"
 #include "Settings.hxx"
 #include "PopUpWidget.hxx"
-#include "RadioButtonWidget.hxx"
 #include "ColorWidget.hxx"
 #include "TabWidget.hxx"
 #include "Widget.hxx"
@@ -103,7 +102,7 @@ void DeveloperDialog::addEmulationTab(const GUI::Font& font)
   const int tabID = myTab->addTab(" Emulation ", TabWidget::AUTO_WIDTH);
 
   // settings set
-  mySettingsGroupEmulation = new RadioButtonGroup();
+  mySettingsGroupEmulation = radio_group_new();
   auto* r = new RadioButtonWidget(myTab, font, HBORDER, ypos + 1,
                                   "Player settings", mySettingsGroupEmulation,
                                   kPlrSettings);
@@ -228,7 +227,7 @@ void DeveloperDialog::addEmulationTab(const GUI::Font& font)
   // Add items for tab 0
   addToFocusList(wid, myTab, tabID);
 
-  myTab->parentWidget(tabID)->setHelpAnchor("DeveloperEmulator");
+  myTab->setTabHelpAnchor(tabID, "DeveloperEmulator");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -248,7 +247,7 @@ void DeveloperDialog::addTiaTab(const GUI::Font& font)
   wid.clear();
 
   // settings set
-  mySettingsGroupTia = new RadioButtonGroup();
+  mySettingsGroupTia = radio_group_new();
   auto* r = new RadioButtonWidget(myTab, font, HBORDER, ypos + 1,
                                   "Player settings", mySettingsGroupTia,
                                   kPlrSettings);
@@ -344,7 +343,7 @@ void DeveloperDialog::addTiaTab(const GUI::Font& font)
   // Add items for tab 2
   addToFocusList(wid, myTab, tabID);
 
-  myTab->parentWidget(tabID)->setHelpAnchor("DeveloperTIA");
+  myTab->setTabHelpAnchor(tabID, "DeveloperTIA");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -367,7 +366,7 @@ void DeveloperDialog::addVideoTab(const GUI::Font& font)
   wid.clear();
 
   // settings set
-  mySettingsGroupVideo = new RadioButtonGroup();
+  mySettingsGroupVideo = radio_group_new();
   auto* r = new RadioButtonWidget(myTab, font, HBORDER, ypos + 1,
                                   "Player settings", mySettingsGroupVideo,
                                   kPlrSettings);
@@ -468,7 +467,7 @@ void DeveloperDialog::addVideoTab(const GUI::Font& font)
   // Add items for tab 2
   addToFocusList(wid, myTab, tabID);
 
-  myTab->parentWidget(tabID)->setHelpAnchor("DeveloperVideo");
+  myTab->setTabHelpAnchor(tabID, "DeveloperVideo");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -527,7 +526,7 @@ void DeveloperDialog::addTimeMachineTab(const GUI::Font& font)
   const int tabID = myTab->addTab(" Time Machine ", TabWidget::AUTO_WIDTH);
 
   // settings set
-  mySettingsGroupTM = new RadioButtonGroup();
+  mySettingsGroupTM = radio_group_new();
   auto* r = new RadioButtonWidget(myTab, font, xpos, ypos + 1,
                                   "Player settings", mySettingsGroupTM,
                                   kPlrSettings);
@@ -608,7 +607,7 @@ void DeveloperDialog::addTimeMachineTab(const GUI::Font& font)
 
   addToFocusList(wid, myTab, tabID);
 
-  myTab->parentWidget(tabID)->setHelpAnchor("DeveloperTimeMachine");
+  myTab->setTabHelpAnchor(tabID, "DeveloperTimeMachine");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -702,7 +701,7 @@ void DeveloperDialog::addDebuggerTab(const GUI::Font& font)
 
   addToFocusList(wid, myTab, tabID);
 
-  myTab->parentWidget(tabID)->setHelpAnchor("DeveloperDebugger");
+  myTab->setTabHelpAnchor(tabID, "DeveloperDebugger");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -831,16 +830,16 @@ void DeveloperDialog::loadConfig()
   const bool devSettings = instance().settings().getBool("dev.settings");
   handleSettings(devSettings);
   mySettings = devSettings;
-  mySettingsGroupEmulation->setSelected(devSettings ? 1 : 0);
-  mySettingsGroupTia->setSelected(devSettings ? 1 : 0);
-  mySettingsGroupVideo->setSelected(devSettings ? 1 : 0);
-  mySettingsGroupTM->setSelected(devSettings ? 1 : 0);
+  radio_group_select(mySettingsGroupEmulation, devSettings ? 1 : 0);
+  radio_group_select(mySettingsGroupTia, devSettings ? 1 : 0);
+  radio_group_select(mySettingsGroupVideo, devSettings ? 1 : 0);
+  radio_group_select(mySettingsGroupTM, devSettings ? 1 : 0);
 
   // load both setting sets...
   dev_settings_load(&mySets[SettingsSet::player], instance().settings().core(), false);
   dev_settings_load(&mySets[SettingsSet::developer], instance().settings().core(), true);
   // ...and select the current one
-  setWidgetStates(static_cast<SettingsSet>(mySettingsGroupEmulation->getSelected()));
+  setWidgetStates(static_cast<SettingsSet>(mySettingsGroupEmulation->selected));
 
   // Debug colours
   handleDebugColours(instance().settings().getString("tia.dbgcolors"));
@@ -873,11 +872,11 @@ void DeveloperDialog::loadConfig()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void DeveloperDialog::saveConfig()
 {
-  const bool devSettings = mySettingsGroupEmulation->getSelected() == SettingsSet::developer;
+  const bool devSettings = mySettingsGroupEmulation->selected == SettingsSet::developer;
 
   instance().settings().setValue("dev.settings", devSettings);
   // copy current widget status into set...
-  getWidgetStates(static_cast<SettingsSet>(mySettingsGroupEmulation->getSelected()));
+  getWidgetStates(static_cast<SettingsSet>(mySettingsGroupEmulation->selected));
   // ...and save both sets
   dev_settings_save(&mySets[SettingsSet::player], instance().settings().core(), false);
   dev_settings_save(&mySets[SettingsSet::developer], instance().settings().core(), true);
@@ -927,7 +926,7 @@ void DeveloperDialog::setDefaults()
 {
   const bool devSettings = mySettings;
   const auto set = static_cast<SettingsSet>
-      (mySettingsGroupEmulation->getSelected());
+      (mySettingsGroupEmulation->selected);
 
   switch(myTab->getActiveTab())
   {
@@ -1133,10 +1132,10 @@ void DeveloperDialog::handleSettings(bool devSettings)
     mySettings = devSettings; // block redundant events first!
     const SettingsSet set = devSettings ? SettingsSet::developer
                                         : SettingsSet::player;
-    mySettingsGroupEmulation->setSelected(set);
-    mySettingsGroupTia->setSelected(set);
-    mySettingsGroupVideo->setSelected(set);
-    mySettingsGroupTM->setSelected(set);
+    radio_group_select(mySettingsGroupEmulation, set);
+    radio_group_select(mySettingsGroupTia, set);
+    radio_group_select(mySettingsGroupVideo, set);
+    radio_group_select(mySettingsGroupTM, set);
     // Save current widget states into old set
     getWidgetStates(devSettings ? SettingsSet::player
                                 : SettingsSet::developer);

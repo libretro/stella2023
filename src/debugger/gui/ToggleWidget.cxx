@@ -19,7 +19,6 @@
 #include "StellaKeys.hxx"
 #include "Widget.hxx"
 #include "Dialog.hxx"
-#include "ToolTip.hxx"
 #include "ToggleWidget.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -51,7 +50,7 @@ void ToggleWidget::handleMouseDown(int x, int y, MouseButton b, int clickCount)
     _selectedItem = newSelectedItem;
     _currentRow = _selectedItem / _cols;
     _currentCol = _selectedItem - (_currentRow * _cols);
-    dialog().tooltip().hide();
+    dialog().hideToolTip();
     setDirty();
   }
 }
@@ -183,7 +182,7 @@ bool ToggleWidget::handleKeyDown(StellaKey key, StellaMod mod)
       _stateList[_selectedItem] = !_stateList[_selectedItem];
       _changedList[_selectedItem] = !_changedList[_selectedItem];
       sendCommand(ToggleWidget::kItemDataChangedCmd, _selectedItem, _id);
-      dialog().tooltip().hide();
+      dialog().hideToolTip();
     }
 
     setDirty();
@@ -243,7 +242,7 @@ string ToggleWidget::getToolTip(const Common::Point& pos) const
     }
   val <<= _shiftBits;
 
-  buf << _toolTipText
+  buf << toolTipText()
     << "$" << Common::Base::toString(val, Common::Base::Fmt::_16)
     << " = #" << val;
   if(val < 0x100)

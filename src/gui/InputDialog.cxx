@@ -70,7 +70,7 @@ InputDialog::InputDialog(OSystem& osystem, DialogContainer& parent,
                                              myTab->getHeight() - VGAP);
   myTab->setParentWidget(tabID, myEventMapper);
   addToFocusList(myEventMapper->getFocusList(), myTab, tabID);
-  myTab->parentWidget(tabID)->setHelpAnchor("Remapping");
+  myTab->setTabHelpAnchor(tabID, "Remapping");
 
   // 2) Devices & ports
   addDevicePortTab();
@@ -263,7 +263,7 @@ void InputDialog::addDevicePortTab()
   // Add items for virtual device ports
   addToFocusList(wid, myTab, tabID);
 
-  myTab->parentWidget(tabID)->setHelpAnchor("DevicesPorts");
+  myTab->setTabHelpAnchor(tabID, "DevicesPorts");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -359,7 +359,7 @@ void InputDialog::addMouseTab()
   // Add items for mouse
   addToFocusList(wid, myTab, tabID);
 
-  myTab->parentWidget(tabID)->setHelpAnchor("Mouse");
+  myTab->setTabHelpAnchor(tabID, "Mouse");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

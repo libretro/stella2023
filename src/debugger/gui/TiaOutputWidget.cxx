@@ -201,7 +201,7 @@ string TiaOutputWidget::getToolTip(const Common::Point& pos) const
   const uInt8* tiaOutputBuffer = tia_output_buffer(instance().console().tia());
   ostringstream buf;
 
-  buf << _toolTipText
+  buf << toolTipText()
     << "X: #" << idx.x
     << "\nY: #" << idx.y + startLine
     << "\nC: $" << Common::Base::toString(tiaOutputBuffer[i], Common::Base::Fmt::_16);

@@ -72,9 +72,9 @@ string StringListWidget::getToolTip(const Common::Point& pos) const
   const string value = _list[idx];
 
   if(static_cast<uInt32>(_font.getStringWidth(value)) > rect.w())
-    return _toolTipText + value;
+    return toolTipText() + value;
   else
-    return _toolTipText;
+    return toolTipText();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

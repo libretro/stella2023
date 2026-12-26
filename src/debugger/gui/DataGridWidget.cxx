@@ -17,7 +17,6 @@
 
 #include "Widget.hxx"
 #include "Dialog.hxx"
-#include "ToolTip.hxx"
 #include "Font.hxx"
 #include "OSystem.hxx"
 #include "Debugger.hxx"
@@ -303,7 +302,7 @@ void DataGridWidget::handleMouseWheel(int x, int y, int direction)
     else if(direction < 0)
       incrementCell();
   }
-  dialog().tooltip().hide();
+  dialog().hideToolTip();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -501,7 +500,7 @@ bool DataGridWidget::handleKeyDown(StellaKey key, StellaMod mod)
       sendCommand(DataGridWidget::kSelectionChangedCmd, _selectedItem, _id);
 
     setDirty();
-    dialog().tooltip().hide();
+    dialog().hideToolTip();
   }
 
   _currentKeyDown = key;
@@ -614,7 +613,7 @@ string DataGridWidget::getToolTip(const Common::Point& pos) const
   if(_toolTipList[idx] != EmptyString)
     buf << _toolTipList[idx];
   else
-    buf << _toolTipText;
+    buf << toolTipText();
    buf << "$" << Common::Base::toString(val, Common::Base::Fmt::_16)
        << " = #" << val;
   if(val < 0x100)
@@ -742,7 +741,7 @@ void DataGridWidget::startEditMode()
 {
   if (isEditable() && !_editMode && _selectedItem >= 0)
   {
-    dialog().tooltip().hide();
+    dialog().hideToolTip();
     enableEditMode(true);
     setText("", true);  // Erase current entry when starting editing
     backupString() = "@@"; // dummy value to process Escape correctly key when nothing is entered

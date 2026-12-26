@@ -23,8 +23,6 @@ class GuiObject;
 class TabWidget;
 class CheckboxWidget;
 class PopUpWidget;
-class RadioButtonGroup;
-class RadioButtonWidget;
 class SliderWidget;
 class StaticTextWidget;
 class ColorWidget;
@@ -83,7 +81,7 @@ class DeveloperDialog : public Dialog
 
     TabWidget* myTab{nullptr};
     // Emulator widgets
-    RadioButtonGroup*   mySettingsGroupEmulation{nullptr};
+    radio_group_t*   mySettingsGroupEmulation{nullptr};
     CheckboxWidget*     myFrameStatsWidget{nullptr};
     CheckboxWidget*     myDetectedInfoWidget{nullptr};
     CheckboxWidget*     myExternAccessWidget{nullptr};
@@ -103,7 +101,7 @@ class DeveloperDialog : public Dialog
     CheckboxWidget*     myThumbExceptionWidget{nullptr};
 
     // TIA widgets
-    RadioButtonGroup*   mySettingsGroupTia{nullptr};
+    radio_group_t*   mySettingsGroupTia{nullptr};
     PopUpWidget*        myTIATypeWidget{nullptr};
     StaticTextWidget*   myInvPhaseLabel{nullptr};
     CheckboxWidget*     myPlInvPhaseWidget{nullptr};
@@ -120,7 +118,7 @@ class DeveloperDialog : public Dialog
     CheckboxWidget*     myBlSwapWidget{nullptr};
 
     // Video widgets
-    RadioButtonGroup*   mySettingsGroupVideo{nullptr};
+    radio_group_t*   mySettingsGroupVideo{nullptr};
     CheckboxWidget*     myTVJitterWidget{nullptr};
     SliderWidget*       myTVJitterRecWidget{nullptr};
     SliderWidget*       myTVJitterSenseWidget{nullptr};
@@ -130,7 +128,7 @@ class DeveloperDialog : public Dialog
     std::array<ColorWidget*, DEBUG_COLORS> myDbgColourSwatch{nullptr};
 
     // States widgets
-    RadioButtonGroup*   mySettingsGroupTM{nullptr};
+    radio_group_t*   mySettingsGroupTM{nullptr};
     CheckboxWidget*     myTimeMachineWidget{nullptr};
     SliderWidget*       myStateSizeWidget{nullptr};
     SliderWidget*       myUncompressedWidget{nullptr};

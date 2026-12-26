@@ -23,7 +23,6 @@
 #include "ctrl_savekey.h"
 #include "Control.hxx"
 #include "EditTextWidget.hxx"
-#include "RadioButtonWidget.hxx"
 #include "Launcher.hxx"
 #include "OSystem.hxx"
 #include "rom_detect.h"
@@ -196,7 +195,7 @@ void GameInfoDialog::addEmulationTab()
   // Add items for tab 0
   addToFocusList(wid, myTab, tabID);
 
-  myTab->parentWidget(tabID)->setHelpAnchor("EmulationProps");
+  myTab->setTabHelpAnchor(tabID, "EmulationProps");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -216,7 +215,7 @@ void GameInfoDialog::addConsoleTab()
   const int lwidth = _font.getStringWidth(GUI::RIGHT_DIFFICULTY + " ");
 
   new StaticTextWidget(myTab, _font, xpos, ypos + 1, "TV type");
-  myTVTypeGroup = new RadioButtonGroup();
+  myTVTypeGroup = radio_group_new();
   auto* r = new RadioButtonWidget(myTab, _font, xpos + lwidth, ypos + 1,
                                   "Color", myTVTypeGroup);
   r->setToolTip(Event::ConsoleColor, Event::ConsoleColorToggle);
@@ -229,7 +228,7 @@ void GameInfoDialog::addConsoleTab()
   ypos += lineHeight + VGAP * 2;
 
   new StaticTextWidget(myTab, _font, xpos, ypos+1, GUI::LEFT_DIFFICULTY);
-  myLeftDiffGroup = new RadioButtonGroup();
+  myLeftDiffGroup = radio_group_new();
   r = new RadioButtonWidget(myTab, _font, xpos + lwidth, ypos + 1,
                             "A (Expert)", myLeftDiffGroup);
   r->setToolTip(Event::ConsoleLeftDiffA, Event::ConsoleLeftDiffToggle);
@@ -242,7 +241,7 @@ void GameInfoDialog::addConsoleTab()
   ypos += lineHeight + VGAP * 2;
 
   new StaticTextWidget(myTab, _font, xpos, ypos+1, GUI::RIGHT_DIFFICULTY);
-  myRightDiffGroup = new RadioButtonGroup();
+  myRightDiffGroup = radio_group_new();
   r = new RadioButtonWidget(myTab, _font, xpos + lwidth, ypos + 1,
                             "A (Expert)", myRightDiffGroup);
   r->setToolTip(Event::ConsoleRightDiffA, Event::ConsoleRightDiffToggle);
@@ -256,7 +255,7 @@ void GameInfoDialog::addConsoleTab()
   // Add items for tab 1
   addToFocusList(wid, myTab, tabID);
 
-  myTab->parentWidget(tabID)->setHelpAnchor("ConsoleProps");
+  myTab->setTabHelpAnchor(tabID, "ConsoleProps");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -415,7 +414,7 @@ void GameInfoDialog::addControllersTab()
   // Add items for tab 2
   addToFocusList(wid, myTab, tabID);
 
-  myTab->parentWidget(tabID)->setHelpAnchor("ControllerProps");
+  myTab->setTabHelpAnchor(tabID, "ControllerProps");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -507,7 +506,7 @@ void GameInfoDialog::addCartridgeTab()
   // Add items for tab 3
   addToFocusList(wid, myTab, tabID);
 
-  myTab->parentWidget(tabID)->setHelpAnchor("CartridgeProps");
+  myTab->setTabHelpAnchor(tabID, "CartridgeProps");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -702,7 +701,7 @@ void GameInfoDialog::addHighScoresTab()
   // Add items for tab 4
   addToFocusList(wid, myTab, tabID);
 
-  myTab->parentWidget(tabID)->setHelpAnchor("HighScoreProps");
+  myTab->setTabHelpAnchor(tabID, "HighScoreProps");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -837,9 +836,9 @@ void GameInfoDialog::loadEmulationProperties(const Properties& props)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void GameInfoDialog::loadConsoleProperties(const Properties& props)
 {
-  myLeftDiffGroup->setSelected(props.get(PROP_CONSOLE_LEFT_DIFF) == "A" ? 0 : 1);
-  myRightDiffGroup->setSelected(props.get(PROP_CONSOLE_RIGHT_DIFF) == "A" ? 0 : 1);
-  myTVTypeGroup->setSelected(props.get(PROP_CONSOLE_TV_TYPE) == "BW" ? 1 : 0);
+  radio_group_select(myLeftDiffGroup, props.get(PROP_CONSOLE_LEFT_DIFF) == "A" ? 0 : 1);
+  radio_group_select(myRightDiffGroup, props.get(PROP_CONSOLE_RIGHT_DIFF) == "A" ? 0 : 1);
+  radio_group_select(myTVTypeGroup, props.get(PROP_CONSOLE_TV_TYPE) == "BW" ? 1 : 0);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -999,9 +998,9 @@ void GameInfoDialog::saveProperties()
   myGameProperties.set(PROP_CART_SOUND, mySound->getState() ? "STEREO" : "MONO");
 
   // Console properties
-  myGameProperties.set(PROP_CONSOLE_TV_TYPE, myTVTypeGroup->getSelected() ? "BW" : "COLOR");
-  myGameProperties.set(PROP_CONSOLE_LEFT_DIFF, myLeftDiffGroup->getSelected() ? "B" : "A");
-  myGameProperties.set(PROP_CONSOLE_RIGHT_DIFF, myRightDiffGroup->getSelected() ? "B" : "A");
+  myGameProperties.set(PROP_CONSOLE_TV_TYPE, myTVTypeGroup->selected ? "BW" : "COLOR");
+  myGameProperties.set(PROP_CONSOLE_LEFT_DIFF, myLeftDiffGroup->selected ? "B" : "A");
+  myGameProperties.set(PROP_CONSOLE_RIGHT_DIFF, myRightDiffGroup->selected ? "B" : "A");
 
   // Controller properties
   string controller = myLeftPort->getSelectedTag().toString();
@@ -1077,9 +1076,9 @@ void GameInfoDialog::saveConfig()
     console_open_audio(instance().console().core());
 
     // update 'Console' tab settings immediately
-    switches_set(instance().console().switches(), SWITCH_COLOR, myTVTypeGroup->getSelected() == 0);
-    switches_set(instance().console().switches(), SWITCH_LEFT_A, myLeftDiffGroup->getSelected() == 0);
-    switches_set(instance().console().switches(), SWITCH_RIGHT_A, myRightDiffGroup->getSelected() == 0);
+    switches_set(instance().console().switches(), SWITCH_COLOR, myTVTypeGroup->selected == 0);
+    switches_set(instance().console().switches(), SWITCH_LEFT_A, myLeftDiffGroup->selected == 0);
+    switches_set(instance().console().switches(), SWITCH_RIGHT_A, myRightDiffGroup->selected == 0);
 
     // update 'Controllers' tab settings immediately
     console_set_controllers(instance().console().core());

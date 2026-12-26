@@ -1108,6 +1108,27 @@
     <ClCompile Include="..\..\common\profiling.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
+    <ClCompile Include="..\..\gui\gui_dialog.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\gui\dialogs.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\gui\fonts.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\gui\icons.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\gui\tip.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\gui\gui_widget.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\gui\widgets.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
     <ClCompile Include="..\..\common\json_text.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
@@ -1362,14 +1383,11 @@
     <ClCompile Include="..\..\gui\PlusRomsSetupDialog.cxx" />
     <ClCompile Include="..\..\gui\QuadTariDialog.cxx" />
     <ClCompile Include="..\..\gui\R77HelpDialog.cxx" />
-    <ClCompile Include="..\..\gui\RadioButtonWidget.cxx" />
     <ClCompile Include="..\..\gui\RomImageWidget.cxx" />
     <ClCompile Include="..\..\gui\SnapshotDialog.cxx" />
     <ClCompile Include="..\..\gui\StellaSettingsDialog.cxx" />
-    <ClCompile Include="..\..\gui\TimeLineWidget.cxx" />
     <ClCompile Include="..\..\gui\TimeMachine.cxx" />
     <ClCompile Include="..\..\gui\TimeMachineDialog.cxx" />
-    <ClCompile Include="..\..\gui\ToolTip.cxx" />
     <ClCompile Include="..\..\gui\UndoHandler.cxx" />
     <ClCompile Include="..\..\gui\WhatsNewDialog.cxx" />
     <ClCompile Include="..\..\lib\sqlite\source\sqlite3.c">
@@ -1496,9 +1514,7 @@
     <ClCompile Include="..\..\gui\ProgressDialog.cxx" />
     <ClCompile Include="..\..\gui\RomAuditDialog.cxx" />
     <ClCompile Include="..\..\gui\RomInfoWidget.cxx" />
-    <ClCompile Include="..\..\gui\ScrollBarWidget.cxx" />
     <ClCompile Include="..\..\gui\StringListWidget.cxx" />
-    <ClCompile Include="..\..\gui\TabWidget.cxx" />
     <ClCompile Include="..\..\gui\UIDialog.cxx" />
     <ClCompile Include="..\..\gui\VideoAudioDialog.cxx" />
     <ClCompile Include="..\..\gui\Widget.cxx" />
@@ -1729,16 +1745,12 @@
     <ClInclude Include="..\..\emucore\FBSurface.hxx" />
     <ClInclude Include="..\..\emucore\FrameBufferConstants.hxx" />
     <ClInclude Include="..\..\gui\ColorWidget.hxx" />
-    <ClInclude Include="..\..\gui\ConsoleBFont.hxx" />
-    <ClInclude Include="..\..\gui\ConsoleMediumBFont.hxx" />
-    <ClInclude Include="..\..\gui\ConsoleMediumFont.hxx" />
     <ClInclude Include="..\..\gui\DeveloperDialog.hxx" />
     <ClInclude Include="..\..\gui\EmulationDialog.hxx" />
     <ClInclude Include="..\..\gui\FavoritesManager.hxx" />
     <ClInclude Include="..\..\gui\FileListWidget.hxx" />
     <ClInclude Include="..\..\gui\HighScoresDialog.hxx" />
     <ClInclude Include="..\..\gui\HighScoresMenu.hxx" />
-    <ClInclude Include="..\..\gui\Icon.hxx" />
     <ClInclude Include="..\..\gui\LauncherFileListWidget.hxx" />
     <ClInclude Include="..\..\gui\NavigationWidget.hxx" />
     <ClInclude Include="..\..\gui\PlusRomsMenu.hxx" />
@@ -1750,18 +1762,11 @@
     <ClInclude Include="..\..\gui\PlusRomsSetupDialog.hxx" />
     <ClInclude Include="..\..\gui\QuadTariDialog.hxx" />
     <ClInclude Include="..\..\gui\R77HelpDialog.hxx" />
-    <ClInclude Include="..\..\gui\RadioButtonWidget.hxx" />
-    <ClInclude Include="..\..\gui\Icons.hxx" />
     <ClInclude Include="..\..\gui\RomImageWidget.hxx" />
     <ClInclude Include="..\..\gui\SnapshotDialog.hxx" />
-    <ClInclude Include="..\..\gui\Stella12x24tFont.hxx" />
-    <ClInclude Include="..\..\gui\Stella14x28tFont.hxx" />
-    <ClInclude Include="..\..\gui\Stella16x32tFont.hxx" />
     <ClInclude Include="..\..\gui\StellaSettingsDialog.hxx" />
-    <ClInclude Include="..\..\gui\TimeLineWidget.hxx" />
     <ClInclude Include="..\..\gui\TimeMachine.hxx" />
     <ClInclude Include="..\..\gui\TimeMachineDialog.hxx" />
-    <ClInclude Include="..\..\gui\ToolTip.hxx" />
     <ClInclude Include="..\..\gui\UndoHandler.hxx" />
     <ClInclude Include="..\..\gui\WhatsNewDialog.hxx" />
     <ClInclude Include="..\..\lib\sqlite\source\sqlite3.h" />
@@ -1783,6 +1788,11 @@
     <ClInclude Include="..\..\emucore\PropsSet.hxx" />
     <ClInclude Include="..\..\emucore\rng.h" />
     <ClInclude Include="..\..\emucore\serializer.h" />
+    <ClInclude Include="..\..\gui\gui_dialog.h" />
+    <ClInclude Include="..\..\gui\fonts.h" />
+    <ClInclude Include="..\..\gui\icons.h" />
+    <ClInclude Include="..\..\gui\gui_widget.h" />
+    <ClInclude Include="..\..\gui\widgets.h" />
     <ClInclude Include="..\..\common\app.h" />
     <ClInclude Include="..\..\common\app_gui.h" />
     <ClInclude Include="..\..\common\platform_sdl.h" />
@@ -1959,7 +1969,6 @@
     <ClInclude Include="..\..\gui\Command.hxx" />
     <ClInclude Include="..\..\gui\CommandDialog.hxx" />
     <ClInclude Include="..\..\gui\CommandMenu.hxx" />
-    <ClInclude Include="..\..\gui\ConsoleFont.hxx" />
     <ClInclude Include="..\..\gui\ContextMenu.hxx" />
     <ClInclude Include="..\..\gui\Dialog.hxx" />
     <ClInclude Include="..\..\gui\DialogContainer.hxx" />
@@ -1984,7 +1993,6 @@
     <ClInclude Include="..\..\gui\RomAuditDialog.hxx" />
     <ClInclude Include="..\..\gui\RomInfoWidget.hxx" />
     <ClInclude Include="..\..\gui\ScrollBarWidget.hxx" />
-    <ClInclude Include="..\..\gui\StellaFont.hxx" />
     <ClInclude Include="..\..\gui\StringListWidget.hxx" />
     <ClInclude Include="..\..\gui\TabWidget.hxx" />
     <ClInclude Include="..\..\gui\UIDialog.hxx" />

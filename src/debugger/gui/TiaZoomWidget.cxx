@@ -27,7 +27,6 @@
 #include "Widget.hxx"
 #include "GuiObject.hxx"
 #include "Dialog.hxx"
-#include "ToolTip.hxx"
 #include "ContextMenu.hxx"
 #include "frame-manager/frame_manager.h"
 #include "TiaZoomWidget.hxx"
@@ -140,7 +139,7 @@ void TiaZoomWidget::handleMouseUp(int x, int y, MouseButton b, int clickCount)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TiaZoomWidget::handleMouseWheel(int x, int y, int direction)
 {
-  dialog().tooltip().hide();
+  dialog().hideToolTip();
 
   // zoom towards mouse position
   myClickX = x;
@@ -303,7 +302,7 @@ string TiaZoomWidget::getToolTip(const Common::Point& pos) const
   const uInt8* tiaOutputBuffer = tia_output_buffer(instance().console().tia());
   ostringstream buf;
 
-  buf << _toolTipText
+  buf << toolTipText()
     << "X: #" << idx.x
     << "\nY: #" << idx.y + startLine
     << "\nC: $" << Common::Base::toString(tiaOutputBuffer[i], Common::Base::Fmt::_16);
