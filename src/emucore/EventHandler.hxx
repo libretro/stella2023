@@ -22,7 +22,6 @@
 
 class Console;
 class OSystem;
-class MouseControl;
 class DialogContainer;
 class PhysicalJoystick;
 class Variant;
@@ -32,6 +31,7 @@ namespace GUI {
   class Font;
 }
 
+#include "mouse_control.h"
 #include "Event.hxx"
 #include "EventHandlerConstants.hxx"
 #include "Control.hxx"
@@ -511,7 +511,7 @@ class EventHandler
 
     // MouseControl object, which takes care of switching the mouse between
     // all possible controller modes
-    unique_ptr<MouseControl> myMouseControl;
+    mouse_control_t myMouseControl{};
 
     // Indicates the current state of the system (ie, which mode is current)
     EventHandlerState myState{EventHandlerState::NONE};

@@ -141,6 +141,21 @@
     <ClCompile Include="..\..\emucore\serializer.c">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\common\mouse_control.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\common\palette.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\common\phosphor.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\common\picture.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\common\tv_filters\ntsc_filter.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\emucore\console.c">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
@@ -804,9 +819,6 @@
     <ClCompile Include="..\..\debugger\gui\CpuWidget.cxx">
       <Filter>Source Files\debugger\gui</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\common\tv_filters\AtariNTSC.cxx">
-      <Filter>Source Files\common\tv_filters</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\common\tv_filters\NTSCFilter.cxx">
       <Filter>Source Files\common\tv_filters</Filter>
     </ClCompile>
@@ -981,13 +993,7 @@
     <ClCompile Include="..\..\common\main.cxx">
       <Filter>Source Files\common</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\common\MouseControl.cxx">
-      <Filter>Source Files\common</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\common\PaletteHandler.cxx">
-      <Filter>Source Files\common</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\common\PhosphorHandler.cxx">
       <Filter>Source Files\common</Filter>
     </ClCompile>
     <ClCompile Include="..\..\common\PhysicalJoystick.cxx">
@@ -1071,6 +1077,21 @@
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\serializer.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\mouse_control.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\palette.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\phosphor.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\picture.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\tv_filters\ntsc_filter.h">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\console.h">
@@ -1808,9 +1829,6 @@
     <ClInclude Include="..\..\debugger\gui\RomListSettings.hxx">
       <Filter>Header Files\debugger\gui</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\common\tv_filters\AtariNTSC.hxx">
-      <Filter>Header Files\common\tv_filters</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\common\tv_filters\NTSCFilter.hxx">
       <Filter>Header Files\common\tv_filters</Filter>
     </ClInclude>
@@ -1895,9 +1913,6 @@
     <ClInclude Include="..\..\common\MediaFactory.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\common\MouseControl.hxx">
-      <Filter>Header Files\common</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\common\PaletteHandler.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
@@ -1952,7 +1967,7 @@
     <ClInclude Include="..\..\common\Vec.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\common\Version.hxx">
+    <ClInclude Include="..\..\common\version.h">
       <Filter>Header Files\common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\VideoModeHandler.hxx">

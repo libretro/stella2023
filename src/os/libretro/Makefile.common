@@ -5,41 +5,15 @@ ifneq (,$(findstring msvc2003,$(platform)))
 INCFLAGS += -I$(LIBRETRO_COMM_DIR)/include/compat/msvc
 endif
 
-SOURCES_CXX := \
-	$(CORE_DIR)/os/libretro/libretro.cxx \
-	$(CORE_DIR)/os/libretro/FSNodeLIBRETRO.cxx \
-	$(CORE_DIR)/os/libretro/StellaLIBRETRO.cxx \
-	$(CORE_DIR)/common/Base.cxx \
-	$(CORE_DIR)/common/Bezel.cxx \
-	$(CORE_DIR)/common/FSNodeZIP.cxx \
-	$(CORE_DIR)/common/JoyMap.cxx \
-	$(CORE_DIR)/common/KeyMap.cxx \
-	$(CORE_DIR)/common/MouseControl.cxx \
-	$(CORE_DIR)/common/PaletteHandler.cxx \
-	$(CORE_DIR)/common/PhosphorHandler.cxx \
-	$(CORE_DIR)/common/PhysicalJoystick.cxx \
-	$(CORE_DIR)/common/PJoystickHandler.cxx \
-	$(CORE_DIR)/common/PKeyboardHandler.cxx \
-	$(CORE_DIR)/common/RewindManager.cxx \
-	$(CORE_DIR)/common/StateManager.cxx \
-	$(CORE_DIR)/common/VideoModeHandler.cxx \
-	$(CORE_DIR)/common/tv_filters/AtariNTSC.cxx \
-	$(CORE_DIR)/common/tv_filters/NTSCFilter.cxx \
-	$(CORE_DIR)/emucore/Cart.cxx \
-	$(CORE_DIR)/emucore/ConsoleHost.cxx \
-	$(CORE_DIR)/emucore/Control.cxx \
-	$(CORE_DIR)/emucore/EventHandler.cxx \
-	$(CORE_DIR)/emucore/FBSurface.cxx \
-	$(CORE_DIR)/emucore/FrameBuffer.cxx \
-	$(CORE_DIR)/emucore/FSNode.cxx \
-	$(CORE_DIR)/emucore/GlobalKeyHandler.cxx \
-	$(CORE_DIR)/emucore/OSystem.cxx \
-	$(CORE_DIR)/emucore/PropsSet.cxx \
-	$(CORE_DIR)/emucore/TIASurface.cxx
-
 SOURCES_C := \
+	$(CORE_DIR)/os/libretro/libretro.c \
 	$(CORE_DIR)/common/audio_settings.c \
 	$(CORE_DIR)/common/json_text.c \
+	$(CORE_DIR)/common/mouse_control.c \
+	$(CORE_DIR)/common/palette.c \
+	$(CORE_DIR)/common/phosphor.c \
+	$(CORE_DIR)/common/picture.c \
+	$(CORE_DIR)/common/tv_filters/ntsc_filter.c \
 	$(CORE_DIR)/emucore/machine.c \
 	$(CORE_DIR)/emucore/m6502.c \
 	$(CORE_DIR)/emucore/m6532.c \

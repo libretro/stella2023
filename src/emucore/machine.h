@@ -69,6 +69,12 @@ void machine_run_scanline(machine_t *machine);
 bool machine_save(machine_t *machine, serializer_t *out);
 bool machine_load(machine_t *machine, serializer_t *in);
 
+/* The same with a text in front that is different for each format of a state */
+#define MACHINE_STATE_HEADER "06070002state"
+
+bool machine_save_state(machine_t *machine, serializer_t *out);
+bool machine_load_state(machine_t *machine, serializer_t *in);
+
 RETRO_END_DECLS
 
 #endif

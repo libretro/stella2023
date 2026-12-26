@@ -29,7 +29,7 @@
 #include "FBSurface.hxx"
 #include "Props.hxx"
 #include "TIASurface.hxx"
-#include "Version.hxx"
+#include "version.h"
 #include "PNGLibrary.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

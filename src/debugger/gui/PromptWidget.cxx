@@ -19,7 +19,7 @@
 #include "FBSurface.hxx"
 #include "Font.hxx"
 #include "StellaKeys.hxx"
-#include "Version.hxx"
+#include "version.h"
 #include "OSystem.hxx"
 #include "Debugger.hxx"
 #include "DebuggerDialog.hxx"

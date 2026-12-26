@@ -25,7 +25,7 @@
 #include "CpuDebug.hxx"
 #include "OSystem.hxx"
 #include "Settings.hxx"
-#include "Version.hxx"
+#include "version.h"
 #include "Cart.hxx"
 #include "CartDebug.hxx"
 #include "CartDebugWidget.hxx"

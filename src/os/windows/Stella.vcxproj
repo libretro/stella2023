@@ -988,6 +988,21 @@
     <ClCompile Include="..\..\common\audio_queue.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
+    <ClCompile Include="..\..\common\mouse_control.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\palette.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\phosphor.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\picture.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\tv_filters\ntsc_filter.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
     <ClCompile Include="..\..\common\json_text.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
@@ -1023,9 +1038,7 @@
     <ClCompile Include="..\..\common\JPGLibrary.cxx" />
     <ClCompile Include="..\..\common\KeyMap.cxx" />
     <ClCompile Include="..\..\common\main.cxx" />
-    <ClCompile Include="..\..\common\MouseControl.cxx" />
     <ClCompile Include="..\..\common\PaletteHandler.cxx" />
-    <ClCompile Include="..\..\common\PhosphorHandler.cxx" />
     <ClCompile Include="..\..\common\PhysicalJoystick.cxx" />
     <ClCompile Include="..\..\common\PJoystickHandler.cxx" />
     <ClCompile Include="..\..\common\PKeyboardHandler.cxx" />
@@ -1035,7 +1048,6 @@
     <ClCompile Include="..\..\common\sdl_blitter\QisBlitter.cxx" />
     <ClCompile Include="..\..\common\StateManager.cxx" />
     <ClCompile Include="..\..\common\ThreadDebugging.cxx" />
-    <ClCompile Include="..\..\common\tv_filters\AtariNTSC.cxx" />
     <ClCompile Include="..\..\common\tv_filters\NTSCFilter.cxx" />
     <ClCompile Include="..\..\common\VideoModeHandler.cxx" />
     <ClCompile Include="..\..\common\ZipHandler.cxx" />
@@ -1455,7 +1467,6 @@
     <ClInclude Include="..\..\common\KeyMap.hxx" />
     <ClInclude Include="..\..\common\LinkedObjectPool.hxx" />
     <ClInclude Include="..\..\common\MediaFactory.hxx" />
-    <ClInclude Include="..\..\common\MouseControl.hxx" />
     <ClInclude Include="..\..\common\PaletteHandler.hxx" />
     <ClInclude Include="..\..\common\PhosphorHandler.hxx" />
     <ClInclude Include="..\..\common\PhysicalJoystick.hxx" />
@@ -1473,7 +1484,6 @@
     <ClInclude Include="..\..\common\StringParser.hxx" />
     <ClInclude Include="..\..\common\ThreadDebugging.hxx" />
     <ClInclude Include="..\..\common\TimerManager.hxx" />
-    <ClInclude Include="..\..\common\tv_filters\AtariNTSC.hxx" />
     <ClInclude Include="..\..\common\tv_filters\NTSCFilter.hxx" />
     <ClInclude Include="..\..\common\Variant.hxx" />
     <ClInclude Include="..\..\common\Vec.hxx" />
@@ -1744,7 +1754,7 @@
     <ClInclude Include="SerialPortWINDOWS.hxx" />
     <ClInclude Include="..\..\common\SoundSDL2.hxx" />
     <ClInclude Include="..\..\common\Stack.hxx" />
-    <ClInclude Include="..\..\common\Version.hxx" />
+    <ClInclude Include="..\..\common\version.h" />
     <ClInclude Include="..\..\emucore\Cart.hxx" />
     <ClInclude Include="..\..\emucore\Console.hxx" />
     <ClInclude Include="..\..\emucore\Control.hxx" />
@@ -1759,6 +1769,11 @@
     <ClInclude Include="..\..\emucore\PropsSet.hxx" />
     <ClInclude Include="..\..\emucore\rng.h" />
     <ClInclude Include="..\..\emucore\serializer.h" />
+    <ClInclude Include="..\..\common\mouse_control.h" />
+    <ClInclude Include="..\..\common\palette.h" />
+    <ClInclude Include="..\..\common\phosphor.h" />
+    <ClInclude Include="..\..\common\picture.h" />
+    <ClInclude Include="..\..\common\tv_filters\ntsc_filter.h" />
     <ClInclude Include="..\..\emucore\console.h" />
     <ClInclude Include="..\..\emucore\emulation_timing.h" />
     <ClInclude Include="..\..\emucore\cart_create.h" />

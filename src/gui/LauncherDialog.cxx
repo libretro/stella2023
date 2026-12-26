@@ -58,7 +58,7 @@
 #include "Stella14x28tFont.hxx"
 #include "Stella16x32tFont.hxx"
 #include "Icons.hxx"
-#include "Version.hxx"
+#include "version.h"
 #include "MediaFactory.hxx"
 #include "LauncherDialog.hxx"
 #include "rng.h"

@@ -27,9 +27,6 @@
 #include "eeprom.h"
 #include "Control.hxx"
 
-#ifdef __LIB_RETRO__
-extern uint8_t* libretro_lend_save_ram();
-#endif
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Controller::Controller(controller_t* core)
@@ -54,14 +51,12 @@ namespace {
   const OSystem& osystem(void* data)  { return *static_cast<const OSystem*>(data); }
   SerialPort& serialPort(void* port)  { return *static_cast<SerialPort*>(port); }
 
-#ifndef __LIB_RETRO__
   string eepromFile(void* data, controller_type type)
   {
     FSNode file = osystem(data).nvramDir();
     file /= type == CONTROLLER_ATARIVOX ? "atarivox_eeprom.dat" : "savekey_eeprom.dat";
     return file.getPath();
   }
-#endif
 } // namespace
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -103,10 +98,6 @@ controller_host_t Controller::host(const OSystem& os)
   h.serial_read  = [] (void* port, uint8_t* value) { return serialPort(port).readByte(*value); };
   h.serial_write = [] (void* port, uint8_t value) { serialPort(port).writeByte(value); };
 
-#ifdef __LIB_RETRO__
-  // The frontend loads and saves this memory, so no file is involved
-  h.eeprom_lend = [] (void*) -> uint8_t* { return libretro_lend_save_ram(); };
-#else
   h.eeprom_read = [] (void* data, controller_type type, uint8_t* contents) {
     std::ifstream in(eepromFile(data, type), std::ios::binary | std::ios::ate);
 
@@ -120,7 +111,6 @@ controller_host_t Controller::host(const OSystem& os)
     if(!out.write(reinterpret_cast<const char*>(contents), EEPROM_SIZE))
       cerr << "ERROR writing the EEPROM of a SaveKey or AtariVox\n";
   };
-#endif
 
   return h;
 }

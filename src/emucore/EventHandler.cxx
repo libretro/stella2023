@@ -36,7 +36,6 @@
 #endif
 #include "switches.h"
 #include "m6532.h"
-#include "MouseControl.hxx"
 #include "jsonDefinitions.hxx"
 #include "PNGLibrary.hxx"
 #include "TIASurface.hxx"
@@ -95,18 +94,7 @@ void EventHandler::initialize()
   setActionMappings(EventMode::kEmulationMode);
   setActionMappings(EventMode::kMenuMode);
 
-  controller_set_digital_dead_zone(myOSystem.settings().getInt("joydeadzone"));
-  controller_set_analog_dead_zone(myOSystem.settings().getInt("adeadzone"));
-  paddles_set_linearity(myOSystem.settings().getInt("plinear"));
-  paddles_set_dejitter_diff(myOSystem.settings().getInt("dejitter.diff"));
-  paddles_set_dejitter_base(myOSystem.settings().getInt("dejitter.base"));
-  paddles_set_dejitter_diff(myOSystem.settings().getInt("dejitter.diff"));
-  paddles_set_digital_sensitivity(myOSystem.settings().getInt("dsense"));
-  controller_set_mouse_sensitivity(myOSystem.settings().getInt("msense"));
-  pointing_set_sensitivity(myOSystem.settings().getInt("tsense"));
-  driving_set_sensitivity(myOSystem.settings().getInt("dcsense"));
-  controller_set_auto_fire(myOSystem.settings().getBool("autofire"));
-  controller_set_auto_fire_rate(myOSystem.settings().getInt("autofirerate"), true);
+  console_load_controller_settings(myOSystem.settings().core());
 
 #ifdef GUI_SUPPORT
   // Set quick select delay when typing characters in listwidgets
@@ -245,8 +233,8 @@ void EventHandler::toggleUIPalette()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void EventHandler::changeMouseControl(int direction)
 {
-  if(myMouseControl)
-    myOSystem.frameBuffer().showTextMessage(myMouseControl->change(direction));
+  if(myMouseControl.count)
+    myOSystem.frameBuffer().showTextMessage(mouse_control_change(&myMouseControl, direction));
   else
     myOSystem.frameBuffer().showTextMessage("Mouse input is disabled");
 }
@@ -254,7 +242,7 @@ void EventHandler::changeMouseControl(int direction)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool EventHandler::hasMouseControl() const
 {
-  return myMouseControl && myMouseControl->hasMouseControl();
+  return myMouseControl.is_used;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -2553,22 +2541,10 @@ void EventHandler::setMouseControllerMode(string_view enable)
 {
   if(myOSystem.hasConsole())
   {
-    bool usemouse = false;
-    if(BSPF::equalsIgnoreCase(enable, "always"))
-      usemouse = true;
-    else if(BSPF::equalsIgnoreCase(enable, "never"))
-      usemouse = false;
-    else  // 'analog'
-    {
-      usemouse = myOSystem.console().leftController().isAnalog() ||
-                 myOSystem.console().rightController().isAnalog();
-    }
+    const console_t* const console = myOSystem.console().core();
 
-    const string_view control = usemouse ?
-      myOSystem.console().properties().get(PROP_CONTROLLER_MOUSE_AXIS) : "none";
-
-    myMouseControl = make_unique<MouseControl>(myOSystem.console(), control);
-    myMouseControl->change(0);  // set first available mode
+    mouse_control_init(&myMouseControl, console->controllers[0], console->controllers[1],
+                       console->config.properties, string{enable}.c_str());
   }
 }
 

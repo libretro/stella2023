@@ -22,7 +22,7 @@
 
 #include "logger.h"
 #include "plus_rom.h"
-#include "Version.hxx"
+#include "version.h"
 
 #if defined(HTTP_LIB_SUPPORT)
 #include <net/net_compat.h>

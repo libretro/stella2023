@@ -30,7 +30,7 @@ class FBSurface;
   This class provides an interface/abstraction for platform-specific,
   framebuffer-related rendering operations.  Different graphical
   platforms will inherit from this.  For most ports that means SDL2,
-  but some (such as libretro) use their own graphical subsystem.
+  but some may use their own graphical subsystem.
 
   @author  Stephen Anthony
 */

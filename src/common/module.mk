@@ -20,9 +20,11 @@ MODULE_OBJS := \
 	src/common/KeyMap.o \
 	src/common/logger.o \
 	src/common/main.o \
-	src/common/MouseControl.o \
+	src/common/mouse_control.o \
+	src/common/palette.o \
 	src/common/PaletteHandler.o \
-	src/common/PhosphorHandler.o \
+	src/common/phosphor.o \
+	src/common/picture.o \
 	src/common/PhysicalJoystick.o \
 	src/common/PJoystickHandler.o \
 	src/common/PKeyboardHandler.o \

@@ -23,10 +23,8 @@
 #include "Sound.hxx"
 #include "StateManager.hxx"
 #include "TIASurface.hxx"
-#ifndef __LIB_RETRO__
   #include "TimerManager.hxx"
-#endif
-#include "Version.hxx"
+#include "version.h"
 
 #include "Console.hxx"
 
@@ -52,12 +50,7 @@ Console::Console(OSystem& osystem, cartridge_t* cart, const Properties& props,
   config.cart = cart;
   config.events = &myOSystem.eventHandler().event();
   config.rng = myOSystem.random();
-#ifdef __LIB_RETRO__
-  // The same content and input always have to play out the same way
-  config.seed = 0x2600;
-#else
   config.seed = static_cast<uInt32>(TimerManager::getTicks());
-#endif
   config.rom_name = myRomName.c_str();
 
   myCore = console_new(&config);
@@ -77,10 +70,8 @@ Console::Console(OSystem& osystem, cartridge_t* cart, const Properties& props,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Console::~Console()
 {
-#ifndef __LIB_RETRO__
   // It must not run again before another console has opened the sound device
   myOSystem.sound().pause(true);
-#endif
   console_delete(myCore);
 }
 

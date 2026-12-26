@@ -16,7 +16,7 @@
 //============================================================================
 
 #include "LauncherDialog.hxx"
-#include "Version.hxx"
+#include "version.h"
 #include "OSystem.hxx"
 #include "Settings.hxx"
 #include "FSNode.hxx"

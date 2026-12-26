@@ -767,32 +767,46 @@ void console_change_phosphor(console_t *console, int direction)
    say_switch(console, "Phosphor effect", enabled);
 }
 
-void console_change_phosphor_mode(console_t *console, int direction)
+static const char *const phosphor_modes[4] = { "byrom", "always", "autoon", "auto" };
+
+/* By the ROM for an unknown one */
+static int get_phosphor_mode(const console_t *console)
 {
-   static const char *const names[4]    = { "byrom", "always", "autoon", "auto" };
-   static const char *const messages[4] = {
-      "Phosphor mode by ROM", "Phosphor mode always on", "Phosphor mode auto-enabled",
-      "Phosphor mode auto-enabled/disabled"
-   };
    int mode;
    const char *name = settings_get(settings_of(console), "tv.phosphor");
 
    for (mode = 3; mode > 0; mode--)
-      if (!strcmp(name, names[mode]))
+      if (!strcmp(name, phosphor_modes[mode]))
          break;
+   return mode;
+}
+
+void console_set_phosphor(console_t *console)
+{
+   const int mode       = get_phosphor_mode(console);
+   const bool automatic = mode >= 2;
+
+   if (mode == 0)
+      set_phosphor(console, property_is(console, PROP_DISPLAY_PHOSPHOR, "YES"),
+            property_int(console, PROP_DISPLAY_PP_BLEND));
+   else
+      set_phosphor(console, !automatic, settings_get_int(settings_of(console), "tv.phosblend"));
+   tia_enable_auto_phosphor(tia_of(console), automatic, mode == 2);
+}
+
+void console_change_phosphor_mode(console_t *console, int direction)
+{
+   static const char *const messages[4] = {
+      "Phosphor mode by ROM", "Phosphor mode always on", "Phosphor mode auto-enabled",
+      "Phosphor mode auto-enabled/disabled"
+   };
+   int mode = get_phosphor_mode(console);
 
    if (direction)
    {
-      const bool automatic = (mode = (mode + 4 + direction) & 3) >= 2;
-
-      if (mode == 0)
-         set_phosphor(console, property_is(console, PROP_DISPLAY_PHOSPHOR, "YES"),
-               property_int(console, PROP_DISPLAY_PP_BLEND));
-      else
-         set_phosphor(console, !automatic,
-               settings_get_int(settings_of(console), "tv.phosblend"));
-      tia_enable_auto_phosphor(tia_of(console), automatic, mode == 2);
-      settings_set(settings_of(console), "tv.phosphor", names[mode]);
+      mode = (mode + 4 + direction) & 3;
+      settings_set(settings_of(console), "tv.phosphor", phosphor_modes[mode]);
+      console_set_phosphor(console);
    }
    say(console, messages[mode]);
 }
@@ -1169,6 +1183,54 @@ void console_apply_options(properties_t *properties, const settings_t *settings,
       for (j = 0; j < options[i].count && value[0]; j++)
          properties_set(properties, (enum property)(options[i].first + j), value);
    }
+}
+
+cartridge_t *console_open_cart(cart_source_t *source, const char *name,
+                               properties_set_t *known, properties_t *properties)
+{
+   cartridge_t *cart;
+
+   if (!properties_set_find(known, source->md5, properties, false))
+      properties_set(properties, PROP_CART_MD5, source->md5);
+   if (!properties_get(properties, PROP_CART_NAME)[0])
+      properties_set(properties, PROP_CART_NAME, name);
+
+   /* Only the bankswitch scheme matters at first */
+   console_apply_options(properties, source->settings, true);
+   source->type = properties_get(properties, PROP_CART_TYPE);
+   if (!(cart = cart_create(source)))
+      return NULL;
+
+   /* It may be one of several games in the image, which has its own properties */
+   if (strcmp(source->md5, properties_get(properties, PROP_CART_MD5)) != 0)
+   {
+      char of_all[256];
+
+      sprintf(of_all, "%.240s%s", properties_get(properties, PROP_CART_NAME), cart->game);
+      if (!properties_set_find(known, source->md5, properties, false))
+      {
+         properties_set(properties, PROP_CART_MD5, source->md5);
+         properties_set(properties, PROP_CART_NAME, of_all);
+         properties_set_insert(known, properties, false);
+      }
+   }
+   console_apply_options(properties, source->settings, false);
+   return cart;
+}
+
+void console_load_controller_settings(const settings_t *settings)
+{
+   controller_set_digital_dead_zone(settings_get_int(settings, "joydeadzone"));
+   controller_set_analog_dead_zone(settings_get_int(settings, "adeadzone"));
+   controller_set_mouse_sensitivity(settings_get_int(settings, "msense"));
+   controller_set_auto_fire(settings_get_bool(settings, "autofire"));
+   controller_set_auto_fire_rate(settings_get_int(settings, "autofirerate"), true);
+   paddles_set_linearity(settings_get_int(settings, "plinear"));
+   paddles_set_dejitter_base(settings_get_int(settings, "dejitter.base"));
+   paddles_set_dejitter_diff(settings_get_int(settings, "dejitter.diff"));
+   paddles_set_digital_sensitivity(settings_get_int(settings, "dsense"));
+   driving_set_sensitivity(settings_get_int(settings, "dcsense"));
+   pointing_set_sensitivity(settings_get_int(settings, "tsense"));
 }
 
 void console_properties_changed(console_t *console)

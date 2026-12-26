@@ -1,0 +1,1461 @@
+/*============================================================================
+//
+//   SSSS    tt          lll  lll
+//  SS  SS   tt           ll   ll
+//  SS     tttttt  eeee   ll   ll   aaaa
+//   SSSS    tt   ee  ee  ll   ll      aa
+//      SS   tt   eeeeee  ll   ll   aaaaa  --  "An Atari 2600 VCS Emulator"
+//  SS  SS   tt   ee      ll   ll  aa  aa
+//   SSSS     ttt  eeeee llll llll  aaaaa
+//
+// Copyright (c) 1995-2024 by Bradford W. Mott, Stephen Anthony
+// and the Stella Team
+//
+// See the file "License.txt" for information on usage and redistribution of
+// this file, and for a DISCLAIMER OF ALL WARRANTIES.
+//==========================================================================*/
+
+#include <math.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <libretro.h>
+
+#include "console.h"
+#include "eeprom.h"
+#include "logger.h"
+#include "md5_text.h"
+#include "mouse_control.h"
+#include "palette.h"
+#include "picture.h"
+#include "version.h"
+
+#define ROM_EXTENSIONS   "a26|bin"
+#define ROM_MAX_SIZE     (512 * 1024)
+#define CLAMP(value, min, max) \
+   ((value) < (min) ? (min) : (value) > (max) ? (max) : (value))
+
+static retro_log_printf_t log_cb;
+static retro_video_refresh_t video_cb;
+static retro_input_poll_t input_poll_cb;
+static retro_input_state_t input_state_cb;
+static retro_environment_t environ_cb;
+static retro_audio_sample_batch_t audio_batch_cb;
+static bool libretro_supports_bitmasks;
+
+/* The content. It is lent if the frontend keeps it anyway. */
+static const uint8_t *rom_image;
+static uint8_t *rom_copy;
+static size_t rom_size;
+static char rom_md5[MD5_TEXT_SIZE];
+static char *rom_path;
+
+/* The console, and what is lent to it */
+static console_t *console;
+static cartridge_t *cart;
+static settings_t settings;
+static audio_settings_t audio_settings;
+static properties_t properties;
+static properties_set_t known_properties;
+static events_t events;
+static rng_t rng;
+static mouse_control_t mouse;
+static bool cpu_jammed;
+/* What the ROM asks for */
+static char rom_sound[16];
+static bool rom_phosphor;
+/* The timing decides about the sample rate, and only changes with a restart */
+static enum console_timing timing;
+
+/* The picture: where it is, and the pixels from one row to the next */
+static picture_t picture;
+static palette_t palette;
+static uint32_t *own_pixels;     /* if the frontend lends none */
+static uint32_t *pixels;
+static uint32_t pitch;
+static uint32_t shown_width, shown_height;
+
+/* Memory that the frontend may change between the frames. It outlives the
+   console, so that the address stays the same. */
+static uint8_t system_ram[128];
+/* The EEPROM of a SaveKey or AtariVox, whichever port it is plugged into */
+static uint8_t save_ram[EEPROM_SIZE];
+static bool save_ram_lent;
+
+/* Lent by the TIA until the next frame */
+static int16_t *audio_buffer;
+static uint32_t audio_frames;
+
+/* The options, as they are if the frontend has none */
+static enum display_format setting_console;
+static bool setting_savekey;
+static char setting_palette[16] = "standard";
+static enum ntsc_preset setting_filter;
+static int setting_ntsc_aspect, setting_pal_aspect;
+static int setting_stereo, setting_phosphor;
+static int setting_phosphor_blend    = 60;
+static bool setting_crop_hoverscan;
+static int setting_crop_voverscan;
+static int paddle_joypad_sensitivity = 3;
+static int paddle_analog_sensitivity = 20;
+static int paddle_mouse_sensitivity  = 20;
+static int paddle_analog_deadzone    = 15;
+static bool paddle_analog_absolute;
+static bool lightgun_crosshair;
+static int crop_left, crop_top;
+static bool reset_pending;
+
+enum { BY_ROM = 0, ALWAYS_OFF, ALWAYS_ON };
+
+static int crosshair[2];
+/* Where the mouse and the sticks have turned the paddles to */
+static int32_t paddle_axis[4];
+
+/* ---------------------------------------------------------------------- */
+/* Log                                                                    */
+/* ---------------------------------------------------------------------- */
+
+static void fallback_log(enum retro_log_level level, const char *format, ...)
+{
+   va_list args;
+
+   (void)level;
+   va_start(args, format);
+   vfprintf(stderr, format, args);
+   va_end(args);
+}
+
+void libretro_logger(int level, const char *message)
+{
+   const enum retro_log_level mode = level == LOGGER_DEBUG ? RETRO_LOG_DEBUG :
+      level == LOGGER_ERROR ? RETRO_LOG_ERROR : RETRO_LOG_INFO;
+
+   /* One call a line, without the empty ones */
+   while (*message)
+   {
+      const int len = (int)strcspn(message, "\n");
+
+      if (len && log_cb)
+         log_cb(mode, "%.*s\n", len, message);
+      message += len;
+      if (*message)
+         message++;
+   }
+}
+
+/* ---------------------------------------------------------------------- */
+/* Sound                                                                  */
+/* ---------------------------------------------------------------------- */
+
+/* DC-blocking high-pass filter state.
+
+   The TIA audio is unipolar: the mixing table maps volume 0..max to 0..0x7fff,
+   so a sample is 0 for silence and positive for any sound -- never negative.
+   That leaves a large, sound-dependent DC offset (measured ~19% of full scale)
+   that thumps on playback chains reproducing sub-bass. A one-pole high-pass
+   with a ~20 Hz cutoff removes it while leaving game tones (>=100 Hz)
+   untouched:
+      y[n] = x[n] - x[n-1] + R*y[n-1],  R = 0.996 (Q16 = 65274) at 31.4 kHz.
+   State is per channel, carried across frames, and reset on load. */
+typedef struct dc_block
+{
+   int32_t x;
+   int32_t y;
+} dc_block_t;
+
+static dc_block_t dc_block[2];
+
+#define DC_BLOCK_R 65274
+
+/* Interleaved stereo (L,R,...); 'frames' is the number of stereo pairs. The
+   recurrence is a feedback loop, so it does not vectorise along the sample
+   axis, and there are only two channels. */
+static void dc_block_filter(int16_t *samples, uint32_t frames)
+{
+   dc_block_t left  = dc_block[0];
+   dc_block_t right = dc_block[1];
+
+   for (; frames; frames--, samples += 2)
+   {
+      const int32_t in_left   = samples[0];
+      const int32_t in_right  = samples[1];
+      const int32_t out_left  = (int32_t)(in_left - left.x +
+            (((int64_t)DC_BLOCK_R * left.y) >> 16));
+      const int32_t out_right = (int32_t)(in_right - right.x +
+            (((int64_t)DC_BLOCK_R * right.y) >> 16));
+
+      left.x     = in_left;
+      left.y     = CLAMP(out_left, -32768, 32767);
+      right.x    = in_right;
+      right.y    = CLAMP(out_right, -32768, 32767);
+      samples[0] = (int16_t)left.y;
+      samples[1] = (int16_t)right.y;
+   }
+
+   dc_block[0] = left;
+   dc_block[1] = right;
+}
+
+static void take_audio(void)
+{
+   audio_buffer = tia_take_audio_frame(&console->machine->tia, &audio_frames);
+}
+
+static float get_audio_rate(void)
+{
+   return timing == CONSOLE_NTSC ? (262 * 76 * 60) / 38.0f : (312 * 76 * 50) / 38.0f;
+}
+
+/* ---------------------------------------------------------------------- */
+/* Picture                                                                */
+/* ---------------------------------------------------------------------- */
+
+#define is_60hz()           (!console || console_refresh_rate(console) == 60)
+#define get_video_zoom()    (picture.filtered ? 2 : 1)
+#define get_video_width()   picture_width(&picture, 160u)
+#define get_video_height()  tia_height(&console->machine->tia)
+#define get_render_width()  (picture.filtered ? PICTURE_MAX_WIDTH : 160u * 2)
+#define get_render_height() (get_video_height() * get_video_zoom())
+
+static float get_pixel_aspect(void)
+{
+   const int percent = is_60hz() ? setting_ntsc_aspect : setting_pal_aspect;
+
+   if (percent)
+      return (float)(percent / 100.0);
+   return is_60hz() ? (float)((6.1363635f / 3.579545454f) / 2.0)
+                    : (7.3750000f / (4.43361875f * 4.0f / 5.0f)) / 2.0f;
+}
+
+/* From the system directory of the frontend */
+static void load_user_palette(void)
+{
+   uint8_t data[PALETTE_FILE_SIZE + 1];
+   char path[4096];
+   FILE *file;
+   const char *directory = NULL;
+
+   if (!environ_cb(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &directory) || !directory ||
+         strlen(directory) + sizeof("/stella.pal") > sizeof(path))
+      return;
+
+   sprintf(path, "%s/stella.pal", directory);
+   if (!(file = fopen(path, "rb")))
+      logger_info("There is no stella.pal in the system directory");
+   else
+   {
+      if (!palette_load_user(&palette, data, fread(data, 1, sizeof(data), file)))
+         logger_error("stella.pal has to be 792 bytes long");
+      fclose(file);
+   }
+}
+
+static void apply_palette(void)
+{
+   uint32_t colors[256];
+
+   if (!strcmp(setting_palette, "user") && !palette.has_user)
+      load_user_palette();
+   palette_get(&palette, palette_type_from_name(&palette, setting_palette),
+         console->machine->system.timing, colors);
+   picture_set_palette(&picture, colors, NULL);
+}
+
+static void apply_filter(void)
+{
+   if (setting_filter != NTSC_PRESET_OFF)
+      ntsc_filter_set_preset(&picture.ntsc, setting_filter);
+   picture_enable_filter(&picture, setting_filter != NTSC_PRESET_OFF);
+}
+
+static void apply_phosphor(void)
+{
+   picture_enable_phosphor(&picture, setting_phosphor == BY_ROM ? rom_phosphor :
+         setting_phosphor == ALWAYS_ON, setting_phosphor_blend);
+}
+
+static void apply_stereo(void)
+{
+   settings_set(&settings, SETTING_AUDIO_STEREO, setting_stereo == ALWAYS_ON ? "1" : "0");
+   properties_set(&properties, PROP_CART_SOUND,
+         setting_stereo == ALWAYS_OFF ? "MONO" : rom_sound);
+}
+
+static void apply_paddles(void)
+{
+   if (console->controllers[0]->type != CONTROLLER_PADDLES &&
+         console->controllers[1]->type != CONTROLLER_PADDLES)
+      return;
+   paddles_set_digital_sensitivity(paddle_joypad_sensitivity);
+   paddles_set_sensitivity(paddle_analog_sensitivity);
+}
+
+static void draw_crosshair(int x, int y)
+{
+   int i;
+   const int size     = 3;
+   const int width    = (int)get_video_width();
+   const int height   = (int)get_video_height();
+   const int zoom     = get_video_zoom();
+   const int x_start  = CLAMP(x - size * zoom, 0, width);
+   const int x_end    = CLAMP(x + size * zoom + (zoom > 1), 0, width - 1);
+   const int y_start  = CLAMP(y - size, 0, height);
+   const int y_end    = CLAMP(y + size, 0, height - 1);
+   uint32_t *row      = pixels + (size_t)y * pitch;
+
+   if (x <= 0 || y <= 0 || x >= width || y >= height)
+      return;
+
+   for (i = x_start; i <= x_end; i++)
+      row[i] = ((i - x) & zoom) ? 0x0000ff : 0xffffff;
+   for (i = y_start; i <= y_end; i++)
+   {
+      row    = pixels + (size_t)i * pitch;
+      row[x] = ((i - y) & 1) ? 0x0000ff : 0xffffff;
+      if (zoom > 1 && x + 1 < width)
+         row[x + 1] = row[x];
+   }
+}
+
+static void render_video(void)
+{
+   struct retro_framebuffer fb;
+   const tia_t *tia      = &console->machine->tia;
+   const uint32_t width  = get_video_width();
+   const uint32_t height = get_video_height();
+
+   /* Draw right into the memory of the frontend, if it has some. It takes the
+      memory back as a whole, so this can't be done for a part of the picture. */
+   pixels = NULL;
+   if (!crop_left && !crop_top)
+   {
+      memset(&fb, 0, sizeof(fb));
+      fb.width        = width;
+      fb.height       = height;
+      fb.access_flags = RETRO_MEMORY_ACCESS_WRITE;
+
+      if (environ_cb(RETRO_ENVIRONMENT_GET_CURRENT_SOFTWARE_FRAMEBUFFER, &fb) &&
+            fb.format == RETRO_PIXEL_FORMAT_XRGB8888 && !(fb.pitch & 3) &&
+            fb.pitch >= (size_t)width * 4)
+      {
+         pixels = (uint32_t*)fb.data;
+         pitch  = (uint32_t)(fb.pitch / 4);
+      }
+   }
+   if (!pixels)
+   {
+      if (!own_pixels && !(own_pixels = (uint32_t*)malloc((size_t)PICTURE_MAX_WIDTH *
+                  PICTURE_MAX_HEIGHT * sizeof(*own_pixels))))
+         return;
+      pixels = own_pixels;
+      pitch  = PICTURE_MAX_WIDTH;
+   }
+
+   picture_render(&picture, tia_frame_buffer(tia), 160, height, pixels, pitch);
+
+   if (lightgun_crosshair && crosshair[0] && crosshair[1])
+      draw_crosshair(crosshair[0], crosshair[1]);
+
+   video_cb(pixels + crop_left + (size_t)crop_top * pitch, width - crop_left,
+         height - crop_top * 2, (size_t)pitch * 4);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Console                                                                */
+/* ---------------------------------------------------------------------- */
+
+static void on_message(void *data, const char *text) { }
+static void on_gauge(void *data, const char *what, const char *text, int value,
+                     int min, int max) { }
+static void on_change(void *data) { }
+static bool on_format_changed(void *data) { return false; }
+static bool on_ask_recording(void *data) { return false; }
+static void on_map_controller(void *data, enum controller_type type, enum controller_jack jack,
+                              enum controller_type first, enum controller_type second) { }
+
+static void on_set_phosphor(void *data, bool enable, int blend)
+{
+   picture_enable_phosphor(&picture, enable, blend);
+}
+
+static void on_phosphor_detected(void *data, bool enable)
+{
+   picture_enable_phosphor(&picture, enable, -1);
+}
+
+static bool on_ask_phosphor(void *data)
+{
+   return picture.phosphor;
+}
+
+/* The frontend loads and saves this memory, so no file is involved */
+static uint8_t *on_lend_eeprom(void *data)
+{
+   save_ram_lent = true;
+   return save_ram;
+}
+
+/* The tapes of the KidVid run, but can't be heard */
+static bool on_ask_file(void *data, const char *file)
+{
+   return true;
+}
+
+/* Where the light gun points to, the picture is this big */
+#define GUN_WIDTH  640
+#define GUN_HEIGHT 480
+
+static void on_ask_picture(void *data, int rect[4])
+{
+   rect[0] = 0;
+   rect[1] = 0;
+   rect[2] = GUN_WIDTH;
+   rect[3] = GUN_HEIGHT;
+}
+
+static void destroy_console(void)
+{
+   audio_buffer = NULL;
+   audio_frames = 0;
+   if (!cart)
+      return;
+
+   console_delete(console);
+   cartridge_delete(cart);
+   console = NULL;
+   cart    = NULL;
+   picture_free(&picture);
+   properties_free(&properties);
+   properties_set_free(&known_properties);
+   settings_free(&settings);
+}
+
+/* What the name of the ROM is, and its length */
+static const char *get_rom_name(int *length)
+{
+   const char *c;
+   const char *name = rom_path;
+   const char *end  = NULL;
+
+   for (c = rom_path; *c; c++)
+      if (*c == '/' || *c == '\\')
+      {
+         name = c + 1;
+         end  = NULL;
+      }
+      else if (*c == '.')
+         end = c;
+   *length = (int)((end ? end : c) - name);
+   return name;
+}
+
+static void tell_about_controller(int which)
+{
+   char text[200];
+   const controller_t *controller = console->controllers[which];
+   const bool swapped = !strcmp(properties_get(&properties, PROP_CONSOLE_SWAP_PORTS), "YES");
+
+   sprintf(text, "  Controller %d:    %.60s in %s port%.80s", which, controller->name,
+         (controller->jack == CONTROLLER_JACK_LEFT) != swapped ? "left" : "right",
+         controller->about ? controller->about : "");
+   logger_info(text);
+}
+
+static void tell_about_console(void)
+{
+   char text[300];
+
+   logger_info("Game console created:");
+   sprintf(text, "  Cart Name:       %.250s", properties_get(&properties, PROP_CART_NAME));
+   logger_info(text);
+   sprintf(text, "  Cart MD5:        %.32s", properties_get(&properties, PROP_CART_MD5));
+   logger_info(text);
+   tell_about_controller(0);
+   tell_about_controller(1);
+   sprintf(text, "  Display Format:  %s", console_format_text(console));
+   logger_info(text);
+   sprintf(text, "  Bankswitch Type: %s", cart->about);
+   logger_info(text);
+}
+
+static void update_mouse(void)
+{
+   mouse_control_init(&mouse, console->controllers[0], console->controllers[1],
+         &properties, settings_get(&settings, "usemouse"));
+}
+
+static bool open_cart(void)
+{
+   cart_source_t source;
+   char name[256];
+   int length;
+   const char *start = get_rom_name(&length);
+
+   sprintf(name, "%.*s", CLAMP(length, 0, 240), start);
+   memset(&source, 0, sizeof(source));
+   source.image    = rom_image;
+   source.size     = rom_size;
+   source.path     = rom_path;
+   source.settings = &settings;
+   source.message  = on_message;
+   strcpy(source.md5, rom_md5);
+
+   settings_set_int(&settings, "romloadcount", -1);   /* the first one of several games */
+   if (!(cart = console_open_cart(&source, name, &known_properties, &properties)))
+      logger_error(source.error);
+   return cart != NULL;
+}
+
+static bool open_console(void)
+{
+   console_config_t config;
+   char file[300];
+
+   memset(&config, 0, sizeof(config));
+   config.host.message             = on_message;
+   config.host.gauge               = on_gauge;
+   config.host.open_video          = on_change;
+   config.host.format_changed      = on_format_changed;
+   config.host.filter_changed      = on_change;
+   config.host.set_phosphor        = on_set_phosphor;
+   config.host.has_phosphor        = on_ask_phosphor;
+   config.host.phosphor_detected   = on_phosphor_detected;
+   config.host.map_controller      = on_map_controller;
+   config.host.controllers_changed = on_change;
+   config.host.mode_changed        = on_change;
+   config.host.is_recording        = on_ask_recording;
+   config.host.controllers.picture     = on_ask_picture;
+   config.host.controllers.file_exists = on_ask_file;
+   config.host.controllers.eeprom_lend = on_lend_eeprom;
+
+   config.settings       = &settings;
+   config.audio_settings = &audio_settings;
+   config.properties     = &properties;
+   config.cart           = cart;
+   config.events         = &events;
+   config.rng            = &rng;
+   /* The same content and input always have to play out the same way */
+   config.seed           = 0x2600;
+   config.rom_name       = rom_path;
+   if (!(console = console_new(&config)))
+   {
+      logger_error("Out of memory");
+      return false;
+   }
+
+   /* Some carts have an associated nvram file */
+   if (cart->ops->set_nvram_file)
+   {
+      sprintf(file, "./%.250s", properties_get(&properties, PROP_CART_NAME));
+      cart->ops->set_nvram_file(cart, file);
+   }
+   return true;
+}
+
+static bool create_console(void)
+{
+   static const char *const phosphor_modes[3] = { "byrom", "never", "always" };
+
+   if (!settings_init(&settings))
+      return false;
+   audio_settings_init(&audio_settings, &settings);
+   memset(&events, 0, sizeof(events));
+   rng_seed(&rng, 0);
+   picture_init(&picture);
+   palette_init(&palette, &settings);
+   console_load_controller_settings(&settings);
+   logger_set_parameters(LOGGER_INFO, false);
+
+   settings_set(&settings, "format", display_format_name(setting_console));
+   if (setting_savekey)
+      settings_set(&settings, "rc", "SAVEKEY");
+   settings_set(&settings, "tv.phosphor", phosphor_modes[setting_phosphor]);
+   settings_set_int(&settings, "tv.phosblend", setting_phosphor_blend);
+   /* For the ROMs that ask for phosphor, but not for a blend */
+   properties_set_default_blend(settings_get(&settings, "tv.phosblend"));
+
+   properties_init(&properties);
+   properties_set_init(&known_properties);
+   if (!open_cart())
+   {
+      picture_free(&picture);
+      properties_free(&properties);
+      properties_set_free(&known_properties);
+      settings_free(&settings);
+      return false;
+   }
+   sprintf(rom_sound, "%.15s", properties_get(&properties, PROP_CART_SOUND));
+   apply_stereo();
+   if (!open_console())
+      return false;
+
+   console_set_phosphor(console);
+   timing       = console->machine->system.timing;
+   rom_phosphor = picture.phosphor;
+   update_mouse();
+   apply_palette();
+   apply_filter();
+   apply_paddles();
+   if (setting_phosphor == ALWAYS_OFF)
+      apply_phosphor();
+   console_open_audio(console);
+   tell_about_console();
+
+   /* Detecting the format has made some sound already */
+   take_audio();
+   audio_frames = 0;
+   cpu_jammed   = false;
+
+   /* The first frame writes this back, it must not carry over from other
+      content */
+   memset(system_ram, 0, sizeof(system_ram));
+   return true;
+}
+
+static void run_frame(void)
+{
+   machine_t *machine = console->machine;
+   tia_t *tia         = &machine->tia;
+   /* Run until the TV has a complete frame. Its first line may start within the
+      same instruction, so the current line doesn't tell. No program may take
+      longer than that, whatever it does. */
+   const uint64_t end = machine->system.cycles + 76 * 1000;
+
+   /* What the frontend has changed */
+   m6532_update_emulation(&machine->riot);
+   memcpy(machine->riot.ram, system_ram, sizeof(system_ram));
+
+   controller_update(console->controllers[0]);
+   controller_update(console->controllers[1]);
+   switches_update(&machine->switches);
+
+   tia_clear_pending_frame(tia);
+   while (!tia_new_frame_pending(tia) && machine->system.cycles < end)
+   {
+      if (!cpu_jammed)
+         cpu_jammed = !m6502_execute(&machine->cpu, 1, NULL);
+      else
+      {
+         /* An invalid instruction stops the CPU for good, but nothing else */
+         machine->system.cycles++;
+         tia_update_emulation(tia);
+         m6532_update_emulation(&machine->riot);
+      }
+   }
+
+   /* Part of the state, so it must not depend on whether the frame is shown */
+   tia_render_to_frame_buffer(tia);
+
+   take_audio();
+   memcpy(system_ram, machine->riot.ram, sizeof(system_ram));
+}
+
+/* ---------------------------------------------------------------------- */
+/* Input                                                                  */
+/* ---------------------------------------------------------------------- */
+
+#define JOYPAD(id)                (1 << RETRO_DEVICE_ID_JOYPAD_##id)
+#define set_event(event, value)   events_set(&events, event, value)
+#define set_button(event, id)     events_set(&events, event, (buttons & JOYPAD(id)) != 0)
+#define get_mouse(pad, id) \
+   input_state_cb(pad, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_##id)
+#define get_stick(pad, id) \
+   input_state_cb(pad, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, \
+         RETRO_DEVICE_ID_ANALOG_##id)
+#define get_lightgun(pad, id) \
+   input_state_cb(pad, RETRO_DEVICE_LIGHTGUN, 0, RETRO_DEVICE_ID_LIGHTGUN_##id)
+
+static int get_buttons(unsigned pad)
+{
+   int i;
+   int buttons = 0;
+
+   if (libretro_supports_bitmasks)
+      return input_state_cb(pad, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_MASK);
+
+   for (i = 0; i <= RETRO_DEVICE_ID_JOYPAD_R3; i++)
+      if (input_state_cb(pad, RETRO_DEVICE_JOYPAD, 0, i))
+         buttons |= 1 << i;
+   return buttons;
+}
+
+static int32_t get_mouse_speed(unsigned pad)
+{
+   const int32_t x = get_mouse(pad, X);
+
+   return get_mouse(pad, RIGHT) ? x * 3 : x;
+}
+
+static int32_t get_stick_x(unsigned pad)
+{
+   const int32_t x = get_stick(pad, X);
+
+   return paddle_analog_deadzone && abs(x) < paddle_analog_deadzone * 0x7fff / 100 ? 0 : x;
+}
+
+/* The events of the controllers on one side, by the number of the joystick or
+   paddle; those of a paddle are for A, and B is behind it */
+typedef struct side_events
+{
+   enum event_type up, down, left, right, fire, fire5, fire9;
+   enum event_type wheel, wheel_ccw, wheel_cw, wheel_fire;
+   enum event_type paddle_axis[2], paddle_increase[2], paddle_decrease[2], paddle_fire[2];
+} side_events_t;
+
+static const side_events_t sides[2] = {
+   { EVENT_LeftJoystickUp, EVENT_LeftJoystickDown,
+     EVENT_LeftJoystickLeft, EVENT_LeftJoystickRight, EVENT_LeftJoystickFire,
+     EVENT_LeftJoystickFire5, EVENT_LeftJoystickFire9,
+     EVENT_LeftDrivingAnalog, EVENT_LeftDrivingCCW, EVENT_LeftDrivingCW, EVENT_LeftDrivingFire,
+     { EVENT_LeftPaddleAAnalog, EVENT_LeftPaddleBAnalog },
+     { EVENT_LeftPaddleAIncrease, EVENT_LeftPaddleBIncrease },
+     { EVENT_LeftPaddleADecrease, EVENT_LeftPaddleBDecrease },
+     { EVENT_LeftPaddleAFire, EVENT_LeftPaddleBFire } },
+   { EVENT_RightJoystickUp, EVENT_RightJoystickDown,
+     EVENT_RightJoystickLeft, EVENT_RightJoystickRight, EVENT_RightJoystickFire,
+     EVENT_RightJoystickFire5, EVENT_RightJoystickFire9,
+     EVENT_RightDrivingAnalog, EVENT_RightDrivingCCW, EVENT_RightDrivingCW, EVENT_RightDrivingFire,
+     { EVENT_RightPaddleAAnalog, EVENT_RightPaddleBAnalog },
+     { EVENT_RightPaddleAIncrease, EVENT_RightPaddleBIncrease },
+     { EVENT_RightPaddleADecrease, EVENT_RightPaddleBDecrease },
+     { EVENT_RightPaddleAFire, EVENT_RightPaddleBFire } }
+};
+
+static void update_joystick(const side_events_t *side, int buttons)
+{
+   /* No joystick can be moved in opposite directions */
+   const bool down  = (buttons & JOYPAD(DOWN)) != 0;
+   const bool right = (buttons & JOYPAD(RIGHT)) != 0;
+
+   set_event(side->left, !right && (buttons & JOYPAD(LEFT)));
+   set_event(side->right, right);
+   set_event(side->up, !down && (buttons & JOYPAD(UP)));
+   set_event(side->down, down);
+   set_button(side->fire, B);
+}
+
+static void update_wheel(const side_events_t *side, unsigned pad, int buttons)
+{
+   const int32_t mouse_x = get_mouse_speed(pad);
+   const int32_t axis    = mouse_x ? mouse_x * paddle_mouse_sensitivity * 50 : get_stick_x(pad);
+
+   if (get_mouse(pad, LEFT))
+      buttons |= JOYPAD(B);
+   set_event(side->wheel, CLAMP(axis, -0x7fff, 0x7fff));
+   set_button(side->wheel_ccw, LEFT);
+   set_button(side->wheel_cw, RIGHT);
+   set_button(side->wheel_fire, B);
+}
+
+static void update_paddle(const side_events_t *side, int which, unsigned pad, int buttons,
+      int32_t *axis)
+{
+   const int32_t mouse_x = get_mouse_speed(pad);
+   const int32_t stick_x = get_stick_x(pad);
+   const int32_t turned  = mouse_x ? *axis + mouse_x * paddle_mouse_sensitivity :
+      paddle_analog_absolute ? stick_x : *axis + stick_x / 50;
+
+   *axis = CLAMP(turned, -0x7fff, 0x7fff);
+   if (get_mouse(pad, LEFT))
+      buttons |= JOYPAD(B);
+   set_event(side->paddle_axis[which], *axis);
+   set_button(side->paddle_increase[which], LEFT);
+   set_button(side->paddle_decrease[which], RIGHT);
+   set_button(side->paddle_fire[which], B);
+}
+
+static void update_lightgun(unsigned pad)
+{
+   /* Scale from -0x8000..0x7fff to the picture */
+   const int32_t x     = (get_lightgun(pad, SCREEN_X) + 0x7fff) * GUN_WIDTH / 0xffff;
+   const int32_t y     = (get_lightgun(pad, SCREEN_Y) + 0x7fff) * GUN_HEIGHT / 0xffff;
+   const bool trigger  = get_lightgun(pad, TRIGGER) != 0;
+
+   crosshair[0] = x > 0 ? x * (int)get_video_width() / GUN_WIDTH : 0;
+   crosshair[1] = y > 0 ? y * (int)get_video_height() / GUN_HEIGHT : 0;
+
+   set_event(EVENT_MouseAxisXValue, x);
+   set_event(EVENT_MouseAxisYValue, y);
+   set_event(EVENT_MouseButtonLeftValue, trigger);
+   set_event(EVENT_MouseButtonRightValue, trigger);
+}
+
+static void update_mouse_or_ball(unsigned pad, int buttons)
+{
+   int32_t x        = get_mouse(pad, X);
+   int32_t y        = get_mouse(pad, Y);
+   int32_t stick_x  = get_stick(pad, X);
+   int32_t stick_y  = get_stick(pad, Y);
+   const float tilt = (float)sqrt((float)stick_x * stick_x + (float)stick_y * stick_y);
+
+   if (paddle_analog_deadzone && tilt <= paddle_analog_deadzone * 0x7fff / 100)
+      stick_x = stick_y = 0;
+
+   x += stick_x * paddle_analog_sensitivity / 80000;
+   y += stick_y * paddle_analog_sensitivity / 80000;
+
+   if (buttons & JOYPAD(LEFT))
+      x -= paddle_joypad_sensitivity;
+   else if (buttons & JOYPAD(RIGHT))
+      x += paddle_joypad_sensitivity;
+   if (buttons & JOYPAD(UP))
+      y -= paddle_joypad_sensitivity;
+   else if (buttons & JOYPAD(DOWN))
+      y += paddle_joypad_sensitivity;
+
+   set_event(EVENT_MouseAxisXMove, x);
+   set_event(EVENT_MouseAxisYMove, y);
+   set_event(EVENT_MouseButtonLeftValue, get_mouse(pad, LEFT) || (buttons & JOYPAD(B)));
+   set_event(EVENT_MouseButtonRightValue, get_mouse(pad, RIGHT) || (buttons & JOYPAD(A)));
+}
+
+/* Returns the buttons of the first pad */
+static int update_side(int which, unsigned *pad)
+{
+   const side_events_t *side = &sides[which];
+   const int first           = get_buttons(*pad);
+   const int buttons         = first;
+
+   switch (console->controllers[which]->type)
+   {
+      case CONTROLLER_JOY_2B_PLUS:
+      case CONTROLLER_BOOSTER_GRIP:
+         set_button(side->fire9, Y);
+         /* fall through */
+      case CONTROLLER_GENESIS:
+         set_button(side->fire5, A);
+         /* fall through */
+      case CONTROLLER_JOYSTICK:
+         update_joystick(side, buttons);
+         break;
+
+      case CONTROLLER_DRIVING:
+         update_wheel(side, *pad, buttons);
+         break;
+
+      case CONTROLLER_PADDLES:
+         update_paddle(side, 0, *pad, buttons, &paddle_axis[which * 2]);
+         (*pad)++;
+         update_paddle(side, 1, *pad, get_buttons(*pad), &paddle_axis[which * 2 + 1]);
+         break;
+
+      case CONTROLLER_LIGHTGUN:
+         if (which == 0)
+            update_lightgun(*pad);
+         break;
+
+      case CONTROLLER_AMIGA_MOUSE:
+      case CONTROLLER_ATARI_MOUSE:
+      case CONTROLLER_TRAK_BALL:
+         if (which == 0)
+            update_mouse_or_ball(*pad, buttons);
+         break;
+
+      default:
+         break;
+   }
+   (*pad)++;
+   return first;
+}
+
+/* These stay where they are until the other button is pressed */
+static void update_switch(int buttons, int first, enum event_type first_event,
+      int second, enum event_type second_event)
+{
+   if (buttons & (first | second))
+   {
+      set_event(first_event, !(buttons & second));
+      set_event(second_event, (buttons & second) != 0);
+   }
+}
+
+static void update_input(void)
+{
+   int buttons;
+   unsigned pad = 0;
+
+   if (!input_poll_cb)
+      return;
+   input_poll_cb();
+
+   crosshair[0] = crosshair[1] = 0;
+   buttons = update_side(0, &pad);
+   update_side(1, &pad);
+
+   update_switch(buttons, JOYPAD(L), EVENT_ConsoleLeftDiffA, JOYPAD(L2), EVENT_ConsoleLeftDiffB);
+   update_switch(buttons, JOYPAD(R), EVENT_ConsoleRightDiffA, JOYPAD(R2), EVENT_ConsoleRightDiffB);
+   update_switch(buttons, JOYPAD(L3), EVENT_ConsoleColor, JOYPAD(R3), EVENT_ConsoleBlackWhite);
+   set_button(EVENT_ConsoleSelect, SELECT);
+   set_button(EVENT_ConsoleReset, START);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Options                                                                */
+/* ---------------------------------------------------------------------- */
+
+static const char *get_option(const char *key)
+{
+   struct retro_variable var;
+
+   var.key   = key;
+   var.value = NULL;
+   return environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) ? var.value : NULL;
+}
+
+/* Which of the texts it is, the first one if it is none of them */
+static int find_text(const char *text, const char *const *texts, int count)
+{
+   int i;
+
+   for (i = 0; i < count; i++)
+      if (!strcmp(text, texts[i]))
+         return i;
+   return 0;
+}
+
+/* All of these return whether it has changed, and leave it alone if the
+   frontend doesn't know the option */
+static bool update_choice(const char *key, int *setting, const char *const *texts, int count)
+{
+   const char *text = get_option(key);
+   const int value  = text ? find_text(text, texts, count) : *setting;
+   const bool same  = value == *setting;
+
+   *setting = value;
+   return !same;
+}
+
+static bool update_number(const char *key, int *setting)
+{
+   const char *text = get_option(key);
+   const int value  = text ? atoi(text) : *setting;   /* "par" is 0 */
+   const bool same  = value == *setting;
+
+   *setting = value;
+   return !same;
+}
+
+static void update_switch_option(const char *key, bool *setting)
+{
+   const char *text = get_option(key);
+
+   if (text)
+      *setting = !strcmp(text, "enabled");
+}
+
+static void update_geometry(void)
+{
+   struct retro_system_av_info av_info;
+
+   retro_get_system_av_info(&av_info);
+   environ_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &av_info);
+}
+
+/* Without a console, they are only read. */
+static void update_options(void)
+{
+   static const char *const formats[] = {
+      "auto", "ntsc", "pal", "secam", "ntsc50", "pal60", "secam60"
+   };
+   static const char *const filters[] = {
+      "disabled", "rgb", "s-video", "composite", "badly adjusted"
+   };
+   static const char *const modes[]   = { "auto", "off", "on" };
+   const char *text;
+   int format        = setting_console;
+   int filter        = setting_filter;
+   const int old_top = setting_crop_voverscan;
+   const bool crop   = setting_crop_hoverscan;
+   bool geometry     = false;
+   bool changed;
+
+   if (update_choice("stella_console", &format, formats, 7))
+   {
+      setting_console = (enum display_format)format;
+      reset_pending   = true;
+   }
+
+   if (update_choice("stella_filter", &filter, filters, 5))
+   {
+      setting_filter = (enum ntsc_preset)filter;
+      geometry       = true;
+      if (console)
+         apply_filter();
+   }
+
+   update_switch_option("stella_crop_hoverscan", &setting_crop_hoverscan);
+   update_number("stella_crop_voverscan", &setting_crop_voverscan);
+   if (crop != setting_crop_hoverscan || old_top != setting_crop_voverscan)
+      geometry = true;
+   if (update_number("stella_ntsc_aspect", &setting_ntsc_aspect))
+      geometry = true;
+   if (update_number("stella_pal_aspect", &setting_pal_aspect))
+      geometry = true;
+
+   if ((text = get_option("stella_palette")) && strcmp(text, setting_palette) != 0)
+   {
+      sprintf(setting_palette, "%.15s", text);
+      if (console)
+         apply_palette();
+   }
+
+   if (update_choice("stella_stereo", &setting_stereo, modes, 3) && console)
+   {
+      apply_stereo();
+      console_open_audio(console);
+   }
+
+   changed = update_choice("stella_phosphor", &setting_phosphor, modes, 3);
+   if ((update_number("stella_phosphor_blend", &setting_phosphor_blend) || changed) && console)
+      apply_phosphor();
+
+   changed = update_number("stella_paddle_joypad_sensitivity", &paddle_joypad_sensitivity);
+   if ((update_number("stella_paddle_analog_sensitivity", &paddle_analog_sensitivity) ||
+            changed) && console)
+      apply_paddles();
+   update_number("stella_paddle_mouse_sensitivity", &paddle_mouse_sensitivity);
+   update_number("stella_paddle_analog_deadzone", &paddle_analog_deadzone);
+   update_switch_option("stella_paddle_analog_absolute", &paddle_analog_absolute);
+   update_switch_option("stella_lightgun_crosshair", &lightgun_crosshair);
+
+   if (console && !reset_pending)
+   {
+      crop_left = setting_crop_hoverscan ? (picture.filtered ? 32 : 8) : 0;
+      crop_top  = setting_crop_voverscan;
+      if (geometry)
+         update_geometry();
+   }
+}
+
+/* A clean restart, with what has to be known before it */
+static bool reset_system(void)
+{
+   destroy_console();
+   update_options();
+   if (!create_console())
+   {
+      destroy_console();
+      return false;
+   }
+   reset_pending = false;
+
+   /* Cold-start audio output has to be reproducible */
+   memset(dc_block, 0, sizeof(dc_block));
+   memset(paddle_axis, 0, sizeof(paddle_axis));
+
+   /* And the rest */
+   update_options();
+   return true;
+}
+
+/* ---------------------------------------------------------------------- */
+/* States                                                                 */
+/* ---------------------------------------------------------------------- */
+
+/* Follows the state of the machine, with all that carries over from one frame
+   to the next on this side. States without it are older, and still load. */
+#define CARRIED_STATE 0x4C525331  /* "LRS1" */
+
+static bool save_state(serializer_t *out)
+{
+   static const uint8_t blank[64] = { 0 };
+   size_t room;
+   int i;
+   tia_t *tia = &console->machine->tia;
+
+   if (!machine_save_state(console->machine, out))
+      return false;
+
+   serializer_put_int(out, CARRIED_STATE);
+   for (i = 0; i < 2; i++)
+   {
+      serializer_put_int(out, dc_block[i].x);
+      serializer_put_int(out, dc_block[i].y);
+   }
+   for (i = 0; i < 4; i++)
+      serializer_put_int(out, paddle_axis[i]);
+
+   /* Whether the CPU has jammed, the last VSYNC, some details of the cartridge,
+      and where the controllers have been moved to */
+   serializer_put_bool(out, cpu_jammed);
+   tia_save_vsync(tia, out);
+   if (cart->ops->save_carried)
+      cart->ops->save_carried(cart, out);
+   controller_save_motion(console->controllers[0], out);
+   controller_save_motion(console->controllers[1], out);
+
+   /* The frontend asks for the size only once in a while, it must not vary */
+   for (room = tia_save_room(tia); room > sizeof(blank); room -= sizeof(blank))
+      serializer_put_byte_array(out, blank, sizeof(blank));
+   serializer_put_byte_array(out, blank, room);
+
+   return serializer_ok(out);
+}
+
+static bool load_state(serializer_t *in)
+{
+   int i;
+
+   if (!machine_load_state(console->machine, in))
+      return false;
+
+   cpu_jammed = false;
+   memcpy(system_ram, console->machine->riot.ram, sizeof(system_ram));
+
+   /* Reading past the end of an older state answers zero */
+   if (serializer_get_int(in) != CARRIED_STATE)
+      return true;
+
+   for (i = 0; i < 2; i++)
+   {
+      dc_block[i].x = (int32_t)serializer_get_int(in);
+      dc_block[i].y = (int32_t)serializer_get_int(in);
+   }
+   for (i = 0; i < 4; i++)
+      paddle_axis[i] = (int32_t)serializer_get_int(in);
+
+   /* This grows, and what an older state lacks stays as it is */
+   cpu_jammed = serializer_get_bool(in);
+   tia_load_vsync(&console->machine->tia, in);
+   if (cart->ops->load_carried)
+      cart->ops->load_carried(cart, in);
+   controller_load_motion(console->controllers[0], in);
+   controller_load_motion(console->controllers[1], in);
+   return true;
+}
+
+size_t retro_serialize_size(void)
+{
+   serializer_t state;
+
+   if (!console)
+      return 0;
+   serializer_init_write(&state, NULL, 0);  /* only counts */
+   return save_state(&state) ? serializer_size(&state) : 0;
+}
+
+bool retro_serialize(void *data, size_t size)
+{
+   serializer_t state;
+
+   if (!data || !console)
+      return false;
+   serializer_init_write(&state, (uint8_t*)data, size);  /* fails when it doesn't fit */
+   return save_state(&state);
+}
+
+bool retro_unserialize(const void *data, size_t size)
+{
+   serializer_t state;
+
+   if (!data || !console)
+      return false;
+   serializer_init_read(&state, (const uint8_t*)data, size);
+   return load_state(&state);
+}
+
+void *retro_get_memory_data(unsigned id)
+{
+   if (id == RETRO_MEMORY_SYSTEM_RAM)
+      return system_ram;
+   return id == RETRO_MEMORY_SAVE_RAM && save_ram_lent ? save_ram : NULL;
+}
+
+size_t retro_get_memory_size(unsigned id)
+{
+   if (id == RETRO_MEMORY_SYSTEM_RAM)
+      return sizeof(system_ram);
+   return id == RETRO_MEMORY_SAVE_RAM && save_ram_lent ? sizeof(save_ram) : 0;
+}
+
+/* ---------------------------------------------------------------------- */
+/* Frontend                                                               */
+/* ---------------------------------------------------------------------- */
+
+unsigned retro_api_version(void)
+{
+   return RETRO_API_VERSION;
+}
+
+unsigned retro_get_region(void)
+{
+   return is_60hz() ? RETRO_REGION_NTSC : RETRO_REGION_PAL;
+}
+
+void retro_set_video_refresh(retro_video_refresh_t cb)           { video_cb = cb; }
+void retro_set_audio_sample(retro_audio_sample_t cb)             { }
+void retro_set_audio_sample_batch(retro_audio_sample_batch_t cb) { audio_batch_cb = cb; }
+void retro_set_input_poll(retro_input_poll_t cb)                 { input_poll_cb = cb; }
+void retro_set_input_state(retro_input_state_t cb)               { input_state_cb = cb; }
+
+void retro_get_system_info(struct retro_system_info *info)
+{
+#ifndef GIT_VERSION
+#define GIT_VERSION ""
+#endif
+   memset(info, 0, sizeof(*info));
+   info->library_name     = "Stella 2023";
+   info->library_version  = STELLA_VERSION GIT_VERSION;
+   info->valid_extensions = ROM_EXTENSIONS;
+}
+
+void retro_get_system_av_info(struct retro_system_av_info *info)
+{
+   memset(info, 0, sizeof(*info));
+   info->timing.fps            = is_60hz() ? 60.0 : 50.0;
+   info->timing.sample_rate    = get_audio_rate();
+   info->geometry.max_width    = PICTURE_MAX_WIDTH;
+   info->geometry.max_height   = 312;
+   if (!console)
+      return;
+
+   info->geometry.base_width   = get_render_width();
+   info->geometry.base_height  = get_render_height();
+   info->geometry.aspect_ratio = get_pixel_aspect() * (float)(160 - (crop_left ? 8 : 0)) * 2 /
+      (float)((int)get_video_height() - crop_top * 2);
+}
+
+void retro_set_controller_port_device(unsigned port, unsigned device) { }
+
+void retro_set_environment(retro_environment_t cb)
+{
+   static struct retro_variable variables[] = {
+      /* Adding more variables and rearranging them is safe. */
+      { "stella_console", "Console display; auto|ntsc|pal|secam|ntsc50|pal60|secam60" },
+      { "stella_right_controller", "Right port controller (restart required); auto|savekey" },
+      { "stella_palette", "Palette colors; standard|z26|user|custom" },
+      { "stella_filter", "TV effects; disabled|composite|s-video|rgb|badly adjusted" },
+      { "stella_crop_hoverscan", "Crop horizontal overscan; disabled|enabled" },
+      { "stella_crop_voverscan", "Crop vertical overscan; 0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24" },
+      { "stella_ntsc_aspect", "NTSC aspect %; par|100|101|102|103|104|105|106|107|108|109|110|111|112|113|114|115|116|117|118|119|120|121|122|123|124|125|75|76|77|78|79|80|81|82|83|84|85|86|87|88|89|90|91|92|93|94|95|96|97|98|99" },
+      { "stella_pal_aspect", "PAL aspect %; par|100|101|102|103|104|105|106|107|108|109|110|111|112|113|114|115|116|117|118|119|120|121|122|123|124|125|75|76|77|78|79|80|81|82|83|84|85|86|87|88|89|90|91|92|93|94|95|96|97|98|99" },
+      { "stella_stereo", "Stereo sound; auto|off|on" },
+      { "stella_phosphor", "Phosphor mode; auto|off|on" },
+      { "stella_phosphor_blend", "Phosphor blend %; 60|65|70|75|80|85|90|95|100|0|5|10|15|20|25|30|35|40|45|50|55" },
+      { "stella_paddle_mouse_sensitivity", "Paddle mouse sensitivity; 20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19" },
+      { "stella_paddle_joypad_sensitivity", "Paddle joypad sensitivity; 3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|1|2" },
+      { "stella_paddle_analog_sensitivity", "Paddle analog sensitivity; 20|21|22|23|24|25|26|27|28|29|30|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19" },
+      { "stella_paddle_analog_deadzone", "Paddle analog deadzone; 15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14" },
+      { "stella_paddle_analog_absolute", "Paddle analog absolute; disabled|enabled" },
+      { "stella_lightgun_crosshair", "Lightgun crosshair; disabled|enabled" },
+      { NULL, NULL },
+   };
+   /* The content is needed again after each restart */
+   static const struct retro_system_content_info_override overrides[] = {
+      { ROM_EXTENSIONS, false, true },
+      { NULL, false, false }
+   };
+
+   environ_cb = cb;
+   environ_cb(RETRO_ENVIRONMENT_SET_VARIABLES, variables);
+   environ_cb(RETRO_ENVIRONMENT_SET_CONTENT_INFO_OVERRIDE, (void*)overrides);
+}
+
+void retro_init(void)
+{
+   struct retro_log_callback log;
+   unsigned level = 4;
+
+   log_cb = environ_cb(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &log) ? log.log : fallback_log;
+   environ_cb(RETRO_ENVIRONMENT_SET_PERFORMANCE_LEVEL, &level);
+   libretro_supports_bitmasks = environ_cb(RETRO_ENVIRONMENT_GET_INPUT_BITMASKS, NULL);
+}
+
+static void free_rom(void)
+{
+   free(rom_copy);
+   free(rom_path);
+   rom_copy  = NULL;
+   rom_path  = NULL;
+   rom_image = NULL;
+   rom_size  = 0;
+}
+
+static bool set_rom(const struct retro_game_info *info)
+{
+   const struct retro_game_info_ext *ext = NULL;
+   const char *path = info->path ? info->path : "";
+
+   free_rom();
+   if (!(rom_path = (char*)malloc(strlen(path) + 1)))
+      return false;
+   strcpy(rom_path, path);
+
+   rom_size = info->size;
+   if (environ_cb(RETRO_ENVIRONMENT_GET_GAME_INFO_EXT, &ext) && ext &&
+         ext->persistent_data && ext->data && ext->size == info->size)
+      rom_image = (const uint8_t*)ext->data;
+   else
+   {
+      if (!(rom_copy = (uint8_t*)malloc(rom_size)))
+         return false;
+      memcpy(rom_copy, info->data, rom_size);
+      rom_image = rom_copy;
+   }
+   md5_text(rom_image, rom_size, rom_md5);
+   return true;
+}
+
+bool retro_load_game(const struct retro_game_info *info)
+{
+   enum retro_pixel_format format = RETRO_PIXEL_FORMAT_XRGB8888;
+   const char *right;
+   static const struct retro_controller_description controllers[] = {
+      { "Automatic", RETRO_DEVICE_JOYPAD },
+      { "None", RETRO_DEVICE_NONE },
+      { NULL, 0 }
+   };
+   static const struct retro_controller_info controller_info[] = {
+      { controllers, 2 },
+      { controllers, 2 },
+      { controllers, 2 },
+      { controllers, 2 },
+      { NULL, 0 }
+   };
+#define RETRO_DESCRIPTOR_BLOCK(_user) \
+   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_UP,     "Up" }, \
+   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_DOWN,   "Down" }, \
+   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT,   "Left" }, \
+   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT,  "Right" }, \
+   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_B,      "Fire" }, \
+   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_A,      "Trigger" }, \
+   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_Y,      "Booster" }, \
+   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_SELECT, "Select" }, \
+   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_START,  "Reset" }, \
+   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L,      "Left Difficulty A" }, \
+   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R,      "Right Difficulty A" }, \
+   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L2,     "Left Difficulty B" }, \
+   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R2,     "Right Difficulty B" }, \
+   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L3,     "Color" }, \
+   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R3,     "Black/White" }, \
+   { _user, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT,   RETRO_DEVICE_ID_ANALOG_X, "Axis" } \
+
+#define RETRO_DESCRIPTOR_EXTRA_BLOCK(_user) \
+   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT,   "Left" }, \
+   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT,  "Right" }, \
+   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_B,      "Fire" }, \
+   { _user, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT,   RETRO_DEVICE_ID_ANALOG_X, "Axis" } \
+
+   static struct retro_input_descriptor input_descriptors[] =
+   {
+      RETRO_DESCRIPTOR_BLOCK(0),
+      RETRO_DESCRIPTOR_BLOCK(1),
+      RETRO_DESCRIPTOR_EXTRA_BLOCK(2),
+      RETRO_DESCRIPTOR_EXTRA_BLOCK(3),
+      {0, 0, 0, 0, NULL},
+   };
+#undef RETRO_DESCRIPTOR_BLOCK
+#undef RETRO_DESCRIPTOR_EXTRA_BLOCK
+
+   if (!info || !info->data || !info->size || info->size > ROM_MAX_SIZE)
+      return false;
+
+   environ_cb(RETRO_ENVIRONMENT_SET_CONTROLLER_INFO, (void*)controller_info);
+   environ_cb(RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS, (void*)input_descriptors);
+
+   if (!environ_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &format))
+   {
+      logger_error("XRGB8888 is not supported.");
+      return false;
+   }
+
+   /* Only read here: the save RAM must not come or go while content is running */
+   right           = get_option("stella_right_controller");
+   setting_savekey = right && !strcmp(right, "savekey");
+   save_ram_lent   = false;
+   memset(save_ram, EEPROM_INITIAL_VALUE, sizeof(save_ram));
+
+   if (!set_rom(info) || !reset_system())
+   {
+      free_rom();
+      return false;
+   }
+
+   /* Detecting the format has already run the program for a while */
+   memset(save_ram, EEPROM_INITIAL_VALUE, sizeof(save_ram));
+   return true;
+}
+
+bool retro_load_game_special(unsigned type, const struct retro_game_info *info, size_t count)
+{
+   return false;
+}
+
+void retro_reset(void)
+{
+   if (!console)
+      return;
+   cpu_jammed = false;
+   system_reset(&console->machine->system, false);
+
+   /* The next frame writes this back, it must not undo the reset */
+   memcpy(system_ram, console->machine->riot.ram, sizeof(system_ram));
+}
+
+void retro_run(void)
+{
+   bool updated = false;
+   int enabled  = 0;
+
+   if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &updated) && updated)
+      update_options();
+
+   if (reset_pending)
+   {
+      struct retro_system_av_info av_info;
+
+      if (!reset_system())
+      {
+         /* The console is gone, there is nothing left to run */
+         environ_cb(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
+         return;
+      }
+      retro_get_system_av_info(&av_info);
+      environ_cb(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO, &av_info);
+   }
+   if (!console)
+      return;
+
+   /* What the frontend wants to see of this frame; it hides those it is going
+      to undo */
+   if (!environ_cb(RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE, &enabled))
+      enabled = 1 | 2;
+
+   update_input();
+   run_frame();
+
+   if (shown_width != get_render_width() || shown_height != get_render_height())
+   {
+      shown_width  = get_render_width();
+      shown_height = get_render_height();
+      update_geometry();
+   }
+
+   if (enabled & 1)
+      render_video();
+
+   if (audio_frames)
+   {
+      dc_block_filter(audio_buffer, audio_frames);
+      if (enabled & 2)
+         audio_batch_cb(audio_buffer, audio_frames);
+   }
+}
+
+void retro_unload_game(void)
+{
+   destroy_console();
+   free_rom();
+   free(own_pixels);
+   own_pixels = NULL;
+}
+
+void retro_deinit(void)
+{
+   retro_unload_game();
+}
+
+void retro_cheat_reset(void) { }
+void retro_cheat_set(unsigned index, bool enabled, const char *code) { }

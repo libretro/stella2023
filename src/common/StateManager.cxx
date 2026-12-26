@@ -44,37 +44,10 @@ StateManager::~StateManager()  // NOLINT (we need an empty d'tor)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool StateManager::hasStateHeader(serializer_t* in)
 {
-  char header[sizeof(STATE_HEADER) + 1];
+  char header[sizeof(MACHINE_STATE_HEADER) + 1];
 
   serializer_get_string(in, header, sizeof(header));
-  return serializer_ok(in) && !strcmp(header, STATE_HEADER);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool StateManager::loadConsole(serializer_t* in)
-{
-  // Not everything a device does with what it reads is known to be harmless
-  try
-  {
-    return machine_load(myOSystem.console().machine(), in) && serializer_ok(in);
-  }
-  catch(...)
-  {
-    return false;
-  }
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool StateManager::saveConsole(serializer_t* out)
-{
-  try
-  {
-    return machine_save(myOSystem.console().machine(), out) && serializer_ok(out);
-  }
-  catch(...)
-  {
-    return false;
-  }
+  return serializer_ok(in) && !strcmp(header, MACHINE_STATE_HEADER);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -164,7 +137,7 @@ void StateManager::loadState(int slot)
     buf.str("");
     if(!hasStateHeader(in))
       buf << "Incompatible state " << slot << " file";
-    else if(loadConsole(in))
+    else if(machine_load(myOSystem.console().machine(), in) && serializer_ok(in))
       buf << "State " << slot << " loaded";
     else
       buf << "Invalid data in state " << slot << " file";
@@ -197,13 +170,9 @@ void StateManager::saveState(int slot)
       return;
     }
 
-    // Add header so that if the state format changes in the future,
-    // we'll know right away, without having to parse the rest of the file
-    serializer_put_string(out, STATE_HEADER, strlen(STATE_HEADER));
-
     // Do a complete state save using the Console
     buf.str("");
-    const bool saved = saveConsole(out);
+    const bool saved = machine_save_state(myOSystem.console().machine(), out);
     serializer_free(out);
     if(saved)
     {
@@ -251,24 +220,13 @@ void StateManager::toggleAutoSlot()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool StateManager::loadState(serializer_t* in)
 {
-  // First test if we have a valid header
-  // If so, do a complete state load using the Console
-  return myOSystem.hasConsole() && serializer_is_open(in) &&
-         hasStateHeader(in) && loadConsole(in);
+  return myOSystem.hasConsole() && machine_load_state(myOSystem.console().machine(), in);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool StateManager::saveState(serializer_t* out)
 {
-  if(!myOSystem.hasConsole() || !serializer_is_open(out))
-    return false;
-
-  // Add header so that if the state format changes in the future,
-  // we'll know right away, without having to parse the rest of the file
-  serializer_put_string(out, STATE_HEADER, strlen(STATE_HEADER));
-
-  // Do a complete state save using the Console
-  return saveConsole(out);
+  return myOSystem.hasConsole() && machine_save_state(myOSystem.console().machine(), out);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

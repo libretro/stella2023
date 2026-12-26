@@ -22,7 +22,7 @@
 #include <unistd.h>
 #endif
 
-#include "Version.hxx"
+#include "version.h"
 #include "settings.h"
 
 static const char *const text[] = {

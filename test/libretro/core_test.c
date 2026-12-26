@@ -74,6 +74,12 @@ static int input_override;                   /* left is held, whatever the frame
 static int ahead_override;                   /* ... in the frames that are undone */
 static const char *opt_phosphor;
 static const char *opt_filter;
+static const char *opt_stereo;
+static const char *opt_palette;
+static const char *system_directory;
+static const struct retro_game_info_ext *lent_content;   /* it stays in memory */
+static unsigned long audio_differ;                       /* left from right */
+static unsigned video_colors;                            /* all of them together */
 static int av_enable = -1;                   /* -1: the frontend doesn't tell */
 static unsigned *lent_pixels;                /* memory the core may draw into */
 static size_t lent_pitch;
@@ -120,8 +126,18 @@ static bool RETRO_CALLCONV environment(unsigned cmd, void *data)
                var->value = opt_phosphor;
             else if (!strcmp(var->key, "stella_filter"))
                var->value = opt_filter;
+            else if (!strcmp(var->key, "stella_stereo"))
+               var->value = opt_stereo;
+            else if (!strcmp(var->key, "stella_palette"))
+               var->value = opt_palette;
             return var->value != NULL;
          }
+      case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY:
+         *(const char**)data = system_directory;
+         return system_directory != NULL;
+      case RETRO_ENVIRONMENT_GET_GAME_INFO_EXT:
+         *(const struct retro_game_info_ext**)data = lent_content;
+         return lent_content != NULL;
       case RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE:
          if (av_enable < 0)
             return false;
@@ -158,6 +174,8 @@ static void RETRO_CALLCONV video(const void *data, unsigned width,
       lent_used++;
    while (height--)
    {
+      for (x = 0; x < width; x++)
+         video_colors |= ((const unsigned*)(const void*)row)[x];
       for (x = 0; x < width * 4; x++)
          video_sum = (video_sum * 31 + row[x]) & 0xffffffffUL;
       row += pitch;
@@ -176,6 +194,8 @@ static size_t RETRO_CALLCONV audio_batch(const int16_t *data, size_t frames)
    size_t i;
    for (i = 0; i < frames * 2; i++)
       audio_sum = (audio_sum * 31 + (unsigned short)data[i]) & 0xffffffffUL;
+   for (i = 0; i < frames; i++)
+      audio_differ += data[i * 2] != data[i * 2 + 1];
    audio_frames += (unsigned long)frames;
    return frames;
 }
@@ -713,7 +733,7 @@ static void run_ahead_test(const unsigned char *signature, int analog,
    input_signature = signature;
    option_analog   = analog;
    opt_right       = "auto";
-   opt_phosphor    = hidden ? "on" : NULL;
+   opt_phosphor    = hidden ? "on" : "off";
    build_rom(0x0123, 0x5a, 0, extra_lines);
 
    load();
@@ -751,7 +771,7 @@ static void run_ahead_test(const unsigned char *signature, int analog,
    core.unload_game();
    free(state);
    input_signature = NULL;
-   opt_phosphor    = NULL;
+   opt_phosphor    = "off";
 
    if (hidden)
       check(!shown, "frames the frontend hides are not drawn");
@@ -1025,6 +1045,97 @@ static void run_video_tests(void)
    core.unload_game();
 }
 
+static void run_option_tests(void)
+{
+   static unsigned char content[ROM_SIZE];
+   static struct retro_game_info_ext ext;
+   struct retro_game_info info;
+   FILE *file;
+   unsigned loop;
+   int i;
+
+   /* A voice of its own on one side, and all colors */
+   rom_size = ROM_SIZE;
+   rom_pc   = 0;
+   op2(0xa9, 0x04);
+   op2(0x85, 0x15);                        /* AUDC0 */
+   op2(0x85, 0x17);                        /* AUDF0 */
+   op2(0xa9, 0x0f);
+   op2(0x85, 0x19);                        /* AUDV0 */
+   loop = rom_pc;
+   op_frame();
+   op2(0xe6, 0x80);
+   op2(0xa5, 0x80);
+   op2(0x85, 0x09);                        /* COLUBK */
+   op3(0x4c, 0xf000 + loop);
+   rom[0xffc] = 0x00;
+   rom[0xffd] = 0xf0;
+
+   for (i = 0; i < 3; i++)
+   {
+      static const char *const modes[3] = { "auto", "off", "on" };
+
+      opt_stereo = modes[i];
+      load();
+      audio_differ = 0;
+      run_frames(20);
+      check((audio_differ != 0) == (i == 2), i == 2 ? "stereo" : "mono");
+      core.unload_game();
+   }
+   opt_stereo = NULL;
+
+   /* The colors of a file */
+   system_directory = ".";
+   opt_palette      = "user";
+   if ((file = fopen("stella.pal", "wb")))
+   {
+      for (i = 0; i < 792; i++)
+         fputc(i % 3 == 1 ? 0xf0 : 0, file);
+      fclose(file);
+   }
+   load();
+   video_colors = 0;
+   run_frames(20);
+   check(video_colors && !(video_colors & 0xff00ff), "a palette of the user");
+   core.unload_game();
+   remove("stella.pal");
+   load();
+   video_colors = 0;
+   run_frames(200);
+   check((video_colors & 0xff00ff) != 0, "the standard palette without it");
+   core.unload_game();
+   opt_palette      = NULL;
+   system_directory = NULL;
+
+   /* Without a name, and lent by the frontend; a restart needs it again */
+   memcpy(content, rom, ROM_SIZE);
+   memset(&info, 0, sizeof(info));
+   info.data = content;
+   info.size = ROM_SIZE;
+   check(core.load_game(&info), "content without a name");
+   run_frames(5);
+   core.unload_game();
+
+   ext.data            = rom;
+   ext.size            = ROM_SIZE;
+   ext.persistent_data = true;
+   lent_content        = &ext;
+   check(core.load_game(&info), "lent content");
+   memset(content, 0, ROM_SIZE);
+   opt_console = "pal";
+   opt_updated = true;
+   run_frames(5);
+   video_calls = 0;
+   run_frames(5);
+   check(video_calls == 5, "which is there after a restart");
+   core.unload_game();
+   lent_content = NULL;
+   opt_console  = "auto";
+
+   check(!core.serialize_size(), "no state without content");
+   core.reset();
+}
+
 static void *symbol(void *lib, const char *name)
 {
    void *sym;
@@ -1099,6 +1210,7 @@ int main(int argc, char **argv)
    run_ahead_tests();
    run_program_state_tests();
    run_video_tests();
+   run_option_tests();
    run_playback_tests();
    core.deinit();
 

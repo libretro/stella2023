@@ -53,9 +53,7 @@ class EmulationWorker;
 #include "FSNode.hxx"
 #include "FrameBufferConstants.hxx"
 #include "EventHandlerConstants.hxx"
-#ifndef __LIB_RETRO__
   #include "FpsMeter.hxx"
-#endif
 #include "Settings.hxx"
 #include "logger.h"
 #include "bspf.hxx"
@@ -459,7 +457,6 @@ class OSystem
     // The following methods are system-specific and can be overrided in
     // derived classes.  Otherwise, the base methods will be used.
     //////////////////////////////////////////////////////////////////////
-  #ifndef __LIB_RETRO__
     /**
       This method runs the main loop.  Since different platforms
       may use different timing methods and/or algorithms, this method can
@@ -467,7 +464,6 @@ class OSystem
       running the emulation and taking care of timing.
     */
     virtual void mainLoop();
-  #endif
 
     /**
       Informs the OSystem of a change in EventHandler state.
@@ -607,10 +603,8 @@ class OSystem
     string myFeatures;
     string myBuildInfo;
 
-  #ifndef __LIB_RETRO__
     static constexpr uInt32 FPS_METER_QUEUE_SIZE = 100;
     FpsMeter myFpsMeter{FPS_METER_QUEUE_SIZE};
-  #endif
 
     // If not empty, a hint for derived classes to use this as the
     // base directory (where all settings are stored)
@@ -668,9 +662,7 @@ class OSystem
     */
     static string getROMInfo(const Console& console);
 
-  #ifndef __LIB_RETRO__
     double dispatchEmulation(EmulationWorker& emulationWorker);
-  #endif
 
     // Following constructors and assignment operators not supported
     OSystem(const OSystem&) = delete;

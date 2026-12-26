@@ -18,7 +18,6 @@
 #ifndef STATE_MANAGER_HXX
 #define STATE_MANAGER_HXX
 
-#define STATE_HEADER "06070002state"
 
 class OSystem;
 class RewindManager;
@@ -174,8 +173,6 @@ class StateManager
   private:
     // The parts of loading and saving a state
     static bool hasStateHeader(serializer_t* in);
-    bool loadConsole(serializer_t* in);
-    bool saveConsole(serializer_t* out);
 
     // Following constructors and assignment operators not supported
     StateManager() = delete;

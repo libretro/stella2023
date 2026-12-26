@@ -895,10 +895,10 @@ void VideoAudioDialog::saveConfig()
   ntscAdj.artifacts = myTVArtifacts->getValue();
   ntscAdj.fringing = myTVFringe->getValue();
   ntscAdj.bleed = myTVBleed->getValue();
-  NTSCFilter::setCustomAdjustables(ntscAdj);
+  instance().frameBuffer().tiaSurface().ntsc().setCustomAdjustables(ntscAdj);
 
   logger_debug("Saving TV effects options ...");
-  NTSCFilter::saveConfig(settings);
+  instance().frameBuffer().tiaSurface().ntsc().saveConfig(settings);
 
   // TV phosphor mode & blend
   settings.setValue(PhosphorHandler::SETTING_MODE, myTVPhosphor->getSelectedTag());
@@ -1112,7 +1112,7 @@ void VideoAudioDialog::handleTVModeChange(NTSCFilter::Preset preset)
 void VideoAudioDialog::loadTVAdjustables(NTSCFilter::Preset preset)
 {
   NTSCFilter::Adjustable adj;
-  NTSCFilter::getAdjustables(adj, preset);
+  instance().frameBuffer().tiaSurface().ntsc().getAdjustables(adj, preset);
   myTVSharp->setValue(adj.sharpness);
   myTVRes->setValue(adj.resolution);
   myTVArtifacts->setValue(adj.artifacts);

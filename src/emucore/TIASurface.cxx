@@ -47,12 +47,14 @@ TIASurface::TIASurface(OSystem& system)
   : myOSystem{system},
     myFB{system.frameBuffer()}
 {
+  picture_init(&myPicture);
+
   // Load NTSC filter settings
-  NTSCFilter::loadConfig(myOSystem.settings());
+  myNTSCFilter.loadConfig(myOSystem.settings());
 
   // Create a surface for the TIA image and scanlines; we'll need them eventually
   myTiaSurface = myFB.allocateSurface(
-    AtariNTSC::outWidth(TIA_FRAME_BUFFER_WIDTH),
+    PICTURE_MAX_WIDTH,
     TIA_FRAME_BUFFER_HEIGHT,
     !correctAspect()
       ? ScalingInterpolation::none
@@ -74,18 +76,16 @@ TIASurface::TIASurface(OSystem& system)
   attr.blendalpha = 35; // darken stopped emulation by 35%
   myShadeSurface->applyAttributes();
 
-  myRGBFramebuffer.fill(0);
-
   // Enable/disable threading in the NTSC TV effects renderer
   myNTSCFilter.enableThreading(myOSystem.settings().getBool("threads"));
 
   myPaletteHandler = make_unique<PaletteHandler>(myOSystem);
-  myPaletteHandler->loadConfig(myOSystem.settings());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-TIASurface::~TIASurface()  // NOLINT (we need an empty d'tor)
+TIASurface::~TIASurface()
 {
+  picture_free(&myPicture);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -117,11 +117,9 @@ cerr << "INITIALIZE:\n"
 void TIASurface::setPalette(const PaletteArray& tia_palette,
                             const PaletteArray& rgb_palette)
 {
-  myPalette = tia_palette;
-
   // The NTSC filtering needs access to the raw RGB data, since it calculates
   // its own internal palette
-  myNTSCFilter.setPalette(rgb_palette);
+  picture_set_palette(&myPicture, rgb_palette.data(), tia_palette.data());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -136,7 +134,7 @@ const FBSurface& TIASurface::baseSurface(Common::Rect& rect) const
 
   for(size_t y = 0; y < height; ++y)
     for(size_t x = 0; x < width; ++x)
-        *buf_ptr++ = myPalette[*(tia_frame_buffer(myTIA) + y * tiaw + x / 2)];
+        *buf_ptr++ = myPicture.palette[*(tia_frame_buffer(myTIA) + y * tiaw + x / 2)];
 
   return *myBaseTiaSurface;
 }
@@ -144,7 +142,7 @@ const FBSurface& TIASurface::baseSurface(Common::Rect& rect) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt32 TIASurface::mapIndexedPixel(uInt8 indexedColor, uInt8 shift) const
 {
-  return myPalette[indexedColor | shift];
+  return myPicture.palette[indexedColor | shift];
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -212,7 +210,7 @@ void TIASurface::changeNTSCAdjustable(int adjustable, int direction)
 
   setNTSC(NTSCFilter::Preset::CUSTOM);
   ntsc().changeAdjustable(adjustable, direction, text, valueText, newValue);
-  NTSCFilter::saveConfig(myOSystem.settings());
+  myNTSCFilter.saveConfig(myOSystem.settings());
   myOSystem.frameBuffer().showGaugeMessage(text, valueText, newValue);
 }
 
@@ -224,7 +222,7 @@ void TIASurface::changeCurrentNTSCAdjustable(int direction)
 
   setNTSC(NTSCFilter::Preset::CUSTOM);
   ntsc().changeCurrentAdjustable(direction, text, valueText, newValue);
-  NTSCFilter::saveConfig(myOSystem.settings());
+  myNTSCFilter.saveConfig(myOSystem.settings());
   myOSystem.frameBuffer().showGaugeMessage(text, valueText, newValue);
 }
 
@@ -305,14 +303,7 @@ void TIASurface::cycleScanlineMask(int direction)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIASurface::enablePhosphor(bool enable, int blend)
 {
-  if(myPhosphorHandler.initialize(enable, blend))
-  {
-    myPBlend = blend;
-    myFilter = static_cast<Filter>(
-        enable ? static_cast<uInt8>(myFilter) | 0x01
-               : static_cast<uInt8>(myFilter) & 0x10);
-    myRGBFramebuffer.fill(0);
-  }
+  picture_enable_phosphor(&myPicture, enable, blend);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -438,12 +429,10 @@ void TIASurface::createScanlineSurface()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIASurface::enableNTSC(bool enable)
 {
-  myFilter = static_cast<Filter>(
-      enable ? static_cast<uInt8>(myFilter) | 0x10
-             : static_cast<uInt8>(myFilter) & 0x01);
+  picture_enable_filter(&myPicture, enable);
 
   const uInt32 surfaceWidth = enable ?
-    AtariNTSC::outWidth(TIA_FRAME_BUFFER_WIDTH) : TIA_FRAME_BUFFER_WIDTH;
+    PICTURE_MAX_WIDTH : TIA_FRAME_BUFFER_WIDTH;
 
   if (surfaceWidth != myTiaSurface->srcRect().w() || tia_height(myTIA) != myTiaSurface->srcRect().h()) {
     myTiaSurface->setSrcSize(surfaceWidth, tia_height(myTIA));
@@ -458,8 +447,6 @@ void TIASurface::enableNTSC(bool enable)
   sl_attr.blending = myScanlinesEnabled;
   sl_attr.blendalpha = myOSystem.settings().getInt("tv.scanlines");
   mySLineSurface->applyAttributes();
-
-  myRGBFramebuffer.fill(0);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -468,21 +455,14 @@ string TIASurface::effectsInfo() const
   const FBSurface::Attributes& attr = mySLineSurface->attributes();
   ostringstream buf;
 
-  switch(myFilter)
-  {
-    case Filter::Normal:
-      buf << "Disabled, normal mode";
-      break;
-    case Filter::Phosphor:
-      buf << "Disabled, phosphor=" << myPBlend;
-      break;
-    case Filter::BlarggNormal:
-      buf << myNTSCFilter.getPreset();
-      break;
-    case Filter::BlarggPhosphor:
-      buf << myNTSCFilter.getPreset() << ", phosphor=" << myPBlend;
-      break;
-  }
+  if(ntscEnabled())
+    buf << myNTSCFilter.getPreset();
+  else
+    buf << "Disabled";
+  if(phosphorEnabled())
+    buf << ", phosphor=" << myPicture.blend;
+  else if(!ntscEnabled())
+    buf << ", normal mode";
   if(attr.blendalpha)
     buf << ", scanlines=" << attr.blendalpha
       << "/" << myOSystem.settings().getString("tv.scanmask");
@@ -496,7 +476,7 @@ string TIASurface::effectsInfo() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 inline uInt32 TIASurface::averageBuffers(uInt32 bufOfs)
 {
-  const uInt32 c = myRGBFramebuffer[bufOfs];
+  const uInt32 c = myPicture.previous[bufOfs];
   const uInt32 p = myPrevRGBFramebuffer[bufOfs];
 
   // Split into RGB values
@@ -524,68 +504,11 @@ void TIASurface::render(bool shade)
   uInt32 *out{nullptr}, outPitch{0};
   myTiaSurface->basePtr(out, outPitch);
 
-  switch(myFilter)
-  {
-    case Filter::Normal:
-    {
-      const uInt8* tiaIn = tia_frame_buffer(myTIA);
+  if(mySaveSnapFlag && myPicture.previous)
+    std::copy_n(myPicture.previous, myPrevRGBFramebuffer.size(),
+                myPrevRGBFramebuffer.begin());
 
-      uInt32 bufofs = 0, screenofsY = 0;
-      for(uInt32 y = 0; y < height; ++y)
-      {
-        uInt32 pos = screenofsY;
-        for (uInt32 x = width / 2; x; --x)
-        {
-          out[pos++] = myPalette[tiaIn[bufofs++]];
-          out[pos++] = myPalette[tiaIn[bufofs++]];
-        }
-        screenofsY += outPitch;
-      }
-      break;
-    }
-
-    case Filter::Phosphor:
-    {
-      const uInt8* tiaIn = tia_frame_buffer(myTIA);
-      uInt32* rgbIn = myRGBFramebuffer.data();
-
-      if (mySaveSnapFlag)
-        std::copy_n(myRGBFramebuffer.begin(), width * height,
-                    myPrevRGBFramebuffer.begin());
-
-      uInt32 bufofs = 0, screenofsY = 0;
-      for(uInt32 y = height; y ; --y)
-      {
-        uInt32 pos = screenofsY;
-        for(uInt32 x = width / 2; x ; --x)
-        {
-          // Store back into displayed frame buffer (for next frame)
-          rgbIn[bufofs] = out[pos++] = PhosphorHandler::getPixel(myPalette[tiaIn[bufofs]], rgbIn[bufofs]);
-          ++bufofs;
-          rgbIn[bufofs] = out[pos++] = PhosphorHandler::getPixel(myPalette[tiaIn[bufofs]], rgbIn[bufofs]);
-          ++bufofs;
-        }
-        screenofsY += outPitch;
-      }
-      break;
-    }
-
-    case Filter::BlarggNormal:
-    {
-      myNTSCFilter.render(tia_frame_buffer(myTIA), width, height, out, outPitch << 2);
-      break;
-    }
-
-    case Filter::BlarggPhosphor:
-    {
-      if(mySaveSnapFlag)
-        std::copy_n(myRGBFramebuffer.begin(), height * outPitch,
-                    myPrevRGBFramebuffer.begin());
-
-      myNTSCFilter.render(tia_frame_buffer(myTIA), width, height, out, outPitch << 2, myRGBFramebuffer.data());
-      break;
-    }
-  }
+  picture_render(&myPicture, tia_frame_buffer(myTIA), width, height, out, outPitch);
 
   // Draw TIA image
   myTiaSurface->render();
@@ -618,54 +541,31 @@ void TIASurface::renderForSnapshot()
   // Furthermore, toggling the variable 'mySaveSnapFlag' in different places
   // is brittle, especially since rendering can happen in a different thread.
 
-  const uInt32 width = tia_width(myTIA), height = tia_height(myTIA);
-  uInt32 pos{0};
-  uInt32 *outPtr{nullptr}, outPitch{0};
+  mySaveSnapFlag = false;
+
+  // For non-phosphor modes, render the frame again
+  if(!phosphorEnabled() || !myPicture.previous)
+  {
+    render();
+    return;
+  }
+
+  // For phosphor modes, copy the phosphor framebuffer
+  const uInt32 width = picture_width(&myPicture, tia_width(myTIA)),
+               height = tia_height(myTIA);
+  uInt32 *outPtr{nullptr}, outPitch{0}, bufofs = 0;
   myTiaSurface->basePtr(outPtr, outPitch);
 
-  mySaveSnapFlag = false;
-  switch (myFilter)
-  {
-    // For non-phosphor modes, render the frame again
-    case Filter::Normal:
-    case Filter::BlarggNormal:
-      render();
-      break;
+  for(uInt32 y = height; y; --y, outPtr += outPitch)
+    for(uInt32 x = 0; x < width; ++x)
+      outPtr[x] = averageBuffers(bufofs++);
 
-    // For phosphor modes, copy the phosphor framebuffer
-    case Filter::Phosphor:
-    {
-      uInt32 bufofs = 0, screenofsY = 0;
-      for(uInt32 y = height; y; --y)
-      {
-        pos = screenofsY;
-        for(uInt32 x = width / 2; x; --x)
-        {
-          outPtr[pos++] = averageBuffers(bufofs++);
-          outPtr[pos++] = averageBuffers(bufofs++);
-        }
-        screenofsY += outPitch;
-      }
-      break;
-    }
+  // Draw TIA image
+  myTiaSurface->render();
 
-    case Filter::BlarggPhosphor:
-      uInt32 bufofs = 0;
-      for(uInt32 y = height; y; --y)
-        for(uInt32 x = outPitch; x; --x)
-          outPtr[pos++] = averageBuffers(bufofs++);
-      break;
-  }
-
-  if(myPhosphorHandler.phosphorEnabled())
-  {
-    // Draw TIA image
-    myTiaSurface->render();
-
-    // Draw overlaying scanlines
-    if(myScanlinesEnabled)
-      mySLineSurface->render();
-  }
+  // Draw overlaying scanlines
+  if(myScanlinesEnabled)
+    mySLineSurface->render();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

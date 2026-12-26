@@ -18,7 +18,7 @@
 #include "bankswitch.h"
 #include "Console.hxx"
 #include "Cart.hxx"
-#include "MouseControl.hxx"
+#include "mouse_control.h"
 #include "ctrl_savekey.h"
 #include "Control.hxx"
 #include "EditTextWidget.hxx"
@@ -379,15 +379,15 @@ void GameInfoDialog::addControllersTab()
   // Mouse controller specific axis
   pwidth = _font.getStringWidth("Right MindLink");
   ctrls.clear();
-  VarList::push_back(ctrls, "None",           static_cast<uInt32>(MouseControl::Type::NoControl));
-  VarList::push_back(ctrls, "Left Paddle A",  static_cast<uInt32>(MouseControl::Type::LeftPaddleA));
-  VarList::push_back(ctrls, "Left Paddle B",  static_cast<uInt32>(MouseControl::Type::LeftPaddleB));
-  VarList::push_back(ctrls, "Right Paddle A", static_cast<uInt32>(MouseControl::Type::RightPaddleA));
-  VarList::push_back(ctrls, "Right Paddle B", static_cast<uInt32>(MouseControl::Type::RightPaddleB));
-  VarList::push_back(ctrls, "Left Driving",   static_cast<uInt32>(MouseControl::Type::LeftDriving));
-  VarList::push_back(ctrls, "Right Driving",  static_cast<uInt32>(MouseControl::Type::RightDriving));
-  VarList::push_back(ctrls, "Left MindLink",  static_cast<uInt32>(MouseControl::Type::LeftMindLink));
-  VarList::push_back(ctrls, "Right MindLink", static_cast<uInt32>(MouseControl::Type::RightMindLink));
+  VarList::push_back(ctrls, "None",           static_cast<uInt32>(MOUSE_NOT_USED));
+  VarList::push_back(ctrls, "Left Paddle A",  static_cast<uInt32>(MOUSE_LEFT_PADDLE_A));
+  VarList::push_back(ctrls, "Left Paddle B",  static_cast<uInt32>(MOUSE_LEFT_PADDLE_B));
+  VarList::push_back(ctrls, "Right Paddle A", static_cast<uInt32>(MOUSE_RIGHT_PADDLE_A));
+  VarList::push_back(ctrls, "Right Paddle B", static_cast<uInt32>(MOUSE_RIGHT_PADDLE_B));
+  VarList::push_back(ctrls, "Left Driving",   static_cast<uInt32>(MOUSE_LEFT_DRIVING));
+  VarList::push_back(ctrls, "Right Driving",  static_cast<uInt32>(MOUSE_RIGHT_DRIVING));
+  VarList::push_back(ctrls, "Left MindLink",  static_cast<uInt32>(MOUSE_LEFT_MINDLINK));
+  VarList::push_back(ctrls, "Right MindLink", static_cast<uInt32>(MOUSE_RIGHT_MINDLINK));
 
   xpos += CheckboxWidget::prefixSize(_font);
   ypos += lineHeight + VGAP;

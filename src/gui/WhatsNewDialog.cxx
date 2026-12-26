@@ -17,7 +17,7 @@
 
 #include "OSystem.hxx"
 #include "FrameBuffer.hxx"
-#include "Version.hxx"
+#include "version.h"
 
 #include "WhatsNewDialog.hxx"
 

@@ -324,36 +324,7 @@ FBInitStatus FrameBuffer::createDisplay(string_view title, BufferType type,
 
   // Only set phosphor once when ROM is started
   if(myOSystem.eventHandler().inTIAMode())
-  {
-    // Phosphor mode can be enabled either globally or per-ROM
-    int p_blend = 0;
-    bool enable = false;
-    const int phosphorMode = PhosphorHandler::toPhosphorMode(
-      myOSystem.settings().getString(PhosphorHandler::SETTING_MODE));
-
-    switch(phosphorMode)
-    {
-      case PhosphorHandler::Always:
-        enable = true;
-        p_blend = myOSystem.settings().getInt(PhosphorHandler::SETTING_BLEND);
-        tia_enable_auto_phosphor(myOSystem.console().tia(), false, false);
-        break;
-
-      case PhosphorHandler::Auto_on:
-      case PhosphorHandler::Auto:
-        enable = false;
-        p_blend = myOSystem.settings().getInt(PhosphorHandler::SETTING_BLEND);
-        tia_enable_auto_phosphor(myOSystem.console().tia(), true, phosphorMode == PhosphorHandler::Auto_on);
-        break;
-
-      default: // PhosphorHandler::ByRom
-        enable = myOSystem.console().properties().get(PROP_DISPLAY_PHOSPHOR) == "YES";
-        p_blend = BSPF::stoi(myOSystem.console().properties().get(PROP_DISPLAY_PP_BLEND));
-        tia_enable_auto_phosphor(myOSystem.console().tia(), false, false);
-        break;
-    }
-    myTIASurface->enablePhosphor(enable, p_blend);
-  }
+    console_set_phosphor(myOSystem.console().core());
 
   if(status != FBInitStatus::Success)
     return status;

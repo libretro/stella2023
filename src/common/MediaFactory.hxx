@@ -43,16 +43,11 @@
   extern "C" {
     int stellaMain(int argc, char* argv[]);
   }
-#elif defined(__LIB_RETRO__)
-  #include "OSystemLIBRETRO.hxx"
 #else
   #error Unsupported platform!
 #endif
 
-#if defined(__LIB_RETRO__)
-  #include "EventHandlerLIBRETRO.hxx"
-  #include "FBBackendLIBRETRO.hxx"
-#elif defined(SDL_SUPPORT)
+#if defined(SDL_SUPPORT)
   #include "EventHandlerSDL2.hxx"
   #include "FBBackendSDL2.hxx"
 #else
@@ -60,9 +55,7 @@
 #endif
 
 #if defined(SOUND_SUPPORT)
-  #if defined(__LIB_RETRO__)
-    #include "SoundLIBRETRO.hxx"
-  #elif defined(SDL_SUPPORT)
+  #if defined(SDL_SUPPORT)
     #include "SoundSDL2.hxx"
   #else
     #include "SoundNull.hxx"
@@ -98,8 +91,6 @@ class MediaFactory
       return make_unique<OSystemWINDOWS>();
     #elif defined(BSPF_MACOS)
       return make_unique<OSystemMACOS>();
-    #elif defined(__LIB_RETRO__)
-      return make_unique<OSystemLIBRETRO>();
     #else
       #error Unsupported platform for OSystem!
     #endif
@@ -130,9 +121,7 @@ class MediaFactory
 
     static unique_ptr<FBBackend> createVideoBackend(OSystem& osystem)
     {
-    #if defined(__LIB_RETRO__)
-      return make_unique<FBBackendLIBRETRO>(osystem);
-    #elif defined(SDL_SUPPORT)
+    #if defined(SDL_SUPPORT)
       return make_unique<FBBackendSDL2>(osystem);
     #else
       #error Unsupported platform for FrameBuffer!
@@ -142,9 +131,7 @@ class MediaFactory
     static unique_ptr<Sound> createAudio(OSystem& osystem, audio_settings_t& audioSettings)
     {
     #if defined(SOUND_SUPPORT)
-      #if defined(__LIB_RETRO__)
-        return make_unique<SoundLIBRETRO>(osystem);
-      #elif defined(SOUND_SUPPORT) && defined(SDL_SUPPORT)
+      #if defined(SOUND_SUPPORT) && defined(SDL_SUPPORT)
         return make_unique<SoundSDL2>(osystem, audioSettings);
       #else
         return make_unique<SoundNull>(osystem);
@@ -156,9 +143,7 @@ class MediaFactory
 
     static unique_ptr<EventHandler> createEventHandler(OSystem& osystem)
     {
-    #if defined(__LIB_RETRO__)
-      return make_unique<EventHandlerLIBRETRO>(osystem);
-    #elif defined(SDL_SUPPORT)
+    #if defined(SDL_SUPPORT)
       return make_unique<EventHandlerSDL2>(osystem);
     #else
       #error Unsupported platform for EventHandler!

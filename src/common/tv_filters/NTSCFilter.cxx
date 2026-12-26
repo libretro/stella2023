@@ -23,51 +23,23 @@ constexpr float scaleFrom100(float x) { return (x / 50.F) - 1.F;     }
 constexpr uInt32 scaleTo100(float x)  { return static_cast<uInt32>(50.0001F * (x + 1.F)); }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-string NTSCFilter::setPreset(Preset preset)
+NTSCFilter::NTSCFilter(ntsc_filter_t& filter)
+  : myFilter{filter},
+    ourCustomAdjustables{{
+      { "sharpness", &filter.custom.sharpness },
+      { "resolution", &filter.custom.resolution },
+      { "artifacts", &filter.custom.artifacts },
+      { "fringing", &filter.custom.fringing },
+      { "bleeding", &filter.custom.bleed }
+    }}
 {
-  myPreset = preset;
-  string msg = "disabled";
-  switch(myPreset)
-  {
-    case Preset::COMPOSITE:
-      mySetup = AtariNTSC::TV_Composite;
-      msg = "COMPOSITE";
-      break;
-    case Preset::SVIDEO:
-      mySetup = AtariNTSC::TV_SVideo;
-      msg = "S-VIDEO";
-      break;
-    case Preset::RGB:
-      mySetup = AtariNTSC::TV_RGB;
-      msg = "RGB";
-      break;
-    case Preset::BAD:
-      mySetup = AtariNTSC::TV_Bad;
-      msg = "BAD ADJUST";
-      break;
-    case Preset::CUSTOM:
-      mySetup = myCustomSetup;
-      msg = "CUSTOM";
-      break;
-    default:
-      return msg;
-  }
-  myNTSC.initialize(mySetup);
-  return msg;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-string NTSCFilter::getPreset() const
+string NTSCFilter::setPreset(Preset preset)
 {
-  switch(myPreset)
-  {
-    case Preset::RGB:       return "RGB";
-    case Preset::SVIDEO:    return "S-VIDEO";
-    case Preset::COMPOSITE: return "COMPOSITE";
-    case Preset::BAD:       return "BAD ADJUST";
-    case Preset::CUSTOM:    return "CUSTOM";
-    default:                return "Disabled";
-  }
+  ntsc_filter_set_preset(&myFilter, static_cast<ntsc_preset>(preset));
+  return getPreset();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -114,7 +86,7 @@ void NTSCFilter::changeCurrentAdjustable(int direction,
 
   *ourCustomAdjustables[myCurrentAdjustable].value = scaleFrom100(newValue);
 
-  setPreset(myPreset);
+  ntsc_filter_set_preset(&myFilter, myFilter.preset);
 
   ostringstream msg, val;
 
@@ -128,60 +100,28 @@ void NTSCFilter::changeCurrentAdjustable(int direction,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void NTSCFilter::loadConfig(const Settings& settings)
 {
-
-  // Load adjustables for custom mode
-  myCustomSetup.sharpness = BSPF::clamp(settings.getFloat("tv.sharpness"), -1.0F, 1.0F);
-  myCustomSetup.resolution = BSPF::clamp(settings.getFloat("tv.resolution"), -1.0F, 1.0F);
-  myCustomSetup.artifacts = BSPF::clamp(settings.getFloat("tv.artifacts"), -1.0F, 1.0F);
-  myCustomSetup.fringing = BSPF::clamp(settings.getFloat("tv.fringing"), -1.0F, 1.0F);
-  myCustomSetup.bleed = BSPF::clamp(settings.getFloat("tv.bleed"), -1.0F, 1.0F);
+  ntsc_filter_load_custom(&myFilter, settings.core());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void NTSCFilter::saveConfig(Settings& settings)
+void NTSCFilter::saveConfig(Settings& settings) const
 {
   // Save adjustables for custom mode
-  settings.setValue("tv.sharpness", myCustomSetup.sharpness);
-  settings.setValue("tv.resolution", myCustomSetup.resolution);
-  settings.setValue("tv.artifacts", myCustomSetup.artifacts);
-  settings.setValue("tv.fringing", myCustomSetup.fringing);
-  settings.setValue("tv.bleed", myCustomSetup.bleed);
+  settings.setValue("tv.sharpness", myFilter.custom.sharpness);
+  settings.setValue("tv.resolution", myFilter.custom.resolution);
+  settings.setValue("tv.artifacts", myFilter.custom.artifacts);
+  settings.setValue("tv.fringing", myFilter.custom.fringing);
+  settings.setValue("tv.bleed", myFilter.custom.bleed);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void NTSCFilter::getAdjustables(Adjustable& adjustable, Preset preset)
+void NTSCFilter::getAdjustables(Adjustable& adjustable, Preset preset) const
 {
-  switch(preset)
-  {
-    case Preset::RGB:
-      convertToAdjustable(adjustable, AtariNTSC::TV_RGB);  break;
-    case Preset::SVIDEO:
-      convertToAdjustable(adjustable, AtariNTSC::TV_SVideo);  break;
-    case Preset::COMPOSITE:
-      convertToAdjustable(adjustable, AtariNTSC::TV_Composite);  break;
-    case Preset::BAD:
-      convertToAdjustable(adjustable, AtariNTSC::TV_Bad);  break;
-    case Preset::CUSTOM:
-      convertToAdjustable(adjustable, myCustomSetup);  break;
-    default:
-      break;
-  }
-}
+  const ntsc_setup_t& setup = preset == Preset::CUSTOM ? myFilter.custom
+      : ntsc_setups[static_cast<int>(preset)];
 
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void NTSCFilter::setCustomAdjustables(const Adjustable& adjustable)
-{
-  myCustomSetup.sharpness = scaleFrom100(adjustable.sharpness);
-  myCustomSetup.resolution = scaleFrom100(adjustable.resolution);
-  myCustomSetup.artifacts = scaleFrom100(adjustable.artifacts);
-  myCustomSetup.fringing = scaleFrom100(adjustable.fringing);
-  myCustomSetup.bleed = scaleFrom100(adjustable.bleed);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void NTSCFilter::convertToAdjustable(Adjustable& adjustable,
-                                     const AtariNTSC::Setup& setup)
-{
+  if(preset == Preset::OFF)
+    return;
   adjustable.sharpness   = scaleTo100(setup.sharpness);
   adjustable.resolution  = scaleTo100(setup.resolution);
   adjustable.artifacts   = scaleTo100(setup.artifacts);
@@ -190,4 +130,11 @@ void NTSCFilter::convertToAdjustable(Adjustable& adjustable,
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-AtariNTSC::Setup NTSCFilter::myCustomSetup = AtariNTSC::TV_Composite;
+void NTSCFilter::setCustomAdjustables(const Adjustable& adjustable)
+{
+  myFilter.custom.sharpness = scaleFrom100(adjustable.sharpness);
+  myFilter.custom.resolution = scaleFrom100(adjustable.resolution);
+  myFilter.custom.artifacts = scaleFrom100(adjustable.artifacts);
+  myFilter.custom.fringing = scaleFrom100(adjustable.fringing);
+  myFilter.custom.bleed = scaleFrom100(adjustable.bleed);
+}

@@ -251,7 +251,7 @@ string RewindManager::saveAllStates()
 
     // Save header
     buf.str("");
-    serializer_put_string(out, STATE_HEADER, strlen(STATE_HEADER));
+    serializer_put_string(out, MACHINE_STATE_HEADER, strlen(MACHINE_STATE_HEADER));
     serializer_put_short(out, numStates);
 
     for (uInt32 i = 0; i < numStates; ++i)
@@ -314,7 +314,7 @@ string RewindManager::loadAllStates()
     buf.str("");
     // Check compatibility
     serializer_get_string(in, text, sizeof(text));
-    if (strcmp(text, STATE_HEADER))
+    if (strcmp(text, MACHINE_STATE_HEADER))
     {
       serializer_free(in);
       return "Incompatible all states file";

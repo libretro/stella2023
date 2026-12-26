@@ -41,7 +41,7 @@
 #include "FSNode.hxx"
 #include "md5_text.h"
 #include "Cart.hxx"
-#include "cart_create.h"
+#include "palette.h"
 #include "rom_detect.h"
 #include "FrameBuffer.hxx"
 #include "TIASurface.hxx"
@@ -57,23 +57,19 @@
 #ifdef GUI_SUPPORT
   #include "HighScoresManager.hxx"
 #endif
-#include "Version.hxx"
+#include "version.h"
 #include "tia.h"
 #include "dispatch_result.h"
 #include "m6532.h"
 
-#ifndef __LIB_RETRO__
   #include <chrono>
 
   #include "EmulationWorker.hxx"
   #include "TimerManager.hxx"
-#endif
 
 #include "OSystem.hxx"
 
-#ifndef __LIB_RETRO__
   using namespace std::chrono;
-#endif
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 OSystem::OSystem()
@@ -377,7 +373,7 @@ bool OSystem::checkUserPalette(bool outputError) const
     // Make sure the contains enough data for the NTSC, PAL and SECAM palettes
     // This means 128 colours each for NTSC and PAL, at 3 bytes per pixel
     // and 8 colours for SECAM at 3 bytes per pixel
-    if(size != 128 * 3 * 2 + 8 * 3)
+    if(size != PALETTE_FILE_SIZE)
     {
       if(outputError)
         cerr << "ERROR: invalid palette file " << paletteFile() << '\n';
@@ -565,11 +561,7 @@ string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom
         constexpr int ID_LEN = 32;
         constexpr string_view HEX_DIGITS{ "0123456789ABCDEF" };
         char id_chr[ID_LEN] = { 0 };
-      #ifdef __LIB_RETRO__
-        rng_t rnd = { 0 };
-      #else
         rng_t rnd = { static_cast<uInt32>(TimerManager::getTicks()) };
-      #endif
 
         for(char& c : id_chr)
           c = HEX_DIGITS[rng_next(&rnd) % 16];
@@ -674,9 +666,7 @@ void OSystem::toggleTimeMachine()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void OSystem::resetFps()
 {
-#ifndef __LIB_RETRO__
   myFpsMeter.reset();
-#endif
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -692,9 +682,6 @@ unique_ptr<Console> OSystem::openConsole(const FSNode& romfile, string& md5)
     // Get a valid set of properties, including any entered on the commandline
     // For initial creation of the Cart, we're only concerned with the BS type
     Properties props;
-    myPropSet->getMD5(md5, props);
-
-    console_apply_options(props.core(), mySettings->core(), true);
 
     // Now create the cartridge
     const string path = romfile.getPath();
@@ -702,7 +689,6 @@ unique_ptr<Console> OSystem::openConsole(const FSNode& romfile, string& md5)
     source.image = image.get();
     source.size = size;
     source.path = path.c_str();
-    source.type = properties_get(props.core(), PROP_CART_TYPE);
     source.settings = mySettings->core();
     source.message = [] (void* data, const char* text) {
       const OSystem& osystem = *static_cast<OSystem*>(data);
@@ -713,27 +699,10 @@ unique_ptr<Console> OSystem::openConsole(const FSNode& romfile, string& md5)
     source.data = this;
     std::copy_n(md5.c_str(), std::min(md5.size() + 1, sizeof(source.md5) - 1), source.md5);
 
-    cartridge_t* const cart = cart_create(&source);
+    cartridge_t* const cart = console_open_cart(&source, romfile.getNameWithExt("").c_str(),
+                                                myPropSet->core(), props.core());
     if(!cart)
       throw runtime_error(source.error);
-
-    // Some properties may not have a name set; we can't leave it blank
-    if(props.get(PROP_CART_NAME).empty())
-      props.set(PROP_CART_NAME, romfile.getNameWithExt(""));
-
-    // It's possible that the cart created was from a piece of the image,
-    // and that the md5 (and hence the cart) has changed
-    if(props.get(PROP_CART_MD5) != source.md5)
-    {
-      if(!myPropSet->getMD5(source.md5, props))
-      {
-        // Cart md5 wasn't found, so we create a new props for it
-        props.set(PROP_CART_MD5, source.md5);
-        props.set(PROP_CART_NAME, string{props.get(PROP_CART_NAME)} + cart->game);
-        myPropSet->insert(props, false);
-      }
-    }
-    console_apply_options(props.core(), mySettings->core(), false);
 
     // Finally, create the console with the correct properties
     console = make_unique<Console>(*this, cart, props, romfile.getName());
@@ -862,7 +831,6 @@ float OSystem::frameRate() const
   return myConsole ? console_frame_rate(myConsole->core()) : 0;
 }
 
-#ifndef __LIB_RETRO__  // the frontend runs and paces the core
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 double OSystem::dispatchEmulation(EmulationWorker& emulationWorker)
 {
@@ -1016,7 +984,6 @@ void OSystem::mainLoop()
 #endif
 }
 
-#endif
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string OSystem::ourOverrideBaseDir;

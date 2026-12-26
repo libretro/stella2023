@@ -18,24 +18,21 @@
 #ifndef NTSC_FILTER_HXX
 #define NTSC_FILTER_HXX
 
-class TIASurface;
 class Settings;
 
 #include "bspf.hxx"
-#include "AtariNTSC.hxx"
-#include "FrameBufferConstants.hxx"
+#include "ntsc_filter.h"
 
 /**
-  This class is based on the Blargg NTSC filter code from Atari800,
-  and is derived from 'filter_ntsc.(h|c)'.  Original code based on
-  implementation from http://www.slack.net/~ant.
-
-  The class is basically a thin wrapper around the AtariNTSC class.
+  Everything about the NTSC filter (see ntsc_filter.h) that the user can adjust.
 */
 class NTSCFilter
 {
   public:
-    NTSCFilter() = default;
+    /**
+      @param filter  The filter itself, which has to live longer
+    */
+    explicit NTSCFilter(ntsc_filter_t& filter);
 
   public:
     // Set one of the available preset adjustments (Composite, S-Video, RGB, etc)
@@ -63,29 +60,21 @@ class NTSCFilter
     };
 
   public:
-    /* Informs the NTSC filter about the current TIA palette.  The filter
-       uses this as a baseline for calculating its own internal palette
-       in YIQ format.
-    */
-    void setPalette(const PaletteArray& palette) {
-      myNTSC.setPalette(palette);
-    }
-
     // The following are meant to be used strictly for toggling from the GUI
     string setPreset(Preset preset);
 
     // Get current preset info encoded as a string
-    string getPreset() const;
+    string getPreset() const { return ntsc_preset_name(myFilter.preset); }
 
     // Get adjustables for the given preset
     // Values will be scaled to 0 - 100 range, independent of how
     // they're actually stored internally
-    static void getAdjustables(Adjustable& adjustable, Preset preset);
+    void getAdjustables(Adjustable& adjustable, Preset preset) const;
 
     // Set custom adjustables to given values
     // Values will be scaled to 0 - 100 range, independent of how
     // they're actually stored internally
-    static void setCustomAdjustables(const Adjustable& adjustable);
+    void setCustomAdjustables(const Adjustable& adjustable);
 
     // The following methods cycle through each custom adjustable
     // They are used in conjunction with the increase/decrease
@@ -101,64 +90,25 @@ class NTSCFilter
                                  string& text, string& valueText, Int32& newValue);
 
     // Load and save NTSC-related settings
-    static void loadConfig(const Settings& settings);
-    static void saveConfig(Settings& settings);
-
-    // Perform Blargg filtering on input buffer, place results in
-    // output buffer
-    inline void render(const uInt8* src_buf, uInt32 src_width, uInt32 src_height,
-                       uInt32* dest_buf, uInt32 dest_pitch)
-    {
-      myNTSC.render(src_buf, src_width, src_height, dest_buf, dest_pitch);
-    }
-    inline void render(const uInt8* src_buf, uInt32 src_width, uInt32 src_height,
-                       uInt32* dest_buf, uInt32 dest_pitch, uInt32* prev_buf)
-    {
-      myNTSC.render(src_buf, src_width, src_height, dest_buf, dest_pitch, prev_buf);
-    }
+    void loadConfig(const Settings& settings);
+    void saveConfig(Settings& settings) const;
 
     // Enable threading for the NTSC rendering
-    inline void enableThreading(bool enable)
-    {
-      myNTSC.enableThreading(enable);
-    }
+    void enableThreading(bool enable) { ntsc_filter_enable_threads(&myFilter, enable); }
 
   private:
-    // Convert from atari_ntsc_setup_t values to equivalent adjustables
-    static void convertToAdjustable(Adjustable& adjustable,
-                                    const AtariNTSC::Setup& setup);
-
-  private:
-    // The NTSC object
-    AtariNTSC myNTSC;
-
-    // Contains controls used to adjust the palette in the NTSC filter
-    // This is the main setup object used by the underlying ntsc code
-    AtariNTSC::Setup mySetup{AtariNTSC::TV_Composite};
-
-    // This setup is used only in custom mode (after it is modified,
-    // it is copied to mySetup)
-    static AtariNTSC::Setup myCustomSetup;
-
-    // Current preset in use
-    Preset myPreset{Preset::OFF};
+    ntsc_filter_t& myFilter;
 
     struct AdjustableTag {
       string_view type;
       float* value{nullptr};
     };
     uInt32 myCurrentAdjustable{0};
-
-    static constexpr std::array<AdjustableTag, 5> ourCustomAdjustables = {{
-      { "sharpness", &myCustomSetup.sharpness },
-      { "resolution", &myCustomSetup.resolution },
-      { "artifacts", &myCustomSetup.artifacts },
-      { "fringing", &myCustomSetup.fringing },
-      { "bleeding", &myCustomSetup.bleed }
-    }};
+    const std::array<AdjustableTag, 5> ourCustomAdjustables;
 
   private:
     // Following constructors and assignment operators not supported
+    NTSCFilter() = delete;
     NTSCFilter(const NTSCFilter&) = delete;
     NTSCFilter(NTSCFilter&&) = delete;
     NTSCFilter& operator=(const NTSCFilter&) = delete;

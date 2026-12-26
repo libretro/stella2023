@@ -70,16 +70,14 @@
       <InlineFunctionExpansion>Default</InlineFunctionExpansion>
       <OmitFramePointers>true</OmitFramePointers>
       <WholeProgramOptimization>false</WholeProgramOptimization>
-      <AdditionalIncludeDirectories>..\..\..\libretro-common\include;.\;..\..\emucore;..\..\emucore\tia;..\..\emucore\tia\frame-manager;..\..\common;..\..\common\tv_filters;..\..\gui;..\..\os\libretro;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\..\..\libretro-common\include;.\;..\..\emucore;..\..\emucore\tia;..\..\emucore\tia\frame-manager;..\..\common;..\..\common\tv_filters;..\..\os\libretro;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>__LIB_RETRO__;__WIN32__;NDEBUG;SOUND_SUPPORT;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
-      <RuntimeTypeInfo>false</RuntimeTypeInfo>
       <PrecompiledHeader>
       </PrecompiledHeader>
       <WarningLevel>Level4</WarningLevel>
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
       <ObjectFileName>$(IntDir)obj\libretro\%(RelativeDir)</ObjectFileName>
-      <LanguageStandard>stdcpp17</LanguageStandard>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <DisableSpecificWarnings>4100;4127;4146;4244;%(DisableSpecificWarnings)</DisableSpecificWarnings>
       <CompileAs>CompileAsCpp</CompileAs>
@@ -107,16 +105,14 @@
       <Optimization>MaxSpeed</Optimization>
       <InlineFunctionExpansion>Default</InlineFunctionExpansion>
       <OmitFramePointers>true</OmitFramePointers>
-      <AdditionalIncludeDirectories>..\..\..\libretro-common\include;.\;..\..\emucore;..\..\emucore\tia;..\..\emucore\tia\frame-manager;..\..\common;..\..\common\tv_filters;..\..\gui;..\..\os\libretro;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\..\..\libretro-common\include;.\;..\..\emucore;..\..\emucore\tia;..\..\emucore\tia\frame-manager;..\..\common;..\..\common\tv_filters;..\..\os\libretro;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>__LIB_RETRO__;__WIN32__;NDEBUG;SOUND_SUPPORT;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
-      <RuntimeTypeInfo>false</RuntimeTypeInfo>
       <PrecompiledHeader>
       </PrecompiledHeader>
       <WarningLevel>Level4</WarningLevel>
       <DebugInformationFormat>None</DebugInformationFormat>
       <ObjectFileName>$(IntDir)obj\libretro\%(RelativeDir)</ObjectFileName>
-      <LanguageStandard>stdcpp17</LanguageStandard>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <DisableSpecificWarnings>4100;4127;4146;4244;%(DisableSpecificWarnings)</DisableSpecificWarnings>
       <CompileAs>CompileAsCpp</CompileAs>
@@ -137,14 +133,6 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\common\JoyMap.cxx" />
-    <ClCompile Include="..\..\common\KeyMap.cxx" />
-    <ClCompile Include="..\..\common\PaletteHandler.cxx" />
-    <ClCompile Include="..\..\common\PhosphorHandler.cxx" />
-    <ClCompile Include="..\..\common\VideoModeHandler.cxx" />
-    <ClCompile Include="libretro.cxx" />
-    <ClCompile Include="FSNodeLIBRETRO.cxx" />
-    <ClCompile Include="StellaLIBRETRO.cxx" />
     <ClCompile Include="..\..\..\libretro-common\formats\json\rjson.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
@@ -301,78 +289,38 @@
     <ClCompile Include="..\..\emucore\cart_create.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
+    <ClCompile Include="..\..\common\mouse_control.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="libretro.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\palette.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\phosphor.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\picture.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\tv_filters\ntsc_filter.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
     <ClCompile Include="..\..\common\json_text.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
-    <ClCompile Include="..\..\common\Base.cxx" />
-    <ClCompile Include="..\..\common\MouseControl.cxx" />
-    <ClCompile Include="..\..\common\PhysicalJoystick.cxx" />
-    <ClCompile Include="..\..\common\PJoystickHandler.cxx" />
-    <ClCompile Include="..\..\common\PKeyboardHandler.cxx" />
-    <ClCompile Include="..\..\common\RewindManager.cxx" />
-    <ClCompile Include="..\..\common\StateManager.cxx" />
-    <ClCompile Include="..\..\common\tv_filters\AtariNTSC.cxx" />
-    <ClCompile Include="..\..\common\tv_filters\NTSCFilter.cxx" />
-    <ClCompile Include="..\..\emucore\FBSurface.cxx" />
-    <ClCompile Include="..\..\emucore\ProfilingRunner.cxx" />
-    <ClCompile Include="..\..\emucore\TIASurface.cxx" />
-    <ClCompile Include="..\..\emucore\Cart.cxx" />
-    <ClCompile Include="..\..\emucore\ConsoleHost.cxx" />
-    <ClCompile Include="..\..\emucore\Control.cxx" />
-    <ClCompile Include="..\..\emucore\EventHandler.cxx" />
-    <ClCompile Include="..\..\emucore\FrameBuffer.cxx" />
-    <ClCompile Include="..\..\emucore\FSNode.cxx" />
-    <ClCompile Include="..\..\emucore\GlobalKeyHandler.cxx" />
-    <ClCompile Include="..\..\emucore\OSystem.cxx" />
-    <ClCompile Include="..\..\emucore\PropsSet.cxx" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\..\common\Base.hxx" />
-    <ClInclude Include="..\..\common\bspf.hxx" />
-    <ClInclude Include="..\..\common\FSNodeFactory.hxx" />
-    <ClInclude Include="..\..\common\KeyMap.hxx" />
-    <ClInclude Include="..\..\common\LinkedObjectPool.hxx" />
-    <ClInclude Include="..\..\common\MediaFactory.hxx" />
-    <ClInclude Include="..\..\common\MouseControl.hxx" />
-    <ClInclude Include="..\..\common\PaletteHandler.hxx" />
-    <ClInclude Include="..\..\common\PhosphorHandler.hxx" />
-    <ClInclude Include="..\..\common\PhysicalJoystick.hxx" />
-    <ClInclude Include="..\..\common\PJoystickHandler.hxx" />
-    <ClInclude Include="..\..\common\PKeyboardHandler.hxx" />
-    <ClInclude Include="..\..\common\Rect.hxx" />
-    <ClInclude Include="..\..\common\RewindManager.hxx" />
-    <ClInclude Include="..\..\common\StateManager.hxx" />
-    <ClInclude Include="..\..\common\StellaKeys.hxx" />
-    <ClInclude Include="..\..\common\StringParser.hxx" />
-    <ClInclude Include="..\..\common\TimerManager.hxx" />
-    <ClInclude Include="..\..\common\tv_filters\AtariNTSC.hxx" />
-    <ClInclude Include="..\..\common\tv_filters\NTSCFilter.hxx" />
-    <ClInclude Include="..\..\common\Variant.hxx" />
-    <ClInclude Include="..\..\common\Vec.hxx" />
-    <ClInclude Include="..\..\common\VideoModeHandler.hxx" />
-    <ClInclude Include="..\..\emucore\BSType.hxx" />
-    <ClInclude Include="..\..\emucore\ControlLowLevel.hxx" />
-    <ClInclude Include="..\..\emucore\EventHandlerConstants.hxx" />
-    <ClInclude Include="..\..\emucore\FBSurface.hxx" />
-    <ClInclude Include="..\..\emucore\FrameBufferConstants.hxx" />
-    <ClInclude Include="..\..\emucore\ProfilingRunner.hxx" />
-    <ClInclude Include="..\..\emucore\TIASurface.hxx" />
-    <ClInclude Include="..\..\common\Stack.hxx" />
-    <ClInclude Include="..\..\common\Version.hxx" />
-    <ClInclude Include="..\..\emucore\Cart.hxx" />
-    <ClInclude Include="..\..\emucore\Console.hxx" />
-    <ClInclude Include="..\..\emucore\Control.hxx" />
-    <ClInclude Include="..\..\emucore\Event.hxx" />
-    <ClInclude Include="..\..\emucore\EventHandler.hxx" />
-    <ClInclude Include="..\..\emucore\FrameBuffer.hxx" />
-    <ClInclude Include="..\..\emucore\FSNode.hxx" />
-    <ClInclude Include="..\..\emucore\GlobalKeyHandler.hxx" />
+    <ClInclude Include="..\..\common\version.h" />
     <ClInclude Include="..\..\emucore\md5_text.h" />
     <ClInclude Include="..\..\emucore\rng.h" />
-    <ClInclude Include="..\..\emucore\OSystem.hxx" />
-    <ClInclude Include="..\..\emucore\Props.hxx" />
-    <ClInclude Include="..\..\emucore\PropsSet.hxx" />
     <ClInclude Include="..\..\emucore\serializer.h" />
+    <ClInclude Include="..\..\common\mouse_control.h" />
+    <ClInclude Include="..\..\common\palette.h" />
+    <ClInclude Include="..\..\common\phosphor.h" />
+    <ClInclude Include="..\..\common\picture.h" />
+    <ClInclude Include="..\..\common\tv_filters\ntsc_filter.h" />
     <ClInclude Include="..\..\emucore\console.h" />
     <ClInclude Include="..\..\emucore\emulation_timing.h" />
     <ClInclude Include="..\..\emucore\cart_create.h" />
@@ -418,11 +366,6 @@
     <ClInclude Include="..\..\emucore\tia\frame-manager\frame_manager.h" />
     <ClInclude Include="..\..\emucore\tia\tia_audio.h" />
     <ClInclude Include="..\..\emucore\tia\tia_input.h" />
-    <ClInclude Include="..\..\emucore\Settings.hxx" />
-    <ClInclude Include="..\..\emucore\Sound.hxx" />
-    <ClInclude Include="FBBackendLIBRETRO.hxx" />
-    <ClInclude Include="FBSurfaceLIBRETRO.hxx" />
-    <ClInclude Include="SoundLIBRETRO.hxx" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

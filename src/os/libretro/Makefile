@@ -1,6 +1,5 @@
 DEBUG := 0
 SILENT := 0
-HAVE_EXCEPTIONS = 1
 HAVE_STRINGS_H = 1
 
 LTO ?=
@@ -46,7 +45,6 @@ endif
 TARGET_NAME = stella2023
 
 ifeq (,$(findstring msvc,$(platform)))
-   CXXFLAGS += -std=c++17 -fno-rtti
    LIBS := -lm
 else
    LIBS :=
@@ -54,18 +52,18 @@ endif
 
 GIT_VERSION := " $(shell git rev-parse --short HEAD || echo unknown)"
 ifneq ($(GIT_VERSION)," unknown")
-   CXXFLAGS += -DGIT_VERSION=\"$(GIT_VERSION)\"
+   CFLAGS += -DGIT_VERSION=\"$(GIT_VERSION)\"
 endif
 
-GET_STATIC_ARG=$(if $(filter $(shell $(CXX) -print-file-name=$1.a),$1.a),,-static-$1)
+GET_STATIC_ARG=$(if $(filter $(shell $(CC) -print-file-name=$1.a),$1.a),,-static-$1)
 # Unix
 ifneq (,$(findstring unix,$(platform)))
-   CXXFLAGS += $(LTO)
-   LDFLAGS += $(LTO) $(PTHREAD_FLAGS) $(call GET_STATIC_ARG,libgcc) $(call GET_STATIC_ARG,libstdc++)
+   CFLAGS += $(LTO)
+   LDFLAGS += $(LTO) $(PTHREAD_FLAGS) $(call GET_STATIC_ARG,libgcc)
    TARGET := $(TARGET_NAME)_libretro.so
    fpic := -fPIC
    ifneq ($(findstring SunOS,$(shell uname -a)),)
-      CXX = g++
+      CC = gcc
       SHARED := -shared -z defs
    else
       SHARED := -shared -Wl,--version-script=link.T -Wl,-z,defs
@@ -73,16 +71,16 @@ ifneq (,$(findstring unix,$(platform)))
 
    # ARM
    ifneq (,$(findstring armv,$(platform)))
-      CXXFLAGS += -DARM
+      CFLAGS += -DARM
    # Raspberry Pi
    else ifneq (,$(findstring rpi,$(platform)))
-      CXXFLAGS += -DARM
+      CFLAGS += -DARM
    endif
 
 # OS X
 else ifeq ($(platform), osx)
-   CXXFLAGS += $(LTO) -stdlib=libc++
-   LDFLAGS += $(LTO) $(PTHREAD_FLAGS) -stdlib=libc++
+   CFLAGS += $(LTO)
+   LDFLAGS += $(LTO) $(PTHREAD_FLAGS)
    TARGET := $(TARGET_NAME)_libretro.dylib
    fpic := -fPIC
    SHARED := -dynamiclib
@@ -92,7 +90,7 @@ else ifeq ($(platform), osx)
       arch = ppc
    endif
    ifeq ($(arch),ppc)
-      CXXFLAGS += -DBLARGG_BIG_ENDIAN=1 -D__ppc__
+      CFLAGS += -DBLARGG_BIG_ENDIAN=1 -D__ppc__
    endif
    OSXVER = $(shell sw_vers -productVersion | cut -d. -f 2)
    OSX_GT_MOJAVE = $(shell (( $(OSXVER) >= 14)) && echo "YES")
@@ -106,18 +104,16 @@ else ifeq ($(platform), osx)
 		TARGET_RULE   = -target $(LIBRETRO_APPLE_PLATFORM) -isysroot $(LIBRETRO_APPLE_ISYSROOT)
 		CFLAGS   += $(TARGET_RULE)
 		CPPFLAGS += $(TARGET_RULE)
-		CXXFLAGS += $(TARGET_RULE)
 		LDFLAGS  += $(TARGET_RULE)
    endif
 
    CFLAGS    += $(ARCHFLAGS)
-   CXXFLAGS  += $(ARCHFLAGS)
    LDFLAGS   += $(ARCHFLAGS)
 
 # iOS
 else ifneq (,$(findstring ios,$(platform)))
-   CXXFLAGS += $(LTO) -stdlib=libc++
-   LDFLAGS += $(LTO) $(PTHREAD_FLAGS) -stdlib=libc++
+   CFLAGS += $(LTO)
+   LDFLAGS += $(LTO) $(PTHREAD_FLAGS)
    TARGET := $(TARGET_NAME)_libretro_ios.dylib
    fpic := -fPIC
    SHARED := -dynamiclib
@@ -127,39 +123,34 @@ else ifneq (,$(findstring ios,$(platform)))
    endif
    ifeq ($(platform),ios-arm64)
       CC  = cc -arch arm64 -isysroot $(IOSSDK)
-      CXX = c++ -arch arm64 -isysroot $(IOSSDK)
    else
       CC  = cc -arch armv7 -isysroot $(IOSSDK)
-      CXX = c++ -arch armv7 -isysroot $(IOSSDK)
    endif
-   CXXFLAGS += -DIOS -DARM -fno-aligned-allocation
+   CFLAGS += -DIOS -DARM
    ifeq ($(platform),$(filter $(platform),ios9 ios-arm64))
       MINVERSION = -miphoneos-version-min=8.0
    else
       MINVERSION = -miphoneos-version-min=5.0
    endif
    CFLAGS += $(MINVERSION)
-   CXXFLAGS += $(MINVERSION)
    SHARED += $(MINVERSION)
 
 # tvOS
 else ifeq ($(platform), tvos-arm64)
-   CXXFLAGS += $(LTO) $(PTHREAD_FLAGS) -stdlib=libc++
-   LDFLAGS += $(LTO) $(PTHREAD_FLAGS) -stdlib=libc++
+   CFLAGS += $(LTO) $(PTHREAD_FLAGS)
+   LDFLAGS += $(LTO) $(PTHREAD_FLAGS)
    TARGET := $(TARGET_NAME)_libretro_tvos.dylib
    fpic := -fPIC
    SHARED := -dynamiclib
    ifeq ($(IOSSDK),)
       IOSSDK := $(shell xcodebuild -version -sdk appletvos Path)
    endif
-   CXXFLAGS += -DIOS
-   CXXFLAGS += -DARM
+   CFLAGS += -DIOS
+   CFLAGS += -DARM
 
    CC  = cc -arch arm64 -isysroot $(IOSSDK)
-   CXX = c++ -arch arm64 -isysroot $(IOSSDK)
    MINVERSION = -mappletvos-version-min=11.0
    CFLAGS += $(MINVERSION)
-   CXXFLAGS += $(MINVERSION)
    SHARED += $(MINVERSION)
 
 # Nintendo Switch (libnx)
@@ -167,8 +158,8 @@ else ifeq ($(platform), libnx)
    include $(DEVKITPRO)/libnx/switch_rules
    TARGET := $(TARGET_NAME)_libretro_$(platform).a
    DEFINES := -DSWITCH=1 -D__SWITCH__ -DARM
-   CXXFLAGS += $(DEFINES) -fPIE -I$(LIBNX)/include/ -ffunction-sections -fdata-sections -ftls-model=local-exec -specs=$(LIBNX)/switch.specs
-   CXXFLAGS += -march=armv8-a -mtune=cortex-a57 -mtp=soft -mcpu=cortex-a57+crc+fp+simd -ffast-math $(ASFLAGS)
+   CFLAGS += $(DEFINES) -fPIE -I$(LIBNX)/include/ -ffunction-sections -fdata-sections -ftls-model=local-exec -specs=$(LIBNX)/switch.specs
+   CFLAGS += -march=armv8-a -mtune=cortex-a57 -mtp=soft -mcpu=cortex-a57+crc+fp+simd -ffast-math $(ASFLAGS)
    STATIC_LINKING = 1
 
 # Classic Platforms ####################
@@ -181,7 +172,7 @@ else ifeq ($(platform), classic_armv7_a7)
    TARGET := $(TARGET_NAME)_libretro.so
    fpic := -fPIC
    SHARED := -shared -Wl,--version-script=link.T -Wl,--no-undefined
-   CXXFLAGS += -Ofast \
+   CFLAGS += -Ofast \
                -flto=4 -fwhole-program -fuse-linker-plugin \
                -fdata-sections -ffunction-sections -Wl,--gc-sections \
                -fno-stack-protector -fno-ident -fomit-frame-pointer \
@@ -193,20 +184,20 @@ else ifeq ($(platform), classic_armv7_a7)
    ARCH = arm
    BUILTIN_GPU = neon
    USE_DYNAREC = 1
-   ifeq ($(shell echo `$(CXX) -dumpversion` "< 4.9" | bc -l), 1)
-      CXXFLAGS += -march=armv7-a
+   ifeq ($(shell echo `$(CC) -dumpversion` "< 4.9" | bc -l), 1)
+      CFLAGS += -march=armv7-a
    else
-      CXXFLAGS += -march=armv7ve
+      CFLAGS += -march=armv7ve
       # If gcc is 5.0 or later
-      ifeq ($(shell echo `$(CXX) -dumpversion` ">= 5" | bc -l), 1)
-         LDFLAGS += -static-libgcc -static-libstdc++
+      ifeq ($(shell echo `$(CC) -dumpversion` ">= 5" | bc -l), 1)
+         LDFLAGS += -static-libgcc
       endif
    endif
 
 
 # Theos
 else ifeq ($(platform), theos_ios)
-   CXXFLAGS += $(LTO)
+   CFLAGS += $(LTO)
    LDFLAGS += $(LTO)
    DEPLOYMENT_IOSVERSION = 5.0
    TARGET = iphone:latest:$(DEPLOYMENT_IOSVERSION)
@@ -221,147 +212,142 @@ else ifeq ($(platform), qnx)
    TARGET := $(TARGET_NAME)_libretro_$(platform).so
    fpic := -fPIC
    SHARED := -shared -Wl,--version-script=link.T
-   CXX = QCC -Vgcc_notarmv7le
+   CC = QCC -Vgcc_notarmv7le
    AR = QCC -Vgcc_ntoarmv7le
-   CXXFLAGS += -D__BLACKBERRY_QNX__
-   CXXFLAGS += -DARM
-   HAVE_EXCEPTIONS = 1
+   CFLAGS += -D__BLACKBERRY_QNX__
+   CFLAGS += -DARM
 
 # Vita
 else ifeq ($(platform), vita)
-   CXXFLAGS += $(LTO) $(PTHREAD_FLAGS)
+   CFLAGS += $(LTO) $(PTHREAD_FLAGS)
    LDFLAGS += $(LTO) $(PTHREAD_FLAGS)
    TARGET := $(TARGET_NAME)_libretro_$(platform).so
    fpic := -fPIC
-   CXX = arm-vita-eabi-g++$(EXE_EXT)
+   CC = arm-vita-eabi-gcc$(EXE_EXT)
    AR = arm-vita-eabi-ar$(EXE_EXT)
-   CXXFLAGS += -DVITA
-   CXXFLAGS += -U__INT32_TYPE__ -U __UINT32_TYPE__ -D__INT32_TYPE__=int
-   HAVE_EXCEPTIONS = 1
+   CFLAGS += -DVITA
+   CFLAGS += -U__INT32_TYPE__ -U __UINT32_TYPE__ -D__INT32_TYPE__=int
 
 # PS3
 else ifneq (,$(filter $(platform), ps3 sncps3 psl1ght))
    TARGET := $(TARGET_NAME)_libretro_$(platform).a
-   CXXFLAGS += -DBLARGG_BIG_ENDIAN=1 -D__ppc__
+   CFLAGS += -DBLARGG_BIG_ENDIAN=1 -D__ppc__
    STATIC_LINKING = 1
    HAVE_STRINGS_H = 0
 
    # sncps3
    ifneq (,$(findstring sncps3,$(platform)))
       TARGET := $(TARGET_NAME)_libretro_ps3.a
-      CXX = $(CELL_SDK)/host-win32/sn/bin/ps3ppusnc.exe
+      CC = $(CELL_SDK)/host-win32/sn/bin/ps3ppusnc.exe
       AR = $(CELL_SDK)/host-win32/sn/bin/ps3snarl.exe
    # PS3
    else ifneq (,$(findstring ps3,$(platform)))
-      CXX = $(CELL_SDK)/host-win32/ppu/bin/ppu-lv2-g++.exe
+      CC = $(CELL_SDK)/host-win32/ppu/bin/ppu-lv2-gcc.exe
       AR = $(CELL_SDK)/host-win32/ppu/bin/ppu-lv2-ar.exe
    # Lightweight PS3 Homebrew SDK
    else ifneq (,$(findstring psl1ght,$(platform)))
-      CXX = $(PS3DEV)/ppu/bin/ppu-g++$(EXE_EXT)
+      CC = $(PS3DEV)/ppu/bin/ppu-gcc$(EXE_EXT)
       AR = $(PS3DEV)/ppu/bin/ppu-ar$(EXE_EXT)
-      # newlib hides C99 functions that libstdc++ then leaves out of std
-      CXXFLAGS += -std=gnu++17 -include $(CURDIR)/ps3_compat/c99_compat.h
    endif
 
 # CTR (3DS)
 else ifeq ($(platform), ctr)
    TARGET := $(TARGET_NAME)_libretro_$(platform).a
-   CXX = $(DEVKITARM)/bin/arm-none-eabi-g++$(EXE_EXT)
+   CC = $(DEVKITARM)/bin/arm-none-eabi-gcc$(EXE_EXT)
    AR = $(DEVKITARM)/bin/arm-none-eabi-ar$(EXE_EXT)
    ENDIANNESS_DEFINES := -DLSB_FIRST
-   CXXFLAGS += -DARM11 -D_3DS
-   CXXFLAGS += -march=armv6k -mtune=mpcore -mfloat-abi=hard
-   CXXFLAGS += -mword-relocations
-   CXXFLAGS += -fomit-frame-pointer -fstrict-aliasing -ffast-math
-   CXXFLAGS += -fno-rtti
-   CXXFLAGS += -U__INT32_TYPE__ -U __UINT32_TYPE__ -D__INT32_TYPE__=int
+   CFLAGS += -DARM11 -D_3DS
+   CFLAGS += -march=armv6k -mtune=mpcore -mfloat-abi=hard
+   CFLAGS += -mword-relocations
+   CFLAGS += -fomit-frame-pointer -fstrict-aliasing -ffast-math
+   CFLAGS += -U__INT32_TYPE__ -U __UINT32_TYPE__ -D__INT32_TYPE__=int
    STATIC_LINKING = 1
    LOAD_FROM_MEMORY = 0
 
 # Xbox 360
 else ifeq ($(platform), xenon)
-   CXXFLAGS += $(LTO)
+   CFLAGS += $(LTO)
    LDFLAGS += $(LTO)
    TARGET := $(TARGET_NAME)_libretro_xenon360.a
-   CXX = xenon-g++$(EXE_EXT)
+   CC = xenon-gcc$(EXE_EXT)
    AR = xenon-ar$(EXE_EXT)
-   CXXFLAGS += -D__LIBXENON__ -m32 -D__ppc__
+   CFLAGS += -D__LIBXENON__ -m32 -D__ppc__
    LIBS := $(PTHREAD_FLAGS)
    STATIC_LINKING = 1
 
 # Nintendo Game Cube / Wii / WiiU
 else ifneq (,$(filter $(platform), ngc wii wiiu))
    TARGET := $(TARGET_NAME)_libretro_$(platform).a
-   CXX = $(DEVKITPPC)/bin/powerpc-eabi-g++$(EXE_EXT)
+   CC = $(DEVKITPPC)/bin/powerpc-eabi-gcc$(EXE_EXT)
    AR = $(DEVKITPPC)/bin/powerpc-eabi-ar$(EXE_EXT)
-   CXXFLAGS += -mcpu=750 -meabi -mhard-float -DBLARGG_BIG_ENDIAN=1 -D__ppc__ -D__BIG_ENDIAN__ -DMSB_FIRST
+   CFLAGS += -mcpu=750 -meabi -mhard-float -DBLARGG_BIG_ENDIAN=1 -D__ppc__ -D__BIG_ENDIAN__ -DMSB_FIRST
    STATIC_LINKING = 1
 
    # Nintendo WiiU
    ifneq (,$(findstring wiiu,$(platform)))
-      CXXFLAGS += -ffunction-sections -fdata-sections -D__wiiu__ -D__wut__
+      CFLAGS += -ffunction-sections -fdata-sections -D__wiiu__ -D__wut__
    # Nintendo Wii
    else ifneq (,$(findstring wii,$(platform)))
-      CXXFLAGS += -DGEKKO -mrvl -U__INT32_TYPE__ -U __UINT32_TYPE__ -D__INT32_TYPE__=int
+      CFLAGS += -DGEKKO -mrvl -U__INT32_TYPE__ -U __UINT32_TYPE__ -D__INT32_TYPE__=int
    # Nintendo Game Cube
    else ifneq (,$(findstring ngc,$(platform)))
-      CXXFLAGS += -DGEKKO -mrvl -U__INT32_TYPE__ -U __UINT32_TYPE__ -D__INT32_TYPE__=int
+      CFLAGS += -DGEKKO -mrvl -U__INT32_TYPE__ -U __UINT32_TYPE__ -D__INT32_TYPE__=int
    endif
 
 # Emscripten
 else ifeq ($(platform), emscripten)
    TARGET := $(TARGET_NAME)_libretro_$(platform).bc
    STATIC_LINKING = 1
-   CXXFLAGS += $(PTHREAD_FLAGS) -std=c++17
-   LDFLAGS += $(PTHREAD_FLAGS) -std=c++17
+   CFLAGS += $(PTHREAD_FLAGS)
+   LDFLAGS += $(PTHREAD_FLAGS)
 
 # Genode
 else ifeq ($(platform), genode)
    TARGET  := $(TARGET_NAME)_libretro.lib.so
-   PKG_CONFIG := genode-lib genode-stdcxx
-   CXXFLAGS += -D__GENODE__
-   CXXFLAGS += $(shell pkg-config --cflags $(PKG_CONFIG))
+   PKG_CONFIG := genode-lib
+   CFLAGS += -D__GENODE__
+   CFLAGS += $(shell pkg-config --cflags $(PKG_CONFIG))
 
    LDFLAGS += -shared --version-script=link.T
    LDFLAGS += $(shell pkg-config --libs $(PKG_CONFIG))
 
-   CXX = $(shell pkg-config genode-base --variable=cxx)
+   CC = $(shell pkg-config genode-base --variable=cc)
    LD  = $(shell pkg-config genode-base --variable=ld)
    AR  = $(shell pkg-config genode-base --variable=ar) -rcs
 
 # Windows MSVC 2003 Xbox 1
 else ifeq ($(platform), xbox1_msvc2003)
-   CXXFLAGS += -D__WIN32__
+   CFLAGS += -D__WIN32__
    TARGET := $(TARGET_NAME)_libretro_xdk1.lib
    MSVCBINDIRPREFIX = $(XDK)/xbox/bin/vc71
-   CXX  = "$(MSVCBINDIRPREFIX)/CL.exe"
+   CC  = "$(MSVCBINDIRPREFIX)/CL.exe"
    LD   = "$(MSVCBINDIRPREFIX)/lib.exe"
 
    export INCLUDE := $(XDK)/xbox/include
    export LIB := $(XDK)/xbox/lib
    PSS_STYLE :=2
-   CXXFLAGS += -D_XBOX -D_XBOX1
+   CFLAGS += -D_XBOX -D_XBOX1
    STATIC_LINKING=1
    HAS_GCC := 0
 
 # Windows MSVC 2010 Xbox 360
 else ifeq ($(platform), xbox360_msvc2010)
-   CXXFLAGS += -D__WIN32__
+   CFLAGS += -D__WIN32__
    TARGET := $(TARGET_NAME)_libretro_xdk360.lib
    MSVCBINDIRPREFIX = $(XEDK)/bin/win32
-   CXX  = "$(MSVCBINDIRPREFIX)/cl.exe"
+   CC  = "$(MSVCBINDIRPREFIX)/cl.exe"
    LD   = "$(MSVCBINDIRPREFIX)/lib.exe"
 
    export INCLUDE := $(XEDK)/include/xbox
    export LIB := $(XEDK)/lib/xbox
    PSS_STYLE :=2
-   CXXFLAGS += -D_XBOX -D_XBOX360
+   CFLAGS += -D_XBOX -D_XBOX360
    STATIC_LINKING=1
    HAS_GCC := 0
 
 # Windows MSVC 2017 all architectures
 else ifneq (,$(findstring windows_msvc2017,$(platform)))
-   CXXFLAGS += -D__WIN32__
+   CFLAGS += -D__WIN32__
 
    PlatformSuffix = $(subst windows_msvc2017_,,$(platform))
    ifneq (,$(findstring desktop,$(PlatformSuffix)))
@@ -377,10 +363,10 @@ else ifneq (,$(findstring windows_msvc2017,$(platform)))
    endif
 
    # Specific to this core
-   MSVC2017CompileFlags += -D__WIN32__ /std:c++17
+   MSVC2017CompileFlags += -D__WIN32__
 
-   CXX = cl.exe
-   CXXFLAGS += $(MSVC2017CompileFlags)
+   CC = cl.exe
+   CFLAGS += $(MSVC2017CompileFlags)
 
    TargetArchMoniker = $(subst $(WinPartition)_,,$(PlatformSuffix))
 
@@ -451,8 +437,8 @@ else ifneq (,$(findstring windows_msvc2017,$(platform)))
 
 # Windows MSVC 2010 x64
 else ifeq ($(platform), windows_msvc2010_x64)
-   CXXFLAGS += -D__WIN32__
-   CXX = cl.exe
+   CFLAGS += -D__WIN32__
+   CC = cl.exe
 
    PATH := $(shell IFS=$$'\n'; cygpath "$(VS100COMNTOOLS)../../VC/bin/amd64"):$(PATH)
    PATH := $(PATH):$(shell IFS=$$'\n'; cygpath "$(VS100COMNTOOLS)../IDE")
@@ -475,8 +461,8 @@ else ifeq ($(platform), windows_msvc2010_x64)
 
 # Windows MSVC 2010 x86
 else ifeq ($(platform), windows_msvc2010_x86)
-   CXXFLAGS += -D__WIN32__
-   CXX = cl.exe
+   CFLAGS += -D__WIN32__
+   CC = cl.exe
 
    PATH := $(shell IFS=$$'\n'; cygpath "$(VS100COMNTOOLS)../../VC/bin"):$(PATH)
    PATH := $(PATH):$(shell IFS=$$'\n'; cygpath "$(VS100COMNTOOLS)../IDE")
@@ -499,8 +485,8 @@ else ifeq ($(platform), windows_msvc2010_x86)
 
 # Windows MSVC 2003 x86
 else ifeq ($(platform), windows_msvc2003_x86)
-   CXXFLAGS += -D__WIN32__
-   CXX = cl.exe
+   CFLAGS += -D__WIN32__
+   CC = cl.exe
 
    PATH := $(shell IFS=$$'\n'; cygpath "$(VS71COMNTOOLS)../../Vc7/bin"):$(PATH)
    PATH := $(PATH):$(shell IFS=$$'\n'; cygpath "$(VS71COMNTOOLS)../IDE")
@@ -515,12 +501,12 @@ else ifeq ($(platform), windows_msvc2003_x86)
    TARGET := $(TARGET_NAME)_libretro.dll
    PSS_STYLE :=2
    LDFLAGS += -DLL
-   CXXFLAGS += -D_CRT_SECURE_NO_DEPRECATE
+   CFLAGS += -D_CRT_SECURE_NO_DEPRECATE
 
 # Windows MSVC 2005 x86
 else ifeq ($(platform), windows_msvc2005_x86)
-   CXXFLAGS += -D__WIN32__
-   CXX = cl.exe
+   CFLAGS += -D__WIN32__
+   CC = cl.exe
 
    PATH := $(shell IFS=$$'\n'; cygpath "$(VS80COMNTOOLS)../../VC/bin"):$(PATH)
    PATH := $(PATH):$(shell IFS=$$'\n'; cygpath "$(VS80COMNTOOLS)../IDE")
@@ -535,42 +521,44 @@ else ifeq ($(platform), windows_msvc2005_x86)
    TARGET := $(TARGET_NAME)_libretro.dll
    PSS_STYLE :=2
    LDFLAGS += -DLL
-   CXXFLAGS += -D_CRT_SECURE_NO_DEPRECATE
+   CFLAGS += -D_CRT_SECURE_NO_DEPRECATE
 
 # Windows
 else
    TARGET := $(TARGET_NAME)_libretro.dll
-   CXX ?= g++
-   SHARED := -shared -static-libgcc -static-libstdc++ -Wl,--version-script=link.T
-   CXXFLAGS += -D__WIN32__
+   ifeq ($(origin CC),default)
+      CC = gcc
+   endif
+   SHARED := -shared -static-libgcc -Wl,--version-script=link.T
+   CFLAGS += -D__WIN32__
 endif
 
 CORE_DIR := ../..
 
 ifeq ($(DEBUG), 1)
    ifneq (,$(findstring msvc,$(platform)))
-      CXXFLAGS += -Od -Zi -D_DEBUG
+      CFLAGS += -Od -Zi -D_DEBUG
 
       ifeq ($(STATIC_LINKING),1)
-         CXXFLAGS += -MTd
+         CFLAGS += -MTd
       else
-         CXXFLAGS += -MDd
+         CFLAGS += -MDd
       endif
    else
-      CXXFLAGS += -O0 -g
+      CFLAGS += -O0 -g
    endif
 else
    ifneq (,$(findstring msvc,$(platform)))
-      CXXFLAGS += -O2 -DNDEBUG
+      CFLAGS += -O2 -DNDEBUG
    else
-      CXXFLAGS += -O3 -DNDEBUG
+      CFLAGS += -O3 -DNDEBUG
    endif
 
    ifneq (,$(findstring msvc,$(platform)))
       ifeq ($(STATIC_LINKING),1)
-         CXXFLAGS += -MT
+         CFLAGS += -MT
       else
-         CXXFLAGS += -MD
+         CFLAGS += -MD
       endif
    endif
 
@@ -579,7 +567,7 @@ endif
 
 include Makefile.common
 
-OBJECTS := $(SOURCES_CXX:.cxx=.o) $(SOURCES_C:.c=.o)
+OBJECTS := $(SOURCES_C:.c=.o)
 
 ifeq ($(platform), sncps3)
    WARNINGS_DEFINES =
@@ -743,22 +731,28 @@ ifeq ($(STATIC_LINKING), 1)
       console_set_controllers console_set_format console_set_picture \
       controller_close display_format_name emulation_timing_init \
       emulation_timing_update settings_mode_set settings_set_double \
-      tia_apply_settings,\
+      tia_apply_settings mouse_control_change mouse_control_init \
+      palette_get palette_init palette_load_user palette_type_from_name \
+      palette_type_name phosphor_blend_row picture_enable_filter \
+      picture_enable_phosphor picture_free picture_init picture_render \
+      picture_set_palette ntsc_filter_enable_threads ntsc_filter_free \
+      ntsc_filter_init ntsc_filter_load_custom ntsc_filter_render \
+      ntsc_filter_set_palette ntsc_filter_set_preset ntsc_preset_name \
+      ntsc_setups machine_load_state machine_save_state \
+      console_load_controller_settings console_open_cart \
+      console_set_phosphor,\
       -D$(f)=$(TARGET_NAME)_$(f))
 endif
 
-CXXFLAGS += $(CODE_DEFINES) $(WARNINGS_DEFINES) $(fpic)
-CXXFLAGS += -D__LIB_RETRO__ -DSOUND_SUPPORT -MMD
-CXXFLAGS += -DHAVE_STDINT_H
+CFLAGS += $(CODE_DEFINES) $(WARNINGS_DEFINES) $(fpic)
+CFLAGS += -D__LIB_RETRO__ -DSOUND_SUPPORT -MMD
+CFLAGS += -DHAVE_STDINT_H
 
 ifeq (,$(findstring msvc,$(platform)))
    ifeq ($(HAVE_STRINGS_H), 1)
-      CXXFLAGS += -DHAVE_STRINGS_H
+      CFLAGS += -DHAVE_STRINGS_H
    endif
-   CXXFLAGS += -fno-rtti -pedantic
-   ifneq ($(HAVE_EXCEPTIONS), 1)
-      CXXFLAGS += -fno-exceptions
-   endif
+   CFLAGS += -pedantic
 endif
 
 OBJOUT  = -o
@@ -774,25 +768,21 @@ ifneq (,$(findstring msvc,$(platform)))
       LD = link.exe
    endif
 else ifneq ($(platform),genode)
-   LD = $(CXX)
+   LD = $(CC)
 endif
 
 INCFLAGS += $(INCFLAGS_PLATFORM)
 
-# Every platform names its C++ driver, which builds C for the same target
-C_LANG  = $(if $(findstring msvc,$(platform)),-TC,-x c)
-C_FLAGS = $(filter-out -std=% /std:% -stdlib=% -fno-rtti,$(CXXFLAGS))
-
 ifeq ($(platform), theos_ios)
    COMMON_FLAGS := -DIOS -DARM $(COMMON_DEFINES) $(INCFLAGS) -I$(THEOS_INCLUDE_PATH) -Wno-error
-   $(LIBRARY_NAME)_CXXFLAGS += $(CXXFLAGS) $(COMMON_FLAGS)
-   ${LIBRARY_NAME}_FILES = $(SOURCES_CXX) $(SOURCES_C)
+   $(LIBRARY_NAME)_CFLAGS += $(CFLAGS) $(COMMON_FLAGS)
+   ${LIBRARY_NAME}_FILES = $(SOURCES_C)
    include $(THEOS_MAKE_PATH)/library.mk
 else
 default: info all
 
 info:
-	$(info CXXFLAGS: $(CXXFLAGS))
+	$(info CFLAGS: $(CFLAGS))
 	$(info -------)
 
 all: $(TARGET)
@@ -806,17 +796,11 @@ else
 	+$(LD) $(fpic) $(SHARED) $(LINKOUT)$@ $(OBJECTS) $(LDFLAGS) $(LIBS)
 endif
 
-%.o: %.cxx
-	@if [ $(SILENT) -ne 1 ]; then\
-		$(if $@, $(shell echo echo CXX $<),);\
-	fi
-	$(CXX) $(INCFLAGS) $(CPPFLAGS) $(CXXFLAGS) -c $(OBJOUT)$@ $<
-
 %.o: %.c
 	@if [ $(SILENT) -ne 1 ]; then\
 		$(if $@, $(shell echo echo CC $<),);\
 	fi
-	$(CXX) $(C_LANG) $(INCFLAGS) $(CPPFLAGS) $(C_FLAGS) -c $(OBJOUT)$@ $<
+	$(CC) $(INCFLAGS) $(CPPFLAGS) $(CFLAGS) -c $(OBJOUT)$@ $<
 
 clean:
 	rm -f $(OBJECTS) $(OBJECTS:.o=.d) $(TARGET)

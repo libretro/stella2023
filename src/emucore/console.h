@@ -25,6 +25,7 @@
 
 #include "audio_queue.h"
 #include "audio_settings.h"
+#include "cart_create.h"
 #include "cartridge.h"
 #include "controller.h"
 #include "emulation_timing.h"
@@ -124,6 +125,15 @@ typedef struct console
    char format_text[16];
 } console_t;
 
+/* Find the properties of a ROM, put the options in their place, and make its
+   cartridge. It gets this name if it has none. 'source' needs the MD5, but no
+   type. NULL if it isn't possible, for the reason that 'source' has then. */
+cartridge_t *console_open_cart(cart_source_t *source, const char *name,
+                               properties_set_t *known, properties_t *properties);
+
+/* What all controllers have in common */
+void console_load_controller_settings(const settings_t *settings);
+
 /* NULL if there is no memory. */
 console_t *console_new(const console_config_t *config);
 void console_delete(console_t *console);
@@ -150,6 +160,8 @@ const char *console_format_text(console_t *console);
 void console_set_format(console_t *console, enum display_format format, bool force);
 /* Layout, size and position of the picture, by format, settings and properties */
 void console_set_picture(console_t *console);
+/* How it afterglows, by settings and properties */
+void console_set_phosphor(console_t *console);
 
 /* Begin to play with the current settings. */
 void console_open_audio(console_t *console);

@@ -34,6 +34,8 @@ class PropertiesSet
     PropertiesSet() { properties_set_init(&mySet); }
     ~PropertiesSet() { properties_set_free(&mySet); }
 
+    properties_set_t* core() { return &mySet; }
+
     void setStore(const store_t* store) { mySet.store = store; }
 
     /**

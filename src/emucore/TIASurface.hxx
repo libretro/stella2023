@@ -29,6 +29,7 @@ class PaletteHandler;
 #include "NTSCFilter.hxx"
 #include "PhosphorHandler.hxx"
 #include "bspf.hxx"
+#include "picture.h"
 #include "tia_constants.h"
 
 /**
@@ -157,7 +158,7 @@ class TIASurface
       Enable/disable/query phosphor effect.
     */
     void enablePhosphor(bool enable, int blend = -1);
-    bool phosphorEnabled() const { return myPhosphorHandler.phosphorEnabled(); }
+    bool phosphorEnabled() const { return myPicture.phosphor; }
 
     /**
       Creates a scanline surface for the current TIA resolution
@@ -168,7 +169,7 @@ class TIASurface
       Enable/disable/query NTSC filtering effects.
     */
     void enableNTSC(bool enable);
-    bool ntscEnabled() const { return uInt8(myFilter) & 0x10; }
+    bool ntscEnabled() const { return myPicture.filtered; }
     string effectsInfo() const;
 
     /**
@@ -203,15 +204,6 @@ class TIASurface
       NumMasks
     };
 
-    // Enumeration created such that phosphor off/on is in LSB,
-    // and Blargg off/on is in MSB
-    enum class Filter: uInt8 {
-      Normal         = 0x00,
-      Phosphor       = 0x01,
-      BlarggNormal   = 0x10,
-      BlarggPhosphor = 0x11
-    };
-
   private:
     /**
       Average current calculated buffer's pixel with previous calculated buffer's pixel (50:50).
@@ -224,8 +216,6 @@ class TIASurface
     // Convert scanline mask setting name into type
     ScanlineMask scanlineMaskType(int direction = 0);
 
-    Filter myFilter{Filter::Normal};
-
   private:
     OSystem& myOSystem;
     FrameBuffer& myFB;
@@ -234,28 +224,18 @@ class TIASurface
     shared_ptr<FBSurface> myTiaSurface, mySLineSurface,
                           myBaseTiaSurface, myShadeSurface;
 
-    // NTSC object to use in TIA rendering mode
-    NTSCFilter myNTSCFilter;
+    // Makes the pixels
+    picture_t myPicture;
 
-    /////////////////////////////////////////////////////////////
-    // Phosphor mode items (aka reduced flicker on 30Hz screens)
-    // RGB frame buffer
-    PhosphorHandler myPhosphorHandler;
+    // The adjustments of its NTSC filter
+    NTSCFilter myNTSCFilter{myPicture.ntsc};
 
-    // Phosphor blend
-    int myPBlend{0};
-
-    std::array<uInt32, AtariNTSC::outWidth(TIA_FRAME_BUFFER_WIDTH) *
-        TIA_FRAME_BUFFER_HEIGHT> myRGBFramebuffer;
-    std::array<uInt32, AtariNTSC::outWidth(TIA_FRAME_BUFFER_WIDTH) *
-        TIA_FRAME_BUFFER_HEIGHT> myPrevRGBFramebuffer;
-    /////////////////////////////////////////////////////////////
+    // The last but one phosphor picture, for snapshots
+    std::array<uInt32, static_cast<size_t>(PICTURE_MAX_WIDTH) * PICTURE_MAX_HEIGHT>
+        myPrevRGBFramebuffer;
 
     // Use scanlines in TIA rendering mode
     bool myScanlinesEnabled{false};
-
-    // Palette for normal TIA rendering mode
-    PaletteArray myPalette;
 
     // Flag for saving a snapshot
     bool mySaveSnapFlag{false};

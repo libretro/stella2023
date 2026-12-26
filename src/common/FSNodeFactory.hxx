@@ -27,8 +27,6 @@ class AbstractFSNode;
   #include "FSNodePOSIX.hxx"
 #elif defined(BSPF_WINDOWS)
   #include "FSNodeWINDOWS.hxx"
-#elif defined(__LIB_RETRO__)
-  #include "FSNodeLIBRETRO.hxx"
 #else
   #error Unsupported platform in FSNodeFactory!
 #endif
@@ -53,8 +51,6 @@ class FSNodeFactory
           return make_unique<FSNodePOSIX>(path);
         #elif defined(BSPF_WINDOWS)
           return make_unique<FSNodeWINDOWS>(path);
-        #elif defined(__LIB_RETRO__)
-          return make_unique<FSNodeLIBRETRO>(path);
         #endif
           break;
         case Type::ZIP:

@@ -17,7 +17,7 @@
 
 #include "Dialog.hxx"
 #include "OSystem.hxx"
-#include "Version.hxx"
+#include "version.h"
 #include "Widget.hxx"
 #include "Font.hxx"
 #include "WhatsNewDialog.hxx"

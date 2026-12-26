@@ -379,8 +379,15 @@ static void test_queue(void)
    audio_queue_free(queue);
 }
 
+static void reset_properties(void)
+{
+   properties_free(&properties);
+   properties_init(&properties);
+}
+
 static void test_carts(void)
 {
+   properties_set_t known;
    cart_source_t source;
    cartridge_t *cart;
 
@@ -408,17 +415,23 @@ static void test_carts(void)
    check(cart && !strcmp(cart->game, " [G3]"), "and the one after it");
    cartridge_delete(cart);
 
+   /* The same with its properties: as nobody knows it, by the given name */
+   reset_properties();
+   properties_set_init(&known);
+   settings_set(&settings, "bs", "4IN1");
+   cart = console_open_cart(&source, "Four", &known, &properties);
+   check(cart && !strcmp(properties_get(&properties, PROP_CART_NAME), "Four [G4]"),
+         "the name of a game");
+   check(!strcmp(properties_get(&properties, PROP_CART_MD5), source.md5), "and its MD5");
+   check(known.count == 1, "it is known now");
+   cartridge_delete(cart);
+   properties_set_free(&known);
+
    source.size = 0;
    source.type = "AUTO";
    cart = cart_create(&source);
    check(!cart || cart->ops, "an empty file");
    cartridge_delete(cart);
-}
-
-static void reset_properties(void)
-{
-   properties_free(&properties);
-   properties_init(&properties);
 }
 
 int main(void)

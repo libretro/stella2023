@@ -17,7 +17,7 @@
 
 #include "bspf.hxx"
 
-#include "Version.hxx"
+#include "version.h"
 #include "OSystem.hxx"
 #include "FrameBuffer.hxx"
 #include "EventHandler.hxx"
