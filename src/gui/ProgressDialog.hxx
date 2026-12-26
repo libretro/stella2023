@@ -38,7 +38,8 @@ class ProgressDialog : public Dialog
     void resetProgress();
     void setProgress(int progress);
     void incProgress();
-    bool isCancelled() const { return myIsCancelled; }
+    // Leaving the program cancels everything that is still going on, too
+    bool isCancelled() const;
 
   private:
     StaticTextWidget* myMessage{nullptr};

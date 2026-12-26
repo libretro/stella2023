@@ -15,6 +15,8 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
+#include <cmath>
+
 #include "bspf.hxx"
 #include "FrameBuffer.hxx"
 #include "OSystem.hxx"
@@ -30,7 +32,7 @@
 #include "Widget.hxx"
 #include "Font.hxx"
 #include "MessageBox.hxx"
-#include "MediaFactory.hxx"
+#include "platform_sdl.h"
 #include "serial_port.h"
 #include "InputDialog.hxx"
 

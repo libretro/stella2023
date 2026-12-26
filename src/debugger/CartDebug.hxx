@@ -18,6 +18,7 @@
 #ifndef CART_DEBUG_HXX
 #define CART_DEBUG_HXX
 
+class OSystem;
 class Settings;
 class CartDebugWidget;
 

@@ -1,4 +1,4 @@
-//============================================================================
+/*============================================================================
 //
 //   SSSS    tt          lll  lll
 //  SS  SS   tt           ll   ll
@@ -13,21 +13,20 @@
 //
 // See the file "License.txt" for information on usage and redistribution of
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
-//============================================================================
+//==========================================================================*/
 
-#ifndef WINDOWS_LIB_HXX
-#define WINDOWS_LIB_HXX
+#ifndef PROFILING_H
+#define PROFILING_H
 
-/*
-  Using window.h directly can cause problems, since it's a C library
-  that doesn't support namespacing, etc.
+#include <boolean.h>
+#include <retro_common_api.h>
 
-  Anyone needing 'windows.h' should include this file instead.
-*/
+RETRO_BEGIN_DECLS
 
-#include <windows.h>
+/* Run ROMs as fast as possible, and tell how long that took. Each one is
+   "<file>[:<seconds that are emulated>]". False if one of them doesn't work. */
+bool profiling_run(const char *const *roms, int count);
 
-#undef MessageBox
-#undef ARRAYSIZE
+RETRO_END_DECLS
 
-#endif  // WINDOWS_LIB_HXX
+#endif /* PROFILING_H */

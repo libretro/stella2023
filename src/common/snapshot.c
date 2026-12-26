@@ -25,20 +25,6 @@
 
 #define PATH_EXTRA 24         /* room for a number and the extension */
 
-#if defined(__i386__) || defined(_M_IX86)
-#define PROCESSOR "i386"
-#elif defined(__x86_64__) || defined(_WIN64)
-#define PROCESSOR "x86_64"
-#elif defined(__powerpc__) || defined(__ppc__)
-#define PROCESSOR "ppc"
-#elif defined(__arm__) || defined(__thumb__)
-#define PROCESSOR "arm32"
-#elif defined(__aarch64__)
-#define PROCESSOR "arm64"
-#else
-#define PROCESSOR "NOARCH"
-#endif
-
 void snapshots_init(snapshots_t *snapshots, display_t *display)
 {
    memset(snapshots, 0, sizeof(*snapshots));
@@ -208,7 +194,7 @@ void snapshots_take(snapshots_t *snapshots, const char *directory, const fs_node
 
    if (path)
    {
-      sprintf(program, "Stella %s (Build %s) [%s]", STELLA_VERSION, STELLA_BUILD, PROCESSOR);
+      sprintf(program, "Stella %s (Build %s) [%s]", STELLA_VERSION, STELLA_BUILD, STELLA_PROCESSOR);
       tia_view_describe(display, effects, sizeof(effects));
 
       notes[0].key  = "Title";

@@ -39,6 +39,9 @@ void event_source_poll(event_handler_t *handler);
 /* What is typed also comes as text, for dialogs. */
 void event_source_enable_text(bool enable);
 
+/* How the user knows a key, by its number; lent until the next call */
+const char *event_source_key_name(int key);
+
 void event_source_copy_text(const char *text);
 /* NULL if there is none; to be given back with event_source_free_text() */
 char *event_source_paste_text(void);

@@ -15,6 +15,7 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
+#include "event_source_sdl.h"
 #include "bspf.hxx"
 #include "ScrollBarWidget.hxx"
 #include "TimerManager.hxx"
@@ -369,7 +370,7 @@ bool FileListWidget::handleText(char text)
 
   if(StellaModTest::isShift(_lastMod))
   {
-    const string_view key = StellaKeyName::forKey(_lastKey);
+    const string_view key = event_source_key_name(_lastKey);
     text = !key.empty() ? key.front() : '\0';
   }
 

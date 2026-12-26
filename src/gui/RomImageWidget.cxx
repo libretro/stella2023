@@ -16,6 +16,7 @@
 //============================================================================
 
 #include <regex>
+#include "logger.h"
 #include "EventHandler.hxx"
 #include "Dialog.hxx"
 #include "FBSurface.hxx"

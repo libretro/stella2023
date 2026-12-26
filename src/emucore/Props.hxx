@@ -39,6 +39,11 @@ class Properties
       return *this;
     }
 
+    /**
+      One that belongs to somebody else. This is why there may be no other member.
+    */
+    static Properties& of(properties_t* core) { return *reinterpret_cast<Properties*>(core); }
+
     properties_t* core()             { return &myProperties; }
     const properties_t* core() const { return &myProperties; }
 
@@ -63,5 +68,7 @@ class Properties
   private:
     properties_t myProperties;
 };
+
+static_assert(sizeof(Properties) == sizeof(properties_t));
 
 #endif

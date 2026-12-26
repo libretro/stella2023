@@ -1,6 +1,14 @@
 MODULE := src/gui
 
 MODULE_OBJS := \
+	src/common/Base.o \
+	src/emucore/Cart.o \
+	src/emucore/Control.o \
+	src/emucore/EventHandler.o \
+	src/emucore/FBSurface.o \
+	src/emucore/FSNode.o \
+	src/emucore/FrameBuffer.o \
+	src/emucore/OSystem.o \
         src/gui/AboutDialog.o \
         src/gui/BrowserDialog.o \
         src/gui/CheckListWidget.o \

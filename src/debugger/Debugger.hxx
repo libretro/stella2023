@@ -41,6 +41,7 @@ class DebuggerParser;
 
 #include <map>
 
+#include "app_gui.h"
 #include "Base.hxx"
 #include "Rect.hxx"
 #include "DialogContainer.hxx"
@@ -61,7 +62,8 @@ class Debugger : public DialogContainer
   // Although it isn't enforced, these classes should use accessor methods
   // directly, and not touch the instance variables
   friend class DebuggerParser;
-  friend class EventHandler;
+  friend void app_debugger_begin(app_gui_t* gui);
+  friend void app_debugger_end(app_gui_t* gui);
   friend class CpuHooks;
 
   public:
@@ -83,7 +85,7 @@ class Debugger : public DialogContainer
     /**
       Initialize the video subsystem wrt this class.
     */
-    FBInitStatus initializeVideo();
+    display_status initializeVideo();
 
     /**
       Wrapper method for EventHandler::enterDebugMode() for those classes

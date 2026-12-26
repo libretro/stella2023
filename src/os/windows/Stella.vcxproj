@@ -1093,6 +1093,21 @@
     <ClCompile Include="fs_windows.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
+    <ClCompile Include="..\..\common\app.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\app_host.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\main.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\platform_sdl.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\profiling.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
     <ClCompile Include="..\..\common\json_text.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
@@ -1112,7 +1127,6 @@
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
     <ClCompile Include="..\..\common\Base.cxx" />
-    <ClCompile Include="..\..\common\main.cxx" />
     <ClCompile Include="..\..\debugger\BreakpointMap.cxx">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug-NoDebugger|x64'">true</ExcludedFromBuild>
     </ClCompile>
@@ -1330,7 +1344,6 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug-NoDebugger|x64'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="..\..\emucore\FBSurface.cxx" />
-    <ClCompile Include="..\..\emucore\ProfilingRunner.cxx" />
     <ClCompile Include="..\..\gui\ColorWidget.cxx" />
     <ClCompile Include="..\..\gui\DeveloperDialog.cxx" />
     <ClCompile Include="..\..\gui\EmulationDialog.cxx" />
@@ -1377,7 +1390,6 @@
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
     <ClCompile Include="..\..\emucore\Cart.cxx" />
-    <ClCompile Include="..\..\emucore\ConsoleHost.cxx" />
     <ClCompile Include="..\..\emucore\Control.cxx" />
     <ClCompile Include="..\..\emucore\EventHandler.cxx" />
     <ClCompile Include="..\..\emucore\FrameBuffer.cxx" />
@@ -1498,9 +1510,7 @@
     <ClInclude Include="..\..\common\json_text.h" />
     <ClInclude Include="..\..\common\image_text.h" />
     <ClInclude Include="..\..\common\jsonDefinitions.hxx" />
-    <ClInclude Include="..\..\common\MediaFactory.hxx" />
     <ClInclude Include="..\..\common\Rect.hxx" />
-    <ClInclude Include="..\..\common\SDL_lib.hxx" />
     <ClInclude Include="..\..\common\StellaKeys.hxx" />
     <ClInclude Include="..\..\common\StringParser.hxx" />
     <ClInclude Include="..\..\common\TimerManager.hxx" />
@@ -1718,7 +1728,6 @@
     <ClInclude Include="..\..\emucore\EventHandlerConstants.hxx" />
     <ClInclude Include="..\..\emucore\FBSurface.hxx" />
     <ClInclude Include="..\..\emucore\FrameBufferConstants.hxx" />
-    <ClInclude Include="..\..\emucore\ProfilingRunner.hxx" />
     <ClInclude Include="..\..\gui\ColorWidget.hxx" />
     <ClInclude Include="..\..\gui\ConsoleBFont.hxx" />
     <ClInclude Include="..\..\gui\ConsoleMediumBFont.hxx" />
@@ -1774,6 +1783,10 @@
     <ClInclude Include="..\..\emucore\PropsSet.hxx" />
     <ClInclude Include="..\..\emucore\rng.h" />
     <ClInclude Include="..\..\emucore\serializer.h" />
+    <ClInclude Include="..\..\common\app.h" />
+    <ClInclude Include="..\..\common\app_gui.h" />
+    <ClInclude Include="..\..\common\platform_sdl.h" />
+    <ClInclude Include="..\..\common\profiling.h" />
     <ClInclude Include="..\..\common\fs_node.h" />
     <ClInclude Include="..\..\common\rom_file.h" />
     <ClInclude Include="..\..\common\image_file.h" />
@@ -1977,7 +1990,6 @@
     <ClInclude Include="..\..\gui\UIDialog.hxx" />
     <ClInclude Include="..\..\gui\VideoAudioDialog.hxx" />
     <ClInclude Include="..\..\gui\Widget.hxx" />
-    <ClInclude Include="Windows.hxx" />
   </ItemGroup>
   <ItemGroup>
     <None Include="stella.ico" />

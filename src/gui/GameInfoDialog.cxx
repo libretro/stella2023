@@ -15,6 +15,7 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
+#include "logger.h"
 #include "bankswitch.h"
 #include "Console.hxx"
 #include "Cart.hxx"
@@ -39,7 +40,7 @@
 #include "switches.h"
 #include "audio_settings.h"
 #include "bspf.hxx"
-#include "MediaFactory.hxx"
+#include "platform_sdl.h"
 
 #include "GameInfoDialog.hxx"
 
@@ -1389,7 +1390,7 @@ void GameInfoDialog::updateLink()
     || startsWithIgnoreCase(link, "https://")
     || startsWithIgnoreCase(link, "www.");
 
-  myUrlButton->setEnabled(enable && MediaFactory::supportsURL());
+  myUrlButton->setEnabled(enable && platform_can_open_url());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1646,7 +1647,7 @@ void GameInfoDialog::handleCommand(CommandSender* sender, int cmd,
     }
 
     case kLinkPressed:
-      MediaFactory::openURL(myUrl->getText());
+      platform_open_url(myUrl->getText().c_str());
       break;
 
 #ifdef IMAGE_SUPPORT

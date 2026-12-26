@@ -15,6 +15,7 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
+#include "logger.h"
 #include "bspf.hxx"
 #include "Base.hxx"
 #include "Control.hxx"
@@ -917,7 +918,7 @@ void VideoAudioDialog::saveConfig()
     if(vsizeChanged)
     {
       tia_clear_frame_buffer(instance().console().tia());
-      instance().console().initializeVideo();
+      app_open_picture(instance().app());
     }
   }
 

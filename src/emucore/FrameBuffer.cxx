@@ -16,17 +16,9 @@
 //============================================================================
 
 #include "bspf.hxx"
-
-#include "DialogContainer.hxx"
-#include "EventHandler.hxx"
-#include "OSystem.hxx"
 #include "Settings.hxx"
-#include "sound.h"
-#include "state_manager.h"
-
 #include "FBSurface.hxx"
 #include "FrameBuffer.hxx"
-
 #ifdef GUI_SUPPORT
   #include "Font.hxx"
   #include "StellaFont.hxx"
@@ -41,103 +33,19 @@
 #endif
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-FrameBuffer::FrameBuffer(OSystem& osystem)
-  : myOSystem{osystem}
+FrameBuffer::FrameBuffer(display_t* core)
+  : myCore{*core}
 {
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void FrameBuffer::initialize()
-{
-  const display_host_t host = makeHost(myOSystem);
-
-  if(!display_init(&myCore, myOSystem.settings().core(), &host))
-    throw runtime_error("ERROR: Couldn't initialize SDL video");
 #ifdef GUI_SUPPORT
   setupFonts();
 #endif
-}
-
-namespace {
-  OSystem& osystem(void* data) { return *static_cast<OSystem*>(data); }
-} // namespace
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-display_host_t FrameBuffer::makeHost(OSystem& os)
-{
-  display_host_t h{};
-
-  h.data = &os;
-  h.audio_settings = &os.audioSettings();
-  h.states = os.states();
-
-  h.state = [] (void* data) {
-    return osystem(data).hasEventHandler()
-      ? osystem(data).eventHandler().core()->state : EVENT_STATE_NONE;
-  };
-  h.console = [] (void* data) { return osystem(data).consoleCore(); };
-  h.pause_sound = [] (void* data, bool pause) {
-    return sound_pause(osystem(data).sound(), pause);
-  };
-  h.reopen = [] (void* data) { osystem(data).createFrameBuffer(); };
-  h.end_playback = [] (void* data) {
-    osystem(data).eventHandler().enterMenuMode(EventHandlerState::TIMEMACHINE);
-  };
-  h.load_palette = [] (void* data, palette_t* palette) {
-    if(!osystem(data).checkUserPalette(true))
-      return;
-    fs_data_t file;
-
-    if(!fs_node_open(osystem(data).paletteFile().core(), &file, 0))
-    {
-      palette_load_user(palette, file.data, file.size);
-      fs_data_close(&file);
-    }
-  };
-  h.bezel_directory = [] (void* data) {
-    string& path = osystem(data).frameBuffer().myBezelPath;
-
-    path = osystem(data).bezelDir().getPath();
-    return path.c_str();
-  };
-
-#ifdef IMAGE_SUPPORT
-  h.take_snapshot = [] (void* data) { osystem(data).takeSnapshot(); };
-  h.load_image = [] (void* data, const char* path, video_surface_t* surface) {
-    return image_load(osystem(data).images(), path, surface, nullptr, 0) == nullptr;
-  };
-#else
-  h.take_snapshot = [] (void*) { };
-  h.load_image = [] (void*, const char*, video_surface_t*) { return false; };
-#endif
-
-#ifdef GUI_SUPPORT
-  h.update_dialogs = [] (void* data) {
-    DialogContainer& overlay = osystem(data).eventHandler().overlay();
-
-    overlay.tick();
-    return overlay.needsRedraw();
-  };
-  h.draw_dialogs = [] (void* data, bool all) {
-    osystem(data).eventHandler().overlay().draw(all);
-  };
-  h.render_dialogs = [] (void* data) { osystem(data).eventHandler().overlay().render(); };
-  h.can_resize_dialogs = [] (void* data) {
-    return osystem(data).eventHandler().overlay().baseDialogIsActive();
-  };
-#else
-  h.update_dialogs = [] (void*) { return false; };
-  h.draw_dialogs = [] (void*, bool) { };
-  h.render_dialogs = [] (void*) { };
-  h.can_resize_dialogs = [] (void*) { return true; };
-#endif
-  return h;
 }
 
 #ifdef GUI_SUPPORT
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void FrameBuffer::setupFonts()
 {
+  const Settings& settings = Settings::of(myCore.settings);
   double minZoom = 2.;
 
   ////////////////////////////////////////////////////////////////////
@@ -156,7 +64,7 @@ void FrameBuffer::setupFonts()
   // use it
   mySmallFont = make_unique<GUI::Font>(GUI::stellaDesc); // 6x10
 
-  if(myOSystem.settings().getBool("minimal_ui"))
+  if(settings.getBool("minimal_ui"))
   {
     // The general font used in all UI elements
     myFont = make_unique<GUI::Font>(GUI::stella12x24tDesc);           // 12x24
@@ -170,7 +78,7 @@ void FrameBuffer::setupFonts()
       GUI::consoleDesc, GUI::consoleMediumDesc, GUI::stellaMediumDesc,
       GUI::stellaLargeDesc, GUI::stella12x24tDesc, GUI::stella14x28tDesc,
       GUI::stella16x32tDesc};
-    const string_view dialogFont = myOSystem.settings().getString("dialogfont");
+    const string_view dialogFont = settings.getString("dialogfont");
     const FontDesc fd = getFontDesc(dialogFont);
 
     // The general font used in all UI elements
@@ -198,7 +106,7 @@ void FrameBuffer::setupFonts()
   }
 
   // The font used by the ROM launcher
-  const string_view lf = myOSystem.settings().getString("launcherfont");
+  const string_view lf = settings.getString("launcherfont");
 
   myLauncherFont = make_unique<GUI::Font>(getFontDesc(lf));       //  8x13
 
@@ -226,16 +134,11 @@ FontDesc FrameBuffer::getFontDesc(string_view name)
 #endif
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-FBInitStatus FrameBuffer::createDisplay(string_view title, BufferType type,
-                                        Common::Size size, bool honourHiDPI)
+display_status FrameBuffer::createDisplay(string_view title, BufferType type,
+                                          Common::Size size, bool honourHiDPI)
 {
-  switch(display_open(&myCore, string{title}.c_str(), static_cast<display_type>(type),
-                      size.w, size.h, honourHiDPI))
-  {
-    case DISPLAY_OK:         return FBInitStatus::Success;
-    case DISPLAY_TOO_LARGE:  return FBInitStatus::FailTooLarge;
-    default:                 return FBInitStatus::FailNotSupported;
-  }
+  return display_open(&myCore, string{title}.c_str(), static_cast<display_type>(type),
+                      size.w, size.h, honourHiDPI);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

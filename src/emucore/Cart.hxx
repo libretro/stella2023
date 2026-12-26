@@ -49,10 +49,9 @@ class Cartridge
 
   public:
     /**
-      Show this cartridge, and delete it at the end.
+      Show this cartridge, which has to live longer.
     */
     explicit Cartridge(cartridge_t* core) : myCore{core} { }
-    ~Cartridge() { cartridge_delete(myCore); }
 
     cartridge_t* core() const { return myCore; }
 

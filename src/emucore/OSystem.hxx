@@ -19,41 +19,23 @@
 #define OSYSTEM_HXX
 
 class Console;
-class FrameBuffer;
-class EventHandler;
-class Properties;
-class PropertiesSet;
-#include "rng.h"
-#ifdef DEBUGGER_SUPPORT
-  class Debugger;
-#endif
-#ifdef GUI_SUPPORT
-  class CommandMenu;
-  class HighScoresMenu;
-  class Launcher;
-  class OptionsMenu;
-  class MessageMenu;
-  class PlusRomsMenu;
-  class TimeMachine;
-  class VideoAudioDialog;
-#endif
+class Debugger;
+class CommandMenu;
+class DialogContainer;
+class HighScoresMenu;
+class Launcher;
+class MessageMenu;
+class OptionsMenu;
+class PlusRomsMenu;
+class TimeMachine;
 
 #include "FSNode.hxx"
-#include "cheats.h"
-#include "high_scores.h"
-#include "image_file.h"
-#include "snapshot.h"
-#include "FrameBufferConstants.hxx"
-#include "EventHandlerConstants.hxx"
-#include "emulation_worker.h"
-#include "fps_meter.h"
-#include "sound.h"
-#include "state_manager.h"
+#include "EventHandler.hxx"
+#include "FrameBuffer.hxx"
+#include "PropsSet.hxx"
 #include "Settings.hxx"
-#include "logger.h"
+#include "app.h"
 #include "bspf.hxx"
-#include "audio_settings.h"
-#include "store.h"
 
 /**
   The contents of a ROM file, which are lent for as long as this is there.
@@ -81,263 +63,75 @@ class RomImage
 };
 
 /**
-  This class provides an interface for accessing operating system specific
-  functions.  It also comprises an overall parent object, to which all the
-  other objects belong.
+  The dialogs, the launcher and the debugger, and what these use of the program
+  (see app.h). It is made by app_gui_new().
 
   @author  Stephen Anthony
 */
 class OSystem
 {
-  friend class EventHandler;
-
   public:
-    OSystem();
+    explicit OSystem(app_t* app);
     ~OSystem();
 
-    /**
-      Create all child objects which belong to this OSystem
-    */
-    bool initialize(const std::vector<settings_option_t>& options);
+    // Everything else has to be there for these
+    void createDialogs();
+    void consoleOpened();
+    void consoleClosing();
+    void controllersChanged();
+    DialogContainer* dialogs(event_state state) const;
 
-    /**
-      Creates the various framebuffers/renderers available in this system.
-      Note that it will only create one type per run of Stella.
+    app_t* app() const { return myApp; }
 
-      @return  Success or failure of the framebuffer creation
-    */
-    FBInitStatus createFrameBuffer();
-
-  public:
-    /**
-      Get the event handler of the system.
-
-      @return The event handler
-    */
-    EventHandler& eventHandler() const { return *myEventHandler; }
-    bool hasEventHandler() const { return myEventHandler != nullptr; }
-
-    /**
-      Get the frame buffer of the system.
-
-      @return The frame buffer
-    */
-    FrameBuffer& frameBuffer() const { return *myFrameBuffer; }
-
-    /**
-      Get the sound object of the system.
-
-      @return The sound object
-    */
-    sound_t* sound() const { return mySound.get(); }
-
-    /**
-      Get the settings object of the system.
-
-      @return The settings object
-    */
-    Settings& settings() const { return *mySettings; }
-
-    /**
-      Get the random object of the system.
-
-      @return The random object
-    */
-    rng_t* random() { return &myRandom; }
-
-    /**
-      Get the set of game properties for the system.
-
-      @return The properties set object
-    */
-    PropertiesSet& propSet() const { return *myPropSet; }
-
-    /**
-      Get the console of the system.  The console won't always exist,
-      so we should test if it's available.
-
-      @return The console object
-    */
-    Console& console() const { return *myConsole; }
-    bool hasConsole() const;
-
-    /**
-      Get the audio settings object of the system.
-
-      @return The audio settings object
-    */
-    audio_settings_t& audioSettings() { return myAudioSettings; }
-
-  #ifdef GUI_SUPPORT
-    /**
-      Whether there are high scores for the current ROM, and where it has them;
-      to be freed in any case.
-    */
-    bool hasHighScores() const;
-    bool readHighScoreProps(high_score_props_t* props) const;
-  #endif
-
-    /**
-      The states of the player, and what most of their functions need: the
-      console in C, which is nullptr as long as there is none.
-    */
-    state_manager_t* states() { return &myStates; }
-    console_t* consoleCore() const;
-
-    /**
-      This method should be called to save the current settings. It first asks
-      each subsystem to update its settings, then it saves all settings to the
-      config file.
-    */
-    void saveConfig();
-
+    EventHandler& eventHandler() { return myEventHandler; }
+    FrameBuffer& frameBuffer()   { return myFrameBuffer; }
+    Settings& settings() const        { return Settings::of(&myApp->settings); }
+    PropertiesSet& propSet() const    { return PropertiesSet::of(&myApp->known_roms); }
+    sound_t* sound() const            { return myApp->sound; }
+    audio_settings_t& audioSettings() { return myApp->audio_settings; }
+    state_manager_t* states() const   { return &myApp->states; }
+    image_reader_t* images()          { return &myApp->images; }
+    snapshots_t* snapshots()          { return &myApp->snapshots; }
+    const store_t* store() const      { return myApp->store; }
   #ifdef CHEATCODE_SUPPORT
-    /**
-      The cheats for the current ROM, and those of all others.
-    */
-    cheats_t* cheats() { return &myCheats; }
+    cheats_t* cheats() { return &myApp->cheats; }
   #endif
+
+    // The console won't always exist, and the launcher doesn't count it
+    Console& console() const        { return *myConsole; }
+    console_t* consoleCore() const  { return myApp->console; }
+    bool hasConsole() const         { return app_has_console(myApp); }
 
   #ifdef DEBUGGER_SUPPORT
-    /**
-      Get the ROM debugger of the system.
-
-      @return The debugger object
-    */
     Debugger& debugger() const { return *myDebugger; }
   #endif
+    MessageMenu& messageMenu() const  { return *myMessageMenu; }
+    Launcher& launcher() const        { return *myLauncher; }
+    TimeMachine& timeMachine() const  { return *myTimeMachine; }
 
-  #ifdef GUI_SUPPORT
-    /**
-      Get the option menu of the system.
+    // Whether there are high scores for the current ROM, and where it has them;
+    // to be freed in any case
+    bool hasHighScores() const { return app_has_high_scores(myApp); }
+    bool readHighScoreProps(high_score_props_t* props) const {
+      return app_read_high_score_props(myApp, props);
+    }
 
-      @return The option menu object
-    */
-    OptionsMenu& optionsMenu() const { return *myOptionsMenu; }
-
-    /**
-      Get the command menu of the system.
-
-      @return The command menu object
-    */
-    CommandMenu& commandMenu() const { return *myCommandMenu; }
-
-      /**
-      Get the highscores menu of the system.
-
-      @return The highscores menu object
-      */
-    HighScoresMenu& highscoresMenu() const { return *myHighScoresMenu; }
-
-    /**
-      Get the message menu of the system.
-
-      @return The message menu object
-    */
-    MessageMenu& messageMenu() const { return *myMessageMenu; }
+    // Directories and files
+    const FSNode& baseDir() const   { return FSNode::of(&myApp->base_directory); }
+    const FSNode& nvramDir() const  { return FSNode::of(&myApp->nvram_directory); }
+    const FSNode& cfgDir() const    { return FSNode::of(&myApp->cfg_directory); }
+    const FSNode& homeDir() const   { return FSNode::of(&myApp->home_directory); }
+    const FSNode& userDir() const   { return FSNode::of(&myApp->user_directory); }
+    const FSNode& romFile() const   { return FSNode::of(&myApp->rom); }
+    const FSNode& snapshotLoadDir() { return FSNode::of(app_snapshot_load_directory(myApp)); }
+    const FSNode& bezelDir()        { return FSNode::of(app_bezel_directory(myApp)); }
+    void setUserDir(string_view path) { app_set_user_directory(myApp, string{path}.c_str()); }
+    void setConfigPaths() { app_update_paths(myApp); }
+    bool checkUserPalette() const { return app_has_user_palette(myApp, false); }
 
     /**
-      Get the Plus ROM menu of the system.
-
-      @return The Plus ROM menu object
-    */
-    PlusRomsMenu& plusRomsMenu() const { return *myPlusRomMenu; }
-
-    /**
-      Get the ROM launcher of the system.
-
-      @return The launcher object
-    */
-    Launcher& launcher() const { return *myLauncher; }
-
-    /**
-      Get the time machine of the system (manages state files).
-
-      @return The time machine object
-    */
-    TimeMachine& timeMachine() const { return *myTimeMachine; }
-  #endif
-
-  #ifdef IMAGE_SUPPORT
-    /**
-      What loads images and saves snapshots.
-    */
-    image_reader_t* images() { return &myImages; }
-    snapshots_t* snapshots() { return &mySnapshots; }
-    void takeSnapshot(uInt32 number = 0);
-#endif
-
-    /**
-      Set all config file paths for the OSystem.
-    */
-    void setConfigPaths();
-
-    /**
-      Return the default full/complete path name for storing data.
-    */
-    const FSNode& baseDir() const { return myBaseDir; }
-
-    /**
-      Return the full/complete path name for storing state files.
-    */
-    const FSNode& stateDir() const { return myStateDir; }
-
-    /**
-      Return the full/complete path name for storing nvram
-      (flash/EEPROM) files.
-    */
-    const FSNode& nvramDir() const { return myNVRamDir; }
-
-  #ifdef CHEATCODE_SUPPORT
-    /**
-      Return the full/complete path name of the cheat file.
-    */
-    const FSNode& cheatFile() const { return myCheatFile; }
-  #endif
-
-  #ifdef DEBUGGER_SUPPORT
-    /**
-      Return the full/complete path name for storing Distella cfg files.
-    */
-    const FSNode& cfgDir() const { return myCfgDir; }
-  #endif
-
-  #ifdef IMAGE_SUPPORT
-    /**
-      Return the full/complete path name for saving snapshots, loading
-      launcher images and loading bezels.
-    */
-    const FSNode& snapshotSaveDir();
-    const FSNode& snapshotLoadDir();
-    const FSNode& bezelDir();
-  #endif
-
-    /**
-      Return the full/complete path name of the (optional) palette file.
-    */
-    const FSNode& paletteFile() const { return myPaletteFile; }
-
-    /**
-      Checks if a valid a user-defined palette file exists.
-    */
-    bool checkUserPalette(bool outputError = false) const;
-
-    /**
-      Return the full/complete path name of the currently loaded ROM.
-    */
-    const FSNode& romFile() const { return myRomFile; }
-
-    /**
-      The default and user defined locations for saving and loading various
-      files that don't already have a specific location.
-    */
-    const FSNode& homeDir() const { return myHomeDir; }
-    const FSNode& userDir() const { return myUserDir; }
-
-    /**
-      Open the given ROM and return an array containing its contents.
-      Also, the properties database is updated with a valid ROM name
-      for this ROM (if necessary).
+      Open the given ROM.  Also, the properties database is updated with a valid
+      ROM name for this ROM (if necessary).
 
       @param rom    The file node of the ROM to open (contains path)
       @param md5    The md5 calculated from the ROM file
@@ -350,268 +144,42 @@ class OSystem
     RomImage openROM(const FSNode& rom, string& md5, size_t& size,
                      const char** error = nullptr);
 
-    /**
-      Open the given ROM and return the MD5sum of the data.
-
-      @param rom  The file node of the ROM to open (contains path)
-
-      @return  MD5 of the ROM image (if valid), otherwise EmptyString
-    */
+    // The MD5 of a ROM (if valid), otherwise EmptyString
     static string getROMMD5(const FSNode& rom);
 
-    /**
-      Creates a new game console from the specified romfile, and correctly
-      initializes the system state to start emulation of the Console.
+    // Play a ROM; returns an error message, or an EmptyString
+    string createConsole(const FSNode& rom, string_view md5 = "") {
+      const char* const error = app_open_rom(myApp, rom.core(), string{md5}.c_str());
+      return error ? error : "";
+    }
+    bool reloadConsole(bool nextrom = true) { return !app_reload_rom(myApp, nextrom); }
+    void createFrameBuffer() { app_open_window(myApp); }
 
-      @param rom     The FSNode of the ROM to use (contains path, etc)
-      @param md5     The MD5sum of the ROM
-      @param newrom  Whether this is a new ROM, or a reload of current one
+    void saveConfig() { app_save(myApp); }
+    void toggleTimeMachine() { state_manager_toggle_recording(&myApp->states, myApp->console); }
 
-      @return  String indicating any error message (EmptyString for no errors)
-    */
-    string createConsole(const FSNode& rom, string_view md5 = "",
-                         bool newrom = true);
-
-    /**
-      Reloads the current console (essentially deletes and re-creates it).
-      This can be thought of as a real console off/on toggle.
-
-      @param nextrom  If true select next multicart ROM, else previous one
-
-      @return  True on successful creation, otherwise false
-    */
-    bool reloadConsole(bool nextrom = true);
-
-    /**
-      Creates a new ROM launcher, to select a new ROM to emulate.
-
-      @param startdir  The directory to use when opening the launcher;
-                       if blank, use 'romdir' setting.
-
-      @return  True on successful creation, otherwise false
-    */
-    bool createLauncher(string_view startdir = "");
-
-    /**
-      Answers whether the ROM launcher was actually successfully used
-      at some point since the app started.
-
-      @return  True if launcher was ever used, otherwise false
-    */
-    bool launcherUsed() const { return myLauncherUsed; }
-
-    /**
-      Answers whether the ROM launcher has lost focus after starting emulation.
-
-      @return  True if launcher has lost focus, otherwise false
-    */
-    bool launcherLostFocus();
-
-    /**
-      Gets all possible info about the ROM by creating a temporary
-      Console object and querying it.
-
-      @param romfile  The file node of the ROM to use
-      @return  Some information about this ROM
-    */
-    string getROMInfo(const FSNode& romfile);
-
-    /**
-      Toggle state rewind recording mode; also makes sure that
-      audio samples are only saved if the recording mode is enabled.
-    */
-    void toggleTimeMachine();
-
-    /**
-      The features which are conditionally compiled into Stella.
-
-      @return  The supported features
-    */
-    const string& features() const { return myFeatures; }
-
-    /**
-      The build information for Stella (toolkit version, architecture, etc).
-
-      @return  The build info
-    */
-    const string& buildInfo() const { return myBuildInfo; }
-
-    /**
-      Issue a quit event to the OSystem.
-    */
-    void quit() { myQuitLoop = true; }
-
-    /**
-      Reset FPS measurement.
-    */
-    void resetFps();
-
-    float frameRate() const;
-
-    /**
-      Attempt to override the base directory that will be used by derived
-      classes, and use this one instead.  Note that this is only a hint;
-      derived classes are free to ignore this, as some can't use an
-      alternate base directory.
-
-      Alternatively, attempt to use the application directory directly.
-      Again, this is not supported on all systems, so it may be simply
-      ignored.
-    */
-    static void overrideBaseDir(string_view path) { ourOverrideBaseDir = path; }
-    static void overrideBaseDirWithApp() { ourOverrideBaseDirWithApp = true; }
-
-    // Update the path of the user directory
-    void setUserDir(string_view path);
-
-  public:
-    /**
-      Run until the user quits.
-    */
-    void mainLoop();
-
-    /**
-      Where settings, properties and high scores are kept; nullptr if they
-      aren't.
-    */
-    const store_t* store() const { return myStore.get(); }
+    string features() const  { return myApp->features; }
+    string buildInfo() const { return myApp->build; }
 
   private:
-    // Everything else may use it until its own end
-    struct StoreClose {
-      void operator()(store_t* store) const { store->close(store->data); }
-    };
-    unique_ptr<store_t, StoreClose> myStore;
+    app_t* const myApp;
+    EventHandler myEventHandler;
+    FrameBuffer myFrameBuffer;
 
-    // Pointer to the EventHandler object
-    unique_ptr<EventHandler> myEventHandler;
-
-    // Pointer to the FrameBuffer object
-    unique_ptr<FrameBuffer> myFrameBuffer;
-
-    // The sound device
-    unique_ptr<sound_t, void (*)(sound_t*)> mySound{nullptr, sound_free};
-
-    // Pointer to the Settings object
-    unique_ptr<Settings> mySettings;
-
-    // Pointer to the Random object
-    rng_t myRandom{0};
-
-    // Pointer to the PropertiesSet object
-    unique_ptr<PropertiesSet> myPropSet;
-
-    // Pointer to the (currently defined) Console object
     unique_ptr<Console> myConsole;
-
-    // Pointer to audio settings object
-    audio_settings_t myAudioSettings{};
-
-    cheats_t myCheats{};
-
   #ifdef DEBUGGER_SUPPORT
-    // Pointer to the Debugger object
     unique_ptr<Debugger> myDebugger;
   #endif
-
-  #ifdef GUI_SUPPORT
-    // Pointer to the OptionMenu object
     unique_ptr<OptionsMenu> myOptionsMenu;
-
-    // Pointer to the CommandMenu object
     unique_ptr<CommandMenu> myCommandMenu;
-
-    // Pointer to the HighScoresMenu object
     unique_ptr<HighScoresMenu> myHighScoresMenu;
-
-    // Pointer to the Launcher object
     unique_ptr<Launcher> myLauncher;
-
-    // Pointer to the MessageMenu object
     unique_ptr<MessageMenu> myMessageMenu;
-
-    // Pointer to the PlusRomsMenu object
     unique_ptr<PlusRomsMenu> myPlusRomMenu;
-
-    // Pointer to the TimeMachine object
     unique_ptr<TimeMachine> myTimeMachine;
-  #endif
-
-    image_reader_t myImages{};
-    snapshots_t mySnapshots{};
-
-    state_manager_t myStates{};
-
-    // Indicates whether ROM launcher was ever opened during this run
-    bool myLauncherUsed{false};
-
-    // Indicates whether ROM launcher has focus after starting emulation
-    bool myLauncherLostFocus{true};
-
-    // Indicates whether to stop the main loop
-    bool myQuitLoop{false};
-
-  private:
-    FSNode myBaseDir, myStateDir, mySnapshotSaveDir, mySnapshotLoadDir,
-           myNVRamDir, myCfgDir, myHomeDir, myUserDir, myBezelDir;
-    FSNode myCheatFile, myPaletteFile;
-    FSNode myRomFile;  string myRomMD5;
-
-    string myFeatures;
-    string myBuildInfo;
-
-    fps_meter_t myFpsMeter{};
-    // Only during the main loop, and after an exception there
-    emulation_worker_t myWorker{};
-
-    // If not empty, a hint for derived classes to use this as the
-    // base directory (where all settings are stored)
-    // Derived classes are free to ignore it and use their own defaults
-    static string ourOverrideBaseDir;
-    static bool ourOverrideBaseDirWithApp;
-
-  private:
-    /**
-      This method should be called to initiate the process of loading settings
-      from the config file.  It takes care of loading settings, applying
-      commandline overrides, and finally validating all settings.
-    */
-    void loadConfig(const std::vector<settings_option_t>& options);
-
-    /**
-      Creates the various sound devices available in this system
-    */
-    void createSound();
-
-    /**
-      Creates an actual Console object based on the given info.
-
-      @param romfile  The file node of the ROM to use (contains path)
-      @param md5      The MD5sum of the ROM
-
-      @return  The actual Console object, otherwise nullptr
-    */
-    unique_ptr<Console> openConsole(const FSNode& romfile, string& md5);
-
-    /**
-      Close and finalize any currently open console.
-    */
-    void closeConsole();
-
-    /**
-      Gets all possible info about the given console.
-
-      @param console  The console to use
-      @return  Some information about this console
-    */
-    static string getROMInfo(const Console& console);
-
-    // Of the ROM that is running
-    const char* currentMD5() const;
-
-    double dispatchEmulation();
 
     // Following constructors and assignment operators not supported
+    OSystem() = delete;
     OSystem(const OSystem&) = delete;
     OSystem(OSystem&&) = delete;
     OSystem& operator=(const OSystem&) = delete;

@@ -21,7 +21,7 @@
 #include "Widget.hxx"
 #include "Font.hxx"
 #include "WhatsNewDialog.hxx"
-#include "MediaFactory.hxx"
+#include "platform_sdl.h"
 
 #include "AboutDialog.hxx"
 
@@ -304,8 +304,8 @@ void AboutDialog::handleCommand(CommandSender* sender, int cmd, int data, int id
     {
       const string& url = myDesc[id]->getUrl();
 
-      if(url != EmptyString && MediaFactory::supportsURL())
-        MediaFactory::openURL(url);
+      if(url != EmptyString && platform_can_open_url())
+        platform_open_url(url.c_str());
       break;
     }
 

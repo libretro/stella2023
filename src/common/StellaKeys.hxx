@@ -19,9 +19,6 @@
 #define STELLA_KEYS_HXX
 
 #include "stella_keys.h"
-#ifdef SDL_SUPPORT
-  #include "SDL_lib.hxx"
-#endif
 
 /**
   This class implements a thin wrapper around the SDL keysym enumerations,
@@ -59,18 +56,6 @@ namespace StellaModTest
   inline constexpr bool isShift(int mod)
   {
     return (mod & KBDM_SHIFT);
-  }
-}
-
-namespace StellaKeyName
-{
-  inline string_view forKey(StellaKey key)
-  {
-  #ifdef SDL_SUPPORT
-    return SDL_GetScancodeName(SDL_Scancode(key));
-  #else
-    return string_view{};
-  #endif
   }
 }
 

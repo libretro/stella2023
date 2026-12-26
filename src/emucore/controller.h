@@ -260,6 +260,9 @@ void controller_delete(controller_t *controller);
    '*column' is the one that the cartridge reads */
 void controller_link_compumate(controller_t *left, controller_t *right,
                                const uint8_t *column);
+/* Its name and port, and whatever else there is to say */
+void controller_describe(const controller_t *controller, bool is_swapped, char *text,
+                         size_t size);
 /* QuadTari: one of the two that are plugged into it */
 controller_t *controller_attached(controller_t *controller, unsigned which);
 

@@ -28,14 +28,6 @@ namespace FBMinimum {
   static constexpr uInt32 Height = TIA_VIEWABLE_HEIGHT * 2;
 }
 
-// Return values for initialization of framebuffer window
-enum class FBInitStatus {
-  Success,
-  FailComplete,
-  FailTooLarge,
-  FailNotSupported
-};
-
 enum class BufferType {
   None = DISPLAY_NONE,
   Launcher = DISPLAY_LAUNCHER,

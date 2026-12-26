@@ -129,6 +129,12 @@ void ProgressDialog::incProgress()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool ProgressDialog::isCancelled() const
+{
+  return myIsCancelled || instance().app()->is_quitting;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void ProgressDialog::handleCommand(CommandSender* sender, int cmd,
                                    int data, int id)
 {

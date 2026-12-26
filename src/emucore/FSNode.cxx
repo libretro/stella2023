@@ -30,7 +30,7 @@ bool FSNode::list(FSList& fslist, unsigned flags, const NameFilter& filter,
   const fs_filter_t how = {
     &functions,
     [] (void* data, const fs_node_t* node) {
-      return static_cast<Functions*>(data)->filter(*reinterpret_cast<const FSNode*>(node));
+      return static_cast<Functions*>(data)->filter(FSNode::of(node));
     },
     [] (void* data) { return static_cast<Functions*>(data)->isCancelled(); }
   };

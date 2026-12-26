@@ -18,14 +18,11 @@
 #ifndef CONSOLE_HXX
 #define CONSOLE_HXX
 
-class OSystem;
-
 #include "bspf.hxx"
 #include "Cart.hxx"
 #include "Control.hxx"
-#include "FrameBufferConstants.hxx"
 #include "Props.hxx"
-#include "console.h"
+#include "app.h"
 
 /**
   This class connects a console (see console.h) with what is still in C++.
@@ -36,16 +33,11 @@ class Console
 {
   public:
     /**
-      Create a new console for emulating the specified game.
-
-      @param osystem  The OSystem object to use
-      @param cart     The cartridge, which belongs to the console from now on
-      @param props    The properties for the cartridge
-      @param romName  The name of the ROM file
+      Show this console, which has to live longer.
     */
-    Console(OSystem& osystem, cartridge_t* cart, const Properties& props,
-            string_view romName);
-    ~Console();
+    explicit Console(app_t* app) : myApp{app}, myCore{app->console}, myCart{myCore->config.cart} {
+      updateControllers();
+    }
 
     /**
       The console itself, for the functions of console.h
@@ -68,7 +60,7 @@ class Console
     Controller& leftController() const  { return *myLeftControl;  }
     Controller& rightController() const { return *myRightControl; }
 
-    Cartridge& cartridge() const { return *myCart; }
+    Cartridge& cartridge() { return myCart; }
 
     /**
       Timing information for this console.
@@ -78,37 +70,24 @@ class Console
     /**
       The properties being used by the game
     */
-    const Properties& properties() const { return myProperties; }
+    const Properties& properties() const { return Properties::of(&myApp->properties); }
     void setProperties(const Properties& props) {
-      myProperties = props;
+      Properties::of(&myApp->properties) = props;
       console_properties_changed(myCore);
     }
 
     /**
-      Initialize the video subsystem wrt this class.
-      This is required for changing window size, title, etc.
-
-      @return  The results from FrameBuffer::initialize()
+      There are other controllers.
     */
-    FBInitStatus initializeVideo();
+    void updateControllers() {
+      myLeftControl  = make_unique<Controller>(myCore->controllers[0]);
+      myRightControl = make_unique<Controller>(myCore->controllers[1]);
+    }
 
   private:
-    static console_host_t host(Console& console);
-
-    void updateControllers();
-
-  private:
-    // Reference to the osystem object
-    OSystem& myOSystem;
-
-    // Properties for the game
-    Properties myProperties;
-
-    unique_ptr<Cartridge> myCart;
-
-    const string myRomName;
-
-    console_t* myCore{nullptr};
+    app_t* const myApp;
+    console_t* const myCore;
+    Cartridge myCart;
 
     // Pointers to the left and right controllers
     unique_ptr<Controller> myLeftControl, myRightControl;

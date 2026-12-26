@@ -20,7 +20,7 @@
 #include "Dialog.hxx"
 #include "Widget.hxx"
 #include "Font.hxx"
-#include "MediaFactory.hxx"
+#include "platform_sdl.h"
 
 #include "HelpDialog.hxx"
 
@@ -64,7 +64,7 @@ HelpDialog::HelpDialog(OSystem& osystem, DialogContainer& parent,
   myUpdateButton =
     new ButtonWidget(this, font, xpos, ypos, updButtonWidth, buttonHeight,
                      "Check for Update" + ELLIPSIS, kUpdateCmd);
-  myUpdateButton->setEnabled(MediaFactory::supportsURL());
+  myUpdateButton->setEnabled(platform_can_open_url());
   wid.push_back(myUpdateButton);
 
   xpos = _w - closeButtonWidth - HBORDER;
@@ -238,8 +238,8 @@ void HelpDialog::handleCommand(CommandSender* sender, int cmd,
       break;
 
     case kUpdateCmd:
-      MediaFactory::openURL("https://stella-emu.github.io/downloads.html?version="
-                            + string{instance().settings().getString("stella.version")});
+      platform_open_url((string{"https://stella-emu.github.io/downloads.html?version="}
+                         + settings_get(instance().settings().core(), "stella.version")).c_str());
       break;
 
     case StaticTextWidget::kOpenUrlCmd:
@@ -247,7 +247,7 @@ void HelpDialog::handleCommand(CommandSender* sender, int cmd,
       const string url = myDesc[id]->getUrl();
 
       if(url != EmptyString)
-        MediaFactory::openURL(url);
+        platform_open_url(url.c_str());
       break;
     }
 

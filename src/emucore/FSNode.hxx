@@ -77,6 +77,11 @@ class FSNode
       return *this;
     }
 
+    /** One that belongs to somebody else */
+    static const FSNode& of(const fs_node_t* core) {
+      return *reinterpret_cast<const FSNode*>(core);
+    }
+
     const fs_node_t* core() const { return &myCore; }
 
     /** Compares only the names. */
@@ -172,7 +177,7 @@ class FSNode
       return result;
     }
 
-    // This has to stay the only member, as a node is lent to a filter as it is
+    // This has to stay the only member, see of()
     fs_node_t myCore{};
 };
 

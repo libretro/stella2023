@@ -60,6 +60,11 @@ void event_source_enable_text(bool enable)
       SDL_StopTextInput();
 }
 
+const char *event_source_key_name(int key)
+{
+   return SDL_GetScancodeName((SDL_Scancode)key);
+}
+
 void event_source_copy_text(const char *text)
 {
    SDL_SetClipboardText(text);

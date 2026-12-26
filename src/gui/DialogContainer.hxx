@@ -22,6 +22,7 @@ class Dialog;
 class OSystem;
 class EventHandler;
 
+#include "app_gui.h"
 #include "EventHandlerConstants.hxx"
 #include "Event.hxx"
 #include "StellaKeys.hxx"
@@ -40,7 +41,7 @@ class EventHandler;
 */
 class DialogContainer
 {
-  friend class EventHandler;
+  friend void app_dialogs_close(app_dialogs_t* dialogs);
   friend class Dialog;
 
   public:

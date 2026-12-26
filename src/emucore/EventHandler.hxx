@@ -19,14 +19,15 @@
 #define EVENTHANDLER_HXX
 
 class DialogContainer;
-class OSystem;
 
 #include "Event.hxx"
 #include "EventHandlerConstants.hxx"
 #include "StellaKeys.hxx"
 #include "Variant.hxx"
 #include "event_actions.h"
+#include "app_gui.h"
 #include "event_handler.h"
+#include "event_source_sdl.h"
 #include "bspf.hxx"
 
 /**
@@ -36,19 +37,18 @@ class OSystem;
 class EventHandler
 {
   public:
-    explicit EventHandler(OSystem& osystem);
-    ~EventHandler();
-
-    void initialize();
+    explicit EventHandler(app_t* app) : myApp{app}, myCore{app->events} { }
 
     event_handler_t* core() { return &myCore; }
 
     EventHandlerState state() const { return static_cast<EventHandlerState>(myCore.state); }
     bool inTIAMode() const { return event_handler_has_picture(&myCore); }
-    bool frying() const { return myCore.is_frying; }
 
     // Process all input; the time is in microseconds
-    void poll(uInt64 time);
+    void poll(uInt64 time) {
+      event_source_poll(&myCore);
+      event_handler_update(&myCore, time);
+    }
     void reset(EventHandlerState state) {
       event_handler_reset(&myCore, static_cast<event_state>(state));
     }
@@ -64,12 +64,14 @@ class EventHandler
       event_handler_enter_menu(&myCore, static_cast<event_state>(state));
     }
     void leaveMenuMode() { event_handler_leave_menu(&myCore); }
-    bool enterDebugMode();
-    void leaveDebugMode();
+    bool enterDebugMode() { return app_enter_debugger(myApp); }
+    void leaveDebugMode() { app_leave_debugger(myApp); }
 
     // The dialogs in use, if there are any
-    DialogContainer& overlay() const { return *myOverlay; }
-    bool hasOverlay() const { return myOverlay != nullptr; }
+    DialogContainer& overlay() const {
+      return *reinterpret_cast<DialogContainer*>(myApp->dialogs);
+    }
+    bool hasOverlay() const { return myApp->dialogs != nullptr; }
 
     void enableTextEvents(bool enable);
     void copyText(const string& text) const;
@@ -115,17 +117,9 @@ class EventHandler
         static_cast<int>(adir), hat, static_cast<int>(hdir)));
     }
 
-    // What the C code needs of the rest of the program
-    static event_host_t makeHost();
-    static void stateChanged(void* data, event_state state);
-    static void adjust(void* data, enum adjustment what, int direction);
-    static bool ask(void* data, event_question question);
-    static void request(void* data, event_request request, int value);
-
   private:
-    OSystem& myOSystem;
-    event_handler_t myCore{};
-    DialogContainer* myOverlay{nullptr};
+    app_t* const myApp;
+    event_handler_t& myCore;
 
     // Following constructors and assignment operators not supported
     EventHandler() = delete;

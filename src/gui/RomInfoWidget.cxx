@@ -15,6 +15,9 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
+#include <cmath>
+
+#include "logger.h"
 #include "EventHandler.hxx"
 #include "Dialog.hxx"
 #include "FBSurface.hxx"

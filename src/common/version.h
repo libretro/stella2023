@@ -21,4 +21,19 @@
 #define STELLA_VERSION "7.0_pre"
 #define STELLA_BUILD "7293"
 
+/* What it was compiled for */
+#if defined(__i386__) || defined(_M_IX86)
+#define STELLA_PROCESSOR "i386"
+#elif defined(__x86_64__) || defined(_WIN64)
+#define STELLA_PROCESSOR "x86_64"
+#elif defined(__powerpc__) || defined(__ppc__)
+#define STELLA_PROCESSOR "ppc"
+#elif defined(__arm__) || defined(__thumb__)
+#define STELLA_PROCESSOR "arm32"
+#elif defined(__aarch64__)
+#define STELLA_PROCESSOR "arm64"
+#else
+#define STELLA_PROCESSOR "NOARCH"
+#endif
+
 #endif

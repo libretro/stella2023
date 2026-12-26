@@ -15,7 +15,10 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //==========================================================================*/
 
+#include <stdio.h>
 #include <stdlib.h>
+
+#include <compat/msvc.h>
 
 #include "controller.h"
 #include "ctrl_savekey.h"
@@ -256,4 +259,12 @@ void controller_load_motion(controller_t *controller, serializer_t *in)
 {
    if (controller->ops->load_motion)
       controller->ops->load_motion(controller, in);
+}
+
+void controller_describe(const controller_t *controller, bool is_swapped, char *text, size_t size)
+{
+   bool is_left = (controller->jack == CONTROLLER_JACK_LEFT) != is_swapped;
+
+   snprintf(text, size, "%s in %s port%s", controller->name, is_left ? "left" : "right",
+         controller->about ? controller->about : "");
 }

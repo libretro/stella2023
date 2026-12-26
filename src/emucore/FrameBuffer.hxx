@@ -18,7 +18,6 @@
 #ifndef FRAMEBUFFER_HXX
 #define FRAMEBUFFER_HXX
 
-class OSystem;
 class FBSurface;
 
 #ifdef GUI_SUPPORT
@@ -46,13 +45,9 @@ class FrameBuffer
     };
 
   public:
-    explicit FrameBuffer(OSystem& osystem);
-    ~FrameBuffer() { display_free(&myCore); }
+    explicit FrameBuffer(display_t* core);
 
     display_t* core() { return &myCore; }
-
-    // Throws an exception if there is no video
-    void initialize();
 
     /**
       Create a window.
@@ -61,7 +56,7 @@ class FrameBuffer
       @param size         The dimensions of what is shown
       @param honourHiDPI  If true, enlarge them for the 'hidpi' setting
     */
-    FBInitStatus createDisplay(string_view title, BufferType type,
+    display_status createDisplay(string_view title, BufferType type,
                                Common::Size size, bool honourHiDPI = true);
 
     // Not for the emulation, which shows its frames itself
@@ -133,17 +128,13 @@ class FrameBuffer
     void clear() { video_clear(&myCore.video); }
 
   private:
-    static display_host_t makeHost(OSystem& osystem);
 
   #ifdef GUI_SUPPORT
     void setupFonts();
   #endif
 
   private:
-    // The parent system for the framebuffer
-    OSystem& myOSystem;
-
-    display_t myCore{};
+    display_t& myCore;
 
   #ifdef GUI_SUPPORT
     // The font object to use for the normal in-game GUI
@@ -158,8 +149,6 @@ class FrameBuffer
     // The font object to use for the ROM launcher
     unique_ptr<GUI::Font> myLauncherFont;
   #endif
-
-    string myBezelPath;
 
   private:
     // Following constructors and assignment operators not supported

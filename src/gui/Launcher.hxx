@@ -43,7 +43,7 @@ class Launcher : public DialogContainer
     /**
       Initialize the video subsystem wrt this class.
     */
-    FBInitStatus initializeVideo();
+    display_status initializeVideo();
 
     /**
       Wrapper for LauncherDialog::selectedRom() method.

@@ -30,11 +30,10 @@
 class Settings
 {
   public:
-    Settings() {
-      if(!settings_init(&mySettings))
-        throw std::bad_alloc();
-    }
-    ~Settings() { settings_free(&mySettings); }
+    /**
+      One that belongs to somebody else. This is why there may be no other member.
+    */
+    static Settings& of(settings_t* core) { return *reinterpret_cast<Settings*>(core); }
 
     settings_t* core()             { return &mySettings; }
     const settings_t* core() const { return &mySettings; }
@@ -73,10 +72,13 @@ class Settings
 
   private:
     // Following constructors and assignment operators not supported
+    Settings() = delete;
     Settings(const Settings&) = delete;
     Settings(Settings&&) = delete;
     Settings& operator=(const Settings&) = delete;
     Settings& operator=(Settings&&) = delete;
 };
+
+static_assert(sizeof(Settings) == sizeof(settings_t));
 
 #endif

@@ -18,8 +18,6 @@
 #ifndef CONTROLLER_HXX
 #define CONTROLLER_HXX
 
-class OSystem;
-
 #include "bspf.hxx"
 #include "controller.h"
 
@@ -47,12 +45,6 @@ class Controller
       Show this controller, which has to live longer.
     */
     explicit Controller(controller_t* core);
-
-    /**
-      What a controller can use of Stella: messages, sound, files, the serial
-      port and the picture. The OSystem has to live longer than the controller.
-    */
-    static controller_host_t host(const OSystem& osystem);
 
     /**
       The controller itself.

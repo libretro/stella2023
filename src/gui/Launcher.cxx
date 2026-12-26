@@ -52,7 +52,7 @@ Launcher::~Launcher()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-FBInitStatus Launcher::initializeVideo()
+display_status Launcher::initializeVideo()
 {
   const string title = string("Stella ") + STELLA_VERSION;
   return myOSystem.frameBuffer().createDisplay(

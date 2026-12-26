@@ -29,12 +29,12 @@
 class PropertiesSet
 {
   public:
-    PropertiesSet() { properties_set_init(&mySet); }
-    ~PropertiesSet() { properties_set_free(&mySet); }
+    /**
+      One that belongs to somebody else. This is why there may be no other member.
+    */
+    static PropertiesSet& of(properties_set_t* core) { return *reinterpret_cast<PropertiesSet*>(core); }
 
     properties_set_t* core() { return &mySet; }
-
-    void setStore(const store_t* store) { mySet.store = store; }
 
     /**
       Get the properties of the ROM with the given MD5, or the defaults (and
@@ -60,10 +60,13 @@ class PropertiesSet
 
   private:
     // Following constructors and assignment operators not supported
+    PropertiesSet() = delete;
     PropertiesSet(const PropertiesSet&) = delete;
     PropertiesSet(PropertiesSet&&) = delete;
     PropertiesSet& operator=(const PropertiesSet&) = delete;
     PropertiesSet& operator=(PropertiesSet&&) = delete;
 };
+
+static_assert(sizeof(PropertiesSet) == sizeof(properties_set_t));
 
 #endif

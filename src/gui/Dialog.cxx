@@ -33,7 +33,7 @@
 #include "Console.hxx"
 
 #include "Vec.hxx"
-#include "MediaFactory.hxx"
+#include "platform_sdl.h"
 
 /*
  * TODO list
@@ -167,7 +167,7 @@ void Dialog::initHelp()
       _helpWidget->setToolTip("Click or press " + key + " for help.");
     }
 
-    if(hasHelp() && MediaFactory::supportsURL())
+    if(hasHelp() && platform_can_open_url())
       _helpWidget->clearFlags(Widget::FLAG_INVISIBLE);
     else
       _helpWidget->setFlags(Widget::FLAG_INVISIBLE);
@@ -233,7 +233,7 @@ string Dialog::getHelpURL() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Dialog::openHelp()
 {
-  if(hasHelp() && !MediaFactory::openURL(getHelpURL()))
+  if(hasHelp() && !platform_open_url(getHelpURL().c_str()))
     cerr << "error opening URL " << getHelpURL() << '\n';
 }
 

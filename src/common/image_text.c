@@ -15,8 +15,6 @@
  * this file, and for a DISCLAIMER OF ALL WARRANTIES.
  *==========================================================================*/
 
-#ifdef IMAGE_SUPPORT
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -278,5 +276,3 @@ const char *jpeg_text_description(const uint8_t *data, size_t size, size_t *text
    }
    return NULL;
 }
-
-#endif

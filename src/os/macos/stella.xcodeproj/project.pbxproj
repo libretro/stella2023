@@ -81,7 +81,6 @@
 		2D91747209BA90380026E9FF /* AboutBox.nib in Resources */ = {isa = PBXBuildFile; fileRef = 2D1A6CD808513610007CDBA8 /* AboutBox.nib */; };
 		2D91747409BA90380026E9FF /* SDLMain.m in Sources */ = {isa = PBXBuildFile; fileRef = F5A47A9E01A0483001D3D55B /* SDLMain.m */; };
 		2D91747609BA90380026E9FF /* Cart.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 2DE2DF120627AE07006BEC99 /* Cart.cxx */; };
-		DCA71790F1C0D0E000000001 /* ConsoleHost.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DCA71791F1C0D0E000000001 /* ConsoleHost.cxx */; };
 		2D91748A09BA90380026E9FF /* Control.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 2DE2DF3A0627AE07006BEC99 /* Control.cxx */; };
 		2D91749109BA90380026E9FF /* md5_text.c in Sources */ = {isa = PBXBuildFile; fileRef = 2DE2DF7E0627AE33006BEC99 /* md5_text.c */; };
 		2D91749709BA90380026E9FF /* serializer.c in Sources */ = {isa = PBXBuildFile; fileRef = 2DE2DF8A0627AE34006BEC99 /* serializer.c */; };
@@ -287,7 +286,6 @@
 		DC98F35711F5B56200AA520F /* MessageBox.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC98F35511F5B56200AA520F /* MessageBox.hxx */; };
 		DCA00FF70DBABCAD00C3823D /* RiotDebug.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DCA00FF50DBABCAD00C3823D /* RiotDebug.cxx */; };
 		DCA00FF80DBABCAD00C3823D /* RiotDebug.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DCA00FF60DBABCAD00C3823D /* RiotDebug.hxx */; };
-		DCA078351F8C1B04008EFEE5 /* SDL_lib.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DCA078331F8C1B04008EFEE5 /* SDL_lib.hxx */; };
 		DCA82C711FEB4E780059340F /* TimeMachine.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DCA82C6D1FEB4E780059340F /* TimeMachine.cxx */; };
 		DCA82C721FEB4E780059340F /* TimeMachine.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DCA82C6E1FEB4E780059340F /* TimeMachine.hxx */; };
 		DCA82C731FEB4E780059340F /* TimeMachineDialog.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DCA82C6F1FEB4E780059340F /* TimeMachineDialog.cxx */; };
@@ -339,8 +337,6 @@
 		DCAAE5F31715887B0080BB82 /* CartUAWidget.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DCAAE5D21715887B0080BB82 /* CartUAWidget.hxx */; };
 		DCB150262A814E510036F9EC /* Cart03E0Widget.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DCB150242A814E510036F9EC /* Cart03E0Widget.hxx */; };
 		DCB150272A814E510036F9EC /* Cart03E0Widget.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DCB150252A814E510036F9EC /* Cart03E0Widget.cxx */; };
-		DCB20EC71A0C506C0048F595 /* main.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DCB20EC61A0C506C0048F595 /* main.cxx */; };
-		DCB87E581A104C1E00BF2A3B /* MediaFactory.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DCB87E571A104C1E00BF2A3B /* MediaFactory.hxx */; };
 		DCBA539925557E2800087DD7 /* UndoHandler.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DCBA539725557E2700087DD7 /* UndoHandler.hxx */; };
 		DCBA539A25557E2800087DD7 /* UndoHandler.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DCBA539825557E2800087DD7 /* UndoHandler.cxx */; };
 		DCBD31E92299ADB400567357 /* Rect.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DCBD31E62299ADB400567357 /* Rect.hxx */; };
@@ -399,8 +395,6 @@
 		DCEC58591E945125002F0246 /* DelayQueueWidget.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DCEC58571E945125002F0246 /* DelayQueueWidget.hxx */; };
 		DCF467BD0F9399F500B25D7A /* version.h in Headers */ = {isa = PBXBuildFile; fileRef = DCF467BC0F9399F500B25D7A /* version.h */; };
 		DCF4907A1A0ECE5B00A67AA9 /* Vec.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DCF490791A0ECE5B00A67AA9 /* Vec.hxx */; };
-		DCF7F127223D796000701A47 /* ProfilingRunner.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DCF7F124223D795F00701A47 /* ProfilingRunner.cxx */; };
-		DCF7F129223D796000701A47 /* ProfilingRunner.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DCF7F126223D795F00701A47 /* ProfilingRunner.hxx */; };
 		DCFFE59D12100E1400DFA000 /* ComboDialog.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DCFFE59B12100E1400DFA000 /* ComboDialog.cxx */; };
 		DCFFE59E12100E1400DFA000 /* ComboDialog.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DCFFE59C12100E1400DFA000 /* ComboDialog.hxx */; };
 		E08B1C18231FF97B00EEF922 /* BreakpointMap.cxx in Sources */ = {isa = PBXBuildFile; fileRef = E08B1C16231FF97B00EEF922 /* BreakpointMap.cxx */; };
@@ -437,6 +431,11 @@
 		DCA71180F1C0D0E000000001 /* md5.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71181F1C0D0E000000001 /* md5.c */; };
 		DCA71150F1C0D0E000000001 /* file_lend.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71151F1C0D0E000000001 /* file_lend.c */; };
 		DCA71160F1C0D0E000000001 /* json_text.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71161F1C0D0E000000001 /* json_text.c */; };
+		DCA71C20F1C0D0E000000001 /* app.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71C21F1C0D0E000000001 /* app.c */; };
+		DCA71C50F1C0D0E000000001 /* app_host.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71C51F1C0D0E000000001 /* app_host.c */; };
+		DCA71C60F1C0D0E000000001 /* main.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71C61F1C0D0E000000001 /* main.c */; };
+		DCA71C70F1C0D0E000000001 /* platform_sdl.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71C71F1C0D0E000000001 /* platform_sdl.c */; };
+		DCA71C90F1C0D0E000000001 /* profiling.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71C91F1C0D0E000000001 /* profiling.c */; };
 		DCA71B30F1C0D0E000000001 /* fs_node.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71B31F1C0D0E000000001 /* fs_node.c */; };
 		DCA71B50F1C0D0E000000001 /* rom_file.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71B51F1C0D0E000000001 /* rom_file.c */; };
 		DCA71B70F1C0D0E000000001 /* image_file.c in Sources */ = {isa = PBXBuildFile; fileRef = DCA71B71F1C0D0E000000001 /* image_file.c */; };
@@ -704,7 +703,6 @@
 		2DDBEB7408457B7D00812C11 /* OSystem.cxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = OSystem.cxx; sourceTree = "<group>"; };
 		2DDBEB7508457B7D00812C11 /* OSystem.hxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.h; path = OSystem.hxx; sourceTree = "<group>"; };
 		2DE2DF120627AE07006BEC99 /* Cart.cxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = Cart.cxx; sourceTree = "<group>"; };
-		DCA71791F1C0D0E000000001 /* ConsoleHost.cxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = ConsoleHost.cxx; sourceTree = "<group>"; };
 		2DE2DF130627AE07006BEC99 /* Cart.hxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.h; path = Cart.hxx; sourceTree = "<group>"; };
 		2DE2DF390627AE07006BEC99 /* Console.hxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.h; path = Console.hxx; sourceTree = "<group>"; };
 		2DE2DF3A0627AE07006BEC99 /* Control.cxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = Control.cxx; sourceTree = "<group>"; };
@@ -872,7 +870,6 @@
 		DC98F35511F5B56200AA520F /* MessageBox.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = MessageBox.hxx; sourceTree = "<group>"; };
 		DCA00FF50DBABCAD00C3823D /* RiotDebug.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = RiotDebug.cxx; sourceTree = "<group>"; };
 		DCA00FF60DBABCAD00C3823D /* RiotDebug.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = RiotDebug.hxx; sourceTree = "<group>"; };
-		DCA078331F8C1B04008EFEE5 /* SDL_lib.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = SDL_lib.hxx; sourceTree = "<group>"; };
 		DCA43BFF10DED5890070CEFD /* Info-Stella.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = "Info-Stella.plist"; sourceTree = "<group>"; };
 		DCA82C6D1FEB4E780059340F /* TimeMachine.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = TimeMachine.cxx; sourceTree = "<group>"; };
 		DCA82C6E1FEB4E780059340F /* TimeMachine.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = TimeMachine.hxx; sourceTree = "<group>"; };
@@ -925,8 +922,6 @@
 		DCAAE5D21715887B0080BB82 /* CartUAWidget.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = CartUAWidget.hxx; sourceTree = "<group>"; };
 		DCB150242A814E510036F9EC /* Cart03E0Widget.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = Cart03E0Widget.hxx; sourceTree = "<group>"; };
 		DCB150252A814E510036F9EC /* Cart03E0Widget.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = Cart03E0Widget.cxx; sourceTree = "<group>"; };
-		DCB20EC61A0C506C0048F595 /* main.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = main.cxx; sourceTree = "<group>"; };
-		DCB87E571A104C1E00BF2A3B /* MediaFactory.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = MediaFactory.hxx; sourceTree = "<group>"; };
 		DCBA539725557E2700087DD7 /* UndoHandler.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = UndoHandler.hxx; sourceTree = "<group>"; };
 		DCBA539825557E2800087DD7 /* UndoHandler.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UndoHandler.cxx; sourceTree = "<group>"; };
 		DCBA710010DED62E0077193B /* Stella.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Stella.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -986,8 +981,6 @@
 		DCEC58571E945125002F0246 /* DelayQueueWidget.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = DelayQueueWidget.hxx; sourceTree = "<group>"; };
 		DCF467BC0F9399F500B25D7A /* version.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = version.h; sourceTree = "<group>"; };
 		DCF490791A0ECE5B00A67AA9 /* Vec.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = Vec.hxx; sourceTree = "<group>"; };
-		DCF7F124223D795F00701A47 /* ProfilingRunner.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ProfilingRunner.cxx; sourceTree = "<group>"; };
-		DCF7F126223D795F00701A47 /* ProfilingRunner.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = ProfilingRunner.hxx; sourceTree = "<group>"; };
 		DCFFE59B12100E1400DFA000 /* ComboDialog.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ComboDialog.cxx; sourceTree = "<group>"; };
 		DCFFE59C12100E1400DFA000 /* ComboDialog.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = ComboDialog.hxx; sourceTree = "<group>"; };
 		E07C2326226393BD00B78631 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
@@ -1027,6 +1020,15 @@
 		DCA71181F1C0D0E000000001 /* md5.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = md5.c; path = "../../../libretro-common/utils/md5.c"; sourceTree = SOURCE_ROOT; };
 		DCA71151F1C0D0E000000001 /* file_lend.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = file_lend.c; path = "../../common/file_lend.c"; sourceTree = SOURCE_ROOT; };
 		DCA71161F1C0D0E000000001 /* json_text.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = json_text.c; path = "../../common/json_text.c"; sourceTree = SOURCE_ROOT; };
+		DCA71C21F1C0D0E000000001 /* app.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = app.c; path = "../../common/app.c"; sourceTree = SOURCE_ROOT; };
+		DCA71C31F1C0D0E000000001 /* app.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = app.h; path = "../../common/app.h"; sourceTree = SOURCE_ROOT; };
+		DCA71C41F1C0D0E000000001 /* app_gui.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = app_gui.h; path = "../../common/app_gui.h"; sourceTree = SOURCE_ROOT; };
+		DCA71C51F1C0D0E000000001 /* app_host.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = app_host.c; path = "../../common/app_host.c"; sourceTree = SOURCE_ROOT; };
+		DCA71C61F1C0D0E000000001 /* main.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = main.c; path = "../../common/main.c"; sourceTree = SOURCE_ROOT; };
+		DCA71C71F1C0D0E000000001 /* platform_sdl.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = platform_sdl.c; path = "../../common/platform_sdl.c"; sourceTree = SOURCE_ROOT; };
+		DCA71C81F1C0D0E000000001 /* platform_sdl.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = platform_sdl.h; path = "../../common/platform_sdl.h"; sourceTree = SOURCE_ROOT; };
+		DCA71C91F1C0D0E000000001 /* profiling.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = profiling.c; path = "../../common/profiling.c"; sourceTree = SOURCE_ROOT; };
+		DCA71CA1F1C0D0E000000001 /* profiling.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = profiling.h; path = "../../common/profiling.h"; sourceTree = SOURCE_ROOT; };
 		DCA71B31F1C0D0E000000001 /* fs_node.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = fs_node.c; path = "../../common/fs_node.c"; sourceTree = SOURCE_ROOT; };
 		DCA71B41F1C0D0E000000001 /* fs_node.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = fs_node.h; path = "../../common/fs_node.h"; sourceTree = SOURCE_ROOT; };
 		DCA71B51F1C0D0E000000001 /* rom_file.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = rom_file.c; path = "../../common/rom_file.c"; sourceTree = SOURCE_ROOT; };
@@ -1494,10 +1496,7 @@
 				DC79F81117A88D9E00288B91 /* Base.hxx */,
 				DCC527D810B9DA6A005E1287 /* bspf.hxx */,
 				DC6DC5EB273C2C3A00F64413 /* jsonDefinitions.hxx */,
-				DCB20EC61A0C506C0048F595 /* main.cxx */,
-				DCB87E571A104C1E00BF2A3B /* MediaFactory.hxx */,
 				DCBD31E62299ADB400567357 /* Rect.hxx */,
-				DCA078331F8C1B04008EFEE5 /* SDL_lib.hxx */,
 				DC5D1AA6102C6FC900E59AC1 /* Stack.hxx */,
 				DC5C768E14C26F7C0031EBC7 /* StellaKeys.hxx */,
 				DC74D6A0138D4D7E00F05C5C /* StringParser.hxx */,
@@ -1539,6 +1538,15 @@
 				DCA71181F1C0D0E000000001 /* md5.c */,
 				DCA71151F1C0D0E000000001 /* file_lend.c */,
 				DCA71161F1C0D0E000000001 /* json_text.c */,
+				DCA71C21F1C0D0E000000001 /* app.c */,
+				DCA71C31F1C0D0E000000001 /* app.h */,
+				DCA71C41F1C0D0E000000001 /* app_gui.h */,
+				DCA71C51F1C0D0E000000001 /* app_host.c */,
+				DCA71C61F1C0D0E000000001 /* main.c */,
+				DCA71C71F1C0D0E000000001 /* platform_sdl.c */,
+				DCA71C81F1C0D0E000000001 /* platform_sdl.h */,
+				DCA71C91F1C0D0E000000001 /* profiling.c */,
+				DCA71CA1F1C0D0E000000001 /* profiling.h */,
 				DCA71B31F1C0D0E000000001 /* fs_node.c */,
 				DCA71B41F1C0D0E000000001 /* fs_node.h */,
 				DCA71B51F1C0D0E000000001 /* rom_file.c */,
@@ -1737,7 +1745,6 @@
 			isa = PBXGroup;
 			children = (
 				2DE2DF120627AE07006BEC99 /* Cart.cxx */,
-				DCA71791F1C0D0E000000001 /* ConsoleHost.cxx */,
 				2DE2DF130627AE07006BEC99 /* Cart.hxx */,
 				2DE2DF390627AE07006BEC99 /* Console.hxx */,
 				2DE2DF3A0627AE07006BEC99 /* Control.cxx */,
@@ -1761,8 +1768,6 @@
 				2DE2DF7F0627AE34006BEC99 /* md5_text.h */,
 				2DDBEB7408457B7D00812C11 /* OSystem.cxx */,
 				2DDBEB7508457B7D00812C11 /* OSystem.hxx */,
-				DCF7F124223D795F00701A47 /* ProfilingRunner.cxx */,
-				DCF7F126223D795F00701A47 /* ProfilingRunner.hxx */,
 				2DE2DF850627AE34006BEC99 /* Props.hxx */,
 				2DE2DF870627AE34006BEC99 /* PropsSet.hxx */,
 				2DE2DF890627AE34006BEC99 /* rng.h */,
@@ -2092,7 +2097,6 @@
 				2D91742309BA90380026E9FF /* DebuggerParser.hxx in Headers */,
 				2D91742409BA90380026E9FF /* EditableWidget.hxx in Headers */,
 				2D91742509BA90380026E9FF /* EditTextWidget.hxx in Headers */,
-				DCB87E581A104C1E00BF2A3B /* MediaFactory.hxx in Headers */,
 				2D91742909BA90380026E9FF /* TIADebug.hxx in Headers */,
 				2D91742A09BA90380026E9FF /* YaccParser.hxx in Headers */,
 				DC9616351F817830008A2206 /* TrakBallWidget.hxx in Headers */,
@@ -2115,7 +2119,6 @@
 				2D91745809BA90380026E9FF /* DebuggerDialog.hxx in Headers */,
 				DCE5CDE41BA10024005CD08A /* RiotRamWidget.hxx in Headers */,
 				DC0E98E12801CC8900097C68 /* Cart0FA0Widget.hxx in Headers */,
-				DCA078351F8C1B04008EFEE5 /* SDL_lib.hxx in Headers */,
 				DCC2FDFA2566AD8800FA5E81 /* DataGridRamWidget.hxx in Headers */,
 				2D91745909BA90380026E9FF /* PromptWidget.hxx in Headers */,
 				2D91745A09BA90380026E9FF /* RamWidget.hxx in Headers */,
@@ -2182,7 +2185,6 @@
 				DC5C768F14C26F7C0031EBC7 /* StellaKeys.hxx in Headers */,
 				E08B1C19231FF97B00EEF922 /* BreakpointMap.hxx in Headers */,
 				DCAAE5D41715887B0080BB82 /* Cart2KWidget.hxx in Headers */,
-				DCF7F129223D796000701A47 /* ProfilingRunner.hxx in Headers */,
 				DCAAE5D61715887B0080BB82 /* Cart3FWidget.hxx in Headers */,
 				DCAAE5D81715887B0080BB82 /* Cart4KWidget.hxx in Headers */,
 				DCAAE5DA1715887B0080BB82 /* Cart0840Widget.hxx in Headers */,
@@ -2341,7 +2343,6 @@
 				E0A755792244294600101889 /* CartCDFInfoWidget.cxx in Sources */,
 				2D91747409BA90380026E9FF /* SDLMain.m in Sources */,
 				2D91747609BA90380026E9FF /* Cart.cxx in Sources */,
-				DCA71790F1C0D0E000000001 /* ConsoleHost.cxx in Sources */,
 				DC5ACB5E1FBFCEB800A213FD /* CartDebugWidget.cxx in Sources */,
 				DC6DC5E1273C2A5E00F64413 /* OptionsMenu.cxx in Sources */,
 				DC843980247B297A00C6A4FC /* CartTVBoyWidget.cxx in Sources */,
@@ -2443,7 +2444,6 @@
 				DC816D0325757DC300FBCCDA /* HighScoresDialog.cxx in Sources */,
 				DCC527D210B9DA19005E1287 /* CpuHooks.cxx in Sources */,
 				DC6B2BA411037FF200F199A7 /* CartDebug.cxx in Sources */,
-				DCB20EC71A0C506C0048F595 /* main.cxx in Sources */,
 				DC6B2BA611037FF200F199A7 /* DiStella.cxx in Sources */,
 				DC3C9BCB2469C93D00CF2D47 /* VideoAudioDialog.cxx in Sources */,
 				DCA82C711FEB4E780059340F /* TimeMachine.cxx in Sources */,
@@ -2459,7 +2459,6 @@
 				DCFFE59D12100E1400DFA000 /* ComboDialog.cxx in Sources */,
 				DC6C726213CDEA0A008A5975 /* LoggerDialog.cxx in Sources */,
 				DCDE647F23E6638E00EE3EFF /* MessageDialog.cxx in Sources */,
-				DCF7F127223D796000701A47 /* ProfilingRunner.cxx in Sources */,
 				DCCF47DF14B60DEE00814FAB /* JoystickWidget.cxx in Sources */,
 				DCCF49B714B7544A00814FAB /* PaddleWidget.cxx in Sources */,
 				DCCF4AD114B7E6C300814FAB /* BoosterWidget.cxx in Sources */,
@@ -2504,6 +2503,11 @@
 				DCA71180F1C0D0E000000001 /* md5.c in Sources */,
 				DCA71150F1C0D0E000000001 /* file_lend.c in Sources */,
 				DCA71160F1C0D0E000000001 /* json_text.c in Sources */,
+				DCA71C20F1C0D0E000000001 /* app.c in Sources */,
+				DCA71C50F1C0D0E000000001 /* app_host.c in Sources */,
+				DCA71C60F1C0D0E000000001 /* main.c in Sources */,
+				DCA71C70F1C0D0E000000001 /* platform_sdl.c in Sources */,
+				DCA71C90F1C0D0E000000001 /* profiling.c in Sources */,
 				DCA71B30F1C0D0E000000001 /* fs_node.c in Sources */,
 				DCA71B50F1C0D0E000000001 /* rom_file.c in Sources */,
 				DCA71B70F1C0D0E000000001 /* image_file.c in Sources */,

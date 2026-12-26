@@ -15,184 +15,62 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "bspf.hxx"
-#include "logger.h"
-
-#include "MediaFactory.hxx"
-
+#include "Base.hxx"
+#include "BrowserDialog.hxx"
+#include "CommandMenu.hxx"
+#include "Console.hxx"
+#include "FileListWidget.hxx"
+#include "HighScoresMenu.hxx"
+#include "Launcher.hxx"
+#include "MessageMenu.hxx"
+#include "OptionsMenu.hxx"
+#include "PlusRomsMenu.hxx"
+#include "ScrollBarWidget.hxx"
+#include "TimeMachine.hxx"
 #ifdef DEBUGGER_SUPPORT
   #include "Debugger.hxx"
 #endif
-#ifdef GUI_SUPPORT
-  #include "BrowserDialog.hxx"
-  #include "OptionsMenu.hxx"
-  #include "CommandMenu.hxx"
-  #include "HighScoresMenu.hxx"
-  #include "MessageMenu.hxx"
-  #include "PlusRomsMenu.hxx"
-  #include "Launcher.hxx"
-  #include "TimeMachine.hxx"
-#endif
 
-#include "FSNode.hxx"
-#include "md5_text.h"
-#include "Cart.hxx"
-#include "palette.h"
-#include "rom_detect.h"
+#include "app_gui.h"
+#include "logger.h"
 #include "rom_file.h"
-#include "stella_db.h"
-#include "FrameBuffer.hxx"
-#include "tia_constants.h"
-#include "Settings.hxx"
-#include "PropsSet.hxx"
-#include "EventHandler.hxx"
-#include "Console.hxx"
-#include "rng.h"
-#include "serial_port.h"
-#ifdef GUI_SUPPORT
-  #endif
-#include "version.h"
-#include "tia.h"
-#include "dispatch_result.h"
-#include "m6532.h"
-
-#include <features/features_cpu.h>
-#include "TimerManager.hxx"
 
 #include "OSystem.hxx"
 
-
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-OSystem::OSystem()
+OSystem::OSystem(app_t* app)
+  : myApp{app},
+    myEventHandler{app},
+    myFrameBuffer{&app->display}
 {
-  // Get built-in features
-  #ifdef SOUND_SUPPORT
-    myFeatures += "Sound ";
-  #endif
-  #ifdef JOYSTICK_SUPPORT
-    myFeatures += "Joystick ";
-  #endif
-  #ifdef DEBUGGER_SUPPORT
-    myFeatures += "Debugger ";
-  #endif
-  #ifdef CHEATCODE_SUPPORT
-    myFeatures += "Cheats ";
-  #endif
-  #ifdef IMAGE_SUPPORT
-    myFeatures += "Images ";
-  #endif
-  #ifdef ZIP_SUPPORT
-    myFeatures += "ZIP";
-  #endif
-
-  // Get build info
-  ostringstream info;
-  info << "Build " << STELLA_BUILD << ", using " << MediaFactory::backendName()
-       << " [" << BSPF::ARCH << "]";
-  myBuildInfo = info.str();
-
-  mySettings = MediaFactory::createSettings();
-
-  myPropSet = make_unique<PropertiesSet>();
-
-  logger_set_parameters(LOGGER_MAX, false);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 OSystem::~OSystem()
 {
-  emulation_worker_free(&myWorker);
-  state_manager_free(&myStates);
-  snapshots_free(&mySnapshots);
-  image_reader_free(&myImages);
-  cheats_free(&myCheats);
-
-#ifdef GUI_SUPPORT
   // BrowserDialog is a special dialog that is statically allocated
   // So we need to make sure that it is destroyed in the normal d'tor chain;
   // not at the very end of program exit, when some objects it requires
   // have already been destroyed
   BrowserDialog::hide();
-#endif
-
-  // The files of the controllers are written with the help of what is
-  // destroyed before the console
-  if(myConsole)
-  {
-    console_close_controllers(myConsole->core());
-  }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool OSystem::initialize(const std::vector<settings_option_t>& options)
+void OSystem::createDialogs()
 {
-  loadConfig(options);
+  const Settings& set = settings();
 
-  ostringstream buf;
-  buf << "Stella " << STELLA_VERSION << '\n'
-      << "  Features: " << myFeatures << '\n'
-      << "  " << myBuildInfo << "\n\n"
-      << "Base directory:     '"
-      << myBaseDir.getShortPath() << "'\n"
-      << "State directory:    '"
-      << myStateDir.getShortPath() << "'\n"
-      << "NVRam directory:    '"
-      << myNVRamDir.getShortPath() << "'\n"
-      << "Persistence:        '"
-      << (store() ? FSNode(stella_db_path(store())).getShortPath() : "none") << "'\n"
-      << "Cheat file:         '"
-      << myCheatFile.getShortPath() << "'\n"
-      << "Palette file:       '"
-      << myPaletteFile.getShortPath() << "'\n";
-  logger_info(buf.str().c_str());
+  // Set quick select delay when typing characters in listwidgets
+  FileListWidget::setQuickSelectDelay(set.getInt("listdelay"));
+  // Set number of lines a mousewheel will scroll
+  ScrollBarWidget::setWheelLines(set.getInt("mwheel"));
+  // Mouse double click, and delay and rate of the controllers
+  DialogContainer::setDoubleClickDelay(set.getInt("mdouble"));
+  DialogContainer::setControllerDelay(set.getInt("inpDelay"));
+  DialogContainer::setControllerRate(set.getInt("inpRate"));
+  // Integer to string conversions (for HEX) use upper or lower-case
+  Common::Base::setHexUppercase(set.getBool("dbg.uhex"));
 
-  // NOTE: The framebuffer MUST be created before any other object!!!
-  // Get relevant information about the video hardware
-  // This must be done before any graphics context is created, since
-  // it may be needed to initialize the size of graphical objects
-  try
-  {
-    myFrameBuffer = make_unique<FrameBuffer>(*this);
-    myFrameBuffer->initialize();
-  }
-  catch(const runtime_error& e)
-  {
-    logger_error(e.what());
-    return false;
-  }
-
-  // Create the event handler for the system
-  myEventHandler = make_unique<EventHandler>(*this);
-  myEventHandler->initialize();
-
-  if(!state_manager_init(&myStates, mySettings->core(), myStateDir.getPath().c_str(),
-      [] (void* data, const char* text, bool isWind) {
-        const OSystem& self = *static_cast<const OSystem*>(data);
-        const EventHandlerState state = self.eventHandler().state();
-
-        // The time machine shows it by itself
-        if(!isWind || (state != EventHandlerState::TIMEMACHINE &&
-                       state != EventHandlerState::PLAYBACK))
-          self.frameBuffer().showTextMessage(text);
-      }, this))
-    return false;
-
-  audio_settings_init(&myAudioSettings, mySettings->core());
-
-  // Create the sound object; the sound subsystem isn't actually
-  // opened until needed, so this is non-blocking (on those systems
-  // that only have a single sound device (no hardware mixing))
-  createSound();
-
-  // Create random number generator; every console seeds it again
-
-#ifdef CHEATCODE_SUPPORT
-  cheats_read_file(&myCheats, fs_node_path(myCheatFile.core()));
-#endif
-  snapshots_init(&mySnapshots, myFrameBuffer->core());
-
-#ifdef GUI_SUPPORT
-  // Create various subsystems (menu and launcher GUI objects, etc)
   myOptionsMenu = make_unique<OptionsMenu>(*this);
   myCommandMenu = make_unique<CommandMenu>(*this);
   myHighScoresMenu = make_unique<HighScoresMenu>(*this);
@@ -200,587 +78,47 @@ bool OSystem::initialize(const std::vector<settings_option_t>& options)
   myPlusRomMenu = make_unique<PlusRomsMenu>(*this);
   myTimeMachine = make_unique<TimeMachine>(*this);
   myLauncher = make_unique<Launcher>(*this);
-
-#endif
-
-  // Detect serial port for AtariVox-USB
-  // If a previously set port is defined, use it;
-  // otherwise use the first one found (if any)
-  const string_view avoxport = mySettings->getString("avoxport");
-  if(avoxport.empty())
-  {
-    char ports[SERIAL_PORT_MAX_NAMES][SERIAL_PORT_NAME_SIZE];
-
-    if(serial_port_list(ports) > 0)
-      mySettings->setValue("avoxport", ports[0]);
-  }
-
-  return true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void OSystem::loadConfig(const std::vector<settings_option_t>& options)
+void OSystem::consoleOpened()
 {
-  char *baseDir = nullptr, *homeDir = nullptr;
-  fs_system_directories(&baseDir, &homeDir,
-      ourOverrideBaseDir.empty() ? nullptr : ourOverrideBaseDir.c_str(),
-      ourOverrideBaseDirWithApp);
-
-  // Get fully-qualified pathnames, and make directories when needed
-  myBaseDir = FSNode(baseDir ? baseDir : "");
-  if(!myBaseDir.isDirectory())
-    myBaseDir.makeDir();
-
-  myHomeDir = FSNode(homeDir ? homeDir : "");
-  if(!myHomeDir.isDirectory())
-    myHomeDir.makeDir();
-
-  myStore.reset(stella_db_open(fs_node_path(myBaseDir.core())));
-  myPropSet->setStore(store());
-  settings_load(mySettings->core(), store(), options.data(), options.size());
-
-  // userDir is NOT affected by '-baseDir'and '-basedirinapp' params
-  string userDir{mySettings->getString("userdir")};
-  if(userDir.empty() && homeDir)
-    userDir = homeDir;
-  free(baseDir);
-  free(homeDir);
-  myUserDir = FSNode(userDir);
-  if(!myUserDir.isDirectory())
-    myUserDir.makeDir();
-
-  logger_set_parameters(mySettings->getInt("loglevel"),
-                                      mySettings->getBool("logtoconsole"));
-  logger_debug("Loading config options ...");
-
-  // Get updated paths for all configuration files
-  setConfigPaths();
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void OSystem::saveConfig()
-{
-  // Ask all subsystems to save their settings
-  if(myFrameBuffer && mySettings)
-    display_save(myFrameBuffer->core());
-
-  if(mySettings)
-  {
-    logger_debug("Saving config options ...");
-    settings_save(mySettings->core());
-  }
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void OSystem::setConfigPaths()
-{
-  // Make sure all required directories actually exist
-  const auto buildDirIfRequired = [](FSNode& path,
-                                     const FSNode& initialPath,
-                                     string_view pathToAppend = EmptyString)
-  {
-    path = initialPath;
-    if(pathToAppend != EmptyString)
-      path /= pathToAppend;
-    if(!path.isDirectory())
-      path.makeDir();
-  };
-
-  buildDirIfRequired(myStateDir, myBaseDir, "state");
-  buildDirIfRequired(myNVRamDir, myBaseDir, "nvram");
+  myConsole = make_unique<Console>(myApp);
 #ifdef DEBUGGER_SUPPORT
-  buildDirIfRequired(myCfgDir, myBaseDir, "cfg");
-#endif
-
-  myCheatFile = myBaseDir;  myCheatFile /= "stella.cht";
-  myPaletteFile = myBaseDir;  myPaletteFile /= "stella.pal";
-
-#if 0
-  // Debug code
-  auto dbgPath = [](string_view desc, const FSNode& location)
-  {
-    cerr << desc << ": " << location << '\n';
-  };
-  dbgPath("base dir  ", myBaseDir);
-  dbgPath("state dir ", myStateDir);
-  dbgPath("nvram dir ", myNVRamDir);
-  dbgPath("cfg dir   ", myCfgDir);
-  dbgPath("ssave dir ", mySnapshotSaveDir);
-  dbgPath("sload dir ", mySnapshotLoadDir);
-  dbgPath("bezel dir ", myBezelDir);
-  dbgPath("cheat file", myCheatFile);
-  dbgPath("pal file  ", myPaletteFile);
-#endif
-}
-
-#ifdef IMAGE_SUPPORT
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-const FSNode& OSystem::snapshotSaveDir()
-{
-  const string_view ssSaveDir = mySettings->getString("snapsavedir");
-  if(ssSaveDir == EmptyString)
-    mySnapshotSaveDir = userDir();
-  else
-    mySnapshotSaveDir = FSNode(ssSaveDir);
-  if(!mySnapshotSaveDir.isDirectory())
-    mySnapshotSaveDir.makeDir();
-
-  return mySnapshotSaveDir;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-const FSNode& OSystem::snapshotLoadDir()
-{
-  const string_view ssLoadDir = mySettings->getString("snaploaddir");
-  if(ssLoadDir == EmptyString)
-    mySnapshotLoadDir = userDir();
-  else
-    mySnapshotLoadDir = FSNode(ssLoadDir);
-  if(!mySnapshotLoadDir.isDirectory())
-    mySnapshotLoadDir.makeDir();
-
-  return mySnapshotLoadDir;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-const FSNode& OSystem::bezelDir()
-{
-  const string_view bezelDir = mySettings->getString("bezel.dir");
-  if(bezelDir == EmptyString)
-    myBezelDir = userDir();
-  else
-    myBezelDir = FSNode(bezelDir);
-  if(!myBezelDir.isDirectory())
-    myBezelDir.makeDir();
-
-  return myBezelDir;
-}
-#endif
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void OSystem::setUserDir(string_view path)
-{
-  mySettings->setValue("userdir", path);
-
-  myUserDir = FSNode(path);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool OSystem::checkUserPalette(bool outputError) const
-{
-  fs_data_t palette;
-
-  if(fs_node_open(myPaletteFile.core(), &palette, 0))
-    return false;
-
-  // Make sure the contains enough data for the NTSC, PAL and SECAM palettes
-  // This means 128 colours each for NTSC and PAL, at 3 bytes per pixel
-  // and 8 colours for SECAM at 3 bytes per pixel
-  const bool isValid = palette.size == PALETTE_FILE_SIZE;
-
-  fs_data_close(&palette);
-  if(!isValid && outputError)
-    cerr << "ERROR: invalid palette file " << paletteFile() << '\n';
-  return isValid;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-FBInitStatus OSystem::createFrameBuffer()
-{
-  // Re-initialize the framebuffer to current settings
-  FBInitStatus fbstatus = FBInitStatus::FailComplete;
-  switch(myEventHandler->state())
-  {
-    case EventHandlerState::EMULATION:
-    case EventHandlerState::PAUSE:
-  #ifdef GUI_SUPPORT
-    case EventHandlerState::OPTIONSMENU:
-    case EventHandlerState::CMDMENU:
-    case EventHandlerState::TIMEMACHINE:
-  #endif
-    case EventHandlerState::PLAYBACK:
-      if((fbstatus = myConsole->initializeVideo()) != FBInitStatus::Success)
-        return fbstatus;
-      break;
-
-  #ifdef GUI_SUPPORT
-    case EventHandlerState::LAUNCHER:
-      if((fbstatus = myLauncher->initializeVideo()) != FBInitStatus::Success)
-        return fbstatus;
-      break;
-  #endif
-
-  #ifdef DEBUGGER_SUPPORT
-    case EventHandlerState::DEBUGGER:
-      if((fbstatus = myDebugger->initializeVideo()) != FBInitStatus::Success)
-        return fbstatus;
-      break;
-  #endif
-
-    case EventHandlerState::NONE:  // Should never happen
-    default:
-      logger_error("ERROR: Unknown emulation state in createFrameBuffer()");
-      break;
-  }
-  return fbstatus;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void OSystem::createSound()
-{
-  if(!mySound)
-  {
-    sound_host_t host;
-
-    host.data = this;
-    host.message = [] (void* data, const char* text) {
-      static_cast<OSystem*>(data)->frameBuffer().showTextMessage(text);
-    };
-    host.gauge = [] (void* data, const char* what, const char* text, int value, int min, int max) {
-      static_cast<OSystem*>(data)->frameBuffer().showGaugeMessage(what, text,
-          static_cast<float>(value), static_cast<float>(min), static_cast<float>(max));
-    };
-    host.enabled = [] (void* data) {
-      if(console_t* const console = static_cast<OSystem*>(data)->consoleCore())
-        console_open_audio(console);
-    };
-    mySound.reset(sound_new(&myAudioSettings, &host));
-    if(!mySound)
-      throw std::bad_alloc();
-  }
-#ifndef SOUND_SUPPORT
-  audio_settings_set(&myAudioSettings, SETTING_AUDIO_ENABLED, false);
+  myDebugger = make_unique<Debugger>(*this, *myConsole);
+  myDebugger->initialize();
 #endif
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom)
+void OSystem::consoleClosing()
 {
-  bool showmessage = false;
-
-  // If same ROM has been given, we reload the current one (assuming one exists)
-  if(!newrom && rom == myRomFile)
-  {
-    showmessage = true;  // we show a message if a ROM is being reloaded
-  }
-  else
-  {
-    myRomFile = rom;
-    myRomMD5  = md5sum;
-
-    // Each time a new console is loaded, we simulate a cart removal
-    // Some carts need knowledge of this, as they behave differently
-    // based on how many power-cycles they've been through since plugged in
-    mySettings->setValue("romloadcount", -1); // we move to the next game initially
-  }
-
-  // Create an instance of the 2600 game console
-  ostringstream buf;
-
-  event_handler_send_startup(myEventHandler->core());
-
-  try
-  {
-    closeConsole();
-    myConsole = openConsole(myRomFile, myRomMD5);
-  }
-  catch(const runtime_error& e)
-  {
-    buf << "ERROR: " << e.what();
-    logger_error(buf.str().c_str());
-    return buf.str();
-  }
-
-  if(myConsole)
-  {
-  #ifdef DEBUGGER_SUPPORT
-    myDebugger = make_unique<Debugger>(*this, *myConsole);
-    myDebugger->initialize();
-  #endif
-  #ifdef CHEATCODE_SUPPORT
-    // Those that were on the command line are only meant for the first ROM
-    const string cheats{mySettings->getString("cheat")};
-
-    if(!cheats.empty())
-      mySettings->setValue("cheat", "");
-    cheats_open(&myCheats, consoleCore(), currentMD5(), cheats.c_str());
-  #endif
-    myEventHandler->reset(EventHandlerState::EMULATION);
-    event_handler_use_mouse(myEventHandler->core(), settings_get(mySettings->core(), "usemouse"));
-    if(createFrameBuffer() != FBInitStatus::Success)  // Takes care of initializeVideo()
-    {
-      logger_error("ERROR: Couldn't create framebuffer for console");
-      myEventHandler->reset(EventHandlerState::LAUNCHER);
-      return "ERROR: Couldn't create framebuffer for console";
-    }
-    console_open_audio(myConsole->core());
-
-    const string saveOnExit{settings().getString("saveonexit")};
-    const bool devSettings = settings().getBool("dev.settings");
-    const bool activeTM = settings().getBool(
-      devSettings ? "dev.timemachine" : "plr.timemachine");
-
-    if (saveOnExit == "all" && activeTM)
-      myEventHandler->handleEvent(Event::LoadAllStates);
-
-    if(showmessage)
-    {
-      const cartridge_t* const cart = myConsole->cartridge().core();
-      if(!cart->game[0])
-        myFrameBuffer->showTextMessage("New console created");
-      else
-        myFrameBuffer->showTextMessage(string{"Multicart "} +
-          bankswitch_list[cart->image_type].name + ", loading ROM" + cart->game);
-    }
-    buf << "Game console created:\n"
-        << "  ROM file: " << myRomFile.getShortPath() << '\n';
-    const FSNode propsFile(myRomFile.getPathWithExt(".pro"));
-    if(propsFile.exists())
-      buf << "  PRO file: " << propsFile.getShortPath() << '\n';
-    buf << '\n' << getROMInfo(*myConsole);
-    logger_info(buf.str().c_str());
-
-    display_update_cursor(myFrameBuffer->core());
-
-    event_handler_send_startup(myEventHandler->core());
-    m6532_update(myConsole->riot());
-
-  #ifdef DEBUGGER_SUPPORT
-    if(mySettings->getBool("debug"))
-      myEventHandler->enterDebugMode();
-  #endif
-
-    if(!showmessage)
-    {
-      if(settings().getBool(devSettings ? "dev.detectedinfo" : "plr.detectedinfo"))
-      {
-        ostringstream msg;
-
-        msg << myConsole->leftController().name() << "/" << myConsole->rightController().name()
-          << " - " << bankswitch_list[myConsole->cartridge().core()->image_type].name
-          << (myConsole->cartridge().isPlusROM() ? " PlusROM " : "")
-          << " - " << display_format_name(myConsole->core()->format);
-        myFrameBuffer->showTextMessage(msg.str());
-      }
-      else if(!myLauncherUsed)
-      {
-        ostringstream msg;
-
-        msg << "Stella " << STELLA_VERSION;
-        myFrameBuffer->showTextMessage(msg.str());
-      }
-    }
-
-    // Check for first PlusROM start
-    if(myConsole->cartridge().isPlusROM())
-    {
-      if(settings().getString("plusroms.fixedid") == EmptyString)
-      {
-        // Make sure there always is an id
-        constexpr int ID_LEN = 32;
-        constexpr string_view HEX_DIGITS{ "0123456789ABCDEF" };
-        char id_chr[ID_LEN] = { 0 };
-        rng_t rnd = { static_cast<uInt32>(TimerManager::getTicks()) };
-
-        for(char& c : id_chr)
-          c = HEX_DIGITS[rng_next(&rnd) % 16];
-
-        settings().setValue("plusroms.fixedid", string(id_chr, ID_LEN));
-
-        myEventHandler->changeStateByEvent(Event::PlusRomsSetupMode);
-      }
-
-      string id{settings().getString("plusroms.id")};
-
-      if(id == EmptyString)
-        id = settings().getString("plusroms.fixedid");
-
-      logger_info(("PlusROM Nick: " + string{settings().getString("plusroms.nick")} + ", ID: " + id).c_str());
-    }
-  }
-
-  return EmptyString;
+  myConsole.reset();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool OSystem::reloadConsole(bool nextrom)
-{
-  mySettings->setValue("romloadprev", !nextrom);
-
-  return createConsole(myRomFile, myRomMD5, false) == EmptyString;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-console_t* OSystem::consoleCore() const
-{
-  return myConsole ? myConsole->core() : nullptr;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool OSystem::hasConsole() const
-{
-  return myConsole != nullptr &&
-         myEventHandler->state() != EventHandlerState::LAUNCHER;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-const char* OSystem::currentMD5() const
-{
-  return properties_get(myConsole->properties().core(), PROP_CART_MD5);
-}
-
-#ifdef GUI_SUPPORT
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool OSystem::readHighScoreProps(high_score_props_t* props) const
-{
-  if(hasConsole())
-    return high_score_props_read(props,
-        properties_get(myConsole->properties().core(), PROP_CART_HIGHSCORE));
-
-  Properties properties;
-  myPropSet->getMD5(myLauncher->selectedRomMD5(), properties);
-  return high_score_props_read(props, properties_get(properties.core(), PROP_CART_HIGHSCORE));
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool OSystem::hasHighScores() const
-{
-  high_score_props_t props;
-  const bool hasThem = readHighScoreProps(&props);
-
-  high_score_props_free(&props);
-  return hasThem;
-}
-#endif
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void OSystem::takeSnapshot(uInt32 number)
-{
-#ifdef IMAGE_SUPPORT
-  snapshots_take(&mySnapshots, fs_node_path(snapshotSaveDir().core()), myRomFile.core(), number);
-#endif
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool OSystem::createLauncher(string_view startdir)
-{
-  closeConsole();
-
-  if(mySound)
-    sound_pause(mySound.get(), true);
-
-  mySettings->setValue("tmpromdir", startdir);
-  bool status = false;
-
-#ifdef GUI_SUPPORT
-  myEventHandler->reset(EventHandlerState::LAUNCHER);
-  if(createFrameBuffer() == FBInitStatus::Success)
-  {
-    myLauncher->reStack();
-    display_update_cursor(myFrameBuffer->core());
-
-    status = true;
-  }
-  else
-    logger_error("ERROR: Couldn't create launcher");
-#endif
-
-  myLauncherUsed = myLauncherUsed || status;
-  myLauncherLostFocus = !status;
-  return status;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool OSystem::launcherLostFocus()
-{
-  if(myLauncherLostFocus)
-    return true;
-
-  myLauncherLostFocus = true;
-  return false;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-string OSystem::getROMInfo(const FSNode& romfile)
-{
-  unique_ptr<Console> console;
-  try
-  {
-    string md5;
-    console = openConsole(romfile, md5);
-  }
-  catch(const runtime_error& e)
-  {
-    ostringstream buf;
-    buf << "ERROR: Couldn't get ROM info (" << e.what() << ")";
-    return buf.str();
-  }
-
-  return getROMInfo(*console);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void OSystem::toggleTimeMachine()
-{
-  state_manager_toggle_recording(&myStates, consoleCore());
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void OSystem::resetFps()
-{
-  fps_meter_reset(&myFpsMeter, 0);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-unique_ptr<Console> OSystem::openConsole(const FSNode& romfile, string& md5)
-{
-  // Open the cartridge image and read it in
-  const char* error = nullptr;
-  size_t size = 0;
-  const RomImage image = openROM(romfile, md5, size, &error);
-
-  if(error)
-    throw runtime_error(error);
-
-  // Get a valid set of properties, including any entered on the commandline
-  // For initial creation of the Cart, we're only concerned with the BS type
-  Properties props;
-
-  // Now create the cartridge
-  const string path = romfile.getPath();
-  cart_source_t source{};
-  source.image = image.get();
-  source.size = size;
-  source.path = path.c_str();
-  source.settings = mySettings->core();
-  source.message = [] (void* data, const char* text) {
-    const OSystem& osystem = *static_cast<OSystem*>(data);
-
-    if(settings_mode_get_bool(osystem.settings().core(), "extaccess"))
-      osystem.frameBuffer().showTextMessage(text);
-  };
-  source.data = this;
-  std::copy_n(md5.c_str(), std::min(md5.size() + 1, sizeof(source.md5) - 1), source.md5);
-
-  cartridge_t* const cart = console_open_cart(&source, romfile.getNameWithExt("").c_str(),
-                                              myPropSet->core(), props.core());
-  if(!cart)
-    throw runtime_error(source.error);
-
-  // Finally, create the console with the correct properties
-  return make_unique<Console>(*this, cart, props, romfile.getName());
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void OSystem::closeConsole()
+void OSystem::controllersChanged()
 {
   if(myConsole)
+    myConsole->updateControllers();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+DialogContainer* OSystem::dialogs(event_state state) const
+{
+  switch(state)
   {
-  #ifdef CHEATCODE_SUPPORT
-    // If a previous console existed, save cheats before creating a new one
-    cheats_close(&myCheats, currentMD5());
+    case EVENT_STATE_OPTIONS_MENU:      return myOptionsMenu.get();
+    case EVENT_STATE_COMMAND_MENU:      return myCommandMenu.get();
+    case EVENT_STATE_HIGH_SCORES_MENU:  return myHighScoresMenu.get();
+    case EVENT_STATE_MESSAGE_MENU:      return myMessageMenu.get();
+    case EVENT_STATE_PLUS_ROMS_MENU:    return myPlusRomMenu.get();
+    case EVENT_STATE_LAUNCHER:          return myLauncher.get();
+    case EVENT_STATE_TIME_MACHINE:      return myTimeMachine.get();
+  #ifdef DEBUGGER_SUPPORT
+    case EVENT_STATE_DEBUGGER:          return myDebugger.get();
   #endif
-    myConsole.reset();
+    default:                            return nullptr;
   }
 }
 
@@ -788,20 +126,13 @@ void OSystem::closeConsole()
 RomImage OSystem::openROM(const FSNode& rom, string& md5, size_t& size,
                           const char** error)
 {
-  // This method has a documented side-effect:
-  // It not only opens a ROM, but also adds a properties entry if the one for
-  // the ROM doesn't contain a valid name
   fs_data_t data;
-
   const char* const reason = rom_file_open(rom.core(), &data);
 
   if(error)
     *error = reason;
   if(reason)
     return {};
-
-  RomImage image(data);
-  size = data.size;
 
   // To save time, only generate an MD5 if we really need one
   if(md5.empty())
@@ -810,10 +141,9 @@ RomImage OSystem::openROM(const FSNode& rom, string& md5, size_t& size,
     md5_text(data.data, data.size, text);
     md5 = text;
   }
-
-  // Make sure to load a per-ROM properties entry, if one exists
-  rom_file_load_properties(rom.core(), md5.c_str(), myPropSet->core());
-  return image;
+  rom_file_load_properties(rom.core(), md5.c_str(), &myApp->known_roms);
+  size = data.size;
+  return RomImage(data);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -825,174 +155,115 @@ string OSystem::getROMMD5(const FSNode& rom)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-string OSystem::getROMInfo(const Console& console)
-{
-  const Properties& props = console.properties();
-  const bool swappedPorts = props.get(PROP_CONSOLE_SWAP_PORTS) == "YES";
-  ostringstream buf;
+// What the C code uses of all this, see app_gui.h
 
-  buf << "  Cart Name:       " << props.get(PROP_CART_NAME) << '\n'
-      << "  Cart MD5:        " << props.get(PROP_CART_MD5) << '\n'
-      << "  Controller 0:    " << console.leftController().about(swappedPorts) << '\n'
-      << "  Controller 1:    " << console.rightController().about(swappedPorts) << '\n'
-      << "  Display Format:  " << console_format_text(console.core()) << '\n'
-      << "  Bankswitch Type: " << console.cartridge().core()->about << '\n';
-
-  return buf.str();
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-float OSystem::frameRate() const
-{
-  return myConsole ? console_frame_rate(myConsole->core()) : 0;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-double OSystem::dispatchEmulation()
-{
-  if (!myConsole) return 0.;
-
-  tia_t* tia = myConsole->tia();
-  const emulation_timing_t& timing = myConsole->core()->timing;
-  const dispatch_result_t& dispatchResult = myWorker.result;
-
-  // Check whether we have a frame pending for rendering...
-  const bool framePending = tia_new_frame_pending(tia);
-  // ... and copy it to the frame buffer. It is important to do this before
-  // the worker is started to avoid racing.
-  if (framePending) {
-    fps_meter_add(&myFpsMeter, tia_frames_since_last_render(tia), cpu_features_get_time_usec());
-    tia_render_to_frame_buffer(tia);
+namespace {
+  OSystem& of(app_gui_t* gui) { return *reinterpret_cast<OSystem*>(gui); }
+  DialogContainer& of(app_dialogs_t* dialogs) {
+    return *reinterpret_cast<DialogContainer*>(dialogs);
   }
+} // namespace
 
-  // Start emulation on a dedicated thread. It will do its own scheduling to
-  // sync 6507 and real time and will run until we stop the worker.
-  emulation_worker_start(&myWorker, &timing, myConsole->machine());
-
-  // Render the frame. This may block, but emulation will continue to run on
-  // the worker, so the audio pipeline is kept fed :)
-  if (framePending) display_show_frame(myFrameBuffer->core(), myFpsMeter.fps);
-
-  // Stop the worker and wait until it has finished
-  const uInt64 totalCycles = emulation_worker_stop(&myWorker);
-
-  // Handle the dispatch result
-  switch (dispatchResult.status) {
-    case DISPATCH_OK:
-      break;
-
-    case DISPATCH_DEBUGGER:
-      #ifdef DEBUGGER_SUPPORT
-       myDebugger->start(
-          dispatchResult.message,
-          dispatchResult.address,
-          dispatchResult.was_read_trap,
-          dispatchResult.tooltip
-        );
-      #endif
-
-      break;
-
-    case DISPATCH_FATAL:
-      #ifdef DEBUGGER_SUPPORT
-        myDebugger->startWithFatalError(dispatchResult.message);
-      #else
-        cerr << dispatchResult.message << '\n';
-      #endif
-        break;
-
-    default:
-      throw runtime_error("invalid emulation dispatch result");
-  }
-
-  // Handle frying
-  if (dispatchResult.status == DISPATCH_OK &&
-      myEventHandler->frying())
-    console_fry(myConsole->core());
-
-  // Return the 6507 time used in seconds
-  return static_cast<double>(totalCycles) /
-      static_cast<double>(timing.cycles_per_second);
+app_gui_t* app_gui_new(app_t* app)
+{
+  return reinterpret_cast<app_gui_t*>(new OSystem(app));
 }
 
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void OSystem::mainLoop()
+void app_gui_create_dialogs(app_gui_t* gui)      { of(gui).createDialogs(); }
+void app_gui_free(app_gui_t* gui)                { delete &of(gui); }
+void app_gui_console_opened(app_gui_t* gui)      { of(gui).consoleOpened(); }
+void app_gui_console_closing(app_gui_t* gui)     { of(gui).consoleClosing(); }
+void app_gui_controllers_changed(app_gui_t* gui) { of(gui).controllersChanged(); }
+
+app_dialogs_t* app_gui_dialogs(app_gui_t* gui, event_state state)
 {
-  // 6507 time in microseconds
-  double virtualTime = static_cast<double>(cpu_features_get_time_usec());
-  // Nobody signals this one, it is there to park on until a frame is due
-  retro_eventcount_t frameDue;
+  if(state == EVENT_STATE_TIME_MACHINE)
+    of(gui).timeMachine().requestResize();
+  return reinterpret_cast<app_dialogs_t*>(of(gui).dialogs(state));
+}
 
-  if(!retro_eventcount_init_lock_free(&frameDue) || !emulation_worker_init(&myWorker))
-    throw runtime_error("failed to initialize main loop");
+display_status app_gui_open_launcher(app_gui_t* gui) { return of(gui).launcher().initializeVideo(); }
+void app_gui_close_launcher(app_gui_t* gui)          { of(gui).launcher().quit(); }
+const char* app_gui_selected_md5(app_gui_t* gui)
+{
+  return of(gui).launcher().selectedRomMD5().c_str();
+}
 
-  fps_meter_reset(&myFpsMeter, TIA_INITIAL_GARBAGE_FRAMES);
+void app_gui_ask_exit(app_gui_t*, bool loses_progress)
+{
+  StringList msg;
 
-  for(;;)
+  msg.emplace_back("Do you really want to exit emulation?");
+  if(loses_progress)
   {
-    const bool wasEmulation = myEventHandler->state() == EventHandlerState::EMULATION;
-
-    myEventHandler->poll(TimerManager::getTicks());
-    if(myQuitLoop) break;  // Exit if the user wants to quit
-
-    if (!wasEmulation && myEventHandler->state() == EventHandlerState::EMULATION) {
-      fps_meter_reset(&myFpsMeter, 0);
-      virtualTime = static_cast<double>(cpu_features_get_time_usec());
-    }
-
-    double timesliceSeconds;  // NOLINT
-
-    if (myEventHandler->state() == EventHandlerState::EMULATION)
-      // Dispatch emulation and render frame (if applicable)
-      timesliceSeconds = dispatchEmulation();
-    else if(myEventHandler->state() == EventHandlerState::PLAYBACK)
-    {
-      // Playback at emulation speed
-      timesliceSeconds = static_cast<double>(tia_scanlines_last_frame(myConsole->tia()) * 76) /
-        static_cast<double>(myConsole->core()->timing.cycles_per_second);
-      myFrameBuffer->update();
-    }
-    else
-    {
-      // Render the GUI with 60 Hz in all other modes
-      timesliceSeconds = 1. / 60.;
-      myFrameBuffer->update();
-    }
-
-    virtualTime += timesliceSeconds * 1e6;
-    const auto now = static_cast<double>(cpu_features_get_time_usec());
-
-    // We allow 6507 time to lag behind by one frame max
-    const double maxLag = myConsole
-      ? (
-        static_cast<double>(myConsole->core()->timing.cycles_per_frame) * 1e6 /
-        static_cast<double>(myConsole->core()->timing.cycles_per_second)
-      )
-      : 0;
-
-    if (now - virtualTime > maxLag)
-      // If 6507 time is lagging behind more than one frame we reset it to real time
-      virtualTime = now;
-    else if (virtualTime > now) {
-      // Wait until we have caught up with 6507 time
-      const int key = retro_eventcount_prepare_wait(&frameDue);
-      retro_eventcount_commit_wait_deadline(&frameDue, key,
-          static_cast<int64_t>(virtualTime - now));
-    }
+    msg.emplace_back("");
+    msg.emplace_back("You will lose all your progress.");
   }
-
-  // Cleanup time
-  emulation_worker_free(&myWorker);
-  retro_eventcount_free(&frameDue);
-#ifdef CHEATCODE_SUPPORT
-  if(myConsole)
-    cheats_close(&myCheats, currentMD5());
-
-  cheats_write_file(&myCheats, fs_node_path(myCheatFile.core()));
-#endif
+  MessageMenu::setMessage("Exit Emulation", msg, true);
 }
 
+bool app_gui_is_confirmed(app_gui_t* gui)          { return of(gui).messageMenu().confirmed(); }
+void app_gui_set_winds(app_gui_t* gui, int winds)  { of(gui).timeMachine().setEnterWinds(winds); }
 
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-string OSystem::ourOverrideBaseDir;
-bool OSystem::ourOverrideBaseDirWithApp = false;
+void app_dialogs_show(app_dialogs_t* dialogs)      { of(dialogs).reStack(); }
+void app_dialogs_close(app_dialogs_t* dialogs)     { of(dialogs).removeDialog(); }
+void app_dialogs_reload(app_dialogs_t* dialogs)    { of(dialogs).handleEvent(Event::UIReload); }
+bool app_dialogs_update(app_dialogs_t* dialogs)
+{
+  of(dialogs).tick();
+  return of(dialogs).needsRedraw();
+}
+void app_dialogs_draw(app_dialogs_t* dialogs, bool all)  { of(dialogs).draw(all); }
+void app_dialogs_render(app_dialogs_t* dialogs)          { of(dialogs).render(); }
+bool app_dialogs_can_resize(app_dialogs_t* dialogs) { return of(dialogs).baseDialogIsActive(); }
+
+void app_dialogs_time(app_dialogs_t* dialogs, uint64_t time) { of(dialogs).updateTime(time); }
+void app_dialogs_text(app_dialogs_t* dialogs, char text)     { of(dialogs).handleTextEvent(text); }
+void app_dialogs_key(app_dialogs_t* dialogs, int key, int mod, bool pressed, bool repeated)
+{
+  of(dialogs).handleKeyEvent(static_cast<StellaKey>(key), static_cast<StellaMod>(mod),
+                             pressed, repeated);
+}
+void app_dialogs_button(app_dialogs_t* dialogs, int stick, int button, bool pressed)
+{
+  of(dialogs).handleJoyBtnEvent(stick, button, pressed);
+}
+void app_dialogs_axis(app_dialogs_t* dialogs, int stick, int axis, int dir, int button)
+{
+  of(dialogs).handleJoyAxisEvent(stick, static_cast<JoyAxis>(axis), static_cast<JoyDir>(dir), button);
+}
+void app_dialogs_hat(app_dialogs_t* dialogs, int stick, int hat, int dir, int button)
+{
+  of(dialogs).handleJoyHatEvent(stick, hat, static_cast<JoyHatDir>(dir), button);
+}
+void app_dialogs_mouse_move(app_dialogs_t* dialogs, int x, int y)
+{
+  of(dialogs).handleMouseMotionEvent(x, y);
+}
+void app_dialogs_mouse_button(app_dialogs_t* dialogs, mouse_button button, bool pressed, int x, int y)
+{
+  of(dialogs).handleMouseButtonEvent(static_cast<MouseButton>(button), pressed, x, y);
+}
+
+#ifdef DEBUGGER_SUPPORT
+display_status app_gui_open_debugger(app_gui_t* gui) { return of(gui).debugger().initializeVideo(); }
+void app_debugger_begin(app_gui_t* gui)              { of(gui).debugger().setStartState(); }
+void app_debugger_end(app_gui_t* gui)                { of(gui).debugger().setQuitState(); }
+bool app_debugger_can_leave(app_gui_t* gui)          { return of(gui).debugger().canExit(); }
+void app_debugger_save(app_gui_t* gui)               { of(gui).debugger().quit(); }
+
+void app_debugger_stopped(app_gui_t* gui, const dispatch_result_t* result)
+{
+  if(result->status == DISPATCH_DEBUGGER)
+    of(gui).debugger().start(result->message, result->address, result->was_read_trap,
+                             result->tooltip);
+  else
+    of(gui).debugger().startWithFatalError(result->message);
+}
+
+void app_debugger_break_at(app_gui_t* gui, const char* address)
+{
+  Debugger& dbg = of(gui).debugger();
+  dbg.setBreakPoint(static_cast<uInt16>(dbg.stringToValue(address)));
+}
+#endif

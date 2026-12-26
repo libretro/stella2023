@@ -15,6 +15,8 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
+#include <cmath>
+
 #include "OSystem.hxx"
 #include "Console.hxx"
 #include "FrameBuffer.hxx"
@@ -248,7 +250,7 @@ void EmulationDialog::saveConfig()
     // update speed
     console_open_audio(instance().console().core());
     // update VSync
-    instance().console().initializeVideo();
+    app_open_picture(instance().app());
     instance().createFrameBuffer();
 
     ntsc_filter_enable_threads(&instance().frameBuffer().core()->view.picture.ntsc,

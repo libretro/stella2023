@@ -85,7 +85,6 @@ using ByteArray = std::vector<uInt8>;
 using ShortArray = std::vector<uInt16>;
 using StringList = std::vector<std::string>;
 using ByteBuffer = std::unique_ptr<uInt8[]>;  // NOLINT
-using DWordBuffer = std::unique_ptr<uInt32[]>;  // NOLINT
 
 // We use KB a lot; let's make a literal for it
 constexpr size_t operator "" _KB(unsigned long long size)
@@ -115,46 +114,6 @@ static const string EmptyString("");
 
 namespace BSPF
 {
-  static constexpr float PI_f = 3.141592653589793238462643383279502884F;
-  static constexpr double PI_d = 3.141592653589793238462643383279502884;
-
-  // CPU architecture type
-  // This isn't complete yet, but takes care of all the major platforms
-  #if defined(__i386__) || defined(_M_IX86)
-    static const string ARCH = "i386";
-  #elif defined(__x86_64__) || defined(_WIN64)
-    static const string ARCH = "x86_64";
-  #elif defined(__powerpc__) || defined(__ppc__)
-    static const string ARCH = "ppc";
-  #elif defined(__arm__) || defined(__thumb__)
-    static const string ARCH = "arm32";
-  #elif defined(__aarch64__)
-    static const string ARCH = "arm64";
-  #else
-    static const string ARCH = "NOARCH";
-  #endif
-
-  #if defined(BSPF_WINDOWS) || defined(__WIN32__)
-    #define FORCE_INLINE __forceinline
-  #else
-    #define FORCE_INLINE inline __attribute__((always_inline))
-  #endif
-
-  // Get next power of two greater than or equal to the given value
-  inline constexpr size_t nextPowerOfTwo(size_t size) {
-    if(size < 2) return 1;
-    size_t power2 = 1;
-    while(power2 < size)
-      power2 <<= 1;
-    return power2;
-  }
-
-  // Get next multiple of the given value
-  // Note that this only works when multiple is a power of two
-  inline constexpr size_t nextMultipleOf(size_t size, size_t multiple) {
-    return (size + multiple - 1) & ~(multiple - 1);
-  }
-
   // Make 2D-arrays using std::array less verbose
   template<typename T, size_t ROW, size_t COL>
   using array2D = std::array<std::array<T, COL>, ROW>;

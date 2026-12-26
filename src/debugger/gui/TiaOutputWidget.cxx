@@ -70,7 +70,7 @@ void TiaOutputWidget::saveSnapshot(int execDepth, string_view execPrefix,
 
   ostringstream sspath;
   string path;
-  sspath << instance().snapshotSaveDir()
+  sspath << FSNode::of(app_snapshot_save_directory(instance().app()))
          << instance().console().properties().get(PROP_CART_NAME);
 
   if(mark)

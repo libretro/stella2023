@@ -59,7 +59,7 @@
 #include "Stella16x32tFont.hxx"
 #include "Icons.hxx"
 #include "version.h"
-#include "MediaFactory.hxx"
+#include "platform_sdl.h"
 #include "LauncherDialog.hxx"
 #include "rng.h"
 
@@ -278,7 +278,7 @@ void LauncherDialog::addPathWidgets(int& ypos)
                                     buttonWidth, buttonHeight, helpIcon, kHelpCmd);
     const string key = instance().eventHandler().getMappingDesc(Event::UIHelp, EventMode::kMenuMode);
     myHelpButton->setToolTip("Click for help. (" + key + ")");
-    myHelpButton->setEnabled(MediaFactory::supportsURL());
+    myHelpButton->setEnabled(platform_can_open_url());
     wid.push_back(myHelpButton);
   }
   ypos += lineHeight + Dialog::vGap() * 2;
@@ -1110,7 +1110,7 @@ void LauncherDialog::handleCommand(CommandSender* sender, int cmd,
       const string& url = myRomInfoWidget->getUrl();
 
       if(url != EmptyString)
-        MediaFactory::openURL(url);
+        platform_open_url(url.c_str());
       break;
     }
 
