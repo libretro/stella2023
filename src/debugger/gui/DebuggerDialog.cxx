@@ -47,7 +47,6 @@
 #include "StellaMediumFont.hxx"
 #include "OptionsDialog.hxx"
 #include "BrowserDialog.hxx"
-#include "StateManager.hxx"
 #include "frame-manager/frame_manager.h"
 #include "OSystem.hxx"
 #include "Console.hxx"

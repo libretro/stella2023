@@ -75,7 +75,7 @@ class DeveloperDialog : public Dialog, DevSettingsHandler
   #endif
     };
 
-    // MUST be aligned with RewindManager!
+    // The same as REWIND_NUM_INTERVALS and REWIND_NUM_HORIZONS
     static constexpr int NUM_INTERVALS = 7;
     static constexpr int NUM_HORIZONS = 8;
 

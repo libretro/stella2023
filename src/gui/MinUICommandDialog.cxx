@@ -21,8 +21,7 @@
 #include "Dialog.hxx"
 #include "Font.hxx"
 #include "EventHandler.hxx"
-#include "StateManager.hxx"
-#include "RewindManager.hxx"
+#include "state_manager.h"
 #include "HighScoresManager.hxx"
 #include "HighScoresDialog.hxx"
 #include "OSystem.hxx"
@@ -135,7 +134,7 @@ void MinUICommandDialog::loadConfig()
   myHighScoresButton->setEnabled(instance().highScores().enabled());
 
   // Column 2
-  updateSlot(instance().state().currentSlot());
+  updateSlot(instance().states()->slot);
   updateWinds();
 
   // Column 3
@@ -208,7 +207,7 @@ void MinUICommandDialog::handleCommand(CommandSender* sender, int cmd,
     {
       event = Event::NextState;
       stateCmd = true;
-      const int slot = (instance().state().currentSlot() + 1) % 10;
+      const int slot = (instance().states()->slot + 1) % 10;
       updateSlot(slot);
       break;
     }
@@ -220,13 +219,13 @@ void MinUICommandDialog::handleCommand(CommandSender* sender, int cmd,
 
     case kRewindCmd:
       // rewind 5s
-      instance().state().rewindStates(5);
+      state_manager_back(instance().states(), instance().consoleCore(), 5);
       updateWinds();
       break;
 
     case kUnwindCmd:
       // unwind 5s
-      instance().state().unwindStates(5);
+      state_manager_forward(instance().states(), instance().consoleCore(), 5);
       updateWinds();
       break;
 
@@ -308,10 +307,10 @@ void MinUICommandDialog::updateTVFormat()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void MinUICommandDialog::updateWinds()
 {
-  const RewindManager& r = instance().state().rewindManager();
+  const rewind_buffer_t* r = &instance().states()->rewind;
 
-  myRewindButton->setEnabled(!r.atFirst());
-  myUnwindButton->setEnabled(!r.atLast());
+  myRewindButton->setEnabled(!rewind_at_first(r));
+  myUnwindButton->setEnabled(!rewind_at_last(r));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

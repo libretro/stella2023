@@ -31,6 +31,7 @@
 #include "Font.hxx"
 #include "MessageBox.hxx"
 #include "MediaFactory.hxx"
+#include "serial_port.h"
 #include "InputDialog.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -406,12 +407,17 @@ void InputDialog::loadConfig()
 
   // AtariVox serial port
   const string avoxport{settings.getString("avoxport")};
-  const StringList ports = MediaFactory::createSerialPort()->portNames();
+  char ports[SERIAL_PORT_MAX_NAMES][SERIAL_PORT_NAME_SIZE];
+  const int numPorts = serial_port_list(ports);
+  bool isListed = false;
   VariantList items;
 
-  for(const auto& port: ports)
-    VarList::push_back(items, port, port);
-  if(avoxport != EmptyString && !BSPF::contains(ports, avoxport))
+  for(int i = 0; i < numPorts; ++i)
+  {
+    VarList::push_back(items, ports[i], ports[i]);
+    isListed |= avoxport == ports[i];
+  }
+  if(avoxport != EmptyString && !isListed)
     VarList::push_back(items, avoxport, avoxport);
   if(items.empty())
     VarList::push_back(items, "None detected");

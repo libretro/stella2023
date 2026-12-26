@@ -25,9 +25,7 @@
 
 #include "OSystem.hxx"
 #include "Settings.hxx"
-#include "SerialPort.hxx"
 #if defined(BSPF_UNIX)
-  #include "SerialPortUNIX.hxx"
   #if defined(RETRON77)
     #include "settings_r77.h"
     #include "OSystemR77.hxx"
@@ -35,10 +33,8 @@
     #include "OSystemUNIX.hxx"
   #endif
 #elif defined(BSPF_WINDOWS)
-  #include "SerialPortWINDOWS.hxx"
   #include "OSystemWINDOWS.hxx"
 #elif defined(BSPF_MACOS)
-  #include "SerialPortMACOS.hxx"
   #include "OSystemMACOS.hxx"
   extern "C" {
     int stellaMain(int argc, char* argv[]);
@@ -104,19 +100,6 @@ class MediaFactory
       settings_r77_init(settings->core());
     #endif
       return settings;
-    }
-
-    static unique_ptr<SerialPort> createSerialPort()
-    {
-    #if defined(BSPF_UNIX)
-      return make_unique<SerialPortUNIX>();
-    #elif defined(BSPF_WINDOWS)
-      return make_unique<SerialPortWINDOWS>();
-    #elif defined(BSPF_MACOS)
-      return make_unique<SerialPortMACOS>();
-    #else
-      return make_unique<SerialPort>();
-    #endif
     }
 
     static unique_ptr<FBBackend> createVideoBackend(OSystem& osystem)

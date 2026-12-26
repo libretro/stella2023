@@ -26,8 +26,7 @@
 #include "DebuggerDialog.hxx"
 #include "PromptWidget.hxx"
 #include "DebuggerParser.hxx"
-#include "StateManager.hxx"
-#include "RewindManager.hxx"
+#include "state_manager.h"
 
 #include "Console.hxx"
 #include "system.h"
@@ -265,7 +264,7 @@ void Debugger::saveState(int state)
 {
   // Saving a state is implicitly a read-only operation, so we keep the
   // system locked, so no changes can occur
-  myOSystem.state().saveState(state);
+  state_manager_save(myOSystem.states(), myOSystem.consoleCore(), state);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -273,7 +272,7 @@ void Debugger::saveAllStates()
 {
   // Saving states is implicitly a read-only operation, so we keep the
   // system locked, so no changes can occur
-  myOSystem.state().rewindManager().saveAllStates();
+  state_manager_save_all(myOSystem.states(), myOSystem.consoleCore());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -284,7 +283,7 @@ void Debugger::loadState(int state)
 
   // State loading could initiate a bankswitch, so we allow it temporarily
   unlockSystem();
-  myOSystem.state().loadState(state);
+  state_manager_load(myOSystem.states(), myOSystem.consoleCore(), state);
   lockSystem();
 }
 
@@ -296,7 +295,7 @@ void Debugger::loadAllStates()
 
   // State loading could initiate a bankswitch, so we allow it temporarily
   unlockSystem();
-  myOSystem.state().rewindManager().loadAllStates();
+  state_manager_load_all(myOSystem.states(), myOSystem.consoleCore());
   lockSystem();
 }
 
@@ -654,28 +653,34 @@ void Debugger::nextFrame(int frames)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Debugger::updateRewindbuttons(const RewindManager& r)
+void Debugger::updateRewindbuttons()
 {
-  myDialog->rewindButton().setEnabled(!r.atFirst());
-  myDialog->unwindButton().setEnabled(!r.atLast());
+  const rewind_buffer_t* r = &myOSystem.states()->rewind;
+
+  myDialog->rewindButton().setEnabled(!rewind_at_first(r));
+  myDialog->unwindButton().setEnabled(!rewind_at_last(r));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt16 Debugger::windStates(uInt16 numStates, bool unwind, string& message)
 {
-  RewindManager& r = myOSystem.state().rewindManager();
+  state_manager_t* states = myOSystem.states();
+  console_t* console = myOSystem.consoleCore();
+  char text[40];
 
   saveOldState();
 
   unlockSystem();
 
   const uInt64 startCycles = tia_cycles(myOSystem.console().tia());
-  const uInt16 winds = r.windStates(numStates, unwind);
-  message = r.getUnitString(tia_cycles(myOSystem.console().tia()) - startCycles);
+  const uInt16 winds = unwind ? state_manager_forward(states, console, numStates)
+                              : state_manager_back(states, console, numStates);
+  rewind_time_text(console->machine, tia_cycles(myOSystem.console().tia()) - startCycles, text);
+  message = text;
 
   lockSystem();
 
-  updateRewindbuttons(r);
+  updateRewindbuttons();
   return winds;
 }
 
@@ -740,9 +745,9 @@ void Debugger::saveOldState(bool clearDirtyPages)
 void Debugger::addState(string_view rewindMsg)
 {
   // Add another rewind level to the Time Machine buffer
-  RewindManager& r = myOSystem.state().rewindManager();
-  r.addState(rewindMsg);
-  updateRewindbuttons(r);
+  rewind_add(&myOSystem.states()->rewind, myOSystem.consoleCore()->machine,
+             string{rewindMsg}.c_str(), false);
+  updateRewindbuttons();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -752,13 +757,12 @@ void Debugger::setStartState()
   lockSystem();
 
   // Save initial state and add it to the rewind list (except when in currently rewinding)
-  const RewindManager& r = myOSystem.state().rewindManager();
   // avoid invalidating future states when entering the debugger e.g. during rewind
-  if(r.atLast() && (myOSystem.eventHandler().state() != EventHandlerState::TIMEMACHINE
-     || myOSystem.state().mode() == StateManager::Mode::Off))
+  if(rewind_at_last(&myOSystem.states()->rewind) && (myOSystem.eventHandler().state() != EventHandlerState::TIMEMACHINE
+     || !myOSystem.states()->is_recording))
     addState("enter debugger");
   else
-    updateRewindbuttons(r);
+    updateRewindbuttons();
 
   // Set the 're-disassemble' flag, but don't do it until the next scheduled time
   myDialog->rom().invalidate(false);

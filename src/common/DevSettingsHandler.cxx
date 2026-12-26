@@ -20,9 +20,8 @@
 #include "m6502.h"
 #include "FrameBuffer.hxx"
 #include "OSystem.hxx"
-#include "RewindManager.hxx"
 #include "Settings.hxx"
-#include "StateManager.hxx"
+#include "state_manager.h"
 #include "tia.h"
 #include "Cart.hxx"
 
@@ -218,10 +217,8 @@ void DevSettingsHandler::applySettings(SettingsSet set)
   handleEnableDebugColors(myDebugColors[set]);
 
   // *** Time Machine tab ***
-  // update RewindManager
-  myOSystem.state().rewindManager().setup();
-  myOSystem.state().setRewindMode(myTimeMachine[set] ?
-    StateManager::Mode::TimeMachine : StateManager::Mode::Off);
+  state_manager_mode_changed(myOSystem.states());
+  myOSystem.states()->is_recording = myTimeMachine[set];
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

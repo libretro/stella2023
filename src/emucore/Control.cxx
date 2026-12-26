@@ -19,12 +19,11 @@
 
 #include "FrameBuffer.hxx"
 #include "FSNode.hxx"
-#include "MediaFactory.hxx"
 #include "OSystem.hxx"
-#include "SerialPort.hxx"
 #include "Settings.hxx"
 #include "Sound.hxx"
 #include "eeprom.h"
+#include "serial_port.h"
 #include "Control.hxx"
 
 
@@ -49,7 +48,6 @@ string Controller::about(bool swappedPorts) const
 
 namespace {
   const OSystem& osystem(void* data)  { return *static_cast<const OSystem*>(data); }
-  SerialPort& serialPort(void* port)  { return *static_cast<SerialPort*>(port); }
 
   string eepromFile(void* data, controller_type type)
   {
@@ -88,15 +86,11 @@ controller_host_t Controller::host(const OSystem& os)
     rect[3] = image.h();
   };
 
-  h.serial_open = [] (void*, const char* name, bool* opened) -> void* {
-    unique_ptr<SerialPort> port = MediaFactory::createSerialPort();
-    *opened = port->openPort(name);
-    return port.release();
-  };
-  h.serial_close = [] (void* port) { delete &serialPort(port); };
-  h.serial_cts   = [] (void* port) { return serialPort(port).isCTS(); };
-  h.serial_read  = [] (void* port, uint8_t* value) { return serialPort(port).readByte(*value); };
-  h.serial_write = [] (void* port, uint8_t value) { serialPort(port).writeByte(value); };
+  h.serial_open  = serial_port_open;
+  h.serial_close = serial_port_close;
+  h.serial_cts   = serial_port_cts;
+  h.serial_read  = serial_port_read;
+  h.serial_write = serial_port_write;
 
   h.eeprom_read = [] (void* data, controller_type type, uint8_t* contents) {
     std::ifstream in(eepromFile(data, type), std::ios::binary | std::ios::ate);

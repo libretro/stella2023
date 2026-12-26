@@ -22,8 +22,7 @@
 #include "FBSurface.hxx"
 #include "OSystem.hxx"
 #include "Widget.hxx"
-#include "StateManager.hxx"
-#include "RewindManager.hxx"
+#include "state_manager.h"
 #include "TimeLineWidget.hxx"
 #include "TIASurface.hxx"
 
@@ -407,7 +406,7 @@ void TimeMachineDialog::handleCommand(CommandSender* sender, int cmd,
     case kTimeline:
     {
       const Int32 winds = myTimeline->getValue() -
-          instance().state().rewindManager().getCurrentIdx() + 1;
+          static_cast<Int32>(rewind_position(&instance().states()->rewind)) + 1;
       handleWinds(winds);
       break;
     }
@@ -479,8 +478,11 @@ void TimeMachineDialog::handleCommand(CommandSender* sender, int cmd,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TimeMachineDialog::initBar()
 {
-  const RewindManager& r = instance().state().rewindManager();
-  const IntArray cycles = r.cyclesList();
+  const rewind_buffer_t* r = &instance().states()->rewind;
+  IntArray cycles;
+
+  for(unsigned i = 0; i < r->count; ++i)
+    cycles.push_back(static_cast<uInt32>(r->states[i]->cycles - rewind_first_cycles(r)));
 
   // Set range and intervals for timeline
   const uInt32 maxValue = cycles.size() > 1 ? static_cast<uInt32>(cycles.size() - 1) : 0;
@@ -521,43 +523,45 @@ string TimeMachineDialog::getTimeString(uInt64 cycles) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TimeMachineDialog::handleWinds(Int32 numWinds)
 {
-  RewindManager& r = instance().state().rewindManager();
+  const rewind_buffer_t* r = &instance().states()->rewind;
 
   if(numWinds)
   {
-    const uInt64 startCycles = r.getCurrentCycles();
-    if(numWinds < 0)      r.rewindStates(-numWinds);
-    else if(numWinds > 0) r.unwindStates(numWinds);
+    const uInt64 startCycles = rewind_current_cycles(r);
+    if(numWinds < 0)      state_manager_back(instance().states(), instance().consoleCore(), -numWinds);
+    else if(numWinds > 0) state_manager_forward(instance().states(), instance().consoleCore(), numWinds);
 
     const uInt64 elapsed = tia_cycles(instance().console().tia()) - startCycles;
     if(elapsed > 0)
     {
-      const string message = r.getUnitString(elapsed);
+      char text[40];
+
+      rewind_time_text(instance().console().machine(), elapsed, text);
 
       // TODO: add message text from addState()
-      myMessageWidget->setLabel((numWinds < 0 ? "(-" : "(+") + message + ")");
+      myMessageWidget->setLabel((numWinds < 0 ? "(-" : "(+") + string{text} + ")");
     }
   }
 
   // Update time
-  myCurrentTimeWidget->setLabel(getTimeString(r.getCurrentCycles() - r.getFirstCycles()));
-  myLastTimeWidget->setLabel(getTimeString(r.getLastCycles() - r.getFirstCycles()));
-  myTimeline->setValue(r.getCurrentIdx()-1);
+  myCurrentTimeWidget->setLabel(getTimeString(rewind_current_cycles(r) - rewind_first_cycles(r)));
+  myLastTimeWidget->setLabel(getTimeString(rewind_last_cycles(r) - rewind_first_cycles(r)));
+  myTimeline->setValue(r->current);
   // Update index
-  myCurrentIdxWidget->setValue(r.getCurrentIdx());
-  myLastIdxWidget->setValue(r.getLastIdx());
+  myCurrentIdxWidget->setValue(rewind_position(r));
+  myLastIdxWidget->setValue(r->count);
   // Enable/disable buttons
-  myRewindAllWidget->setEnabled(!r.atFirst());
-  myRewind1Widget->setEnabled(!r.atFirst());
-  myPlayBackWidget->setEnabled(!r.atLast());
-  myUnwindAllWidget->setEnabled(!r.atLast());
-  myUnwind1Widget->setEnabled(!r.atLast());
-  mySaveAllWidget->setEnabled(r.getLastIdx() != 0);
+  myRewindAllWidget->setEnabled(!rewind_at_first(r));
+  myRewind1Widget->setEnabled(!rewind_at_first(r));
+  myPlayBackWidget->setEnabled(!rewind_at_last(r));
+  myUnwindAllWidget->setEnabled(!rewind_at_last(r));
+  myUnwind1Widget->setEnabled(!rewind_at_last(r));
+  mySaveAllWidget->setEnabled(r->count != 0);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TimeMachineDialog::handleToggle()
 {
-  myToggleWidget->setBitmap(instance().state().mode() == StateManager::Mode::Off ?
-    RECORD.data() : STOP.data(), BUTTON_W, BUTTON_H);
+  myToggleWidget->setBitmap(instance().states()->is_recording ?
+    STOP.data() : RECORD.data(), BUTTON_W, BUTTON_H);
 }

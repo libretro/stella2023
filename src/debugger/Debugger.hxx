@@ -38,7 +38,6 @@ class CpuDebug;
 class RiotDebug;
 class TIADebug;
 class DebuggerParser;
-class RewindManager;
 
 #include <map>
 
@@ -375,7 +374,7 @@ class Debugger : public DialogContainer
     // rewind/unwind n states
     uInt16 windStates(uInt16 numStates, bool unwind, string& message);
     // update the rewind/unwind button state
-    void updateRewindbuttons(const RewindManager& r);
+    void updateRewindbuttons();
 
     // Following constructors and assignment operators not supported
     Debugger() = delete;

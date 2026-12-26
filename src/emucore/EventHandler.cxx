@@ -28,8 +28,7 @@
 #include "PropsSet.hxx"
 #include "Settings.hxx"
 #include "Sound.hxx"
-#include "StateManager.hxx"
-#include "RewindManager.hxx"
+#include "state_manager.h"
 #include "GlobalKeyHandler.hxx"
 #ifdef GUI_SUPPORT
 #include "HighScoresManager.hxx"
@@ -125,7 +124,7 @@ void EventHandler::initialize()
 void EventHandler::reset(EventHandlerState state)
 {
   setState(state);
-  myOSystem.state().reset();
+  state_manager_reset(myOSystem.states());
 #ifdef IMAGE_SUPPORT
   myOSystem.png().setContinuousSnapInterval(0);
 #endif
@@ -260,10 +259,8 @@ void EventHandler::poll(uInt64 time)
 
     m6532_update(myOSystem.console().riot());
 
-    // Now check if the StateManager should be saving or loading state
-    // (for rewind and/or movies
-    if(myOSystem.state().mode() != StateManager::Mode::Off)
-      myOSystem.state().update();
+    // One more for the time machine
+    state_manager_update(myOSystem.states(), myOSystem.consoleCore());
 
   #ifdef CHEATCODE_SUPPORT
     for(const auto& cheat: myOSystem.cheat().perFrame())
@@ -1384,7 +1381,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::SaveState:
       if(pressed && !repeated)
       {
-        myOSystem.state().saveState();
+        state_manager_save(myOSystem.states(), myOSystem.consoleCore(), -1);
         myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::STATE);
       }
       return;
@@ -1392,7 +1389,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::SaveAllStates:
       if(pressed && !repeated)
       {
-        myOSystem.frameBuffer().showTextMessage(myOSystem.state().rewindManager().saveAllStates());
+        state_manager_save_all(myOSystem.states(), myOSystem.consoleCore());
         myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::STATE);
       }
       return;
@@ -1400,7 +1397,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::PreviousState:
       if(pressed)
       {
-        myOSystem.state().changeState(-1);
+        state_manager_change_slot(myOSystem.states(), -1);
         myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::STATE);
       }
       return;
@@ -1408,7 +1405,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::NextState:
       if(pressed)
       {
-        myOSystem.state().changeState(+1);
+        state_manager_change_slot(myOSystem.states(), +1);
         myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::STATE);
       }
       return;
@@ -1416,7 +1413,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::ToggleAutoSlot:
       if(pressed && !repeated)
       {
-        myOSystem.state().toggleAutoSlot();
+        state_manager_toggle_auto_slot(myOSystem.states());
         myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::STATE);
       }
       return;
@@ -1424,7 +1421,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::LoadState:
       if(pressed && !repeated)
       {
-        myOSystem.state().loadState();
+        state_manager_load(myOSystem.states(), myOSystem.consoleCore(), -1);
         myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::STATE);
       }
       return;
@@ -1432,19 +1429,19 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::LoadAllStates:
       if(pressed && !repeated)
       {
-        myOSystem.frameBuffer().showTextMessage(myOSystem.state().rewindManager().loadAllStates());
+        state_manager_load_all(myOSystem.states(), myOSystem.consoleCore());
         myGlobalKeyHandler->setDirectSetting(GlobalKeyHandler::Setting::STATE);
       }
       return;
 
     case Event::RewindPause:
-      if(pressed) myOSystem.state().rewindStates();
+      if(pressed) state_manager_back(myOSystem.states(), myOSystem.consoleCore(), 1);
       if (myState == EventHandlerState::EMULATION)
         setState(EventHandlerState::PAUSE);
       return;
 
     case Event::UnwindPause:
-      if(pressed) myOSystem.state().unwindStates();
+      if(pressed) state_manager_forward(myOSystem.states(), myOSystem.consoleCore(), 1);
       if (myState == EventHandlerState::EMULATION)
         setState(EventHandlerState::PAUSE);
       return;
@@ -2669,7 +2666,7 @@ void EventHandler::enterTimeMachineMenuMode(uInt32 numWinds, bool unwind)
 #ifdef GUI_SUPPORT
   // add one extra state if we are in Time Machine mode
   // TODO: maybe remove this state if we leave the menu at this new state
-  myOSystem.state().addExtraState("enter Time Machine dialog"); // force new state
+  state_manager_add(myOSystem.states(), myOSystem.consoleCore(), "enter Time Machine dialog");
 
   if(numWinds)
     // hande winds and display wind message (numWinds != 0) in time machine dialog

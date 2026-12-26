@@ -141,6 +141,18 @@
     <ClCompile Include="..\..\emucore\serializer.c">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\common\fps_meter.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\common\rewind.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\common\state_manager.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\emulation_worker.c">
+      <Filter>Source Files\emucore</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\common\mouse_control.c">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
@@ -485,9 +497,6 @@
     </ClCompile>
     <ClCompile Include="..\..\common\audio\LanczosResampler.cxx">
       <Filter>Source Files\common\audio</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\emucore\EmulationWorker.cxx">
-      <Filter>Source Files\emucore</Filter>
     </ClCompile>
     <ClCompile Include="..\..\common\audio\HighPass.cxx">
       <Filter>Source Files\common\audio</Filter>
@@ -972,9 +981,6 @@
     <ClCompile Include="..\..\common\FBSurfaceSDL2.cxx">
       <Filter>Source Files\common</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\common\FpsMeter.cxx">
-      <Filter>Source Files\common</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\common\FSNodeZIP.cxx">
       <Filter>Source Files\common</Filter>
     </ClCompile>
@@ -1008,13 +1014,7 @@
     <ClCompile Include="..\..\common\PNGLibrary.cxx">
       <Filter>Source Files\common</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\common\RewindManager.cxx">
-      <Filter>Source Files\common</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\common\SoundSDL2.cxx">
-      <Filter>Source Files\common</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\common\StateManager.cxx">
       <Filter>Source Files\common</Filter>
     </ClCompile>
     <ClCompile Include="..\..\common\ThreadDebugging.cxx">
@@ -1032,7 +1032,7 @@
     <ClCompile Include="OSystemWINDOWS.cxx">
       <Filter>Source Files\os</Filter>
     </ClCompile>
-    <ClCompile Include="SerialPortWINDOWS.cxx">
+    <ClCompile Include="serial_port_windows.c">
       <Filter>Source Files\os</Filter>
     </ClCompile>
   </ItemGroup>
@@ -1077,6 +1077,21 @@
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\serializer.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\fps_meter.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\rewind.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\state_manager.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\serial_port.h">
+      <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\emucore\emulation_worker.h">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\mouse_control.h">
@@ -1466,9 +1481,6 @@
     <ClInclude Include="..\..\common\audio\LanczosResampler.hxx">
       <Filter>Header Files\common\audio</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\emucore\EmulationWorker.hxx">
-      <Filter>Header Files\emucore</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\common\audio\HighPass.hxx">
       <Filter>Header Files\common\audio</Filter>
     </ClInclude>
@@ -1519,9 +1531,6 @@
     </ClInclude>
     <ClInclude Include="..\..\gui\WhatsNewDialog.hxx">
       <Filter>Header Files\gui</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\emucore\SerialPort.hxx">
-      <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\gui\QuadTariDialog.hxx">
       <Filter>Header Files\gui</Filter>
@@ -1874,9 +1883,6 @@
     <ClInclude Include="..\..\common\FBSurfaceSDL2.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\common\FpsMeter.hxx">
-      <Filter>Header Files\common</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\common\FSNodeFactory.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
@@ -1907,9 +1913,6 @@
     <ClInclude Include="..\..\common\KeyMap.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\common\LinkedObjectPool.hxx">
-      <Filter>Header Files\common</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\common\MediaFactory.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
@@ -1934,9 +1937,6 @@
     <ClInclude Include="..\..\common\Rect.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\common\RewindManager.hxx">
-      <Filter>Header Files\common</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\common\SDL_lib.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
@@ -1944,9 +1944,6 @@
       <Filter>Header Files\common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\Stack.hxx">
-      <Filter>Header Files\common</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\common\StateManager.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\StellaKeys.hxx">
@@ -1983,9 +1980,6 @@
       <Filter>Header Files\os</Filter>
     </ClInclude>
     <ClInclude Include="OSystemWINDOWS.hxx">
-      <Filter>Header Files\os</Filter>
-    </ClInclude>
-    <ClInclude Include="SerialPortWINDOWS.hxx">
       <Filter>Header Files\os</Filter>
     </ClInclude>
     <ClInclude Include="Windows.hxx">

@@ -25,9 +25,7 @@ class Properties;
 class PropertiesSet;
 #include "rng.h"
 class Sound;
-class StateManager;
 class HighScoresManager;
-class EmulationWorker;
 #ifdef CHEATCODE_SUPPORT
   class CheatManager;
 #endif
@@ -53,7 +51,9 @@ class EmulationWorker;
 #include "FSNode.hxx"
 #include "FrameBufferConstants.hxx"
 #include "EventHandlerConstants.hxx"
-  #include "FpsMeter.hxx"
+#include "emulation_worker.h"
+#include "fps_meter.h"
+#include "state_manager.h"
 #include "Settings.hxx"
 #include "logger.h"
 #include "bspf.hxx"
@@ -158,11 +158,11 @@ class OSystem
   #endif
 
     /**
-      Get the state manager of the system.
-
-      @return The statemanager object
+      The states of the player, and what most of their functions need: the
+      console in C, which is nullptr as long as there is none.
     */
-    StateManager& state() const { return *myStateManager; }
+    state_manager_t* states() { return &myStates; }
+    console_t* consoleCore() const;
 
     /**
       This method should be called to save the current settings. It first asks
@@ -404,9 +404,8 @@ class OSystem
     string getROMInfo(const FSNode& romfile);
 
     /**
-      Toggle state rewind recording mode; this uses the RewindManager
-      for its functionality. Also makes sure that audio samples are
-      only saved if the recording mode is enabled.
+      Toggle state rewind recording mode; also makes sure that
+      audio samples are only saved if the recording mode is enabled.
     */
     void toggleTimeMachine();
 
@@ -577,8 +576,7 @@ class OSystem
     unique_ptr<JPGLibrary> myJPGLib;
   #endif
 
-    // Pointer to the StateManager object
-    unique_ptr<StateManager> myStateManager;
+    state_manager_t myStates{};
 
   #ifdef GUI_SUPPORT
     // Pointer to the HighScoresManager object
@@ -603,8 +601,9 @@ class OSystem
     string myFeatures;
     string myBuildInfo;
 
-    static constexpr uInt32 FPS_METER_QUEUE_SIZE = 100;
-    FpsMeter myFpsMeter{FPS_METER_QUEUE_SIZE};
+    fps_meter_t myFpsMeter{};
+    // Only during the main loop, and after an exception there
+    emulation_worker_t myWorker{};
 
     // If not empty, a hint for derived classes to use this as the
     // base directory (where all settings are stored)
@@ -662,7 +661,7 @@ class OSystem
     */
     static string getROMInfo(const Console& console);
 
-    double dispatchEmulation(EmulationWorker& emulationWorker);
+    double dispatchEmulation();
 
     // Following constructors and assignment operators not supported
     OSystem(const OSystem&) = delete;

@@ -31,8 +31,7 @@
 #include "tia.h"
 #include "frame-manager/frame_manager.h"
 #include "EventHandler.hxx"
-#include "StateManager.hxx"
-#include "RewindManager.hxx"
+#include "rewind.h"
 #include "m6502.h"
 #ifdef DEBUGGER_SUPPORT
   #include "Debugger.hxx"
@@ -1232,8 +1231,8 @@ void DeveloperDialog::handleSize()
   {
     for(i = horizon; i < NUM_HORIZONS; ++i)
     {
-      if(static_cast<uInt64>(size) * instance().state().rewindManager().INTERVAL_CYCLES[interval]
-         <= instance().state().rewindManager().HORIZON_CYCLES[i])
+      if(static_cast<uInt64>(size) * rewind_intervals[interval].cycles
+         <= rewind_horizons[i].cycles)
       {
         found = true;
         break;
@@ -1282,8 +1281,8 @@ void DeveloperDialog::handleInterval()
   {
     for(i = horizon; i < NUM_HORIZONS; ++i)
     {
-      if(static_cast<uInt64>(size) * instance().state().rewindManager().INTERVAL_CYCLES[interval]
-         <= instance().state().rewindManager().HORIZON_CYCLES[i])
+      if(static_cast<uInt64>(size) * rewind_intervals[interval].cycles
+         <= rewind_horizons[i].cycles)
       {
         found = true;
         break;
@@ -1320,8 +1319,8 @@ void DeveloperDialog::handleHorizon()
   {
     for(i = interval; i >= 0; --i)
     {
-      if(static_cast<uInt64>(size) * instance().state().rewindManager().INTERVAL_CYCLES[i]
-         <= instance().state().rewindManager().HORIZON_CYCLES[horizon])
+      if(static_cast<uInt64>(size) * rewind_intervals[i].cycles
+         <= rewind_horizons[horizon].cycles)
       {
         found = true;
         break;

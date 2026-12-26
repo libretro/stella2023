@@ -19,7 +19,7 @@
 #include "FrameBuffer.hxx"
 #include "PaletteHandler.hxx"
 #include "Sound.hxx"
-#include "StateManager.hxx"
+#include "state_manager.h"
 #include "TIASurface.hxx"
 
 #include "GlobalKeyHandler.hxx"
@@ -459,7 +459,7 @@ GlobalKeyHandler::SettingData GlobalKeyHandler::getSettingData(const Setting set
     {Setting::JITTER_SENSE,           {true,  onConsole(console_change_jitter_sense)}},
     {Setting::JITTER_REC,             {true,  onConsole(console_change_jitter_recovery)}},
     // *** Following functions are not used when cycling settings, but for "direct only" hotkeys ***
-    {Setting::STATE,                  {true,  std::bind(&StateManager::changeState, &myOSystem.state(), _1)}}, // temporary, not persisted
+    {Setting::STATE,                  {true,  [this](int direction) { state_manager_change_slot(myOSystem.states(), direction); }}}, // temporary, not persisted
     {Setting::PALETTE_ATTRIBUTE,      {true,  std::bind(&PaletteHandler::changeCurrentAdjustable, &myOSystem.frameBuffer().tiaSurface().paletteHandler(), _1)}},
     {Setting::NTSC_ATTRIBUTE,         {true,  std::bind(&TIASurface::changeCurrentNTSCAdjustable, &myOSystem.frameBuffer().tiaSurface(), _1)}},
     {Setting::CHANGE_SPEED,           {true,  onConsole(console_change_speed)}},

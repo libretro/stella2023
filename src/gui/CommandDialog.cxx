@@ -22,7 +22,7 @@
 #include "Dialog.hxx"
 #include "Font.hxx"
 #include "EventHandler.hxx"
-#include "StateManager.hxx"
+#include "state_manager.h"
 #include "OSystem.hxx"
 #include "Widget.hxx"
 #include "audio_settings.h"
@@ -122,8 +122,8 @@ void CommandDialog::loadConfig()
   myLeftDiffButton->setLabel(GUI::LEFT_DIFF + (switches_is_set(instance().console().switches(), SWITCH_LEFT_A) ? " A" : " B"));
   myRightDiffButton->setLabel(GUI::RIGHT_DIFF + (switches_is_set(instance().console().switches(), SWITCH_RIGHT_A) ? " A" : " B"));
   // Column 2
-  updateSlot(instance().state().currentSlot());
-  myTimeMachineButton->setLabel(instance().state().mode() == StateManager::Mode::TimeMachine ?
+  updateSlot(instance().states()->slot);
+  myTimeMachineButton->setLabel(instance().states()->is_recording ?
                                 "Time Machine On" : "No Time Machine");
   // Column 3
   updateTVFormat();
@@ -177,7 +177,7 @@ void CommandDialog::handleCommand(CommandSender* sender, int cmd,
     {
       event = Event::NextState;
       stateCmd = true;
-      updateSlot((instance().state().currentSlot() + 1) % 10);
+      updateSlot((instance().states()->slot + 1) % 10);
       break;
     }
     case kLoadStateCmd:

@@ -32,8 +32,7 @@
 #include "TIASurface.hxx"
 #include "Bezel.hxx"
 #include "FrameBuffer.hxx"
-#include "StateManager.hxx"
-#include "RewindManager.hxx"
+#include "state_manager.h"
 
 #ifdef DEBUGGER_SUPPORT
   #include "Debugger.hxx"
@@ -488,15 +487,15 @@ void FrameBuffer::update(UpdateMode mode)
 
       if(--frames <= 0)
       {
-        RewindManager& r = myOSystem.state().rewindManager();
-        const uInt64 prevCycles = r.getCurrentCycles();
+        const rewind_buffer_t* r = &myOSystem.states()->rewind;
+        const uInt64 prevCycles = rewind_current_cycles(r);
 
-        success = r.unwindStates(1);
+        success = state_manager_forward(myOSystem.states(), myOSystem.consoleCore(), 1);
 
         // Determine playback speed, the faster the more the states are apart
         const Int64 frameCycles = static_cast<Int64>(76) * std::max<Int32>(tia_scanlines_last_frame(myOSystem.console().tia()), 240);
-        const Int64 intervalFrames = r.getInterval() / frameCycles;
-        const Int64 stateFrames = (r.getCurrentCycles() - prevCycles) / frameCycles;
+        const Int64 intervalFrames = r->interval / frameCycles;
+        const Int64 stateFrames = (rewind_current_cycles(r) - prevCycles) / frameCycles;
 
         //frames = intervalFrames + std::sqrt(std::max(stateFrames - intervalFrames, 0));
         frames = std::round(std::sqrt(stateFrames));

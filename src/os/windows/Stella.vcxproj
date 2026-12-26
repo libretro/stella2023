@@ -1003,6 +1003,18 @@
     <ClCompile Include="..\..\common\tv_filters\ntsc_filter.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
+    <ClCompile Include="..\..\common\fps_meter.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\rewind.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\state_manager.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\emulation_worker.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
     <ClCompile Include="..\..\common\json_text.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
@@ -1031,7 +1043,6 @@
     <ClCompile Include="..\..\common\EventHandlerSDL2.cxx" />
     <ClCompile Include="..\..\common\FBBackendSDL2.cxx" />
     <ClCompile Include="..\..\common\FBSurfaceSDL2.cxx" />
-    <ClCompile Include="..\..\common\FpsMeter.cxx" />
     <ClCompile Include="..\..\common\FSNodeZIP.cxx" />
     <ClCompile Include="..\..\common\HighScoresManager.cxx" />
     <ClCompile Include="..\..\common\JoyMap.cxx" />
@@ -1042,11 +1053,9 @@
     <ClCompile Include="..\..\common\PhysicalJoystick.cxx" />
     <ClCompile Include="..\..\common\PJoystickHandler.cxx" />
     <ClCompile Include="..\..\common\PKeyboardHandler.cxx" />
-    <ClCompile Include="..\..\common\RewindManager.cxx" />
     <ClCompile Include="..\..\common\sdl_blitter\BilinearBlitter.cxx" />
     <ClCompile Include="..\..\common\sdl_blitter\BlitterFactory.cxx" />
     <ClCompile Include="..\..\common\sdl_blitter\QisBlitter.cxx" />
-    <ClCompile Include="..\..\common\StateManager.cxx" />
     <ClCompile Include="..\..\common\ThreadDebugging.cxx" />
     <ClCompile Include="..\..\common\tv_filters\NTSCFilter.cxx" />
     <ClCompile Include="..\..\common\VideoModeHandler.cxx" />
@@ -1267,7 +1276,6 @@
     <ClCompile Include="..\..\debugger\TimerMap.cxx">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug-NoDebugger|x64'">true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="..\..\emucore\EmulationWorker.cxx" />
     <ClCompile Include="..\..\emucore\FBSurface.cxx" />
     <ClCompile Include="..\..\emucore\GlobalKeyHandler.cxx" />
     <ClCompile Include="..\..\emucore\OSystemStandalone.cxx" />
@@ -1318,7 +1326,9 @@
     <ClCompile Include="FSNodeWINDOWS.cxx" />
     <ClCompile Include="OSystemWINDOWS.cxx" />
     <ClCompile Include="..\..\common\PNGLibrary.cxx" />
-    <ClCompile Include="SerialPortWINDOWS.cxx" />
+    <ClCompile Include="serial_port_windows.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
     <ClCompile Include="..\..\common\SoundSDL2.cxx" />
     <ClCompile Include="..\..\emucore\Cart.cxx" />
     <ClCompile Include="..\..\emucore\ConsoleHost.cxx" />
@@ -1454,7 +1464,6 @@
     <ClInclude Include="..\..\common\EventHandlerSDL2.hxx" />
     <ClInclude Include="..\..\common\FBBackendSDL2.hxx" />
     <ClInclude Include="..\..\common\FBSurfaceSDL2.hxx" />
-    <ClInclude Include="..\..\common\FpsMeter.hxx" />
     <ClInclude Include="..\..\common\FSNodeFactory.hxx" />
     <ClInclude Include="..\..\common\FSNodeZIP.hxx" />
     <ClInclude Include="..\..\common\HighScoresManager.hxx" />
@@ -1465,7 +1474,6 @@
     <ClInclude Include="..\..\common\image_text.h" />
     <ClInclude Include="..\..\common\jsonDefinitions.hxx" />
     <ClInclude Include="..\..\common\KeyMap.hxx" />
-    <ClInclude Include="..\..\common\LinkedObjectPool.hxx" />
     <ClInclude Include="..\..\common\MediaFactory.hxx" />
     <ClInclude Include="..\..\common\PaletteHandler.hxx" />
     <ClInclude Include="..\..\common\PhosphorHandler.hxx" />
@@ -1473,13 +1481,11 @@
     <ClInclude Include="..\..\common\PJoystickHandler.hxx" />
     <ClInclude Include="..\..\common\PKeyboardHandler.hxx" />
     <ClInclude Include="..\..\common\Rect.hxx" />
-    <ClInclude Include="..\..\common\RewindManager.hxx" />
     <ClInclude Include="..\..\common\sdl_blitter\BilinearBlitter.hxx" />
     <ClInclude Include="..\..\common\sdl_blitter\Blitter.hxx" />
     <ClInclude Include="..\..\common\sdl_blitter\BlitterFactory.hxx" />
     <ClInclude Include="..\..\common\sdl_blitter\QisBlitter.hxx" />
     <ClInclude Include="..\..\common\SDL_lib.hxx" />
-    <ClInclude Include="..\..\common\StateManager.hxx" />
     <ClInclude Include="..\..\common\StellaKeys.hxx" />
     <ClInclude Include="..\..\common\StringParser.hxx" />
     <ClInclude Include="..\..\common\ThreadDebugging.hxx" />
@@ -1698,7 +1704,6 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug-NoDebugger|x64'">true</ExcludedFromBuild>
     </ClInclude>
     <ClInclude Include="..\..\emucore\ControlLowLevel.hxx" />
-    <ClInclude Include="..\..\emucore\EmulationWorker.hxx" />
     <ClInclude Include="..\..\emucore\EventHandlerConstants.hxx" />
     <ClInclude Include="..\..\emucore\FBBackend.hxx" />
     <ClInclude Include="..\..\emucore\FBSurface.hxx" />
@@ -1706,7 +1711,6 @@
     <ClInclude Include="..\..\emucore\GlobalKeyHandler.hxx" />
     <ClInclude Include="..\..\emucore\OSystemStandalone.hxx" />
     <ClInclude Include="..\..\emucore\ProfilingRunner.hxx" />
-    <ClInclude Include="..\..\emucore\SerialPort.hxx" />
     <ClInclude Include="..\..\emucore\TIASurface.hxx" />
     <ClInclude Include="..\..\gui\ColorWidget.hxx" />
     <ClInclude Include="..\..\gui\ConsoleBFont.hxx" />
@@ -1751,7 +1755,6 @@
     <ClInclude Include="HomeFinder.hxx" />
     <ClInclude Include="OSystemWINDOWS.hxx" />
     <ClInclude Include="..\..\common\PNGLibrary.hxx" />
-    <ClInclude Include="SerialPortWINDOWS.hxx" />
     <ClInclude Include="..\..\common\SoundSDL2.hxx" />
     <ClInclude Include="..\..\common\Stack.hxx" />
     <ClInclude Include="..\..\common\version.h" />
@@ -1769,6 +1772,11 @@
     <ClInclude Include="..\..\emucore\PropsSet.hxx" />
     <ClInclude Include="..\..\emucore\rng.h" />
     <ClInclude Include="..\..\emucore\serializer.h" />
+    <ClInclude Include="..\..\common\fps_meter.h" />
+    <ClInclude Include="..\..\common\rewind.h" />
+    <ClInclude Include="..\..\common\state_manager.h" />
+    <ClInclude Include="..\..\common\serial_port.h" />
+    <ClInclude Include="..\..\emucore\emulation_worker.h" />
     <ClInclude Include="..\..\common\mouse_control.h" />
     <ClInclude Include="..\..\common\palette.h" />
     <ClInclude Include="..\..\common\phosphor.h" />

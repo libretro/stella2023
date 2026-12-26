@@ -3,7 +3,7 @@ MODULE := src/os/unix
 MODULE_OBJS := \
 	src/os/unix/FSNodePOSIX.o \
 	src/os/unix/OSystemUNIX.o \
-	src/os/unix/SerialPortUNIX.o
+	src/os/unix/serial_port_unix.o
 
 MODULE_DIRS += \
 	src/os/unix

@@ -53,7 +53,7 @@
 #include "JPGLibrary.hxx"
 #include "Console.hxx"
 #include "rng.h"
-#include "StateManager.hxx"
+#include "serial_port.h"
 #ifdef GUI_SUPPORT
   #include "HighScoresManager.hxx"
 #endif
@@ -62,14 +62,11 @@
 #include "dispatch_result.h"
 #include "m6532.h"
 
-  #include <chrono>
-
-  #include "EmulationWorker.hxx"
-  #include "TimerManager.hxx"
+#include <features/features_cpu.h>
+#include "TimerManager.hxx"
 
 #include "OSystem.hxx"
 
-  using namespace std::chrono;
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 OSystem::OSystem()
@@ -110,6 +107,9 @@ OSystem::OSystem()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 OSystem::~OSystem()
 {
+  emulation_worker_free(&myWorker);
+  state_manager_free(&myStates);
+
 #ifdef GUI_SUPPORT
   // BrowserDialog is a special dialog that is statically allocated
   // So we need to make sure that it is destroyed in the normal d'tor chain;
@@ -168,7 +168,17 @@ bool OSystem::initialize(const std::vector<settings_option_t>& options)
   myEventHandler = MediaFactory::createEventHandler(*this);
   myEventHandler->initialize();
 
-  myStateManager = make_unique<StateManager>(*this);
+  if(!state_manager_init(&myStates, mySettings->core(), myStateDir.getPath().c_str(),
+      [] (void* data, const char* text, bool isWind) {
+        const OSystem& self = *static_cast<const OSystem*>(data);
+        const EventHandlerState state = self.eventHandler().state();
+
+        // The time machine shows it by itself
+        if(!isWind || (state != EventHandlerState::TIMEMACHINE &&
+                       state != EventHandlerState::PLAYBACK))
+          self.frameBuffer().showTextMessage(text);
+      }, this))
+    return false;
 
   audio_settings_init(&myAudioSettings, mySettings->core());
 
@@ -208,10 +218,13 @@ bool OSystem::initialize(const std::vector<settings_option_t>& options)
   // If a previously set port is defined, use it;
   // otherwise use the first one found (if any)
   const string_view avoxport = mySettings->getString("avoxport");
-  const StringList ports = MediaFactory::createSerialPort()->portNames();
+  if(avoxport.empty())
+  {
+    char ports[SERIAL_PORT_MAX_NAMES][SERIAL_PORT_NAME_SIZE];
 
-  if(avoxport.empty() && !ports.empty())
-    mySettings->setValue("avoxport", ports[0]);
+    if(serial_port_list(ports) > 0)
+      mySettings->setValue("avoxport", ports[0]);
+  }
 
   return true;
 }
@@ -592,6 +605,12 @@ bool OSystem::reloadConsole(bool nextrom)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+console_t* OSystem::consoleCore() const
+{
+  return myConsole ? myConsole->core() : nullptr;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool OSystem::hasConsole() const
 {
   return myConsole != nullptr &&
@@ -659,14 +678,13 @@ string OSystem::getROMInfo(const FSNode& romfile)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void OSystem::toggleTimeMachine()
 {
-  myStateManager->toggleTimeMachine();
-  tia_set_audio_rewind_mode(myConsole->tia(), myStateManager->mode() != StateManager::Mode::Off);
+  state_manager_toggle_recording(&myStates, consoleCore());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void OSystem::resetFps()
 {
-  myFpsMeter.reset();
+  fps_meter_reset(&myFpsMeter, 0);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -832,39 +850,33 @@ float OSystem::frameRate() const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-double OSystem::dispatchEmulation(EmulationWorker& emulationWorker)
+double OSystem::dispatchEmulation()
 {
   if (!myConsole) return 0.;
 
   tia_t* tia = myConsole->tia();
   const emulation_timing_t& timing = myConsole->core()->timing;
-  dispatch_result_t dispatchResult;
+  const dispatch_result_t& dispatchResult = myWorker.result;
 
   // Check whether we have a frame pending for rendering...
   const bool framePending = tia_new_frame_pending(tia);
   // ... and copy it to the frame buffer. It is important to do this before
   // the worker is started to avoid racing.
   if (framePending) {
-    myFpsMeter.render(tia_frames_since_last_render(tia));
+    fps_meter_add(&myFpsMeter, tia_frames_since_last_render(tia), cpu_features_get_time_usec());
     tia_render_to_frame_buffer(tia);
   }
 
   // Start emulation on a dedicated thread. It will do its own scheduling to
   // sync 6507 and real time and will run until we stop the worker.
-  emulationWorker.start(
-    timing.cycles_per_second,
-    timing.max_cycles_per_timeslice,
-    timing.min_cycles_per_timeslice,
-    &dispatchResult,
-    myConsole->machine()
-  );
+  emulation_worker_start(&myWorker, &timing, myConsole->machine());
 
   // Render the frame. This may block, but emulation will continue to run on
   // the worker, so the audio pipeline is kept fed :)
-  if (framePending) myFrameBuffer->updateInEmulationMode(myFpsMeter.fps());
+  if (framePending) myFrameBuffer->updateInEmulationMode(myFpsMeter.fps);
 
   // Stop the worker and wait until it has finished
-  const uInt64 totalCycles = emulationWorker.stop();
+  const uInt64 totalCycles = emulation_worker_stop(&myWorker);
 
   // Handle the dispatch result
   switch (dispatchResult.status) {
@@ -908,17 +920,15 @@ double OSystem::dispatchEmulation(EmulationWorker& emulationWorker)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void OSystem::mainLoop()
 {
-  // 6507 time
-  time_point<high_resolution_clock> virtualTime = high_resolution_clock::now();
-  // The emulation worker
-  EmulationWorker emulationWorker;
+  // 6507 time in microseconds
+  double virtualTime = static_cast<double>(cpu_features_get_time_usec());
   // Nobody signals this one, it is there to park on until a frame is due
   retro_eventcount_t frameDue;
 
-  if(!retro_eventcount_init_lock_free(&frameDue))
+  if(!retro_eventcount_init_lock_free(&frameDue) || !emulation_worker_init(&myWorker))
     throw runtime_error("failed to initialize main loop");
 
-  myFpsMeter.reset(TIA_INITIAL_GARBAGE_FRAMES);
+  fps_meter_reset(&myFpsMeter, TIA_INITIAL_GARBAGE_FRAMES);
 
   for(;;)
   {
@@ -928,15 +938,15 @@ void OSystem::mainLoop()
     if(myQuitLoop) break;  // Exit if the user wants to quit
 
     if (!wasEmulation && myEventHandler->state() == EventHandlerState::EMULATION) {
-      myFpsMeter.reset();
-      virtualTime = high_resolution_clock::now();
+      fps_meter_reset(&myFpsMeter, 0);
+      virtualTime = static_cast<double>(cpu_features_get_time_usec());
     }
 
     double timesliceSeconds;  // NOLINT
 
     if (myEventHandler->state() == EventHandlerState::EMULATION)
       // Dispatch emulation and render frame (if applicable)
-      timesliceSeconds = dispatchEmulation(emulationWorker);
+      timesliceSeconds = dispatchEmulation();
     else if(myEventHandler->state() == EventHandlerState::PLAYBACK)
     {
       // Playback at emulation speed
@@ -951,30 +961,30 @@ void OSystem::mainLoop()
       myFrameBuffer->update();
     }
 
-    const duration<double> timeslice(timesliceSeconds);
-    virtualTime += duration_cast<high_resolution_clock::duration>(timeslice);
-    const time_point<high_resolution_clock> now = high_resolution_clock::now();
+    virtualTime += timesliceSeconds * 1e6;
+    const auto now = static_cast<double>(cpu_features_get_time_usec());
 
     // We allow 6507 time to lag behind by one frame max
     const double maxLag = myConsole
       ? (
-        static_cast<double>(myConsole->core()->timing.cycles_per_frame) /
+        static_cast<double>(myConsole->core()->timing.cycles_per_frame) * 1e6 /
         static_cast<double>(myConsole->core()->timing.cycles_per_second)
       )
       : 0;
 
-    if (duration_cast<duration<double>>(now - virtualTime).count() > maxLag)
+    if (now - virtualTime > maxLag)
       // If 6507 time is lagging behind more than one frame we reset it to real time
       virtualTime = now;
     else if (virtualTime > now) {
       // Wait until we have caught up with 6507 time
       const int key = retro_eventcount_prepare_wait(&frameDue);
       retro_eventcount_commit_wait_deadline(&frameDue, key,
-          duration_cast<microseconds>(virtualTime - now).count());
+          static_cast<int64_t>(virtualTime - now));
     }
   }
 
   // Cleanup time
+  emulation_worker_free(&myWorker);
   retro_eventcount_free(&frameDue);
 #ifdef CHEATCODE_SUPPORT
   if(myConsole)

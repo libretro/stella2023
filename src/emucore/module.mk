@@ -35,7 +35,7 @@ MODULE_OBJS := \
 	src/emucore/EventHandler.o \
 	src/emucore/cart_create.o \
 	src/emucore/emulation_timing.o \
-	src/emucore/EmulationWorker.o \
+	src/emucore/emulation_worker.o \
 	src/emucore/FrameBuffer.o \
 	src/emucore/FBSurface.o \
 	src/emucore/FSNode.o \

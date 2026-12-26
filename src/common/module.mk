@@ -9,7 +9,7 @@ MODULE_OBJS := \
 	src/common/EventHandlerSDL2.o \
 	src/common/FBBackendSDL2.o \
 	src/common/FBSurfaceSDL2.o \
-	src/common/FpsMeter.o \
+	src/common/fps_meter.o \
 	src/common/file_lend.o \
 	src/common/FSNodeZIP.o \
 	src/common/HighScoresManager.o \
@@ -29,9 +29,9 @@ MODULE_OBJS := \
 	src/common/PJoystickHandler.o \
 	src/common/PKeyboardHandler.o \
 	src/common/PNGLibrary.o \
-	src/common/RewindManager.o \
+	src/common/rewind.o \
 	src/common/SoundSDL2.o \
-	src/common/StateManager.o \
+	src/common/state_manager.o \
 	src/common/stella_db.o \
 	src/common/ThreadDebugging.o \
 	src/common/VideoModeHandler.o \

@@ -18,10 +18,9 @@
 #include "EventHandler.hxx"
 #include "FrameBuffer.hxx"
 #include "OSystem.hxx"
-#include "RewindManager.hxx"
 #include "Settings.hxx"
 #include "Sound.hxx"
-#include "StateManager.hxx"
+#include "state_manager.h"
 #include "TIASurface.hxx"
   #include "TimerManager.hxx"
 #include "version.h"
@@ -170,12 +169,10 @@ console_host_t Console::host(Console& console)
     const settings_t* settings = osystem.settings().core();
 
     osystem.frameBuffer().showFrameStats(settings_mode_get_bool(settings, "stats"));
-    osystem.state().rewindManager().setup();
-    osystem.state().setRewindMode(settings_mode_get_bool(settings, "timemachine") ?
-        StateManager::Mode::TimeMachine : StateManager::Mode::Off);
+    state_manager_mode_changed(osystem.states());
   };
   h.is_recording = [] (void* data) {
-    return self(data).myOSystem.state().mode() != StateManager::Mode::Off;
+    return self(data).myOSystem.states()->is_recording;
   };
 
   return h;
