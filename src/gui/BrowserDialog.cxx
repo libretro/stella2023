@@ -375,7 +375,7 @@ void BrowserDialog::updateUI(bool fileSelected)
     enable = !_selected->getText().empty();
   _okWidget->setEnabled(enable);
 
-  if(fileSelected && !_fileList->getList().empty() &&
+  if(fileSelected && !(_fileList->size() == 0) &&
      !_fileList->selected().isDirectory())
     _selected->setText(_fileList->getSelectedString());
 }

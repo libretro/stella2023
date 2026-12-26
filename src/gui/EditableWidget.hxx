@@ -13,150 +13,75 @@
 //
 // See the file "License.txt" for information on usage and redistribution of
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
+//
+//   Based on code from ScummVM - Scumm Interpreter
+//   Copyright (C) 2002-2004 The ScummVM project
 //============================================================================
 
 #ifndef EDITABLE_WIDGET_HXX
 #define EDITABLE_WIDGET_HXX
 
-#include <functional>
-
-#include "Widget.hxx"
 #include "Rect.hxx"
-#include "ContextMenu.hxx"
-#include "UndoHandler.hxx"
+#include "Widget.hxx"
+#include "edit.h"
 
 /**
- * Base class for widgets which need to edit text, like ListWidget and
- * EditTextWidget.
- *
- * Widgets wishing to enforce their own editing restrictions are able
- * to use a 'TextFilter' as described below.
- */
-class EditableWidget : public Widget, public CommandSender
+  Base class for widgets which need to edit text, for the C++ code of the dialogs
+  and the debugger; see edit.h. Those which edit in their own way override the
+  functions below.
+*/
+class EditableWidget : public CoreWidget
 {
+  friend struct EditBridge;
+
   public:
     /** Function used to test if a specified character can be inserted
         into the internal buffer */
-    using TextFilter = std::function<bool(char)>;
+    using TextFilter = bool (*)(char);
 
     enum {
-      kAcceptCmd  = 'EDac',
-      kCancelCmd  = 'EDcl',
-      kChangedCmd = 'EDch'
+      kAcceptCmd  = EDIT_ACCEPTED,
+      kCancelCmd  = EDIT_CANCELED,
+      kChangedCmd = EDIT_CHANGED
     };
 
   public:
-    EditableWidget(GuiObject* boss, const GUI::Font& font,
-                   int x, int y, int w, int h, string_view str = "");
-    ~EditableWidget() override = default;
+    EditableWidget(GuiObject* boss, const GUI::Font& font, int x, int y, int w, int h);
+    // One of the kinds that are in C
+    EditableWidget(GuiObject* boss, const GUI::Font& font, edit_t* core)
+      : CoreWidget(boss, font, &core->widget), myEdit{*core} { }
 
-    virtual void setText(string_view str, bool changed = false);
-    void setMaxLen(int len) { _maxLen = len; }
-    const string& getText() const { return _editString; }
-
-    bool isEditable() const	{ return _editable; }
-    bool isChanged() { return editString() != backupString(); }
-    virtual void setEditable(bool editable, bool hiliteBG = false);
-
-    bool handleText(char text) override;
-    bool handleKeyDown(StellaKey key, StellaMod mod) override;
-
-    // We only want to focus this widget when we can edit its contents
-    bool wantsFocus() const override { return _editable; }
-
-    // Set filter used to test whether a character can be inserted
-    void setTextFilter(const TextFilter& filter) { _filter = filter; }
+    void setText(string_view str) { edit_set(&myEdit, string{str}.c_str()); }
+    void setMaxLen(int len) { myEdit.max_length = len; }
+    string getText() const { return myEdit.text; }
+    bool isEditable() const { return myEdit.is_editable; }
+    bool isChanged() { return edit_is_changed(&myEdit); }
+    void setEditable(bool editable, bool hiliteBG = false) {
+      edit_set_editable(&myEdit, editable, hiliteBG);
+    }
+    void setTextFilter(TextFilter filter) { myEdit.filter = filter; }
 
   protected:
-    void handleMouseDown(int x, int y, MouseButton b, int clickCount) override;
-    void handleMouseUp(int x, int y, MouseButton b, int clickCount) override;
-    void handleMouseMoved(int x, int y) override;
-    void handleCommand(CommandSender* sender, int cmd, int data, int id) override;
-    virtual int caretOfs() const { return _editScrollOffset; }
-    int toCaretPos(int x) const;
+    virtual void startEditMode() { edit_default_start(&myEdit); }
+    virtual void endEditMode()   { edit_default_accept(&myEdit); }
+    virtual void abortEditMode() { edit_default_cancel(&myEdit); }
+    virtual Common::Rect getEditRect() const { return {}; }
 
-    void receivedFocusWidget() override;
-    void lostFocusWidget() override;
-    void tick() override;
-    bool wantsToolTip() const override;
-
-    virtual void startEditMode() { setFlags(Widget::FLAG_WANTS_RAWDATA);   }
-    virtual void endEditMode()   {
-      clearFlags(Widget::FLAG_WANTS_RAWDATA);
-      commit();
+    void commit() { edit_commit(&myEdit); }
+    void abort()  { edit_set(&myEdit, gui_text(myEdit.backup)); }
+    void resetSelection() { myEdit.selection = 0; }
+    void drawEditText(int x, int y, int w, ColorId color) {
+      edit_draw_text(&myEdit, x, y, w, color);
     }
-    virtual void abortEditMode()
-    {
-      clearFlags(Widget::FLAG_WANTS_RAWDATA);
-      abort();
-    }
-    void commit() { _backupString = _editString; }
-    void abort()  { setText(_backupString); }
+    void drawCaretSelection() { edit_draw_caret(&myEdit); }
 
-    virtual Common::Rect getEditRect() const = 0;
-    virtual int getCaretOffset() const;
-    void drawCaretSelection();
-    bool setCaretPos(int newPos);
-    bool moveCaretPos(int direction);
-    bool adjustOffset();
-
-    // This method is used internally by child classes wanting to
-    // access/edit the internal buffer
-    string& editString() { return _editString; }
-    string& backupString() { return _backupString; }
-    string selectString() const;
-    void resetSelection() { _selectSize = 0; }
-    int scrollOffset() const;
-
-  private:
-    // Line editing
-    bool killChar(int direction, bool addEdit = true);
-    bool killLine(int direction);
-    bool killWord(int direction);
-    bool moveWord(int direction, bool select);
-    bool markWord();
-
-    bool killSelectedText(bool addEdit = true);
-    int selectStartPos() const;
-    int selectEndPos() const;
-    // Clipboard
-    bool cutSelectedText();
-    bool copySelectedText();
-    bool pasteSelectedText();
-
-    // Use the current TextFilter to insert a character into the
-    // internal buffer
-    bool tryInsertChar(char c, int pos);
-
-    ContextMenu& mouseMenu();
-
-  private:
-    unique_ptr<ContextMenu> myMouseMenu;
-    bool    _isDragging{false};
-
-    bool   _editable{true};
-    string _editString;
-    string _backupString;
-    int    _maxLen{0};
-    unique_ptr<UndoHandler> myUndoHandler;
-
-    int    _caretPos{0};
-    int    _caretTimer{0};
-    bool   _caretEnabled{true};
-
-    // Size of current selected text
-    //    0 = no selection
-    //   <0 = selected left of caret
-    //   >0 = selected right of caret
-    int    _selectSize{0};
+    // What is shown, without anything else
+    void setEditString(string_view str) { edit_replace(&myEdit, string{str}.c_str()); }
+    void setBackupString(const char* str) { gui_set_text(&myEdit.backup, str); }
 
   protected:
-    int   _editScrollOffset{0};
-    bool  _editMode{true};
-    int   _dyText{0};
-
-  private:
-    TextFilter _filter;
+    edit_t& myEdit;
+    bool& _editMode{myEdit.is_editing};
 
   private:
     // Following constructors and assignment operators not supported

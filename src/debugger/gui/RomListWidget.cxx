@@ -41,7 +41,7 @@ RomListWidget::RomListWidget(GuiObject* boss, const GUI::Font& lfont,
   _textcolorhi = kTextColor;
 
   _editMode = false;
-  _dyText = -1; // fixes the vertical position of selected text
+  myEdit.text_dy = -1; // fixes the vertical position of selected text
 
   _cols = w / _fontWidth;
   _rows = h / _lineHeight;
@@ -88,32 +88,33 @@ RomListWidget::RomListWidget(GuiObject* boss, const GUI::Font& lfont,
     myCheckList.push_back(t);
   }
 
-  // Add filtering
-  const EditableWidget::TextFilter f = [&](char c)
+  setTextFilter(filterFor(_base));
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+EditableWidget::TextFilter RomListWidget::filterFor(Common::Base::Fmt base)
+{
+  switch(base)
   {
-    switch(_base)
-    {
-      case Common::Base::Fmt::_16:
-      case Common::Base::Fmt::_16_1:
-      case Common::Base::Fmt::_16_2:
-      case Common::Base::Fmt::_16_4:
-      case Common::Base::Fmt::_16_8:
-        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || c == ' ';
+    case Common::Base::Fmt::_16:
+    case Common::Base::Fmt::_16_1:
+    case Common::Base::Fmt::_16_2:
+    case Common::Base::Fmt::_16_4:
+    case Common::Base::Fmt::_16_8:
+      return [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || c == ' '; };
 
-      case Common::Base::Fmt::_2:
-      case Common::Base::Fmt::_2_8:
-      case Common::Base::Fmt::_2_16:
-        return c == '0' || c == '1' || c == ' ';
+    case Common::Base::Fmt::_2:
+    case Common::Base::Fmt::_2_8:
+    case Common::Base::Fmt::_2_16:
+      return [](char c) { return c == '0' || c == '1' || c == ' '; };
 
-      case Common::Base::Fmt::_10:
-        return (c >= '0' && c <= '9') || c == ' ';
+    case Common::Base::Fmt::_10:
+      return [](char c) { return (c >= '0' && c <= '9') || c == ' '; };
 
-      case Common::Base::Fmt::_DEFAULT:
-      default:  // TODO - properly handle all other cases
-        return false;
-    }
-  };
-  setTextFilter(f);
+    case Common::Base::Fmt::_DEFAULT:
+    default:  // TODO - properly handle all other cases
+      return [](char) { return false; };
+  }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -606,9 +607,7 @@ void RomListWidget::drawWidget(bool hilite)
       {
         if(_selectedItem == pos && _editMode)
         {
-          adjustOffset();
-          s.drawString(_font, editString(), _x + r.x(), ypos, r.w(), textColor,
-                        TextAlign::Left, -_editScrollOffset, false);
+          drawEditText(_x + r.x(), ypos, r.w(), textColor);
 
           drawCaretSelection();
         }
@@ -671,6 +670,8 @@ void RomListWidget::startEditMode()
       default:
         _base = Common::Base::format();
     }
+
+    setTextFilter(filterFor(_base));
 
     // Widget gets raw data while editing
     EditableWidget::startEditMode();

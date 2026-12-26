@@ -16,8 +16,9 @@
 //==========================================================================*/
 /*
   Checks the dialogs and their widgets: the order of the focus, tabs, what is sent
-  when something is clicked or held, tips and help. The video, the settings and the
-  mappings are replaced by functions of this file.
+  when something is clicked or held, tips and help, typing and what can be undone,
+  menus and lists. The video, the settings, the clipboard and the mappings are
+  replaced by functions of this file.
 
   Build and run, from the top of the tree:
 
@@ -26,7 +27,9 @@
        -Isrc/common/tv_filters -Isrc/lib/sqlite -Ilibretro-common/include \
        test/libretro/gui_test.c src/gui/gui_widget.c src/gui/widgets.c \
        src/gui/gui_dialog.c src/gui/dialogs.c src/gui/tip.c src/gui/fonts.c \
-       src/gui/icons.c src/common/surface.c \
+       src/gui/icons.c src/gui/menu.c src/gui/edit.c src/gui/lists.c \
+       src/common/surface.c libretro-common/string/stdstring.c \
+       libretro-common/encodings/encoding_utf.c \
        libretro-common/compat/compat_strl.c \
        libretro-common/compat/compat_strcasestr.c \
        -o gui_test && ./gui_test
@@ -38,7 +41,9 @@
 
 #include <compat/strl.h>
 
+#include "event_source_sdl.h"
 #include "gui_dialog.h"
+#include "lists.h"
 #include "platform_sdl.h"
 
 static int failures;
@@ -165,6 +170,27 @@ bool platform_open_url(const char *url)
 {
    strlcpy(opened_url, url, sizeof(opened_url));
    return true;
+}
+
+static char clipboard[256];
+
+void event_source_copy_text(const char *text)
+{
+   strlcpy(clipboard, text, sizeof(clipboard));
+}
+
+char *event_source_paste_text(void)
+{
+   char *text = (char*)malloc(sizeof(clipboard));
+
+   if (text)
+      strcpy(text, clipboard);
+   return text;
+}
+
+void event_source_free_text(char *text)
+{
+   free(text);
 }
 
 /* -- A dialog --------------------------------------------------------------- */
@@ -558,6 +584,201 @@ static void test_joystick(void)
    end();
 }
 
+static void type(const char *text)
+{
+   while (*text)
+      app_dialogs_text(&stack, *text++);
+}
+
+static void test_edit(void)
+{
+   edit_line_t *line;
+   edit_t *edit;
+
+   begin();
+   line = edit_line_new(&base->object, font, 10, 50, 100, 15, "");
+   edit = &line->edit;
+   dialog_add_focus(base, &edit->widget);
+   app_dialogs_show(&stack);
+   edit_line_set(line, "one two", false);
+   CHECK(edit->caret == 7 && !edit_is_changed(edit));
+
+   type(" thr\"ee");
+   CHECK(!strcmp(edit->text, "one two three") && last_cmd == EDIT_CHANGED);
+   CHECK(edit_is_changed(edit));
+   /* All that was typed is one change. */
+   press(EVENT_Undo);
+   CHECK(!strcmp(edit->text, "one two") && edit->caret == 7);
+   press(EVENT_Redo);
+   CHECK(!strcmp(edit->text, "one two three") && edit->caret == 13);
+   CHECK(edit->scroll == 13 * font->maxwidth - 94);
+   app_dialogs_draw(&stack, true);
+
+   press(EVENT_MoveLeftWord);
+   CHECK(edit->caret == 8 && !edit->selection);
+   press(EVENT_SelectLeftWord);
+   CHECK(edit->caret == 4 && edit->selection == 4);
+   app_dialogs_draw(&stack, true);
+   press(EVENT_Cut);
+   CHECK(!strcmp(edit->text, "one three") && !strcmp(clipboard, "two "));
+   press(EVENT_MoveEnd);
+   strcpy(clipboard, "\"\"a\"b");
+   press(EVENT_Paste);
+   CHECK(!strcmp(edit->text, "one three_a_b"));
+   press(EVENT_DeleteHome);
+   CHECK(!edit->length && !edit->caret && !edit->scroll);
+   press(EVENT_Undo);
+   press(EVENT_Undo);
+   press(EVENT_Undo);
+   CHECK(!strcmp(edit->text, "one two three"));
+   press(EVENT_SelectAll);
+   type("x");
+   CHECK(!strcmp(edit->text, "x"));
+
+   edit->max_length = 3;
+   type("yz!");
+   CHECK(!strcmp(edit->text, "xyz"));
+   press(EVENT_MoveHome);
+   press(EVENT_Delete);
+   CHECK(!strcmp(edit->text, "yz"));
+   strcpy(clipboard, "1234");
+   press(EVENT_Paste);
+   CHECK(!strcmp(edit->text, "1yz"));
+   press(EVENT_AbortEdit);
+   CHECK(!strcmp(edit->text, "one") && last_cmd == EDIT_CANCELED);
+
+   /* The word at the mouse */
+   edit->max_length = 0;
+   edit_line_set(line, "left right", false);
+   edit->scroll     = 0;
+   click(&edit->widget, 60, 5);
+   click(&edit->widget, 60, 5);
+   CHECK(edit->caret == 5 && edit->selection == 5);
+
+   /* The menu of the right button */
+   use_button(MOUSE_BUTTON_RIGHT, true, 20, 55);
+   CHECK(stack.count == 2 && edit->menu->count == 3);
+   press(EVENT_UIDown);
+   press(EVENT_UISelect);
+   CHECK(stack.count == 1 && !strcmp(clipboard, "right"));
+   end();
+}
+
+static void test_popup(void)
+{
+   popup_t *popup;
+   char name[24];
+   char tag[24];
+   int i;
+
+   begin();
+   popup = popup_new(&base->object, font, 10, 50, 100, 15, "Which", 0, 700);
+   for (i = 0; i < 30; i++)
+   {
+      sprintf(name, "Item %d", i);
+      sprintf(tag, "T%d", i);
+      menu_add(popup->menu, name, tag);
+   }
+   dialog_add_focus(base, &popup->edit.widget);
+   menu_select_tag(popup->menu, "none", "t2");
+   popup_update(popup);
+   app_dialogs_show(&stack);
+   app_dialogs_draw(&stack, true);
+   CHECK(!strcmp(popup->edit.text, "Item 2"));
+
+   press(EVENT_UIDown);
+   CHECK(last_cmd == 700 && last_data == 3 && !strcmp(popup->edit.text, "Item 3"));
+   press(EVENT_UIHome);
+   num_commands = 0;
+   press(EVENT_UIUp);
+   CHECK(!num_commands && popup->menu->selected == 0);
+
+   /* There are too many of them to show them all. */
+   press(EVENT_UISelect);
+   CHECK(stack.count == 2 && popup->menu->rows == 16 && popup->menu->marked == 1);
+   app_dialogs_draw(&stack, true);
+   press(EVENT_UIPgDown);
+   CHECK(popup->menu->first == 14);
+   press(EVENT_UIPgDown);
+   CHECK(popup->menu->marked == 16);
+   press(EVENT_UIUp);
+   press(EVENT_UISelect);
+   CHECK(stack.count == 1 && last_cmd == 700 && last_data == 28);
+   CHECK(!strcmp(menu_tag(popup->menu), "T28"));
+
+   /* A click elsewhere changes nothing. */
+   click(&popup->edit.widget, 50, 5);
+   CHECK(stack.count == 2 && popup->menu->selected == 28);
+   app_dialogs_mouse_button(&stack, MOUSE_BUTTON_LEFT, true, 1, 1);
+   CHECK(stack.count == 1 && popup->menu->selected == 28);
+   end();
+}
+
+static void test_lists(void)
+{
+   list_t *list;
+   check_list_t *checks;
+   int i;
+
+   begin();
+   list = list_new(&base->object, font, 10, 40, 150, 10 * font_line_height(font), true, true);
+   for (i = 0; i < 40; i++)
+      texts_add(&list->texts, i == 20 ? "wanted" : "other");
+   dialog_add_focus(base, &list->edit.widget);
+   list_update(list);
+   app_dialogs_show(&stack);
+   CHECK(list->rows == 10 && list->selected == 0);
+   list_select_text(list, "wanted");
+   CHECK(list->selected == 20 && list->first == 15 && list->bar->pos == 15);
+   app_dialogs_draw(&stack, true);
+   press(EVENT_UIPgDown);
+   CHECK(list->selected == 29 && list->first == 20);
+   CHECK(last_cmd == LIST_SELECTED && last_data == 29);
+   click(&list->edit.widget, 5, 5);
+   CHECK(list->selected == 20);
+   use_button(MOUSE_WHEEL_DOWN, true, 20, 60);
+   CHECK(list->first == 24 && list->selected == 20 && last_cmd == LIST_SCROLLED);
+
+   press(EVENT_UISelect);
+   type("!");
+   app_dialogs_draw(&stack, true);
+   press(EVENT_EndEdit);
+   CHECK(!strcmp(texts_get(&list->texts, 20), "wanted!") && !list->edit.is_editing);
+   press(EVENT_UISelect);
+   type("?");
+   press(EVENT_AbortEdit);
+   CHECK(!strcmp(texts_get(&list->texts, 20), "wanted!") && !list->edit.is_editing);
+   edit_set_editable(&list->edit, false, false);
+   press(EVENT_UISelect);
+   CHECK(last_cmd == LIST_ACTIVATED && last_data == 20);
+
+   texts_clear(&list->texts);
+   list_update(list);
+   CHECK(list->selected == 0 && list->first == 0);
+   press(EVENT_UIEnd);
+   press(EVENT_UISelect);
+   app_dialogs_draw(&stack, true);
+   end();
+
+   begin();
+   checks = check_list_new(&base->object, font, 10, 40, 150, 5 * font_line_height(font));
+   for (i = 0; i < 8; i++)
+      check_list_add(checks, "check", i == 1);
+   dialog_add_focus(base, &checks->list.edit.widget);
+   check_list_update(checks);
+   app_dialogs_show(&stack);
+   app_dialogs_draw(&stack, true);
+   CHECK(checks->boxes[1]->is_checked && !checks->boxes[0]->is_checked);
+   click(&checks->boxes[0]->button.text.widget, 5, 5);
+   CHECK(checks->is_checked[0] && last_cmd == LIST_CHECKED && last_data == 0);
+   /* The box of the row, not that of the text */
+   list_select(&checks->list, 7);
+   app_dialogs_draw(&stack, true);
+   press(EVENT_UISelect);
+   CHECK(checks->is_checked[7] && last_data == 7);
+   end();
+}
+
 static void test_fonts(void)
 {
    int i;
@@ -595,6 +816,9 @@ int main(void)
    test_tabs();
    test_tips();
    test_joystick();
+   test_edit();
+   test_popup();
+   test_lists();
    printf("%d failures\n", failures);
    return failures != 0;
 }

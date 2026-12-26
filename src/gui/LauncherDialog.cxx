@@ -496,7 +496,7 @@ void LauncherDialog::loadConfig()
 
   // Assume that if the list is empty, this is the first time that loadConfig()
   // has been called (and we should reload the list)
-  if(myList->getList().empty())
+  if((myList->size() == 0))
   {
     FSNode node(romdir.empty() ? "~" : romdir);
     if(!myList->isDirectory(node))
@@ -539,7 +539,7 @@ void LauncherDialog::updateUI()
 
   // Indicate how many files were found
   ostringstream buf;
-  buf << (myList->getList().size() - (currentDir().hasParent() ? 1 : 0))
+  buf << (myList->size() - (currentDir().hasParent() ? 1 : 0))
     << (myShortCount ? " items" : " items found");
   myRomCount->setLabel(buf.str());
 
@@ -1241,7 +1241,7 @@ void LauncherDialog::openContextMenu(int x, int y)
   contextMenu().addItems(varItems);
 
   // Add menu at current x,y mouse location
-  contextMenu().show(x + getAbsX(), y + getAbsY(), surface().dstRect(), 0);
+  contextMenu().show(x + getAbsX(), y + getAbsY(), 0);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1251,7 +1251,7 @@ void LauncherDialog::loadRandomRom()
   int tries = 100; // limit to 100 tries, in case the directory contains no ROMs
 
   do {
-    myList->setSelected(rng_next(&rand) % myList->getList().size());
+    myList->setSelected(rng_next(&rand) % myList->size());
   } while(myList->isDirectory(myList->selected()) && --tries);
   if(tries)
     loadRom();

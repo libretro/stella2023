@@ -128,10 +128,6 @@ namespace BSPF
   {
     if(val < lower || val > upper)  val = setVal;
   }
-  template<typename T> inline constexpr T clampw(T val, T lower, T upper)
-  {
-    return (val < lower) ? upper : (val > upper) ? lower : val;
-  }
 
   // Test whether a container contains the given value
   template<typename Container>
@@ -351,19 +347,6 @@ namespace BSPF
     return matchWithJoker(str, pat) != string::npos;
   }
 
-  // Modify 'str', replacing all occurrences of 'from' with 'to'
-  inline void replaceAll(string& str, string_view from, string_view to)
-  {
-    if(from.empty()) return;
-    size_t start_pos = 0;
-    while((start_pos = str.find(from, start_pos)) != string::npos)
-    {
-      str.replace(start_pos, from.length(), to);
-      start_pos += to.length(); // In case 'to' contains 'from',
-                                // like replacing 'x' with 'yx'
-    }
-  }
-
   // Trim leading and trailing whitespace from a string
   inline string trim(string_view str)
   {
@@ -384,12 +367,6 @@ namespace BSPF
     localtime_r(&currtime, &tm_snapshot);
   #endif
     return tm_snapshot;
-  }
-
-  inline bool isWhiteSpace(const char c)
-  {
-    static constexpr string_view spaces{" ,.;:+-*&/\\'"};
-    return spaces.find(c) != string_view::npos;
   }
 } // namespace BSPF
 

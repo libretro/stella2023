@@ -95,7 +95,10 @@ class Widget : public GuiObject
     bool isEnabled() const          { return _flags & FLAG_ENABLED; }
     bool isHighlighted() const      { return _flags & FLAG_HILITED; }
     bool hasMouseFocus() const      { return _flags & FLAG_MOUSE_FOCUS; }
-    virtual bool wantsFocus() const { return _flags & FLAG_RETAIN_FOCUS; }
+    int getWidth() const override { return myOps->width ? myOps->width(myCore) : _w; }
+    virtual bool wantsFocus() const {
+      return myOps->wants_focus ? myOps->wants_focus(myCore) : _flags & FLAG_RETAIN_FOCUS;
+    }
 
     virtual void setID(uInt32 id) { _id = id; }
     uInt32 getID() const  { return _id; }
@@ -125,22 +128,35 @@ class Widget : public GuiObject
     }
     virtual string getToolTip(const Common::Point& pos) const;
     virtual bool changedToolTip(const Common::Point& oldPos,
-                                const Common::Point& newPos) const { return false; }
+                                const Common::Point& newPos) const {
+      return myOps->tip_changes &&
+        myOps->tip_changes(myCore, oldPos.x, oldPos.y, newPos.x, newPos.y);
+    }
 
     virtual void loadConfig();
 
   protected:
     virtual void drawWidget(bool hilite);
 
-    virtual void receivedFocusWidget() { }
-    virtual void lostFocusWidget() { }
+    virtual void receivedFocusWidget() { focusChanged(true); }
+    virtual void lostFocusWidget() { focusChanged(false); }
 
-    virtual bool wantsToolTip() const { return hasMouseFocus() && hasToolTip(); }
-    virtual bool hasToolTip() const { return widget_default_has_tip(myCore); }
+    virtual bool wantsToolTip() const {
+      return (myOps->wants_tip ? myOps->wants_tip : widget_default_wants_tip)(myCore);
+    }
+    virtual bool hasToolTip() const {
+      return (myOps->has_tip ? myOps->has_tip : widget_default_has_tip)(myCore);
+    }
     string toolTipText() const { return gui_text(myCore->tip); }
 
     // By default, delegate unhandled commands to the boss
     void handleCommand(CommandSender* sender, int cmd, int data, int id) override;
+
+  private:
+    void focusChanged(bool focus) {
+      if(myOps->focus_changed)
+        myOps->focus_changed(myCore, focus);
+    }
 
   private:
     widget_t* const myCore;

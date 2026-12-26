@@ -13,6 +13,9 @@
 //
 // See the file "License.txt" for information on usage and redistribution of
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
+//
+//   Based on code from ScummVM - Scumm Interpreter
+//   Copyright (C) 2002-2004 The ScummVM project
 //============================================================================
 
 #ifndef STRING_LIST_WIDGET_HXX
@@ -26,38 +29,16 @@ class StringListWidget : public ListWidget
   public:
     StringListWidget(GuiObject* boss, const GUI::Font& font,
                      int x, int y, int w, int h, bool hilite = true,
-                     bool useScrollbar = true);
-    ~StringListWidget() override = default;
+                     bool useScrollbar = true)
+      : ListWidget(boss, font, list_new(boss->object(), &font.desc(), x, y, w, h, hilite,
+          useScrollbar)) { }
 
-    void setList(const StringList& list);
-    bool wantsFocus() const override { return true; }
-
-    string getToolTip(const Common::Point& pos) const override;
-    bool changedToolTip(const Common::Point& oldPos, const Common::Point& newPos) const override;
-
-  protected:
-    // display depends on _hasFocus so we have to redraw when focus changes
-    void receivedFocusWidget() override { setDirty(); }
-    void lostFocusWidget() override { setDirty(); }
-
-    bool hasToolTip() const override { return true; }
-    int getToolTipIndex(const Common::Point& pos) const;
-
-    void drawWidget(bool hilite) override;
-    virtual int drawIcon(int i, int x, int y, ColorId color) { return 0; }
-    Common::Rect getEditRect() const override;
-
-  protected:
-    bool _hilite{false};
-    int  _textOfs{0};
-
-  private:
-    // Following constructors and assignment operators not supported
-    StringListWidget() = delete;
-    StringListWidget(const StringListWidget&) = delete;
-    StringListWidget(StringListWidget&&) = delete;
-    StringListWidget& operator=(const StringListWidget&) = delete;
-    StringListWidget& operator=(StringListWidget&&) = delete;
+    void setList(const StringList& list) {
+      texts_clear(&myList.texts);
+      for(const auto& text: list)
+        texts_add(&myList.texts, text.c_str());
+      list_update(&myList);
+    }
 };
 
 #endif

@@ -11,24 +11,23 @@ MODULE_OBJS := \
 	src/emucore/OSystem.o \
 	src/gui/gui_dialog.o \
 	src/gui/dialogs.o \
+	src/gui/edit.o \
 	src/gui/fonts.o \
 	src/gui/icons.o \
+	src/gui/lists.o \
+	src/gui/menu.o \
 	src/gui/tip.o \
 	src/gui/gui_widget.o \
 	src/gui/widgets.o \
         src/gui/AboutDialog.o \
         src/gui/BrowserDialog.o \
-        src/gui/CheckListWidget.o \
-        src/gui/ColorWidget.o \
         src/gui/ComboDialog.o \
         src/gui/CommandDialog.o \
         src/gui/CommandMenu.o \
-        src/gui/ContextMenu.o \
         src/gui/DeveloperDialog.o \
         src/gui/DialogContainer.o \
         src/gui/Dialog.o \
         src/gui/EditableWidget.o \
-        src/gui/EditTextWidget.o \
         src/gui/EmulationDialog.o \
         src/gui/EventMappingWidget.o \
         src/gui/FavoritesManager.o \
@@ -44,7 +43,6 @@ MODULE_OBJS := \
         src/gui/LauncherDialog.o \
         src/gui/LauncherFileListWidget.o \
         src/gui/Launcher.o \
-        src/gui/ListWidget.o \
         src/gui/LoggerDialog.o \
         src/gui/MessageBox.o \
         src/gui/MessageDialog.o \
@@ -55,7 +53,6 @@ MODULE_OBJS := \
         src/gui/OptionsMenu.o \
         src/gui/PlusRomsMenu.o\
         src/gui/PlusRomsSetupDialog.o \
-        src/gui/PopUpWidget.o \
         src/gui/ProgressDialog.o \
         src/gui/QuadTariDialog.o \
         src/gui/R77HelpDialog.o \
@@ -64,10 +61,8 @@ MODULE_OBJS := \
         src/gui/RomInfoWidget.o \
         src/gui/SnapshotDialog.o \
         src/gui/StellaSettingsDialog.o \
-        src/gui/StringListWidget.o \
         src/gui/TimeMachineDialog.o \
         src/gui/TimeMachine.o \
-        src/gui/UndoHandler.o \
         src/gui/UIDialog.o \
         src/gui/VideoAudioDialog.o \
         src/gui/WhatsNewDialog.o \

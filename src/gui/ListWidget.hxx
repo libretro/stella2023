@@ -13,106 +13,58 @@
 //
 // See the file "License.txt" for information on usage and redistribution of
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
+//
+//   Based on code from ScummVM - Scumm Interpreter
+//   Copyright (C) 2002-2004 The ScummVM project
 //============================================================================
 
 #ifndef LIST_WIDGET_HXX
 #define LIST_WIDGET_HXX
 
-class GuiObject;
-class ScrollBarWidget;
-
-#include "Rect.hxx"
-#include "Command.hxx"
 #include "EditableWidget.hxx"
+#include "lists.h"
 
 /** ListWidget */
 class ListWidget : public EditableWidget
 {
   public:
     enum {
-      kDoubleClickedCmd    = 'LIdb',  // double click on item - 'data' will be item index
-      kLongButtonPressCmd  = 'LIlb',  // long button press
-      kActivatedCmd        = 'LIac',  // item activated by return/enter - 'data' will be item index
-      kDataChangedCmd      = 'LIch',  // item data changed - 'data' will be item index
-      kRClickedCmd         = 'LIrc',  // right click on item - 'data' will be item index
-      kSelectionChangedCmd = 'Lsch',  // selection changed - 'data' will be item index
-      kScrolledCmd         = 'Lscl',  // list scrolled - 'data' will be current position
-      kParentDirCmd        = 'Lpdr'   // request to go to parent list, if applicable
+      kDoubleClickedCmd    = LIST_DOUBLE_CLICKED, // double click on item - 'data' will be item index
+      kLongButtonPressCmd  = LIST_LONG_PRESSED,   // long button press
+      kActivatedCmd        = LIST_ACTIVATED,      // item activated by return/enter - 'data' will be item index
+      kDataChangedCmd      = LIST_DATA_CHANGED,   // item data changed - 'data' will be item index
+      kSelectionChangedCmd = LIST_SELECTED,       // selection changed - 'data' will be item index
+      kScrolledCmd         = LIST_SCROLLED,       // list scrolled - 'data' will be current position
+      kParentDirCmd        = LIST_PARENT          // request to go to parent list, if applicable
     };
 
   public:
-    ListWidget(GuiObject* boss, const GUI::Font& font,
-               int x, int y, int w, int h, bool useScrollbar = true);
-    ~ListWidget() override = default;
+    int rows() const        { return myList.rows; }
+    int currentPos() const  { return myList.first; }
+    void setHeight(int h) override { list_set_height(&myList, h); }
 
-    int rows() const        { return _rows; }
-    int currentPos() const  { return _currentPos; }
-    void setHeight(int h) override;
+    int getSelected() const { return myList.selected; }
+    void setSelected(int item) { list_select(&myList, item); }
+    void setSelected(string_view item) { list_select_text(&myList, string{item}.c_str()); }
 
-    int getSelected() const { return _selectedItem; }
-    void setSelected(int item);
-    void setSelected(string_view item);
+    int getHighlighted() const { return myList.highlighted; }
+    void setHighlighted(int item) { list_highlight(&myList, item); }
 
-    int getHighlighted() const     { return _highlightedItem; }
-    void setHighlighted(int item);
+    int size() const { return myList.texts.count; }
+    // Lent
+    const char* getItem(int item) const { return texts_get(&myList.texts, item); }
+    string getSelectedString() const {
+      return getSelected() >= 0 && getSelected() < size() ? getItem(getSelected()) : "";
+    }
 
-    const StringList& getList()	const { return _list; }
-    const string& getSelectedString() const;
-
-    void scrollTo(int item);
-    void scrollToEnd() { scrollToCurrent(static_cast<int>(_list.size())); }
-
-    // Account for the extra width of embedded scrollbar
-    int getWidth() const override;
+    void scrollTo(int item) { list_scroll_to(&myList, item); }
+    void scrollToEnd() { list_scroll_to_end(&myList); }
 
   protected:
-    void handleMouseDown(int x, int y, MouseButton b, int clickCount) override;
-    void handleMouseUp(int x, int y, MouseButton b, int clickCount) override;
-    void handleMouseWheel(int x, int y, int direction) override;
-    bool handleText(char text) override;
-    bool handleKeyDown(StellaKey key, StellaMod mod) override;
-    void handleJoyDown(int stick, int button, bool longPress) override;
-    void handleJoyUp(int stick, int button) override;
-    bool handleEvent(Event::Type e) override;
-    void handleCommand(CommandSender* sender, int cmd, int data, int id) override;
+    ListWidget(GuiObject* boss, const GUI::Font& font, list_t* core)
+      : EditableWidget(boss, font, &core->edit), myList{*core} { }
 
-    virtual void drawWidget(bool hilite) override  = 0;
-    virtual Common::Rect getEditRect() const override = 0;
-
-    int findItem(int x, int y) const;
-    void recalc();
-    void scrollBarRecalc();
-
-    void startEditMode() override;
-    void endEditMode() override;
-    void abortEditMode() override;
-
-    void lostFocusWidget() override;
-    void scrollToSelected()    { scrollToCurrent(_selectedItem);    }
-    void scrollToHighlighted() { scrollToCurrent(_highlightedItem); }
-
-  private:
-    void scrollToCurrent(int item);
-
-  protected:
-    int  _rows{0};
-    int  _cols{0};
-    int  _currentPos{0};
-    int  _selectedItem{-1};
-    int  _highlightedItem{-1};
-    bool _useScrollbar{true};
-
-    ScrollBarWidget* _scrollBar{nullptr};
-
-    StringList _list;
-
-  private:
-    // Following constructors and assignment operators not supported
-    ListWidget() = delete;
-    ListWidget(const ListWidget&) = delete;
-    ListWidget(ListWidget&&) = delete;
-    ListWidget& operator=(const ListWidget&) = delete;
-    ListWidget& operator=(ListWidget&&) = delete;
+    list_t& myList;
 };
 
 #endif

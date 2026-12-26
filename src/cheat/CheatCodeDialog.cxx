@@ -140,7 +140,7 @@ void CheatCodeDialog::loadConfig()
 void CheatCodeDialog::saveConfig()
 {
   // Inspect checkboxes for enable/disable codes
-  for(uInt32 i = 0; i < myCheatList->getList().size(); ++i)
+  for(int i = 0; i < myCheatList->size(); ++i)
     cheats_enable(instance().cheats(), i, myCheatList->getState(i));
 }
 

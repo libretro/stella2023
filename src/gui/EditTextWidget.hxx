@@ -13,12 +13,14 @@
 //
 // See the file "License.txt" for information on usage and redistribution of
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
+//
+//   Based on code from ScummVM - Scumm Interpreter
+//   Copyright (C) 2002-2004 The ScummVM project
 //============================================================================
 
 #ifndef EDIT_TEXT_WIDGET_HXX
 #define EDIT_TEXT_WIDGET_HXX
 
-#include "Rect.hxx"
 #include "EditableWidget.hxx"
 
 /* EditTextWidget */
@@ -26,46 +28,21 @@ class EditTextWidget : public EditableWidget
 {
   public:
     EditTextWidget(GuiObject* boss, const GUI::Font& font,
-                   int x, int y, int w, int h, string_view text = "");
-    ~EditTextWidget() override = default;
+                   int x, int y, int w, int h, string_view text = "")
+      : EditableWidget(boss, font, &edit_line_new(boss->object(), &font.desc(), x, y, w, h,
+          string{text}.c_str())->edit) { }
 
-    void setText(string_view str, bool changed = false) override;
-
-    // Get total width of widget
-    static int calcWidth(const GUI::Font& font, int length = 0)
-    {
-      return length * font.getMaxCharWidth()
-        + (font.getFontHeight() < 24 ? 3 * 2 : 5 * 2);
+    void setText(string_view str, bool changed = false) {
+      edit_line_set(reinterpret_cast<edit_line_t*>(&myEdit), string{str}.c_str(), changed);
     }
+
     // Get total width of widget
-    static int calcWidth(const GUI::Font& font, string_view str)
-    {
+    static int calcWidth(const GUI::Font& font, int length = 0) {
+      return edit_line_width(&font.desc(), length);
+    }
+    static int calcWidth(const GUI::Font& font, string_view str) {
       return calcWidth(font, static_cast<int>(str.size()));
     }
-
-  protected:
-    void drawWidget(bool hilite) override;
-    void lostFocusWidget() override;
-
-    void startEditMode() override;
-    void endEditMode() override;
-    void abortEditMode() override;
-
-    Common::Rect getEditRect() const override;
-
-    void handleMouseDown(int x, int y, MouseButton b, int clickCount) override;
-
-  protected:
-    bool   _changed{false};
-    int    _textOfs{0};
-
-  private:
-    // Following constructors and assignment operators not supported
-    EditTextWidget() = delete;
-    EditTextWidget(const EditTextWidget&) = delete;
-    EditTextWidget(EditTextWidget&&) = delete;
-    EditTextWidget& operator=(const EditTextWidget&) = delete;
-    EditTextWidget& operator=(EditTextWidget&&) = delete;
 };
 
 #endif

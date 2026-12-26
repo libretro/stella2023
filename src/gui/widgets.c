@@ -1111,6 +1111,73 @@ const widget_ops_t time_line_ops =
    NULL, NULL, NULL, NULL
 };
 
+/* -- Color -------------------------------------------------------------------- */
+
+color_box_t *color_box_new(gui_object_t *boss, const font_desc_t *font, int x, int y, int w,
+      int h, bool has_frame)
+{
+   color_box_t *box = (color_box_t*)widget_new(boss, sizeof(*box), &color_box_ops, font, x, y,
+         w, h);
+
+   box->has_frame           = has_frame;
+   box->widget.object.flags = GUI_ENABLED | GUI_CLEARS_BG;
+   return box;
+}
+
+void color_box_set(color_box_t *box, uint32_t color)
+{
+   if (box->color == color)
+      return;
+   box->color = color;
+   widget_set_dirty(&box->widget);
+}
+
+void color_box_cross(color_box_t *box, bool is_crossed)
+{
+   if (box->is_crossed == is_crossed)
+      return;
+   box->is_crossed = is_crossed;
+   widget_set_dirty(&box->widget);
+}
+
+static void color_box_draw(widget_t *widget, bool is_highlighted)
+{
+   const color_box_t *box  = (const color_box_t*)widget;
+   const gui_object_t *obj = &widget->object;
+   surface_t *surface      = widget_surface(widget);
+   uint32_t color          = widget_is_enabled(widget) ? box->color : UI_WID_COLOR;
+   int right               = obj->x + obj->w - 2;
+   int bottom              = obj->y + obj->h - 1;
+
+   (void)is_highlighted;
+   if (box->has_frame)
+   {
+      surface_draw_frame(surface, obj->x, obj->y, obj->w, obj->h + 1, UI_COLOR, false);
+      surface_fill(surface, obj->x + 1, obj->y + 1, obj->w - 2, obj->h - 1, color);
+   }
+   else
+      surface_fill(surface, obj->x, obj->y, obj->w, obj->h, color);
+   if (box->is_crossed)
+   {
+      surface_draw_line(surface, obj->x + 1, obj->y + 1, right, bottom, UI_COLOR);
+      surface_draw_line(surface, right, obj->y + 1, obj->x + 1, bottom, UI_COLOR);
+   }
+}
+
+static void no_highlight(widget_t *widget)
+{
+   (void)widget;
+}
+
+const widget_ops_t color_box_ops =
+{
+   NULL, color_box_draw, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+   NULL, NULL, NULL, NULL,
+   NULL, NULL, no_highlight, no_highlight, NULL, NULL, NULL,
+   NULL, NULL, NULL, NULL,
+   NULL, NULL, NULL, NULL
+};
+
 /* -- Scroll bar ------------------------------------------------------------- */
 
 /* Of the box with an arrow at each end */
@@ -1528,11 +1595,6 @@ static void tabs_mouse_down(widget_t *widget, int x, int y, enum mouse_button wh
    }
 }
 
-static void tabs_no_highlight(widget_t *widget)
-{
-   (void)widget;
-}
-
 static void tabs_command(widget_t *widget, int cmd, int data, int id)
 {
    (void)id;
@@ -1579,7 +1641,7 @@ const widget_ops_t tabs_ops =
 {
    tabs_destroy, tabs_draw, NULL, tabs_load, NULL, tabs_find, NULL, NULL, tabs_command,
    tabs_event, NULL, NULL, NULL,
-   tabs_mouse_down, NULL, tabs_no_highlight, tabs_no_highlight, NULL, NULL, NULL,
+   tabs_mouse_down, NULL, no_highlight, no_highlight, NULL, NULL, NULL,
    NULL, NULL, NULL, NULL,
    NULL, NULL, NULL, NULL
 };

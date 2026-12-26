@@ -13,99 +13,66 @@
 //
 // See the file "License.txt" for information on usage and redistribution of
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
+//
+//   Based on code from ScummVM - Scumm Interpreter
+//   Copyright (C) 2002-2004 The ScummVM project
 //============================================================================
 
 #ifndef POPUP_WIDGET_HXX
 #define POPUP_WIDGET_HXX
 
-class GUIObject;
-class ContextMenu;
-
-#include "bspf.hxx"
-#include "Variant.hxx"
-#include "Command.hxx"
+#include "ContextMenu.hxx"
 #include "EditableWidget.hxx"
 
 /**
  * Popup or dropdown widget which, when clicked, "pop up" a list of items and
  * lets the user pick on of them.
- *
- * Implementation wise, when the user selects an item, then a kPopUpItemSelectedCmd
- * is broadcast, with data being equal to the tag value of the selected entry.
  */
 class PopUpWidget : public EditableWidget
 {
   public:
     PopUpWidget(GuiObject* boss, const GUI::Font& font,
                 int x, int y, int w, int h, const VariantList& items,
-                string_view label = "", int labelWidth = 0, int cmd = 0);
-    ~PopUpWidget() override = default;
-
-    void setID(uInt32 id) override;
+                string_view label = "", int labelWidth = 0, int cmd = 0)
+      : PopUpWidget(boss, font, popup_new(boss->object(), &font.desc(), x, y, w, h,
+          string{label}.c_str(), labelWidth, cmd)) {
+      addItems(items);
+    }
 
     int getTop() const override { return _y + 1; }
     int getBottom() const override { return _y + 1 + getHeight(); }
 
-    /** Add the given items to the widget. */
-    void addItems(const VariantList& items);
-    ///** Get the items of the widget. */
-    //const VariantList& getItems(const VariantList& items) const;
+    /** Replace all items of the widget. */
+    void addItems(const VariantList& items) { myMenu.addItems(items); }
 
-    /** Various selection methods passed directly to the underlying menu
-        See ContextMenu.hxx for more information. */
-    void setSelected(const Variant& tag,
-                     const Variant& def = EmptyVariant);
-    void setSelectedIndex(int idx, bool changed = false);
-    void setSelectedMax(bool changed = false);
-    void clearSelection();
-
-    int getSelected() const;
-    const string& getSelectedName() const;
-    void setSelectedName(string_view name);
-    const Variant& getSelectedTag() const;
-
-    bool wantsFocus() const override { return true; }
-    static int dropDownWidth(const GUI::Font& font)
-    {
-      return font.getFontHeight() < 24 ? (9 * 2 + 3) : (13 * 2 + 7);
+    /** The item with this tag, or else the one with the other */
+    void setSelected(const Variant& tag, const Variant& def = EmptyVariant) {
+      menu_select_tag(myPopup.menu, tag.toCString(), def.toCString());
+      popup_update(&myPopup);
     }
+    void setSelectedIndex(int idx, bool changed = false) {
+      popup_set_changed(&myPopup, changed);
+      menu_select(myPopup.menu, idx);
+      popup_update(&myPopup);
+    }
+    void setSelectedMax(bool changed = false) {
+      setSelectedIndex(myPopup.menu->count - 1, changed);
+    }
+    void clearSelection() { menu_select(myPopup.menu, -1); }
 
-  protected:
-    void handleMouseDown(int x, int y, MouseButton b, int clickCount) override;
-    void handleMouseWheel(int x, int y, int direction) override;
-    bool handleEvent(Event::Type e) override;
-    void handleCommand(CommandSender* sender, int cmd, int data, int id) override;
-    int caretOfs() const override { return _editScrollOffset - _labelWidth; }
+    int getSelected() const { return myPopup.menu->selected; }
+    const string& getSelectedName() const { return myMenu.getSelectedName(); }
+    void setSelectedName(string_view name) { menu_rename(myPopup.menu, string{name}.c_str()); }
+    const Variant& getSelectedTag() const { return myMenu.getSelectedTag(); }
 
-    void setArrow();
-    void drawWidget(bool hilite) override;
-
-    void endEditMode() override;
-    void abortEditMode() override;
-
-    Common::Rect getEditRect() const override;
-
-  private:
-    unique_ptr<ContextMenu> myMenu;
-    int myArrowsY{0};
-    int myTextY{0};
-
-    string _label;
-    int    _labelWidth{0};
-    bool   _changed{false};
-
-    int _textOfs{0};
-    int _arrowWidth{0};
-    int _arrowHeight{0};
-    const uInt32* _arrowImg{nullptr};
+    static int dropDownWidth(const GUI::Font& font) { return popup_extra_width(&font.desc()); }
 
   private:
-    // Following constructors and assignment operators not supported
-    PopUpWidget() = delete;
-    PopUpWidget(const PopUpWidget&) = delete;
-    PopUpWidget(PopUpWidget&&) = delete;
-    PopUpWidget& operator=(const PopUpWidget&) = delete;
-    PopUpWidget& operator=(PopUpWidget&&) = delete;
+    PopUpWidget(GuiObject* boss, const GUI::Font& font, popup_t* core)
+      : EditableWidget(boss, font, &core->edit), myPopup{*core}, myMenu{core->menu} { }
+
+    popup_t& myPopup;
+    ContextMenu myMenu;
 };
 
 #endif

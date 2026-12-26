@@ -46,10 +46,10 @@ class InputTextDialog : public Dialog, public CommandSender
     /** Show input dialog onscreen at the specified coordinates */
     void show(uInt32 x, uInt32 y, const Common::Rect& bossRect);
 
-    const string& getResult(int idx = 0);
+    string getResult(int idx = 0);
 
     void setText(string_view str, int idx = 0);
-    void setTextFilter(const EditableWidget::TextFilter& f, int idx = 0);
+    void setTextFilter(EditableWidget::TextFilter f, int idx = 0);
     void setMaxLen(int len, int idx = 0);
     void setToolTip(string_view str, int idx = 0);
 

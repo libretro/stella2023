@@ -229,9 +229,8 @@ void DataGridWidget::setValue(int position, int value, bool changed,
   if(position >= 0 && position < static_cast<int>(_valueList.size()))
   {
     // Correctly format the data for viewing
-    editString() = Common::Base::toString(value, _base);
-
-    _valueStringList[position] = editString();
+    _valueStringList[position] = Common::Base::toString(value, _base);
+    setEditString(_valueStringList[position]);
     _changedList[position] = changed;
     _valueList[position] = value;
 
@@ -669,9 +668,7 @@ void DataGridWidget::drawWidget(bool hilite)
 
       if (_selectedItem == pos && _editMode)
       {
-        adjustOffset();
-        s.drawString(_font, editString(), x, y, _colWidth, textColor,
-                     TextAlign::Left, -_editScrollOffset, false);
+        drawEditText(x, y, _colWidth, textColor);
       }
       else
       {
@@ -743,8 +740,8 @@ void DataGridWidget::startEditMode()
   {
     dialog().hideToolTip();
     enableEditMode(true);
-    setText("", true);  // Erase current entry when starting editing
-    backupString() = "@@"; // dummy value to process Escape correctly key when nothing is entered
+    setText("");  // Erase current entry when starting editing
+    setBackupString("@@"); // dummy value to process Escape correctly key when nothing is entered
   }
 }
 
@@ -757,8 +754,8 @@ void DataGridWidget::endEditMode()
   enableEditMode(false);
 
   // Update the both the string representation and the real data
-  if(!editString().empty() && editString()[0] != '$' &&
-     editString()[0] != '#' && editString()[0] != '\\')
+  if(!getText().empty() && getText()[0] != '$' &&
+     getText()[0] != '#' && getText()[0] != '\\')
   {
     switch(_base)
     {
@@ -767,22 +764,22 @@ void DataGridWidget::endEditMode()
       case Common::Base::Fmt::_16_2:
       case Common::Base::Fmt::_16_4:
       case Common::Base::Fmt::_16_8:
-        editString().insert(0, 1, '$');
+        setEditString('$' + getText());
         break;
       case Common::Base::Fmt::_2:
       case Common::Base::Fmt::_2_8:
       case Common::Base::Fmt::_2_16:
-        editString().insert(0, 1, '\\');
+        setEditString('\\' + getText());
         break;
       case Common::Base::Fmt::_10:
-        editString().insert(0, 1, '#');
+        setEditString('#' + getText());
         break;
       case Common::Base::Fmt::_DEFAULT:
       default:  // TODO - properly handle all other cases
         break;
     }
   }
-  const int value = instance().debugger().stringToValue(editString());
+  const int value = instance().debugger().stringToValue(getText());
   if(value < _lowerBound || value >= _upperBound)
   {
     abortEditMode();

@@ -168,7 +168,7 @@ void InputTextDialog::setMessage(string_view title)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-const string& InputTextDialog::getResult(int idx)
+string InputTextDialog::getResult(int idx)
 {
   if(static_cast<uInt32>(idx) < myInput.size())
     return myInput[idx]->getText();
@@ -184,7 +184,7 @@ void InputTextDialog::setText(string_view str, int idx)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void InputTextDialog::setTextFilter(const EditableWidget::TextFilter& f, int idx)
+void InputTextDialog::setTextFilter(EditableWidget::TextFilter f, int idx)
 {
   if(static_cast<uInt32>(idx) < myInput.size())
     myInput[idx]->setTextFilter(f);

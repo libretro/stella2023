@@ -304,10 +304,13 @@ void Widget::handleCommand(CommandSender*, int cmd, int data, int id)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-string Widget::getToolTip(const Common::Point&) const
+string Widget::getToolTip(const Common::Point& pos) const
 {
   char text[TIP_SIZE];
 
-  widget_default_tip(myCore, text, sizeof(text));
+  if(myOps->tip)
+    myOps->tip(myCore, pos.x, pos.y, text, sizeof(text));
+  else
+    widget_default_tip(myCore, text, sizeof(text));
   return text;
 }

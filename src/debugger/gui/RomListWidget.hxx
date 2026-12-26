@@ -77,6 +77,7 @@ class RomListWidget : public EditableWidget
     int findItem(int x, int y) const;
     void recalc();
 
+    static TextFilter filterFor(Common::Base::Fmt base);
     void startEditMode() override;
     void endEditMode() override;
     void abortEditMode() override;

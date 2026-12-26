@@ -1129,6 +1129,15 @@
     <ClCompile Include="..\..\gui\widgets.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
+    <ClCompile Include="..\..\gui\edit.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\gui\lists.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\gui\menu.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
     <ClCompile Include="..\..\common\json_text.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
@@ -1365,7 +1374,6 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug-NoDebugger|x64'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="..\..\emucore\FBSurface.cxx" />
-    <ClCompile Include="..\..\gui\ColorWidget.cxx" />
     <ClCompile Include="..\..\gui\DeveloperDialog.cxx" />
     <ClCompile Include="..\..\gui\EmulationDialog.cxx" />
     <ClCompile Include="..\..\gui\FavoritesManager.cxx" />
@@ -1388,7 +1396,6 @@
     <ClCompile Include="..\..\gui\StellaSettingsDialog.cxx" />
     <ClCompile Include="..\..\gui\TimeMachine.cxx" />
     <ClCompile Include="..\..\gui\TimeMachineDialog.cxx" />
-    <ClCompile Include="..\..\gui\UndoHandler.cxx" />
     <ClCompile Include="..\..\gui\WhatsNewDialog.cxx" />
     <ClCompile Include="..\..\lib\sqlite\source\sqlite3.c">
       <CompileAs Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">CompileAsC</CompileAs>
@@ -1489,15 +1496,12 @@
     </ClCompile>
     <ClCompile Include="..\..\gui\AboutDialog.cxx" />
     <ClCompile Include="..\..\gui\BrowserDialog.cxx" />
-    <ClCompile Include="..\..\gui\CheckListWidget.cxx" />
     <ClCompile Include="..\..\gui\ComboDialog.cxx" />
     <ClCompile Include="..\..\gui\CommandDialog.cxx" />
     <ClCompile Include="..\..\gui\CommandMenu.cxx" />
-    <ClCompile Include="..\..\gui\ContextMenu.cxx" />
     <ClCompile Include="..\..\gui\Dialog.cxx" />
     <ClCompile Include="..\..\gui\DialogContainer.cxx" />
     <ClCompile Include="..\..\gui\EditableWidget.cxx" />
-    <ClCompile Include="..\..\gui\EditTextWidget.cxx" />
     <ClCompile Include="..\..\gui\EventMappingWidget.cxx" />
     <ClCompile Include="..\..\gui\GameInfoDialog.cxx" />
     <ClCompile Include="..\..\gui\GlobalPropsDialog.cxx" />
@@ -1506,15 +1510,12 @@
     <ClCompile Include="..\..\gui\InputTextDialog.cxx" />
     <ClCompile Include="..\..\gui\Launcher.cxx" />
     <ClCompile Include="..\..\gui\LauncherDialog.cxx" />
-    <ClCompile Include="..\..\gui\ListWidget.cxx" />
     <ClCompile Include="..\..\gui\OptionsMenu.cxx" />
     <ClCompile Include="..\..\gui\MessageBox.cxx" />
     <ClCompile Include="..\..\gui\OptionsDialog.cxx" />
-    <ClCompile Include="..\..\gui\PopUpWidget.cxx" />
     <ClCompile Include="..\..\gui\ProgressDialog.cxx" />
     <ClCompile Include="..\..\gui\RomAuditDialog.cxx" />
     <ClCompile Include="..\..\gui\RomInfoWidget.cxx" />
-    <ClCompile Include="..\..\gui\StringListWidget.cxx" />
     <ClCompile Include="..\..\gui\UIDialog.cxx" />
     <ClCompile Include="..\..\gui\VideoAudioDialog.cxx" />
     <ClCompile Include="..\..\gui\Widget.cxx" />
@@ -1767,12 +1768,10 @@
     <ClInclude Include="..\..\gui\StellaSettingsDialog.hxx" />
     <ClInclude Include="..\..\gui\TimeMachine.hxx" />
     <ClInclude Include="..\..\gui\TimeMachineDialog.hxx" />
-    <ClInclude Include="..\..\gui\UndoHandler.hxx" />
     <ClInclude Include="..\..\gui\WhatsNewDialog.hxx" />
     <ClInclude Include="..\..\lib\sqlite\source\sqlite3.h" />
     <ClInclude Include="..\..\lib\sqlite\sqlite3.h" />
     <ClInclude Include="..\..\lib\sqlite\sqlite_options.h" />
-    <ClInclude Include="..\..\common\Stack.hxx" />
     <ClInclude Include="..\..\common\version.h" />
     <ClInclude Include="..\..\emucore\Cart.hxx" />
     <ClInclude Include="..\..\emucore\Console.hxx" />
@@ -1788,6 +1787,9 @@
     <ClInclude Include="..\..\emucore\PropsSet.hxx" />
     <ClInclude Include="..\..\emucore\rng.h" />
     <ClInclude Include="..\..\emucore\serializer.h" />
+    <ClInclude Include="..\..\gui\edit.h" />
+    <ClInclude Include="..\..\gui\lists.h" />
+    <ClInclude Include="..\..\gui\menu.h" />
     <ClInclude Include="..\..\gui\gui_dialog.h" />
     <ClInclude Include="..\..\gui\fonts.h" />
     <ClInclude Include="..\..\gui\icons.h" />

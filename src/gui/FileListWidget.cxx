@@ -31,6 +31,10 @@ FileListWidget::FileListWidget(GuiObject* boss, const GUI::Font& font,
   : StringListWidget(boss, font, x, y, w, h),
     _filter{[](const FSNode&) { return true; }}
 {
+  myList.draw_icon = [](list_t* list, int i, int x, int y, uint32_t color) {
+    return static_cast<FileListWidget*>(Widget::of(&list->edit.widget))->drawIcon(i, x, y, color);
+  };
+
   // This widget is special, in that it catches signals and redirects them
   setTarget(this);
 }
@@ -129,7 +133,7 @@ void FileListWidget::setLocation(const FSNode& node, string_view select)
 
   setList(list);
   setSelected(select);
-  ListWidget::recalc();
+  list_update(&myList);
 
   progress().close();
 }
@@ -381,9 +385,9 @@ bool FileListWidget::handleText(char text)
   _quickSelectTime = time + _QUICK_SELECT_DELAY;
 
   int selectedItem = 0;
-  for(const auto& i : _list)
+  for(; selectedItem < size(); ++selectedItem)
   {
-    if(BSPF::startsWithIgnoreCase(i, _quickSelectStr))
+    if(BSPF::startsWithIgnoreCase(getItem(selectedItem), _quickSelectStr))
       // Select directories when the first character is uppercase
       if(firstShift ==
           (_iconTypeList[selectedItem] == IconType::directory
@@ -391,7 +395,6 @@ bool FileListWidget::handleText(char text)
           || _iconTypeList[selectedItem] == IconType::recentdir
           || _iconTypeList[selectedItem] == IconType::popdir))
         break;
-    selectedItem++;
   }
 
   if(selectedItem > 0)
@@ -712,8 +715,7 @@ int FileListWidget::iconWidth() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string FileListWidget::getToolTip(const Common::Point& pos) const
 {
-  const Common::Rect& rect = getEditRect();
-  const int idx = getToolTipIndex(pos);
+  const int idx = list_index_at(&myList, pos.y);
 
   if(idx < 0)
     return EmptyString;
@@ -721,9 +723,9 @@ string FileListWidget::getToolTip(const Common::Point& pos) const
   if(_includeSubDirs && static_cast<int>(_dirList.size()) > idx)
     return toolTipText() + _dirList[idx];
 
-  const string value = _list[idx];
+  const string value = getItem(idx);
 
-  if(static_cast<uInt32>(_font.getStringWidth(value)) > rect.w() - iconWidth())
+  if(_font.getStringWidth(value) > _w - 2 * edit_border(&_font.desc()) - iconWidth())
     return toolTipText() + value;
   else
     return toolTipText();

@@ -22,7 +22,6 @@ class CommandSender;
 class ProgressDialog;
 
 #include "FSNode.hxx"
-#include "Stack.hxx"
 #include "StringListWidget.hxx"
 
 /**
@@ -167,7 +166,7 @@ class FileListWidget : public StringListWidget
   private:
     bool handleText(char text) override;
     void handleCommand(CommandSender* sender, int cmd, int data, int id) override;
-    int drawIcon(int i, int x, int y, ColorId color) override;
+    int drawIcon(int i, int x, int y, ColorId color);
 
   private:
     FSNode::ListMode _fsmode{FSNode::ListMode::All};

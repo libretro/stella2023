@@ -13,56 +13,36 @@
 //
 // See the file "License.txt" for information on usage and redistribution of
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
+//
+//   Based on code from ScummVM - Scumm Interpreter
+//   Copyright (C) 2002-2004 The ScummVM project
 //============================================================================
 
 #ifndef COLOR_WIDGET_HXX
 #define COLOR_WIDGET_HXX
 
-class ColorDialog;
-class GuiObject;
-
 #include "Widget.hxx"
-#include "Command.hxx"
 
 /**
-  Displays a color from the TIA palette.  This class will eventually
-  be expanded with a TIA palette table, to set the color visually.
+  Displays a color from the TIA palette.
 
   @author  Stephen Anthony
 */
-class ColorWidget : public Widget, public CommandSender
+class ColorWidget : public CoreWidget
 {
-  friend class ColorDialog;
-
   public:
     ColorWidget(GuiObject* boss, const GUI::Font& font,
-                int x, int y, int w, int h, int cmd = 0, bool framed = true);
-    ~ColorWidget() override = default;
+                int x, int y, int w, int h, int cmd = 0, bool framed = true)
+      : CoreWidget(boss, font, &color_box_new(boss->object(), &font.desc(), x, y, w, h,
+          framed)->widget) { }
 
-    void setColor(ColorId color);
-    ColorId getColor() const { return _color;  }
+    void setColor(ColorId color) { color_box_set(box(), color); }
+    ColorId getColor() const { return box()->color; }
 
-    void setCrossed(bool enable);
-
-  protected:
-    void handleMouseEntered() override { }
-    void handleMouseLeft() override { }
-    void drawWidget(bool hilite) override;
-
-  protected:
-    ColorId _color{kNone};
-    bool _framed{true};
-    int	_cmd{0};
-
-    bool _crossGrid{false};
+    void setCrossed(bool enable) { color_box_cross(box(), enable); }
 
   private:
-    // Following constructors and assignment operators not supported
-    ColorWidget() = delete;
-    ColorWidget(const ColorWidget&) = delete;
-    ColorWidget(ColorWidget&&) = delete;
-    ColorWidget& operator=(const ColorWidget&) = delete;
-    ColorWidget& operator=(ColorWidget&&) = delete;
+    color_box_t* box() const { return reinterpret_cast<color_box_t*>(widget()); }
 };
 
 #endif

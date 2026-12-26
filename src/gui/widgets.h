@@ -196,6 +196,24 @@ void time_line_set(time_line_t *line, int value);
 /* In any unit; the last one is at the right end */
 void time_line_set_steps(time_line_t *line, const int *steps, int count);
 
+/* -- Color -------------------------------------------------------------------- */
+
+/* Shows one of the palette */
+typedef struct color_box
+{
+   widget_t widget;
+   uint32_t color;
+   bool has_frame;
+   bool is_crossed;           /* out */
+} color_box_t;
+
+extern const widget_ops_t color_box_ops;
+
+color_box_t *color_box_new(gui_object_t *boss, const font_desc_t *font, int x, int y, int w,
+      int h, bool has_frame);
+void color_box_set(color_box_t *box, uint32_t color);
+void color_box_cross(color_box_t *box, bool is_crossed);
+
 /* -- Scroll bar ------------------------------------------------------------- */
 
 enum scroll_part
