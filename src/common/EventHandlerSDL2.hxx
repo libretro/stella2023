@@ -20,7 +20,6 @@
 
 #include "SDL_lib.hxx"
 #include "EventHandler.hxx"
-#include "PhysicalJoystick.hxx"
 
 /**
   This class handles event collection from the point of view of the specific
@@ -58,25 +57,8 @@ class EventHandlerSDL2 : public EventHandler
   private:
     SDL_Event myEvent{0};
 
-    // A thin wrapper around a basic PhysicalJoystick, holding the pointer to
-    // the underlying SDL joystick device.
-    class JoystickSDL2 : public PhysicalJoystick
-    {
-      public:
-        explicit JoystickSDL2(int idx);
-        virtual ~JoystickSDL2();
-
-      private:
-        SDL_Joystick* myStick{nullptr};
-
-      private:
-        // Following constructors and assignment operators not supported
-        JoystickSDL2() = delete;
-        JoystickSDL2(const JoystickSDL2&) = delete;
-        JoystickSDL2(JoystickSDL2&&) = delete;
-        JoystickSDL2& operator=(const JoystickSDL2&) = delete;
-        JoystickSDL2& operator=(JoystickSDL2&&) = delete;
-    };
+    // Open a joystick which SDL knows by this index
+    void addJoystick(int idx);
 
   private:
     // Following constructors and assignment operators not supported

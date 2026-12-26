@@ -153,10 +153,9 @@ console_host_t Console::host(Console& console)
   h.map_controller = [] (void* data, controller_type type, controller_jack jack,
                          controller_type first, controller_type second) {
     EventHandler& eventHandler = self(data).myOSystem.eventHandler();
-    const Properties& properties = self(data).myProperties;
 
-    eventHandler.defineKeyControllerMappings(type, jack, properties, first, second);
-    eventHandler.defineJoyControllerMappings(type, jack, properties, first, second);
+    eventHandler.defineKeyControllerMappings(type, jack, first, second);
+    eventHandler.defineJoyControllerMappings(type, jack, first, second);
   };
   h.controllers_changed = [] (void* data) {
     // The first ones are still about to be handed over

@@ -23,6 +23,10 @@
 
 RETRO_BEGIN_DECLS
 
+/* Settings of another version have other numbers for the events: update it only
+   if those of existing(!) events change. */
+#define EVENT_LIST_VERSION 6
+
 enum event_type
 {
 #define STELLA_EVENT(name) EVENT_##name,

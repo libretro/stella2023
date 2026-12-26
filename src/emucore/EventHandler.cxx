@@ -35,7 +35,6 @@
 #endif
 #include "switches.h"
 #include "m6532.h"
-#include "jsonDefinitions.hxx"
 #include "PNGLibrary.hxx"
 #include "TIASurface.hxx"
 
@@ -71,8 +70,10 @@ EventHandler::EventHandler(OSystem& osystem)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-EventHandler::~EventHandler()  // NOLINT (we need an empty d'tor)
+EventHandler::~EventHandler()
 {
+  joysticks_free(&myJoysticks);
+  keyboard_free(&myKeyboard);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -81,15 +82,17 @@ void EventHandler::initialize()
   // Create global key handler (handles all global hot keys)
   myGlobalKeyHandler = make_unique<GlobalKeyHandler>(myOSystem);
 
-  // Create keyboard handler (to handle all physical keyboard functionality)
-  myPKeyHandler = make_unique<PhysicalKeyboardHandler>(myOSystem, *this);
-
-  // Create joystick handler (to handle all physical joystick functionality)
-  myPJoyHandler = make_unique<PhysicalJoystickHandler>(myOSystem, *this, myEvent);
+#ifdef GUI_SUPPORT
+  const bool isQwertz = myQwertz;
+#else
+  const bool isQwertz = false;
+#endif
+  keyboard_init(&myKeyboard, &myInputHost, myOSystem.settings().core(), isQwertz);
+  joysticks_init(&myJoysticks, &myInputHost, myOSystem.settings().core(), &myEvent);
 
   // Make sure the event/action mappings are correctly set,
   // and fill the ActionList structure with valid values
-  setComboMap();
+  combo_map_load(&myCombos, myOSystem.settings().core());
   setActionMappings(EventMode::kEmulationMode);
   setActionMappings(EventMode::kMenuMode);
 
@@ -139,10 +142,10 @@ void EventHandler::reset(EventHandlerState state)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::addPhysicalJoystick(const PhysicalJoystickPtr& joy)
+void EventHandler::addPhysicalJoystick(const char* name, const joystick_device_t& device)
 {
 #ifdef JOYSTICK_SUPPORT
-  if(myPJoyHandler->add(joy) < 0)
+  if(!joysticks_add(&myJoysticks, name, &device))
     return;
 
   setActionMappings(EventMode::kEmulationMode);
@@ -157,7 +160,7 @@ void EventHandler::addPhysicalJoystick(const PhysicalJoystickPtr& joy)
 void EventHandler::removePhysicalJoystick(int id)
 {
 #ifdef JOYSTICK_SUPPORT
-  myPJoyHandler->remove(id);
+  joysticks_remove(&myJoysticks, id);
 
   if(myOverlay)
     myOverlay->handleEvent(Event::UIReload);
@@ -168,8 +171,67 @@ void EventHandler::removePhysicalJoystick(int id)
 void EventHandler::mapStelladaptors(string_view saport)
 {
 #ifdef JOYSTICK_SUPPORT
-  myPJoyHandler->mapStelladaptors(saport);
+  joysticks_order_adaptors(&myJoysticks, string{saport}.c_str());
 #endif
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+input_host_t EventHandler::makeInputHost(EventHandler* handler)
+{
+  input_host_t h{};
+  #define SELF (*static_cast<EventHandler*>(data))
+
+  h.data = handler;
+  h.state = [] (void* data) { return static_cast<enum event_state>(SELF.myState); };
+  h.console = [] (void* data) { return SELF.myOSystem.consoleCore(); };
+  h.change_state = [] (void* data, int event) {
+    return SELF.changeStateByEvent(static_cast<Event::Type>(event));
+  };
+  h.event = [] (void* data, int event, int value, bool repeated) {
+    SELF.handleEvent(static_cast<Event::Type>(event), value, repeated);
+  };
+  h.message = [] (void* data, const char* text) {
+    SELF.myOSystem.frameBuffer().showTextMessage(text);
+  };
+  h.gauge = [] (void* data, const char* what, const char* text, int value, int min, int max) {
+    SELF.myOSystem.frameBuffer().showGaugeMessage(what, text, value, min, max);
+  };
+  h.key_name = [] (int key) { return StellaKeyName::forKey(static_cast<StellaKey>(key)).data(); };
+
+#ifdef GUI_SUPPORT
+  h.has_dialog = [] (void* data) { return SELF.hasOverlay(); };
+  h.dialog_key = [] (void* data, int key, int mod, bool pressed, bool repeated) {
+    SELF.overlay().handleKeyEvent(static_cast<StellaKey>(key), static_cast<StellaMod>(mod),
+                                  pressed, repeated);
+  };
+  h.dialog_button = [] (void* data, int stick, int button, bool pressed) {
+    SELF.overlay().handleJoyBtnEvent(stick, button, pressed);
+  };
+  h.dialog_axis = [] (void* data, int stick, int axis, int dir, int button) {
+    SELF.overlay().handleJoyAxisEvent(stick, static_cast<JoyAxis>(axis),
+                                      static_cast<JoyDir>(dir), button);
+  };
+  h.dialog_hat = [] (void* data, int stick, int hat, int dir, int button) {
+    SELF.overlay().handleJoyHatEvent(stick, hat, static_cast<JoyHatDir>(dir), button);
+  };
+#else
+  h.has_dialog = [] (void*) { return false; };
+#endif
+
+  #undef SELF
+  return h;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void EventHandler::tuneInput(enum input_tuning which, int direction)
+{
+  input_tune(&myInputHost, myOSystem.settings().core(), which, direction);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void EventHandler::toggleModKeys(bool toggle)
+{
+  keyboard_toggle_modifiers(&myKeyboard, toggle);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -365,8 +427,8 @@ void EventHandler::handleSystemEvent(SystemEvent e, int, int)
   #ifdef BSPF_UNIX
       // Used to handle Alt-x key combos; sometimes the key associated with
       // Alt gets 'stuck'  and is passed to the core for processing
-      if(myPKeyHandler->altKeyCount() > 0)
-        myPKeyHandler->altKeyCount() = 2;
+      if(myKeyboard.alt_tab_count > 0)
+        myKeyboard.alt_tab_count = 2;
   #endif
       if(myOSystem.settings().getBool("autopause") && myState == EventHandlerState::PAUSE)
         setState(EventHandlerState::EMULATION);
@@ -1034,7 +1096,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::DecreaseDeadzone:
       if(pressed)
       {
-        myPJoyHandler->changeDigitalDeadZone(-1);
+        tuneInput(INPUT_DIGITAL_DEAD_ZONE, -1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::DIGITAL_DEADZONE);
       }
       return;
@@ -1042,7 +1104,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::IncreaseDeadzone:
       if(pressed)
       {
-        myPJoyHandler->changeDigitalDeadZone(+1);
+        tuneInput(INPUT_DIGITAL_DEAD_ZONE, +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::DIGITAL_DEADZONE);
       }
       return;
@@ -1050,7 +1112,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::DecAnalogDeadzone:
       if(pressed)
       {
-        myPJoyHandler->changeAnalogPaddleDeadZone(-1);
+        tuneInput(INPUT_ANALOG_DEAD_ZONE, -1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::ANALOG_DEADZONE);
       }
       return;
@@ -1058,7 +1120,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::IncAnalogDeadzone:
       if(pressed)
       {
-        myPJoyHandler->changeAnalogPaddleDeadZone(+1);
+        tuneInput(INPUT_ANALOG_DEAD_ZONE, +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::ANALOG_DEADZONE);
       }
       return;
@@ -1066,7 +1128,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::DecAnalogSense:
       if(pressed)
       {
-        myPJoyHandler->changeAnalogPaddleSensitivity(-1);
+        tuneInput(INPUT_PADDLE_SENSITIVITY, -1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::ANALOG_SENSITIVITY);
       }
       return;
@@ -1074,7 +1136,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::IncAnalogSense:
       if(pressed)
       {
-        myPJoyHandler->changeAnalogPaddleSensitivity(+1);
+        tuneInput(INPUT_PADDLE_SENSITIVITY, +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::ANALOG_SENSITIVITY);
       }
       return;
@@ -1082,7 +1144,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::DecAnalogLinear:
       if(pressed)
       {
-        myPJoyHandler->changeAnalogPaddleLinearity(-1);
+        tuneInput(INPUT_PADDLE_LINEARITY, -1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::ANALOG_LINEARITY);
       }
       return;
@@ -1090,7 +1152,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::IncAnalogLinear:
       if(pressed)
       {
-        myPJoyHandler->changeAnalogPaddleLinearity(+1);
+        tuneInput(INPUT_PADDLE_LINEARITY, +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::ANALOG_LINEARITY);
       }
       return;
@@ -1098,7 +1160,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::DecDejtterAveraging:
       if(pressed)
       {
-        myPJoyHandler->changePaddleDejitterAveraging(-1);
+        tuneInput(INPUT_DEJITTER_AVERAGING, -1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::DEJITTER_AVERAGING);
       }
       return;
@@ -1106,7 +1168,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::IncDejtterAveraging:
       if(pressed)
       {
-        myPJoyHandler->changePaddleDejitterAveraging(+1);
+        tuneInput(INPUT_DEJITTER_AVERAGING, +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::DEJITTER_AVERAGING);
       }
       return;
@@ -1114,7 +1176,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::DecDejtterReaction:
       if(pressed)
       {
-        myPJoyHandler->changePaddleDejitterReaction(-1);
+        tuneInput(INPUT_DEJITTER_REACTION, -1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::DEJITTER_REACTION);
       }
       return;
@@ -1122,7 +1184,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::IncDejtterReaction:
       if(pressed)
       {
-        myPJoyHandler->changePaddleDejitterReaction(+1);
+        tuneInput(INPUT_DEJITTER_REACTION, +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::DEJITTER_REACTION);
       }
       return;
@@ -1130,7 +1192,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::DecDigitalSense:
       if(pressed)
       {
-        myPJoyHandler->changeDigitalPaddleSensitivity(-1);
+        tuneInput(INPUT_DIGITAL_SENSITIVITY, -1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::DIGITAL_SENSITIVITY);
       }
       return;
@@ -1138,7 +1200,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::IncDigitalSense:
       if(pressed)
       {
-        myPJoyHandler->changeDigitalPaddleSensitivity(+1);
+        tuneInput(INPUT_DIGITAL_SENSITIVITY, +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::DIGITAL_SENSITIVITY);
       }
       return;
@@ -1178,7 +1240,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::ToggleKeyCombos:
       if(pressed && !repeated)
       {
-        myPKeyHandler->toggleModKeys();
+        toggleModKeys();
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::MOD_KEY_COMBOS);
       }
       return;
@@ -1210,7 +1272,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::DecMousePaddleSense:
       if(pressed)
       {
-        myPJoyHandler->changeMousePaddleSensitivity(-1);
+        tuneInput(INPUT_MOUSE_SENSITIVITY, -1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PADDLE_SENSITIVITY);
       }
       return;
@@ -1218,7 +1280,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::IncMousePaddleSense:
       if(pressed)
       {
-        myPJoyHandler->changeMousePaddleSensitivity(+1);
+        tuneInput(INPUT_MOUSE_SENSITIVITY, +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::PADDLE_SENSITIVITY);
       }
       return;
@@ -1226,7 +1288,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::DecMouseTrackballSense:
       if(pressed)
       {
-        myPJoyHandler->changeMouseTrackballSensitivity(-1);
+        tuneInput(INPUT_TRACKBALL_SENSITIVITY, -1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::TRACKBALL_SENSITIVITY);
       }
       return;
@@ -1234,7 +1296,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::IncMouseTrackballSense:
       if(pressed)
       {
-        myPJoyHandler->changeMouseTrackballSensitivity(+1);
+        tuneInput(INPUT_TRACKBALL_SENSITIVITY, +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::TRACKBALL_SENSITIVITY);
       }
       return;
@@ -1242,7 +1304,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::DecreaseDrivingSense:
       if(pressed)
       {
-        myPJoyHandler->changeDrivingSensitivity(-1);
+        tuneInput(INPUT_DRIVING_SENSITIVITY, -1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::DRIVING_SENSITIVITY);
       }
       return;
@@ -1250,7 +1312,7 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     case Event::IncreaseDrivingSense:
       if(pressed)
       {
-        myPJoyHandler->changeDrivingSensitivity(+1);
+        tuneInput(INPUT_DRIVING_SENSITIVITY, +1);
         myGlobalKeyHandler->setSetting(GlobalKeyHandler::Setting::DRIVING_SENSITIVITY);
       }
       return;
@@ -1641,8 +1703,8 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
     {
       const int combo = event - Event::Combo1;
       for(int i = 0; i < EVENTS_PER_COMBO; ++i)
-        if(myComboTable[combo][i] != Event::NoType)
-          handleEvent(myComboTable[combo][i], pressed, repeated);
+        if(myCombos.events[combo][i] != Event::NoType)
+          handleEvent(static_cast<Event::Type>(myCombos.events[combo][i]), pressed, repeated);
       return;
     }
 
@@ -1925,6 +1987,31 @@ bool EventHandler::changeStateByEvent(Event::Type type)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+string EventHandler::getMappingDesc(Event::Type event, EventMode mode) const
+{
+  char text[512];
+
+  keyboard_describe(&myKeyboard, event, static_cast<int>(mode), text, sizeof(text));
+  return text;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+string EventHandler::describeMappings(Event::Type event, EventMode mode) const
+{
+  string text = getMappingDesc(event, mode);
+
+#ifdef JOYSTICK_SUPPORT
+  char joyText[512];
+
+  joysticks_describe(&myJoysticks, event, static_cast<int>(mode), joyText, sizeof(joyText));
+  if(joyText[0])
+    text += (text.empty() ? "" : ", ") + string{joyText};
+#endif
+
+  return text.empty() ? "None" : text;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void EventHandler::setActionMappings(EventMode mode)
 {
   switch(mode)
@@ -1933,44 +2020,14 @@ void EventHandler::setActionMappings(EventMode mode)
       // Fill the EmulActionList with the current key and joystick mappings
       for(auto& item: ourEmulActionList)
       {
-        const Event::Type event = item.event;
-        item.key = "None";
-        string key = myPKeyHandler->getMappingDesc(event, mode);
-
-    #ifdef JOYSTICK_SUPPORT
-        const string joydesc = myPJoyHandler->getMappingDesc(event, mode);
-        if(!joydesc.empty())
-        {
-          if(!key.empty())
-            key += ", ";
-          key += joydesc;
-        }
-    #endif
-
-        if(!key.empty())
-          item.key = key;
+        item.key = describeMappings(item.event, mode);
       }
       break;
     case EventMode::kMenuMode:
       // Fill the MenuActionList with the current key and joystick mappings
       for(auto& item: ourMenuActionList)
       {
-        const Event::Type event = item.event;
-        item.key = "None";
-        string key = myPKeyHandler->getMappingDesc(event, mode);
-
-    #ifdef JOYSTICK_SUPPORT
-        const string joydesc = myPJoyHandler->getMappingDesc(event, mode);
-        if(!joydesc.empty())
-        {
-          if(!key.empty())
-            key += ", ";
-          key += joydesc;
-        }
-    #endif
-
-        if(!key.empty())
-          item.key = key;
+        item.key = describeMappings(item.event, mode);
       }
       break;
     default:
@@ -1979,120 +2036,26 @@ void EventHandler::setActionMappings(EventMode mode)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::setComboMap()
-{
-  const Int32 version = myOSystem.settings().getInt("event_ver");
-  const string_view serializedMapping = myOSystem.settings().getString("combomap");
-
-  // Erase the 'combo' array
-  const auto ERASE_ALL = [&]() {
-    for(int i = 0; i < COMBO_SIZE; ++i)
-      for(int j = 0; j < EVENTS_PER_COMBO; ++j)
-        myComboTable[i][j] = Event::NoType;
-  };
-
-  ERASE_ALL();
-
-  // Compare if event list version has changed so that combo maps became invalid
-  if(version == Event::VERSION)
-  {
-    rjson_span_t mapping;
-
-    if(!json_read(serializedMapping.data(), serializedMapping.size(), &mapping))
-    {
-      logger_info("converting legacy combo mapping");
-      loadLegacyComboMapping(string{serializedMapping});
-    }
-    else
-    {
-      json_walk combos, list;
-      rjson_span_t combo, value;
-
-      json_walk_start(&combos, &mapping);
-      while(json_walk_next(&combos, nullptr, &combo))
-      {
-        // Unlike in the other mappings, events are numbers here
-        int event = Event::NoType, j = 0;
-        bool valid = json_find(&combo, "combo", &value) &&
-                     json_get_int(&value, &event);
-        const int i = event - Event::Combo1;
-
-        valid = valid && i >= 0 && i < COMBO_SIZE &&
-                json_find(&combo, "events", &value);
-        if(valid)
-          json_walk_start(&list, &value);
-        while(valid && j < EVENTS_PER_COMBO && json_walk_next(&list, nullptr, &value))
-        {
-          valid = json_get_int(&value, &event) &&
-                  event >= Event::NoType && event < Event::LastType;
-          if(valid)
-            myComboTable[i][j++] = static_cast<Event::Type>(event);
-        }
-        if(!valid)
-        {
-          logger_error("ignoring bad combo mapping");
-          ERASE_ALL();
-          break;
-        }
-      }
-    }
-  }
-  saveComboMapping();
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::loadLegacyComboMapping(string list)
-{
-  // Since istringstream swallows whitespace, we have to make the
-  // delimiters be spaces
-  std::replace(list.begin(), list.end(), ':', ' ');
-  std::replace(list.begin(), list.end(), ',', ' ');
-  istringstream buf(list);
-
-  int numCombos{0};
-  // Get combo count, which should be the first int in the list
-  // If it isn't, then we treat the entire list as invalid
-  buf >> numCombos;
-
-  if(numCombos == COMBO_SIZE)
-  {
-    for(int i = 0; i < COMBO_SIZE; ++i)
-    {
-      int count = 0;
-
-      for(int j = 0; j < EVENTS_PER_COMBO; ++j)
-      {
-        int event{0};
-        buf >> event;
-        // skip all NoType events
-        if(event > Event::NoType && event < Event::LastType)
-          myComboTable[i][count++] = static_cast<Event::Type>(event);
-      }
-    }
-  }
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void EventHandler::removePhysicalJoystickFromDatabase(string_view name)
 {
 #ifdef JOYSTICK_SUPPORT
-  myPJoyHandler->remove(name);
+  joysticks_forget(&myJoysticks, string{name}.c_str());
 #endif
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void EventHandler::setPhysicalJoystickPortInDatabase(string_view name,
-                                                     PhysicalJoystick::Port port)
+                                                     enum joystick_port port)
 {
 #ifdef JOYSTICK_SUPPORT
-  myPJoyHandler->setPort(name, port);
+  joysticks_set_port(&myJoysticks, string{name}.c_str(), port);
 #endif
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool EventHandler::addKeyMapping(Event::Type event, EventMode mode, StellaKey key, StellaMod mod)
 {
-  const bool mapped = myPKeyHandler->addMapping(event, mode, key, mod);
+  const bool mapped = keyboard_map(&myKeyboard, event, static_cast<int>(mode), key, mod);
   if(mapped)
     setActionMappings(mode);
 
@@ -2105,7 +2068,8 @@ bool EventHandler::addJoyMapping(Event::Type event, EventMode mode,
                                  bool updateMenus)
 {
 #ifdef JOYSTICK_SUPPORT
-  const bool mapped = myPJoyHandler->addJoyMapping(event, mode, stick, button, axis, adir);
+  const bool mapped = joysticks_map(&myJoysticks, event, static_cast<int>(mode),
+    stick, button, static_cast<int>(axis), static_cast<int>(adir), JOY_NONE, JOY_HAT_CENTER);
   if (mapped && updateMenus)
     setActionMappings(mode);
 
@@ -2121,7 +2085,8 @@ bool EventHandler::addJoyHatMapping(Event::Type event, EventMode mode,
                                     bool updateMenus)
 {
 #ifdef JOYSTICK_SUPPORT
-  const bool mapped = myPJoyHandler->addJoyHatMapping(event, mode, stick, button, hat, dir);
+  const bool mapped = joysticks_map(&myJoysticks, event, static_cast<int>(mode),
+    stick, button, JOY_NONE, JOY_DIR_NONE, hat, static_cast<int>(dir));
   if (mapped && updateMenus)
     setActionMappings(mode);
 
@@ -2135,11 +2100,11 @@ bool EventHandler::addJoyHatMapping(Event::Type event, EventMode mode,
 void EventHandler::eraseMapping(Event::Type event, EventMode mode)
 {
   // Erase the KeyEvent array
-  myPKeyHandler->eraseMapping(event, mode);
+  keyboard_erase(&myKeyboard, event, static_cast<int>(mode));
 
 #ifdef JOYSTICK_SUPPORT
   // Erase the joystick mapping arrays
-  myPJoyHandler->eraseMapping(event, mode);
+  joysticks_erase(&myJoysticks, event, static_cast<int>(mode));
 #endif
 
   setActionMappings(mode);
@@ -2155,7 +2120,7 @@ void EventHandler::setDefaultMapping(Event::Type event, EventMode mode)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void EventHandler::setDefaultKeymap(Event::Type event, EventMode mode)
 {
-  myPKeyHandler->setDefaultMapping(event, mode);
+  keyboard_set_default(&myKeyboard, event, static_cast<int>(mode));
   setActionMappings(mode);
 }
 
@@ -2163,7 +2128,7 @@ void EventHandler::setDefaultKeymap(Event::Type event, EventMode mode)
 void EventHandler::setDefaultJoymap(Event::Type event, EventMode mode)
 {
 #ifdef JOYSTICK_SUPPORT
-  myPJoyHandler->setDefaultMapping(event, mode);
+  joysticks_set_default(&myJoysticks, event, static_cast<int>(mode));
   setActionMappings(mode);
 #endif
 }
@@ -2171,58 +2136,15 @@ void EventHandler::setDefaultJoymap(Event::Type event, EventMode mode)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void EventHandler::saveKeyMapping()
 {
-  myPKeyHandler->saveMapping();
+  keyboard_save(&myKeyboard);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void EventHandler::saveJoyMapping()
 {
 #ifdef JOYSTICK_SUPPORT
-  myPJoyHandler->saveMapping();
+  joysticks_save(&myJoysticks);
 #endif
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::saveComboMapping()
-{
-  JsonText text;
-  json_writer& out = text.writer();
-
-  json_write_open(&out, '[');
-  // Iterate through the combomap table and convert into json format
-  for(int i = 0; i < COMBO_SIZE; ++i)
-  {
-    bool found = false;
-
-    for(int j = 0; j < EVENTS_PER_COMBO; ++j)
-    {
-      const Event::Type event = myComboTable[i][j];
-
-      // skip all NoType events
-      if(event == Event::NoType)
-        continue;
-
-      // only store if there are any other events
-      if(!found)
-      {
-        json_write_open(&out, '{');
-        jsonName(out, "combo");
-        json_write_int(&out, Event::Combo1 + i);
-        jsonName(out, "events");
-        json_write_open(&out, '[');
-        found = true;
-      }
-      json_write_int(&out, event);
-    }
-    if(found)
-    {
-      json_write_close(&out, ']');
-      json_write_close(&out, '}');
-    }
-  }
-  json_write_close(&out, ']');
-
-  myOSystem.settings().setValue("combomap", text.take());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -2356,7 +2278,7 @@ StringList EventHandler::getComboListForEvent(Event::Type event) const
     const int combo = event - Event::Combo1;
     for(uInt32 i = 0; i < EVENTS_PER_COMBO; ++i)
     {
-      const Event::Type e = myComboTable[combo][i];
+      const int e = myCombos.events[combo][i];
       for(uInt32 j = 0; j < ourEmulActionList.size(); ++j)
       {
         if(EventHandler::ourEmulActionList[j].event == e)
@@ -2385,11 +2307,11 @@ void EventHandler::setComboListForEvent(Event::Type event, const StringList& eve
     {
       const uInt32 idx = BSPF::stoi(events[i]);
       if(idx < ourEmulActionList.size())
-        myComboTable[combo][i] = EventHandler::ourEmulActionList[idx].event;
+        myCombos.events[combo][i] = EventHandler::ourEmulActionList[idx].event;
       else
-        myComboTable[combo][i] = Event::NoType;
+        myCombos.events[combo][i] = Event::NoType;
     }
-    saveComboMapping();
+    combo_map_save(&myCombos, myOSystem.settings().core());
   }
 }
 
@@ -2691,7 +2613,7 @@ void EventHandler::setState(EventHandlerState state)
 
   // Normally, the usage of modifier keys is determined by 'modcombo'
   // For certain ROMs it may be forced off, whatever the setting
-  myPKeyHandler->useModKeys() = myOSystem.settings().getBool("modcombo");
+  myKeyboard.use_modifiers = myOSystem.settings().getBool("modcombo");
 
   // Only enable text input in GUI modes, since in emulation mode the
   // keyboard acts as one large joystick with many (single) buttons

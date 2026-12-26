@@ -79,6 +79,18 @@ struct json_writer
    int named;     /* a name was written, and its value is next */
 };
 
+/* The text that a writer makes, for json_write_start() with json_buffer_write()
+ * and this as 'user'. Starts out zeroed; 'text' is terminated, and has to be
+ * freed. */
+typedef struct json_buffer
+{
+   char *text;
+   size_t length;
+   size_t capacity;
+} json_buffer_t;
+
+int json_buffer_write(const void *buf, int len, void *user);
+
 /* Returns 0 when out of memory. */
 int json_write_start(struct json_writer *w, rjsonwriter_io_t io, void *user, int indent);
 /* Returns 0 when anything went wrong since the start. */

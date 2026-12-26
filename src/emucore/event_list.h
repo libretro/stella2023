@@ -21,7 +21,7 @@
   to what an event has to become.
 
   User mappings are saved by number: after an event that is moved or removed
-  Event::VERSION has to change.
+  EVENT_LIST_VERSION has to change.
 */
 
 STELLA_EVENT(NoType)

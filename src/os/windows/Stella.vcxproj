@@ -1015,6 +1015,24 @@
     <ClCompile Include="..\..\emucore\emulation_worker.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
+    <ClCompile Include="..\..\common\combo_map.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\input_map.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\input_names.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\input_tuning.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\joystick_input.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="..\..\common\keyboard_input.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
     <ClCompile Include="..\..\common\json_text.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
@@ -1045,14 +1063,9 @@
     <ClCompile Include="..\..\common\FBSurfaceSDL2.cxx" />
     <ClCompile Include="..\..\common\FSNodeZIP.cxx" />
     <ClCompile Include="..\..\common\HighScoresManager.cxx" />
-    <ClCompile Include="..\..\common\JoyMap.cxx" />
     <ClCompile Include="..\..\common\JPGLibrary.cxx" />
-    <ClCompile Include="..\..\common\KeyMap.cxx" />
     <ClCompile Include="..\..\common\main.cxx" />
     <ClCompile Include="..\..\common\PaletteHandler.cxx" />
-    <ClCompile Include="..\..\common\PhysicalJoystick.cxx" />
-    <ClCompile Include="..\..\common\PJoystickHandler.cxx" />
-    <ClCompile Include="..\..\common\PKeyboardHandler.cxx" />
     <ClCompile Include="..\..\common\sdl_blitter\BilinearBlitter.cxx" />
     <ClCompile Include="..\..\common\sdl_blitter\BlitterFactory.cxx" />
     <ClCompile Include="..\..\common\sdl_blitter\QisBlitter.cxx" />
@@ -1467,19 +1480,14 @@
     <ClInclude Include="..\..\common\FSNodeFactory.hxx" />
     <ClInclude Include="..\..\common\FSNodeZIP.hxx" />
     <ClInclude Include="..\..\common\HighScoresManager.hxx" />
-    <ClInclude Include="..\..\common\JoyMap.hxx" />
     <ClInclude Include="..\..\common\JPGLibrary.hxx" />
     <ClInclude Include="..\..\common\file_lend.h" />
     <ClInclude Include="..\..\common\json_text.h" />
     <ClInclude Include="..\..\common\image_text.h" />
     <ClInclude Include="..\..\common\jsonDefinitions.hxx" />
-    <ClInclude Include="..\..\common\KeyMap.hxx" />
     <ClInclude Include="..\..\common\MediaFactory.hxx" />
     <ClInclude Include="..\..\common\PaletteHandler.hxx" />
     <ClInclude Include="..\..\common\PhosphorHandler.hxx" />
-    <ClInclude Include="..\..\common\PhysicalJoystick.hxx" />
-    <ClInclude Include="..\..\common\PJoystickHandler.hxx" />
-    <ClInclude Include="..\..\common\PKeyboardHandler.hxx" />
     <ClInclude Include="..\..\common\Rect.hxx" />
     <ClInclude Include="..\..\common\sdl_blitter\BilinearBlitter.hxx" />
     <ClInclude Include="..\..\common\sdl_blitter\Blitter.hxx" />
@@ -1772,6 +1780,14 @@
     <ClInclude Include="..\..\emucore\PropsSet.hxx" />
     <ClInclude Include="..\..\emucore\rng.h" />
     <ClInclude Include="..\..\emucore\serializer.h" />
+    <ClInclude Include="..\..\common\combo_map.h" />
+    <ClInclude Include="..\..\common\input_map.h" />
+    <ClInclude Include="..\..\common\input_names.h" />
+    <ClInclude Include="..\..\common\input_tuning.h" />
+    <ClInclude Include="..\..\common\joystick_input.h" />
+    <ClInclude Include="..\..\common\keyboard_input.h" />
+    <ClInclude Include="..\..\common\input_host.h" />
+    <ClInclude Include="..\..\common\stella_keys.h" />
     <ClInclude Include="..\..\common\fps_meter.h" />
     <ClInclude Include="..\..\common\rewind.h" />
     <ClInclude Include="..\..\common\state_manager.h" />

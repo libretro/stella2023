@@ -56,9 +56,9 @@ JoystickDialog::JoystickDialog(GuiObject* boss, const GUI::Font& font,
 
   // Port
   VariantList ports;
-  VarList::push_back(ports, "Auto",  static_cast<Int32>(PhysicalJoystick::Port::AUTO));
-  VarList::push_back(ports, "Left",  static_cast<Int32>(PhysicalJoystick::Port::LEFT));
-  VarList::push_back(ports, "Right", static_cast<Int32>(PhysicalJoystick::Port::RIGHT));
+  VarList::push_back(ports, "Auto",  static_cast<Int32>(JOYSTICK_PORT_AUTO));
+  VarList::push_back(ports, "Left",  static_cast<Int32>(JOYSTICK_PORT_LEFT));
+  VarList::push_back(ports, "Right", static_cast<Int32>(JOYSTICK_PORT_RIGHT));
 
   myJoyPort = new PopUpWidget(this, font, myJoyText->getRight() + fontWidth * 2, ypos - 1,
     font.getStringWidth("Right"), lineHeight, ports, "Port ", 0, kPortCmd);
@@ -87,13 +87,15 @@ JoystickDialog::JoystickDialog(GuiObject* boss, const GUI::Font& font,
 void JoystickDialog::loadConfig()
 {
   myJoyIDs.clear();
+  myJoyPorts.clear();
 
   StringList sticks;
-  for(const auto& _entry : instance().eventHandler().physicalJoystickList())
+  const joystick_input_t& joysticks = instance().eventHandler().physicalJoysticks();
+  for(int i = 0; i < joysticks.count; ++i)
   {
-    sticks.push_back(_entry.name);
-    myJoyIDs.push_back(_entry.ID);
-    myJoyPorts.push_back(static_cast<int>(_entry.port));
+    sticks.emplace_back(joysticks.list[i]->name);
+    myJoyIDs.push_back(joysticks.list[i]->device.id);
+    myJoyPorts.push_back(joysticks.list[i]->port);
   }
   myJoyList->setList(sticks);
   myJoyList->setSelected(0);
@@ -124,7 +126,7 @@ void JoystickDialog::handleCommand(CommandSender* sender, int cmd, int data, int
       myJoyPorts[myJoyList->getSelected()] = myJoyPort->getSelected();
       instance().eventHandler().setPhysicalJoystickPortInDatabase(
           myJoyList->getSelectedString(),
-          static_cast<PhysicalJoystick::Port>(myJoyPort->getSelected()));
+          static_cast<enum joystick_port>(myJoyPort->getSelected()));
       break;
 
     case kRemoveCmd:

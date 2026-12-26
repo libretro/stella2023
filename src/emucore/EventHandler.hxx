@@ -23,7 +23,6 @@
 class Console;
 class OSystem;
 class DialogContainer;
-class PhysicalJoystick;
 class Variant;
 class GlobalKeyHandler;
 
@@ -35,8 +34,13 @@ namespace GUI {
 #include "Event.hxx"
 #include "EventHandlerConstants.hxx"
 #include "Control.hxx"
-#include "PKeyboardHandler.hxx"
-#include "PJoystickHandler.hxx"
+#include "Props.hxx"
+#include "Variant.hxx"
+#include "StellaKeys.hxx"
+#include "combo_map.h"
+#include "input_tuning.h"
+#include "joystick_input.h"
+#include "keyboard_input.h"
 #include "bspf.hxx"
 
 /**
@@ -81,6 +85,7 @@ class EventHandler
       @param saport  How to map the ports ('lr' or 'rl')
     */
     void mapStelladaptors(string_view saport);
+    bool hasStelladaptors() const { return joysticks_count_adaptors(&myJoysticks) > 0; }
 
     /**
       Toggles if all four joystick directions are allowed at once
@@ -187,32 +192,31 @@ class EventHandler
     StringList getComboListForEvent(Event::Type event) const;
     void setComboListForEvent(Event::Type event, const StringList& events);
 
-    /** Provide the joystick handler for the global hotkey handler */
-    PhysicalJoystickHandler& joyHandler() const { return *myPJoyHandler; }
-    /** Provide the keyboard handler for the global hotkey handler */
-    PhysicalKeyboardHandler& keyHandler() const { return *myPKeyHandler; }
+    /** Adjust how the controllers react; also for the global hotkey handler */
+    void tuneInput(enum input_tuning which, int direction);
+    /** Whether modifiers make another key of a key */
+    void toggleModKeys(bool toggle = true);
 
     /** Convert keys and physical joystick events into Stella events. */
     Event::Type eventForKey(EventMode mode, StellaKey key, StellaMod mod) const {
-      return myPKeyHandler->eventForKey(mode, key, mod);
+      return static_cast<Event::Type>(
+        keyboard_find_event(&myKeyboard, static_cast<int>(mode), key, mod));
     }
     bool checkEventForKey(EventMode mode, StellaKey key, StellaMod mod) const {
-      return myPKeyHandler->checkEventForKey(mode, key, mod);
+      return keyboard_is_mapped(&myKeyboard, static_cast<int>(mode), key, mod);
     }
     Event::Type eventForJoyAxis(EventMode mode, int stick, JoyAxis axis, JoyDir adir, int button) const {
-      return myPJoyHandler->eventForAxis(mode, stick, axis, adir, button);
+      return eventForJoy(mode, stick, button, axis, adir);
     }
     Event::Type eventForJoyButton(EventMode mode, int stick, int button) const {
-      return myPJoyHandler->eventForButton(mode, stick, button);
+      return eventForJoy(mode, stick, button);
     }
     Event::Type eventForJoyHat(EventMode mode, int stick, int hat, JoyHatDir hdir, int button) const {
-      return myPJoyHandler->eventForHat(mode, stick, hat, hdir, button);
+      return eventForJoy(mode, stick, button, JoyAxis::NONE, JoyDir::NONE, hat, hdir);
     }
 
     /** Get description of given event and mode. */
-    string getMappingDesc(Event::Type event, EventMode mode) const {
-      return myPKeyHandler->getMappingDesc(event, mode);
-    }
+    string getMappingDesc(Event::Type event, EventMode mode) const;
 
     static Event::Type eventAtIndex(int idx, Event::Group group);
     static string actionAtIndex(int idx, Event::Group group);
@@ -232,17 +236,16 @@ class EventHandler
       Enable controller specific keyboard event mappings.
     */
     void defineKeyControllerMappings(const controller_type type, controller_jack port,
-                                     const Properties& properties,
                                      controller_type qtType1 = CONTROLLER_UNKNOWN,
                                      controller_type qtType2 = CONTROLLER_UNKNOWN) {
-      myPKeyHandler->defineControllerMappings(type, port, properties, qtType1, qtType2);
+      input_controllers_define(&myKeyboard.controllers, type, port, qtType1, qtType2);
     }
 
     /**
       Enable emulation keyboard event mappings.
     */
     void enableEmulationKeyMappings() {
-      myPKeyHandler->enableEmulationMappings();
+      keyboard_enable_controllers(&myKeyboard);
     }
 
     /**
@@ -286,17 +289,16 @@ class EventHandler
       Enable controller specific keyboard event mappings.
     */
     void defineJoyControllerMappings(const controller_type type, controller_jack port,
-                                     const Properties& properties,
                                      controller_type qtType1 = CONTROLLER_UNKNOWN,
                                      controller_type qtType2 = CONTROLLER_UNKNOWN) {
-      myPJoyHandler->defineControllerMappings(type, port, properties, qtType1, qtType2);
+      input_controllers_define(&myJoysticks.controllers, type, port, qtType1, qtType2);
     }
 
     /**
       Enable emulation keyboard event mappings.
     */
     void enableEmulationJoyMappings() {
-      myPJoyHandler->enableEmulationMappings();
+      joysticks_enable_controllers(&myJoysticks);
     }
 
     /**
@@ -341,11 +343,9 @@ class EventHandler
     bool hasOverlay() const { return myOverlay != nullptr; }
 
     /**
-      Return a simple list of all physical joysticks currently in the internal database
+      All physical joysticks that are known, whether they are there or not
     */
-    PhysicalJoystickHandler::MinStrickInfoList physicalJoystickList() const {
-      return myPJoyHandler->minStickList();
-    }
+    const joystick_input_t& physicalJoysticks() const { return myJoysticks; }
 
     /**
       Remove the physical joystick identified by 'name' from the joystick
@@ -357,7 +357,7 @@ class EventHandler
       Change the port of the physical joystick identified by 'name' in
       the joystick database, only if it is not currently active.
     */
-    void setPhysicalJoystickPortInDatabase(string_view name, PhysicalJoystick::Port port);
+    void setPhysicalJoystickPortInDatabase(string_view name, enum joystick_port port);
 
     /**
       Enable/disable text events (distinct from single-key events).
@@ -399,11 +399,6 @@ class EventHandler
   #endif
 
     /**
-      Sets the combo event mappings to those in the 'combomap' setting
-    */
-    void setComboMap();
-
-    /**
       Methods which are called by derived classes to handle specific types
       of input.
     */
@@ -411,16 +406,16 @@ class EventHandler
     void handleMouseMotionEvent(int x, int y, int xrel, int yrel);
     void handleMouseButtonEvent(MouseButton b, bool pressed, int x, int y);
     void handleKeyEvent(StellaKey key, StellaMod mod, bool pressed, bool repeated) {
-      myPKeyHandler->handleEvent(key, mod, pressed, repeated);
+      keyboard_event(&myKeyboard, key, mod, pressed, repeated);
     }
     void handleJoyBtnEvent(int stick, int button, bool pressed) {
-      myPJoyHandler->handleBtnEvent(stick, button, pressed);
+      joysticks_button_event(&myJoysticks, stick, button, pressed);
     }
     void handleJoyAxisEvent(int stick, int axis, int value) {
-      myPJoyHandler->handleAxisEvent(stick, axis, value);
+      joysticks_axis_event(&myJoysticks, stick, axis, value);
     }
     void handleJoyHatEvent(int stick, int hat, int value) {
-      myPJoyHandler->handleHatEvent(stick, hat, value);
+      joysticks_hat_event(&myJoysticks, stick, hat, value);
     }
 
     /**
@@ -449,7 +444,7 @@ class EventHandler
       Add the given joystick to the list of physical joysticks available to
       the handler.
     */
-    void addPhysicalJoystick(const PhysicalJoystickPtr& joy);
+    void addPhysicalJoystick(const char* name, const joystick_device_t& device);
 
     /**
       Remove physical joystick with the givem id.
@@ -476,8 +471,17 @@ class EventHandler
     void setActionMappings(EventMode mode);
     void setDefaultKeymap(Event::Type, EventMode mode);
     void setDefaultJoymap(Event::Type, EventMode mode);
-    void loadLegacyComboMapping(string list);
-    void saveComboMapping();
+
+    static input_host_t makeInputHost(EventHandler* handler);
+    Event::Type eventForJoy(EventMode mode, int stick, int button,
+                            JoyAxis axis = JoyAxis::NONE, JoyDir adir = JoyDir::NONE,
+                            int hat = JOY_CTRL_NONE, JoyHatDir hdir = JoyHatDir::CENTER) const {
+      return static_cast<Event::Type>(joysticks_find_event(&myJoysticks,
+        static_cast<int>(mode), stick, button, static_cast<int>(axis),
+        static_cast<int>(adir), hat, static_cast<int>(hdir)));
+    }
+    // The keys and joystick controls of an event, "None" if there are none
+    string describeMappings(Event::Type event, EventMode mode) const;
 
     static StringList getActionList(EventMode mode);
     static StringList getActionList(const Event::EventSet& events,
@@ -503,11 +507,10 @@ class EventHandler
     // Handler for all global key events
     unique_ptr<GlobalKeyHandler> myGlobalKeyHandler;
 
-    // Handler for all keyboard-related events
-    unique_ptr<PhysicalKeyboardHandler> myPKeyHandler;
-
-    // Handler for all joystick addition/removal/mapping
-    unique_ptr<PhysicalJoystickHandler> myPJoyHandler;
+    // The keyboard and the joysticks, and what they need of the program
+    const input_host_t myInputHost{makeInputHost(this)};
+    keyboard_input_t myKeyboard{};
+    joystick_input_t myJoysticks{};
 
     // MouseControl object, which takes care of switching the mouse between
     // all possible controller modes
@@ -536,8 +539,8 @@ class EventHandler
     // These constants are not meant to be used elsewhere; they are only used
     // here to make it easier for the reader to correctly size the list(s)
     static constexpr Int32
-      COMBO_SIZE           = 16,
-      EVENTS_PER_COMBO     = 8,
+      COMBO_SIZE           = COMBO_COUNT,
+      EVENTS_PER_COMBO     = COMBO_MAX_EVENTS,
     #ifdef IMAGE_SUPPORT
       PNG_SIZE             = 4,
     #else
@@ -553,7 +556,7 @@ class EventHandler
     ;
 
     // The event(s) assigned to each combination event
-    BSPF::array2D<Event::Type, COMBO_SIZE, EVENTS_PER_COMBO> myComboTable;
+    combo_map_t myCombos{};
 
     // Holds static strings for the remap menu (emulation and menu events)
     using EmulActionList = std::array<ActionList, EMUL_ACTIONLIST_SIZE>;

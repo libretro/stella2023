@@ -192,7 +192,7 @@ void EventHandlerSDL2::pollEvent()
 
       case SDL_JOYDEVICEADDED:
       {
-        addPhysicalJoystick(make_shared<JoystickSDL2>(myEvent.jdevice.which));
+        addJoystick(myEvent.jdevice.which);
         break;  // SDL_JOYDEVICEADDED
       }
       case SDL_JOYDEVICEREMOVED:
@@ -261,33 +261,33 @@ void EventHandlerSDL2::pollEvent()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-EventHandlerSDL2::JoystickSDL2::JoystickSDL2(int idx)
+void EventHandlerSDL2::addJoystick(int idx)
 {
   ASSERT_MAIN_THREAD;
 
-  myStick = SDL_JoystickOpen(idx);
-  if(myStick)
-  {
-    // In Windows, all XBox controllers using the XInput API seem to name
-    // the controller as "XInput Controller".  This would be fine, except
-    // it also appends " #x", where x seems to vary. Obviously this wreaks
-    // havoc with the idea that a joystick will always have the same name.
-    // So we truncate the number.
-    const char* const sdlname = SDL_JoystickName(myStick);
-    const string& desc = BSPF::startsWithIgnoreCase(sdlname, "XInput Controller")
-                         ? "XInput Controller" : sdlname;
+  SDL_Joystick* const stick = SDL_JoystickOpen(idx);
+  if(!stick)
+    return;
 
-    initialize(SDL_JoystickInstanceID(myStick), desc,
-        SDL_JoystickNumAxes(myStick), SDL_JoystickNumButtons(myStick),
-        SDL_JoystickNumHats(myStick), SDL_JoystickNumBalls(myStick));
-  }
-}
+  // In Windows, all XBox controllers using the XInput API seem to name
+  // the controller as "XInput Controller".  This would be fine, except
+  // it also appends " #x", where x seems to vary. Obviously this wreaks
+  // havoc with the idea that a joystick will always have the same name.
+  // So we truncate the number.
+  const char* const sdlName = SDL_JoystickName(stick);
+  const char* const name = !sdlName ? "Joystick" :
+    BSPF::startsWithIgnoreCase(sdlName, "XInput Controller") ? "XInput Controller" : sdlName;
 
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-EventHandlerSDL2::JoystickSDL2::~JoystickSDL2()
-{
-  ASSERT_MAIN_THREAD;
-
-  if(SDL_WasInit(SDL_INIT_JOYSTICK) && myStick)
-    SDL_JoystickClose(myStick);
+  joystick_device_t device{};
+  device.id          = SDL_JoystickInstanceID(stick);
+  device.num_axes    = std::max(SDL_JoystickNumAxes(stick), 0);
+  device.num_buttons = std::max(SDL_JoystickNumButtons(stick), 0);
+  device.num_hats    = std::max(SDL_JoystickNumHats(stick), 0);
+  device.handle      = stick;
+  device.close       = [] (void* handle) {
+    // They are gone with the subsystem
+    if(SDL_WasInit(SDL_INIT_JOYSTICK))
+      SDL_JoystickClose(static_cast<SDL_Joystick*>(handle));
+  };
+  addPhysicalJoystick(name, device);
 }

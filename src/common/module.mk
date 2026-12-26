@@ -10,14 +10,18 @@ MODULE_OBJS := \
 	src/common/FBBackendSDL2.o \
 	src/common/FBSurfaceSDL2.o \
 	src/common/fps_meter.o \
+	src/common/combo_map.o \
 	src/common/file_lend.o \
 	src/common/FSNodeZIP.o \
 	src/common/HighScoresManager.o \
-	src/common/JoyMap.o \
 	src/common/image_text.o \
+	src/common/input_map.o \
+	src/common/input_names.o \
+	src/common/input_tuning.o \
+	src/common/joystick_input.o \
 	src/common/JPGLibrary.o \
 	src/common/json_text.o \
-	src/common/KeyMap.o \
+	src/common/keyboard_input.o \
 	src/common/logger.o \
 	src/common/main.o \
 	src/common/mouse_control.o \
@@ -25,9 +29,6 @@ MODULE_OBJS := \
 	src/common/PaletteHandler.o \
 	src/common/phosphor.o \
 	src/common/picture.o \
-	src/common/PhysicalJoystick.o \
-	src/common/PJoystickHandler.o \
-	src/common/PKeyboardHandler.o \
 	src/common/PNGLibrary.o \
 	src/common/rewind.o \
 	src/common/SoundSDL2.o \

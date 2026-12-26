@@ -193,36 +193,8 @@ static bool save_settings(void *data, const settings_t *settings)
 
 /* Properties, as a JSON object */
 
-typedef struct text_buffer
-{
-   char *text;
-   size_t length;
-   size_t capacity;
-} text_buffer_t;
-
-/* Leaves room for the terminator */
-static int append(const void *buf, int len, void *user)
-{
-   text_buffer_t *buffer = (text_buffer_t*)user;
-
-   if (buffer->length + len >= buffer->capacity)
-   {
-      const size_t capacity = (buffer->length + len) * 2 + 256;
-      char *text            = (char*)realloc(buffer->text, capacity);
-
-      if (!text)
-         return 0;
-      buffer->text     = text;
-      buffer->capacity = capacity;
-   }
-   memcpy(buffer->text + buffer->length, buf, len);
-   buffer->length              += len;
-   buffer->text[buffer->length] = '\0';
-   return len;
-}
-
 /* The text of a string, and any other value as compact JSON */
-static bool read_value(text_buffer_t *buffer, const rjson_span_t *value)
+static bool read_value(json_buffer_t *buffer, const rjson_span_t *value)
 {
    struct json_writer writer;
 
@@ -243,7 +215,7 @@ static bool read_value(text_buffer_t *buffer, const rjson_span_t *value)
       return json_get_string(value, buffer->text, &length) != 0;
    }
 
-   if (!json_write_start(&writer, append, buffer, 0))
+   if (!json_write_start(&writer, json_buffer_write, buffer, 0))
       return false;
    json_write_value(&writer, value);
    return json_write_finish(&writer) && buffer->text;
@@ -251,7 +223,7 @@ static bool read_value(text_buffer_t *buffer, const rjson_span_t *value)
 
 static void read_properties(properties_t *properties, const char *text)
 {
-   text_buffer_t buffer;
+   json_buffer_t buffer;
    rjson_span_t root, name, value;
    struct json_walk members;
 
@@ -296,10 +268,10 @@ static bool save_properties(void *data, const properties_t *properties)
    int prop;
    bool ok;
    struct json_writer writer;
-   text_buffer_t buffer;
+   json_buffer_t buffer;
 
    memset(&buffer, 0, sizeof(buffer));
-   if (!json_write_start(&writer, append, &buffer, 2))
+   if (!json_write_start(&writer, json_buffer_write, &buffer, 2))
       return false;
 
    json_write_open(&writer, '{');

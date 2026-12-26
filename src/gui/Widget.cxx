@@ -309,9 +309,9 @@ void Widget::setToolTip(Event::Type event1, Event::Type event2, EventMode mode)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string Widget::getToolTip(const Common::Point& pos) const
 {
-  string hotkey = instance().eventHandler().keyHandler().getMappingDesc(
+  string hotkey = instance().eventHandler().getMappingDesc(
     _toolTipEvent1, _toolTipMode);
-  const string hotkey2 = instance().eventHandler().keyHandler().getMappingDesc(
+  const string hotkey2 = instance().eventHandler().getMappingDesc(
     _toolTipEvent2, _toolTipMode);
 
   if(hotkey != EmptyString && hotkey2 != EmptyString)

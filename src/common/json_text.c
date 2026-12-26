@@ -15,6 +15,7 @@
  * this file, and for a DISCLAIMER OF ALL WARRANTIES.
  *==========================================================================*/
 
+#include <stdlib.h>
 #include <string.h>
 
 #include <string/rstrtod.h>
@@ -190,6 +191,27 @@ int json_get_string(const rjson_span_t *value, char *out, size_t *len)
    }
    rjson_free(json);
    return ok;
+}
+
+/* Leaves room for the terminator */
+int json_buffer_write(const void *buf, int len, void *user)
+{
+   json_buffer_t *buffer = (json_buffer_t*)user;
+
+   if (buffer->length + len >= buffer->capacity)
+   {
+      const size_t capacity = (buffer->length + len) * 2 + 256;
+      char *text            = (char*)realloc(buffer->text, capacity);
+
+      if (!text)
+         return 0;
+      buffer->text     = text;
+      buffer->capacity = capacity;
+   }
+   memcpy(buffer->text + buffer->length, buf, len);
+   buffer->length              += len;
+   buffer->text[buffer->length] = '\0';
+   return len;
 }
 
 int json_write_start(struct json_writer *w, rjsonwriter_io_t io, void *user, int indent)

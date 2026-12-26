@@ -247,7 +247,7 @@ bool GlobalKeyHandler::skipInputSetting() const
     BSPF::equalsIgnoreCase("always", myOSystem.settings().getString("usemouse"))
     || (BSPF::equalsIgnoreCase("analog", myOSystem.settings().getString("usemouse"))
       && analog);
-  const bool stelladapter = joyHandler().hasStelladaptors();
+  const bool stelladapter = myOSystem.eventHandler().hasStelladaptors();
 
   return (!grabMouseAllowed && mySetting == Setting::GRAB_MOUSE)
     || (!joystick
@@ -411,21 +411,21 @@ GlobalKeyHandler::SettingData GlobalKeyHandler::getSettingData(const Setting set
     {Setting::INTERPOLATION,          {false, onConsole(console_change_interpolation)}},
     {Setting::BEZEL,                  {false, std::bind(&FrameBuffer::toggleBezel, &myOSystem.frameBuffer(), _1)}},
     // *** Input group ***
-    {Setting::DIGITAL_DEADZONE,       {true,  std::bind(&PhysicalJoystickHandler::changeDigitalDeadZone, &joyHandler(), _1)}},
-    {Setting::ANALOG_DEADZONE,        {true,  std::bind(&PhysicalJoystickHandler::changeAnalogPaddleDeadZone, &joyHandler(), _1)}},
-    {Setting::ANALOG_SENSITIVITY,     {true,  std::bind(&PhysicalJoystickHandler::changeAnalogPaddleSensitivity, &joyHandler(), _1)}},
-    {Setting::ANALOG_LINEARITY,       {true,  std::bind(&PhysicalJoystickHandler::changeAnalogPaddleLinearity, &joyHandler(), _1)}},
-    {Setting::DEJITTER_AVERAGING,     {true,  std::bind(&PhysicalJoystickHandler::changePaddleDejitterAveraging, &joyHandler(), _1)}},
-    {Setting::DEJITTER_REACTION,      {true,  std::bind(&PhysicalJoystickHandler::changePaddleDejitterReaction, &joyHandler(), _1)}},
-    {Setting::DIGITAL_SENSITIVITY,    {true,  std::bind(&PhysicalJoystickHandler::changeDigitalPaddleSensitivity, &joyHandler(), _1)}},
+    {Setting::DIGITAL_DEADZONE,       {true,  std::bind(&EventHandler::tuneInput, &myOSystem.eventHandler(), INPUT_DIGITAL_DEAD_ZONE, _1)}},
+    {Setting::ANALOG_DEADZONE,        {true,  std::bind(&EventHandler::tuneInput, &myOSystem.eventHandler(), INPUT_ANALOG_DEAD_ZONE, _1)}},
+    {Setting::ANALOG_SENSITIVITY,     {true,  std::bind(&EventHandler::tuneInput, &myOSystem.eventHandler(), INPUT_PADDLE_SENSITIVITY, _1)}},
+    {Setting::ANALOG_LINEARITY,       {true,  std::bind(&EventHandler::tuneInput, &myOSystem.eventHandler(), INPUT_PADDLE_LINEARITY, _1)}},
+    {Setting::DEJITTER_AVERAGING,     {true,  std::bind(&EventHandler::tuneInput, &myOSystem.eventHandler(), INPUT_DEJITTER_AVERAGING, _1)}},
+    {Setting::DEJITTER_REACTION,      {true,  std::bind(&EventHandler::tuneInput, &myOSystem.eventHandler(), INPUT_DEJITTER_REACTION, _1)}},
+    {Setting::DIGITAL_SENSITIVITY,    {true,  std::bind(&EventHandler::tuneInput, &myOSystem.eventHandler(), INPUT_DIGITAL_SENSITIVITY, _1)}},
     {Setting::AUTO_FIRE,              {true,  onConsole(console_change_auto_fire_rate)}},
     {Setting::FOUR_DIRECTIONS,        {false, std::bind(&EventHandler::toggleAllow4JoyDirections, &myOSystem.eventHandler(), _1)}},
-    {Setting::MOD_KEY_COMBOS,         {false, std::bind(&PhysicalKeyboardHandler::toggleModKeys, &keyHandler(), _1)}},
+    {Setting::MOD_KEY_COMBOS,         {false, std::bind(&EventHandler::toggleModKeys, &myOSystem.eventHandler(), _1)}},
     {Setting::SA_PORT_ORDER,          {false, std::bind(&EventHandler::toggleSAPortOrder, &myOSystem.eventHandler(), _1)}},
     {Setting::USE_MOUSE,              {false, std::bind(&EventHandler::changeMouseControllerMode, &myOSystem.eventHandler(), _1)}},
-    {Setting::PADDLE_SENSITIVITY,     {true,  std::bind(&PhysicalJoystickHandler::changeMousePaddleSensitivity, &joyHandler(), _1)}},
-    {Setting::TRACKBALL_SENSITIVITY,  {true,  std::bind(&PhysicalJoystickHandler::changeMouseTrackballSensitivity, &joyHandler(), _1)}},
-    {Setting::DRIVING_SENSITIVITY,    {true,  std::bind(&PhysicalJoystickHandler::changeDrivingSensitivity, &joyHandler(), _1)}},
+    {Setting::PADDLE_SENSITIVITY,     {true,  std::bind(&EventHandler::tuneInput, &myOSystem.eventHandler(), INPUT_MOUSE_SENSITIVITY, _1)}},
+    {Setting::TRACKBALL_SENSITIVITY,  {true,  std::bind(&EventHandler::tuneInput, &myOSystem.eventHandler(), INPUT_TRACKBALL_SENSITIVITY, _1)}},
+    {Setting::DRIVING_SENSITIVITY,    {true,  std::bind(&EventHandler::tuneInput, &myOSystem.eventHandler(), INPUT_DRIVING_SENSITIVITY, _1)}},
     {Setting::MOUSE_CURSOR,           {false, std::bind(&EventHandler::changeMouseCursor, &myOSystem.eventHandler(), _1)}},
     {Setting::GRAB_MOUSE,             {false, std::bind(&FrameBuffer::toggleGrabMouse, &myOSystem.frameBuffer(), _1)}},
     // Game properties/Controllers

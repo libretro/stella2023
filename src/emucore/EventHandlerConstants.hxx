@@ -18,20 +18,23 @@
 #ifndef EVENTHANDLER_CONSTANTS_HXX
 #define EVENTHANDLER_CONSTANTS_HXX
 
-// Enumeration representing the different states of operation
+#include "input_host.h"
+#include "input_map.h"
+
+// The same as those of the C code: the different states of operation
 enum class EventHandlerState {
-  EMULATION,
-  TIMEMACHINE,
-  PLAYBACK,
-  PAUSE,
-  LAUNCHER,
-  OPTIONSMENU,
-  CMDMENU,
-  HIGHSCORESMENU,
-  MESSAGEMENU,
-  PLUSROMSMENU,
-  DEBUGGER,
-  NONE
+  EMULATION = EVENT_STATE_EMULATION,
+  TIMEMACHINE = EVENT_STATE_TIME_MACHINE,
+  PLAYBACK = EVENT_STATE_PLAYBACK,
+  PAUSE = EVENT_STATE_PAUSE,
+  LAUNCHER = EVENT_STATE_LAUNCHER,
+  OPTIONSMENU = EVENT_STATE_OPTIONS_MENU,
+  CMDMENU = EVENT_STATE_COMMAND_MENU,
+  HIGHSCORESMENU = EVENT_STATE_HIGH_SCORES_MENU,
+  MESSAGEMENU = EVENT_STATE_MESSAGE_MENU,
+  PLUSROMSMENU = EVENT_STATE_PLUS_ROMS_MENU,
+  DEBUGGER = EVENT_STATE_DEBUGGER,
+  NONE = EVENT_STATE_NONE
 };
 
 enum class MouseButton {
@@ -43,7 +46,7 @@ enum class MouseButton {
   NONE
 };
 
-static constexpr int JOY_CTRL_NONE = -1;
+static constexpr int JOY_CTRL_NONE = JOY_NONE;
 
 enum class JoyAxis {
   X = 0,    // make sure these are set correctly,
@@ -54,40 +57,40 @@ enum class JoyAxis {
 };
 
 enum class JoyDir {
-  NEG = -1,
-  POS = 1,
-  NONE = 0,
-  ANALOG = 2
+  NEG = JOY_DIR_NEG,
+  POS = JOY_DIR_POS,
+  NONE = JOY_DIR_NONE,
+  ANALOG = JOY_DIR_ANALOG
 };
 
 enum class JoyHatDir {
-  UP     = 0,  // make sure these are set correctly,
-  DOWN   = 1,  // since they'll be used as array indices
-  LEFT   = 2,
-  RIGHT  = 3,
-  CENTER = 4
+  UP     = JOY_HAT_UP,
+  DOWN   = JOY_HAT_DOWN,
+  LEFT   = JOY_HAT_LEFT,
+  RIGHT  = JOY_HAT_RIGHT,
+  CENTER = JOY_HAT_CENTER
 };
 
 enum JoyHatMask {
-  EVENT_HATUP_M     = 1<<0,
-  EVENT_HATDOWN_M   = 1<<1,
-  EVENT_HATLEFT_M   = 1<<2,
-  EVENT_HATRIGHT_M  = 1<<3,
-  EVENT_HATCENTER_M = 1<<4
+  EVENT_HATUP_M     = 1 << JOY_HAT_UP,
+  EVENT_HATDOWN_M   = 1 << JOY_HAT_DOWN,
+  EVENT_HATLEFT_M   = 1 << JOY_HAT_LEFT,
+  EVENT_HATRIGHT_M  = 1 << JOY_HAT_RIGHT,
+  EVENT_HATCENTER_M = 1 << JOY_HAT_CENTER
 };
 
 enum class EventMode {
-  kEmulationMode, // active mapping used for emulation
-  kMenuMode,      // mapping used for dialogs
-  kJoystickMode,  // 5 extra modes for mapping controller keys separately for emulation mode
-  kPaddlesMode,
-  kKeyboardMode,
-  kDrivingMode,
-  kCompuMateMode, // cannot be remapped
-  kCommonMode,    // mapping common between controllers
-  kEditMode,      // mapping used in editable widgets
-  kPromptMode,    // extra mappings used in debugger's prompt widget
-  kNumModes
+  kEmulationMode = EVENT_MODE_EMULATION, // active mapping used for emulation
+  kMenuMode = EVENT_MODE_MENU,      // mapping used for dialogs
+  kJoystickMode = EVENT_MODE_JOYSTICK,  // 5 extra modes for mapping controller keys separately for emulation mode
+  kPaddlesMode = EVENT_MODE_PADDLES,
+  kKeyboardMode = EVENT_MODE_KEYBOARD,
+  kDrivingMode = EVENT_MODE_DRIVING,
+  kCompuMateMode = EVENT_MODE_COMPUMATE, // cannot be remapped
+  kCommonMode = EVENT_MODE_COMMON,    // mapping common between controllers
+  kEditMode = EVENT_MODE_EDIT,      // mapping used in editable widgets
+  kPromptMode = EVENT_MODE_PROMPT,    // extra mappings used in debugger's prompt widget
+  kNumModes = EVENT_MODE_COUNT
 };
 
 namespace GUI
