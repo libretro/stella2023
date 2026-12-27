@@ -1934,35 +1934,30 @@ static void tick_hframe(tia_t *tia)
       render_pixel(tia, x, y);
 }
 
-TIA_INLINE void tick_movement(tia_t *tia)
+/* The movement clock runs at a quarter of the colour clock. */
+static void tick_movement(tia_t *tia)
 {
-   if (!tia->movement_in_progress)
-      return;
+   const bool hblank = tia->hstate == TIA_HSTATE_BLANK;
+   const uint8_t movement_counter = tia->movement_clock > 15 ? 0 : tia->movement_clock;
 
-   /* The movement clock runs at a quarter of the colour clock. */
-   if ((tia->hctr & 0x03) == 0)
-   {
-      const bool hblank = tia->hstate == TIA_HSTATE_BLANK;
-      const uint8_t movement_counter = tia->movement_clock > 15 ? 0 : tia->movement_clock;
+   missile_movement_tick(&tia->missile0, movement_counter, tia->hctr, hblank);
+   missile_movement_tick(&tia->missile1, movement_counter, tia->hctr, hblank);
+   player_movement_tick(&tia->player0, movement_counter, hblank);
+   player_movement_tick(&tia->player1, movement_counter, hblank);
+   ball_movement_tick(&tia->ball, movement_counter, hblank);
 
-      missile_movement_tick(&tia->missile0, movement_counter, tia->hctr, hblank);
-      missile_movement_tick(&tia->missile1, movement_counter, tia->hctr, hblank);
-      player_movement_tick(&tia->player0, movement_counter, hblank);
-      player_movement_tick(&tia->player1, movement_counter, hblank);
-      ball_movement_tick(&tia->ball, movement_counter, hblank);
+   tia->movement_in_progress =
+      tia->missile0.is_moving ||
+      tia->missile1.is_moving ||
+      tia->player0.is_moving  ||
+      tia->player1.is_moving  ||
+      tia->ball.is_moving;
 
-      tia->movement_in_progress =
-         tia->missile0.is_moving ||
-         tia->missile1.is_moving ||
-         tia->player0.is_moving  ||
-         tia->player1.is_moving  ||
-         tia->ball.is_moving;
+   /* The objects may have moved onto each other */
+   if (tia->movement_in_progress)
+      schedule_collision_update(tia);
 
-      tia->collision_update_required =
-         tia->collision_update_required || tia->movement_in_progress;
-
-      ++tia->movement_clock;
-   }
+   ++tia->movement_clock;
 }
 
 void tia_flush_line_cache(tia_t *tia)
@@ -2221,7 +2216,10 @@ static void delayed_write(tia_t *tia, uint8_t address, uint8_t value)
    }
 }
 
-/* Run the chip for a number of colour clocks. */
+/* ---------------------------------------------------------------------- */
+/* Stretches of a line                                                    */
+/* ---------------------------------------------------------------------- */
+
 /* After how many clocks a player or missile starts to be drawn: that is where its
    counter gets to one of these, see draw_counter_decodes. */
 TIA_INLINE uint32_t clocks_to_start(uint8_t decodes_offset, uint32_t counter)
@@ -2240,151 +2238,330 @@ TIA_INLINE uint32_t clocks_to_start(uint8_t decodes_offset, uint32_t counter)
    return (counter <= 156 ? 156 : a + TIA_H_PIXEL) - counter;
 }
 
-#define advance_counter(object, clocks) \
-   ((void)((object)->counter = (uint8_t)((object)->counter + (clocks) >= TIA_H_PIXEL \
-      ? (object)->counter + (clocks) - TIA_H_PIXEL : (object)->counter + (clocks))))
+TIA_INLINE uint8_t counter_after(uint32_t counter, uint32_t clocks)
+{
+   counter += clocks;
+   return (uint8_t)(counter >= TIA_H_PIXEL ? counter - TIA_H_PIXEL : counter);
+}
 
-/* An object that neither is drawn nor begins to be in the next clocks does the same
-   on all of them. 'start' is after how many it begins. */
-#define is_idle(object, start) \
-   (!(object)->is_rendering && (start) != 0 && \
-    !((object)->use_inverted_phase_clock && (object)->inverted_phase_clock))
+/* The functions below do what the ticks do for many clocks of the visible line. They set the bit of their object in the pixels it is seen in,
+   and answer whether there are any. */
+
+static bool player_run(tia_player_t *pl, uint8_t *pixels, uint32_t clocks, uint8_t bit)
+{
+   uint32_t i   = 0;
+   bool is_lit  = false;
+   bool is_seen = false;
+
+   while (i < clocks)
+   {
+      uint32_t left        = clocks - i;
+      const uint32_t start = clocks_to_start(pl->decodes_offset, pl->counter);
+
+      if (start && !pl->is_rendering)
+      {
+         /* Nothing until the next copy */
+         if (left > start)
+            left = start;
+         is_lit      = false;
+         pl->counter = counter_after(pl->counter, left);
+         i          += left;
+      }
+      else if (start && pl->divider == 1 && pl->divider_change_counter < 0
+            && pl->sample_counter < 8)
+      {
+         if (left > start)
+            left = start;
+
+         if (pl->render_counter < 0)
+         {
+            /* The copy has started, but isn't seen yet */
+            if (left > (uint32_t)-pl->render_counter)
+               left = (uint32_t)-pl->render_counter;
+            is_lit = false;
+         }
+         else
+         {
+            uint32_t j;
+            const uint32_t pattern = (uint32_t)pl->pattern >> pl->sample_counter;
+
+            if (left > 8U - pl->sample_counter)
+               left = 8U - pl->sample_counter;
+            if (pattern & ((1U << left) - 1))
+            {
+               is_seen = true;
+               for (j = 0; j < left; j++)
+                  if (pattern & (1U << j))
+                     pixels[i + j] |= bit;
+            }
+            is_lit              = (pattern & (1U << (left - 1))) != 0;
+            pl->sample_counter += (uint8_t)left;
+            if (pl->sample_counter > 7)
+               pl->is_rendering = false;
+         }
+         pl->render_counter += (int8_t)left;
+         pl->counter         = counter_after(pl->counter, left);
+         i                  += left;
+      }
+      else
+      {
+         player_tick(pl);
+         is_lit = is_on(pl);
+         if (is_lit)
+         {
+            is_seen    = true;
+            pixels[i] |= bit;
+         }
+         i++;
+      }
+   }
+
+   pl->collision = is_lit ? pl->collision_mask_enabled : pl->collision_mask_disabled;
+   return is_seen;
+}
+
+/* Missiles and the ball are a bar: from where their counter for it gets to 0, up to
+   its width. This draws what is left of it, and answers how many clocks that takes. */
+#define run_bar(object, pixels, i, left, bit, is_seen_now) \
+   if ((object)->render_counter < 0) \
+   { \
+      if (left > (uint32_t)-(object)->render_counter) \
+         left = (uint32_t)-(object)->render_counter; \
+      is_visible = false; \
+   } \
+   else \
+   { \
+      if ((object)->render_counter >= (object)->width) \
+         left = 1; \
+      else if (left > (uint32_t)((object)->width - (object)->render_counter)) \
+         left = (uint32_t)((object)->width - (object)->render_counter); \
+      is_visible = true; \
+      if ((object)->is_enabled) \
+      { \
+         uint32_t j; \
+         is_seen_now = true; \
+         for (j = 0; j < left; j++) \
+            pixels[i + j] |= bit; \
+      } \
+   } \
+   (object)->render_counter += (int8_t)left; \
+   if ((object)->render_counter >= (object)->width) \
+      (object)->is_rendering = false
+
+static bool missile_run(tia_missile_t *ms, uint8_t *pixels, uint32_t clocks, uint8_t bit,
+                        uint8_t hclock)
+{
+   uint32_t i      = 0;
+   bool is_visible = false;
+   bool is_seen    = false;
+
+   while (i < clocks)
+   {
+      uint32_t left        = clocks - i;
+      const uint32_t start = ms->resmp ? TIA_H_PIXEL
+         : clocks_to_start(ms->decodes_offset, ms->counter);
+
+      /* Movement changes the width of what is drawn */
+      if (!start || (ms->is_moving && ms->is_rendering))
+      {
+         missile_tick(ms, (uint8_t)(hclock + i), true);
+         is_visible = ms->is_visible;
+         if (is_on(ms))
+         {
+            is_seen    = true;
+            pixels[i] |= bit;
+         }
+         i++;
+         continue;
+      }
+
+      if (left > start)
+         left = start;
+      if (!ms->is_rendering)
+         is_visible = false;
+      else
+      {
+         const bool is_early = ms->render_counter < 0;
+
+         run_bar(ms, pixels, i, left, bit, is_seen);
+         if (is_early && ms->render_counter >= 0)
+            ms->effective_width = ms->width;
+      }
+      ms->counter = counter_after(ms->counter, left);
+      i          += left;
+   }
+
+   ms->is_visible = is_visible;
+   missile_update_collision(ms);
+   return is_seen;
+}
+
+static bool ball_run(tia_ball_t *bl, uint8_t *pixels, uint32_t clocks, uint8_t bit)
+{
+   uint32_t i      = 0;
+   bool is_visible = false;
+   bool is_seen    = false;
+
+   while (i < clocks)
+   {
+      uint32_t left        = clocks - i;
+      const uint32_t start = clocks_to_start(0, bl->counter);
+
+      if (!start || (bl->is_moving && bl->is_rendering))
+      {
+         ball_tick(bl, true);
+         is_visible = bl->signal_active;
+         if (is_on(bl))
+         {
+            is_seen    = true;
+            pixels[i] |= bit;
+         }
+         i++;
+         continue;
+      }
+
+      if (left > start)
+         left = start;
+      if (!bl->is_rendering)
+         is_visible = false;
+      else
+      {
+         run_bar(bl, pixels, i, left, bit, is_seen);
+      }
+      bl->counter = counter_after(bl->counter, left);
+      i          += left;
+   }
+
+   bl->signal_active = is_visible;
+   ball_update_collision(bl);
+   return is_seen;
+}
+#undef run_bar
+
+/* A table with an entry for each set of objects that a pixel can be in */
+#define ENTRIES4(entry, n)  entry(n), entry((n) + 1), entry((n) + 2), entry((n) + 3)
+#define ENTRIES16(entry, n) ENTRIES4(entry, n), ENTRIES4(entry, (n) + 4), \
+                            ENTRIES4(entry, (n) + 8), ENTRIES4(entry, (n) + 12)
+#define ENTRIES64(entry)    ENTRIES16(entry, 0), ENTRIES16(entry, 16), \
+                            ENTRIES16(entry, 32), ENTRIES16(entry, 48)
+
+/* The object that is seen, for each priority as in pixel_color() */
+#define FIRST_PFP(n) \
+   ((n) & PFBit ? TIA_FIXED_PF : (n) & BLBit ? TIA_FIXED_BL : \
+    (n) & P0Bit ? TIA_FIXED_P0 : (n) & M0Bit ? TIA_FIXED_M0 : \
+    (n) & P1Bit ? TIA_FIXED_P1 : (n) & M1Bit ? TIA_FIXED_M1 : TIA_FIXED_BK)
+#define FIRST_SCORE(n) \
+   ((n) & P0Bit ? TIA_FIXED_P0 : (n) & M0Bit ? TIA_FIXED_M0 : \
+    (n) & PFBit ? TIA_FIXED_PF : (n) & P1Bit ? TIA_FIXED_P1 : \
+    (n) & M1Bit ? TIA_FIXED_M1 : (n) & BLBit ? TIA_FIXED_BL : TIA_FIXED_BK)
+#define FIRST_NORMAL(n) \
+   ((n) & P0Bit ? TIA_FIXED_P0 : (n) & M0Bit ? TIA_FIXED_M0 : \
+    (n) & P1Bit ? TIA_FIXED_P1 : (n) & M1Bit ? TIA_FIXED_M1 : \
+    (n) & PFBit ? TIA_FIXED_PF : (n) & BLBit ? TIA_FIXED_BL : TIA_FIXED_BK)
+
+static const uint8_t first_objects[3][64] = {
+   { ENTRIES64(FIRST_PFP) },
+   { ENTRIES64(FIRST_SCORE) },
+   { ENTRIES64(FIRST_NORMAL) }
+};
+
+/* The pairs that collide, which are the masks of all objects together */
+#define MASK_OF(n, bit, pairs) ((n) & (bit) ? 0xFFFF : ~(pairs) & 0x7FFF)
+#define COLLISIONS(n) \
+   (MASK_OF(n, P0Bit, TIA_COLLISION_PLAYER0)  & MASK_OF(n, P1Bit, TIA_COLLISION_PLAYER1)  & \
+    MASK_OF(n, M0Bit, TIA_COLLISION_MISSILE0) & MASK_OF(n, M1Bit, TIA_COLLISION_MISSILE1) & \
+    MASK_OF(n, BLBit, TIA_COLLISION_BALL)     & MASK_OF(n, PFBit, TIA_COLLISION_PLAYFIELD))
+
+static const uint16_t collisions_of[64] = { ENTRIES64(COLLISIONS) };
+
+#define has_inverted_clock(object) \
+   ((object)->use_inverted_phase_clock && (object)->inverted_phase_clock)
 
 /* Draws up to 'clocks' pixels at once, and answers how many. 0 if the next one
    needs tick_hframe(). */
 static uint32_t run_hframe(tia_t *tia, uint32_t clocks)
 {
    uint32_t i;
-   uint32_t start;
-   uint32_t others;
+   uint32_t end;
+   uint8_t pixels[TIA_H_PIXEL + 8];
+   uint8_t colors[TIA_FIXED_OBJECTS];
+   bool is_seen          = false;
+   uint32_t collisions   = 0;
    frame_manager_t *fm   = tia->frame_manager;
    tia_playfield_t *pf   = &tia->playfield;
-   uint32_t x            = tia->hctr - TIA_H_BLANK_CLOCKS - tia->hctr_delta;
-   uint32_t collisions   = 0;
-   unsigned active       = 0;
+   const uint32_t x      = tia->hctr - TIA_H_BLANK_CLOCKS - tia->hctr_delta;
+   const uint8_t *first  = first_objects[tia->priority];
    const bool is_blanked = fm->vblank;
    uint8_t *out          = fm->is_rendering ? tia->back_buffer + fm->y * TIA_H_PIXEL + x : NULL;
 
-   if (x >= TIA_H_PIXEL || tia->is_layout_detector)
+   /* With fixed colors, the copies of an object differ */
+   if (x >= TIA_H_PIXEL || tia->is_layout_detector || tia->color_hblank
+         || has_inverted_clock(&tia->player0)  || has_inverted_clock(&tia->player1)
+         || has_inverted_clock(&tia->missile0) || has_inverted_clock(&tia->missile1)
+         || has_inverted_clock(&tia->ball))
       return 0;
    if (clocks > TIA_H_PIXEL - x)
       clocks = TIA_H_PIXEL - x;
 
-#define look_at_object(object, bit, clocks_left) \
-   start = clocks_left; \
-   if (!is_idle(object, start)) \
-      active |= bit; \
-   else if (clocks > start) \
-      clocks = start;
+   for (i = 0; i < clocks; i += 8)
+      memset(pixels + i, 0, 8);
+   is_seen |= player_run(&tia->player0, pixels, clocks, P0Bit);
+   is_seen |= player_run(&tia->player1, pixels, clocks, P1Bit);
+   is_seen |= missile_run(&tia->missile0, pixels, clocks, M0Bit, tia->hctr);
+   is_seen |= missile_run(&tia->missile1, pixels, clocks, M1Bit, tia->hctr);
+   is_seen |= ball_run(&tia->ball, pixels, clocks, BLBit);
 
-   look_at_object(&tia->player0, P0Bit,
-         clocks_to_start(tia->player0.decodes_offset, tia->player0.counter))
-   look_at_object(&tia->player1, P1Bit,
-         clocks_to_start(tia->player1.decodes_offset, tia->player1.counter))
-   look_at_object(&tia->missile0, M0Bit, tia->missile0.resmp ? TIA_H_PIXEL :
-         clocks_to_start(tia->missile0.decodes_offset, tia->missile0.counter))
-   look_at_object(&tia->missile1, M1Bit, tia->missile1.resmp ? TIA_H_PIXEL :
-         clocks_to_start(tia->missile1.decodes_offset, tia->missile1.counter))
-   look_at_object(&tia->ball, BLBit, clocks_to_start(0, tia->ball.counter))
-#undef look_at_object
+   colors[TIA_FIXED_P0] = tia->player0.color;
+   colors[TIA_FIXED_M0] = tia->missile0.color;
+   colors[TIA_FIXED_P1] = tia->player1.color;
+   colors[TIA_FIXED_M1] = tia->missile1.color;
+   colors[TIA_FIXED_BL] = tia->ball.color;
+   colors[TIA_FIXED_BK] = tia->background.color;
 
-   others = ~(uint32_t)0;
-   if (!(active & P0Bit))
+   /* The playfield has four pixels at a time. It changes its color in the center, and
+      maybe one clock before. */
+   for (i = 0; i < clocks; i = end)
    {
-      others &= tia->player0.collision = tia->player0.collision_mask_disabled;
-      advance_counter(&tia->player0, clocks);
-   }
-   if (!(active & P1Bit))
-   {
-      others &= tia->player1.collision = tia->player1.collision_mask_disabled;
-      advance_counter(&tia->player1, clocks);
-   }
-   if (!(active & M0Bit))
-   {
-      others &= tia->missile0.collision = tia->missile0.collision_mask_disabled;
-      tia->missile0.is_visible = false;
-      advance_counter(&tia->missile0, clocks);
-   }
-   if (!(active & M1Bit))
-   {
-      others &= tia->missile1.collision = tia->missile1.collision_mask_disabled;
-      tia->missile1.is_visible = false;
-      advance_counter(&tia->missile1, clocks);
-   }
-   if (!(active & BLBit))
-   {
-      others &= tia->ball.collision = tia->ball.collision_mask_disabled;
-      tia->ball.signal_active = false;
-      advance_counter(&tia->ball, clocks);
-   }
+      unsigned playfield;
+      const uint32_t at = x + i;
 
-   if (!active)
-   {
-      /* Only the playfield, four pixels at a time. It changes its color in the
-         center, and maybe one clock before. */
-      for (i = 0; i < clocks;)
+      end = (at | 3) + 1;
+      if (at < TIA_H_PIXEL / 2 - 1 && end > TIA_H_PIXEL / 2 - 1)
+         end = TIA_H_PIXEL / 2 - 1;
+      end -= x;
+      if (end > clocks)
+         end = clocks;
+
+      playfield_tick(pf, at);
+      playfield            = is_on(pf) ? PFBit : 0;
+      colors[TIA_FIXED_PF] = playfield_color(pf);
+
+      if (is_seen && !is_blanked)
       {
-         uint32_t end = (x | 3) + 1;
+         uint32_t j;
 
-         if (x < TIA_H_PIXEL / 2 - 1 && end > TIA_H_PIXEL / 2 - 1)
-            end = TIA_H_PIXEL / 2 - 1;
-         if (end - x > clocks - i)
-            end = x + clocks - i;
-
-         playfield_tick(pf, x);
-         collisions |= others & pf->collision;
+         for (j = i; j < end; j++)
+            collisions |= collisions_of[pixels[j] | playfield];
          if (out)
-         {
-            memset(out, is_blanked ? 0 : is_on(pf) ? playfield_color(pf) :
-                  tia->background.color, end - x);
-            out += end - x;
-         }
-         i    += end - x;
-         x     = end;
-         pf->x = end - 1;
+            for (j = i; j < end; j++)
+               out[j] = colors[first[pixels[j] | playfield]];
       }
+      else if (out)
+         memset(out + i, is_blanked ? 0 : colors[first[playfield]], end - i);
    }
-   else
-      for (i = 0; i < clocks; i++, x++)
-      {
-         uint32_t collision = others;
+   pf->x = x + clocks - 1;
 
-         playfield_tick(pf, x);
-         if (active & M0Bit)
-         {
-            missile_tick(&tia->missile0, (uint8_t)(tia->hctr + i), true);
-            collision &= tia->missile0.collision;
-         }
-         if (active & M1Bit)
-         {
-            missile_tick(&tia->missile1, (uint8_t)(tia->hctr + i), true);
-            collision &= tia->missile1.collision;
-         }
-         if (active & P0Bit)
-         {
-            player_tick(&tia->player0);
-            collision &= tia->player0.collision;
-         }
-         if (active & P1Bit)
-         {
-            player_tick(&tia->player1);
-            collision &= tia->player1.collision;
-         }
-         if (active & BLBit)
-         {
-            ball_tick(&tia->ball, true);
-            collision &= tia->ball.collision;
-         }
-         collisions |= collision & pf->collision;
-         if (out)
-            *out++ = is_blanked ? 0 : pixel_color(tia);
-      }
-
-   if (!is_blanked)
-      tia->collision_mask |= collisions;
-   tia->collision_update_required = true;
+   tia->collision_mask            |= collisions;
+   tia->collision_update_required  = true;
+   tia->collision_update_scheduled = false;
    return clocks;
 }
+
+/* The collisions of all objects as they are now */
+#define current_collisions(tia) \
+   ((tia)->player0.collision  & (tia)->player1.collision  & \
+    (tia)->missile0.collision & (tia)->missile1.collision & \
+    (tia)->ball.collision     & (tia)->playfield.collision)
 
 /* Does as many clocks at once as there are without a special one, but not more than
    'clocks', and answers how many. */
@@ -2395,8 +2572,6 @@ static uint32_t run_clocks(tia_t *tia, uint32_t clocks)
    const unsigned index   = tia->delay_queue.index;
    const unsigned pending = tia->delay_queue.pending;
 
-   if (tia->collision_update_scheduled)
-      return 0;
    if (clocks > TIA_H_CLOCKS - hctr)
       clocks = TIA_H_CLOCKS - hctr;
 
@@ -2411,20 +2586,19 @@ static uint32_t run_clocks(tia_t *tia, uint32_t clocks)
 
    if (tia->lines_since_change >= 2)
    {
-      if (clocks)
-         tia->collision_update_required = false;
+      /* Is only looked at in the clock it is scheduled for */
+      tia->collision_update_required  = tia->collision_update_scheduled && clocks == 1;
+      tia->collision_update_scheduled = false;
       return clocks;
    }
 
    if (tia->movement_in_progress)
    {
       /* The movement clock runs at a quarter of the color clock */
-      left = (4 - (hctr & 0x03)) & 0x03;
+      left = 4 - (hctr & 0x03);
       if (clocks > left)
          clocks = left;
    }
-   if (!clocks)
-      return 0;
    if (tia->hstate == TIA_HSTATE_FRAME)
       return run_hframe(tia, clocks);
 
@@ -2434,51 +2608,46 @@ static uint32_t run_clocks(tia_t *tia, uint32_t clocks)
       return 0;
    left = (hctr < TIA_H_BLANK_CLOCKS - 1 ? TIA_H_BLANK_CLOCKS - 1 :
          hctr < TIA_H_BLANK_CLOCKS + 7 ? TIA_H_BLANK_CLOCKS + 7 : TIA_H_CLOCKS) - hctr;
-   tia->collision_update_required = false;
-   return clocks < left ? clocks : left;
+   if (clocks > left)
+      clocks = left;
+   if (tia->collision_update_scheduled && !tia->frame_manager->vblank)
+      tia->collision_mask |= current_collisions(tia);
+   tia->collision_update_required  = tia->collision_update_scheduled && clocks == 1;
+   tia->collision_update_scheduled = false;
+   return clocks;
 }
 
-/* One clock, with all that can happen on it */
+/* The writes that take effect on this clock */
+static void apply_writes(tia_t *tia)
+{
+   uint8_t i;
+   delay_queue_t *queue      = &tia->delay_queue;
+   delay_queue_member_t *due = &queue->members[queue->index];
+
+   for (i = 0; i < due->size; ++i)
+   {
+      delayed_write(tia, due->entries[i].address, due->entries[i].value);
+      queue->indices[due->entries[i].address] = 0xFF;
+   }
+   due->size       = 0;
+   queue->pending &= ~(1 << queue->index);
+}
+
+/* One clock, with all else that can happen on it */
 static void tick(tia_t *tia)
 {
-   delay_queue_t *queue = &tia->delay_queue;
-
-   /* The writes that take effect on this clock. */
-   if (queue->pending & (1 << queue->index))
-   {
-      uint8_t j;
-      delay_queue_member_t *due = &queue->members[queue->index];
-
-      for (j = 0; j < due->size; ++j)
-      {
-         delayed_write(tia, due->entries[j].address, due->entries[j].value);
-         queue->indices[due->entries[j].address] = 0xFF;
-      }
-      due->size       = 0;
-      queue->pending &= ~(1 << queue->index);
-   }
-
    tia->collision_update_required  = tia->collision_update_scheduled;
    tia->collision_update_scheduled = false;
 
    if (tia->lines_since_change < 2)
    {
-      tick_movement(tia);
-
       if (tia->hstate == TIA_HSTATE_BLANK)
          tick_hblank(tia);
       else
          tick_hframe(tia);
 
       if (tia->collision_update_required && !tia->frame_manager->vblank)
-         tia->collision_mask |= (
-            tia->player0.collision &
-            tia->player1.collision &
-            tia->missile0.collision &
-            tia->missile1.collision &
-            tia->ball.collision &
-            tia->playfield.collision
-         );
+         tia->collision_mask |= current_collisions(tia);
    }
 }
 
@@ -2489,7 +2658,13 @@ static void cycle(tia_t *tia, uint32_t color_clocks)
 
    while (color_clocks)
    {
-      uint32_t clocks = run_clocks(tia, color_clocks);
+      uint32_t clocks;
+
+      if (tia->delay_queue.pending & (1 << tia->delay_queue.index))
+         apply_writes(tia);
+      if (tia->movement_in_progress && !(tia->hctr & 0x03) && tia->lines_since_change < 2)
+         tick_movement(tia);
+      clocks = run_clocks(tia, color_clocks);
 
       if (!clocks)
       {
