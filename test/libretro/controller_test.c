@@ -61,8 +61,7 @@ static bool has_file;
 static int files_written;
 static uint8_t sent[16];
 static unsigned num_sent;
-static uint32_t song_left;
-static unsigned songs_played;
+static bool has_tapes = true;
 static switches_t switches;
 static int analog_changes;
 
@@ -119,23 +118,11 @@ static void serial_write(void *port, uint8_t value)
       sent[num_sent++] = value;
 }
 
-static void play_wav(void *data, const char *file, uint32_t position, uint32_t length)
-{
-   (void)data;
-   (void)file;
-   (void)position;
-   song_left = length;
-   songs_played++;
-}
-
-static void stop_wav(void *data)      { (void)data; song_left = 0; }
-static uint32_t wav_size(void *data)  { (void)data; return song_left; }
-
 static bool file_exists(void *data, const char *file)
 {
    (void)data;
    (void)file;
-   return true;
+   return has_tapes;
 }
 
 static void picture(void *data, int rect[4])
@@ -165,9 +152,6 @@ static controller_config_t config_for(enum controller_type type, enum controller
    config.jack              = jack;
    config.rom_md5           = "";
    config.serial_port       = "port";
-   config.host.play_wav     = play_wav;
-   config.host.stop_wav     = stop_wav;
-   config.host.wav_size     = wav_size;
    config.host.file_exists  = file_exists;
    config.host.picture      = picture;
    config.host.serial_open  = serial_open;
@@ -449,36 +433,84 @@ static void test_atarivox(void)
 }
 
 /* The whole tape, and how many songs were on it */
-static unsigned play_tape(const char *md5, unsigned key)
+static controller_t *start_tape(const char *md5, unsigned key)
 {
-   long i;
    controller_config_t config = config_for(CONTROLLER_KID_VID, CONTROLLER_JACK_RIGHT);
    controller_t *controller;
 
    config.rom_md5 = md5;
    controller     = controller_new(&config);
    switches.value = 0xff;
-   songs_played   = 0;
-   song_left      = 0;
 
    press(controller, key);
    clear_events();
    controller_write_port(controller, 0xf);
+   return controller;
+}
+
+/* How many songs there are */
+static unsigned play_tape(const char *md5, unsigned key)
+{
+   long i;
+   unsigned songs           = 0;
+   uint32_t end             = 0;
+   const char *file         = NULL;
+   controller_t *controller = start_tape(md5, key);
+
    for (i = 0; i < 40000; i++)
    {
-      song_left -= song_left > 100000 ? 100000 : song_left;
+      const kidvid_sound_t sound = kidvid_take_sound(controller, 100000);
+
+      if (sound.length)
+      {
+         songs += sound.position != end || sound.file != file;
+         end    = sound.position + sound.length;
+         file   = sound.file;
+      }
       controller_update(controller);
    }
    controller_delete(controller);
-   return songs_played;
+   return songs;
 }
 
 static void test_kidvid(void)
 {
+   static uint8_t state[256];
+   serializer_t stream;
+   kidvid_sound_t first, second;
+   int i;
+   controller_t *joystick   = plug(CONTROLLER_JOYSTICK, CONTROLLER_JACK_RIGHT);
+   controller_t *controller = start_tape(MD5_SMURFS, EVENT_RightKeyboard1);
+
    check(play_tape("", EVENT_RightKeyboard1) == 0, "other games have no tapes");
    check(play_tape(MD5_SMURFS, EVENT_RightKeyboard1) > 20, "a Smurfs tape");
    /* The last one of the table of songs */
    check(play_tape(MD5_BEARS, EVENT_RightKeyboard3) > 20, "a Berenstain Bears tape");
+   check(!kidvid_take_sound(joystick, 262).length, "a joystick has no tape");
+
+   for (i = 0; i < 1000 && !kidvid_take_sound(controller, 262).length; i++)
+      controller_update(controller);
+   check(i < 1000, "a song starts");
+   first  = kidvid_take_sound(controller, 262);
+   serializer_init_write(&stream, state, sizeof(state));
+   check(controller_save(controller, &stream), "a state in a song");
+   second = kidvid_take_sound(controller, 262);
+   check(second.position == first.position + 262 && second.length == 262, "it goes on");
+   kidvid_take_sound(controller, 5000);
+   serializer_init_read(&stream, state, serializer_position(&stream));
+   check(controller_load(controller, &stream), "back to the state");
+   first  = kidvid_take_sound(controller, 262);
+   check(first.position == second.position && first.file == second.file, "is back in the song");
+
+   press(controller, EVENT_ConsoleReset);
+   check(!kidvid_take_sound(controller, 262).length, "a rewind ends it");
+   clear_events();
+   controller_delete(controller);
+   controller_delete(joystick);
+
+   has_tapes = false;
+   check(play_tape(MD5_SMURFS, EVENT_RightKeyboard1) == 0, "nothing plays without the files");
+   has_tapes = true;
 }
 
 static void test_quadtari(void)

@@ -51,7 +51,6 @@ typedef struct kidvid
    bool files_found;
    bool busy;            /* the game has to wait */
    bool song_playing;
-   bool continue_song;   /* that of a state that was loaded */
    bool beep;            /* the tape stops after the song */
    uint32_t song;        /* the next one, in 'song_positions' */
    uint32_t length;      /* what is left of the one that plays */
@@ -320,13 +319,24 @@ static const char *song_file(const kidvid_t *kidvid, uint8_t song)
 
 #define SONG_LENGTH(song) (song_starts[(song) + 1] - song_starts[song] - CLICK_SAMPLES)
 
-static void play(const kidvid_t *kidvid, uint8_t song, uint32_t length)
-{
-   const controller_host_t *host = &kidvid->base.host;
+/* The one that plays, which 'song' is already beyond */
+#define CURRENT_SONG(kidvid) (song_positions[(kidvid)->song - 1] & 0x7f)
 
-   if (host->play_wav)
-      host->play_wav(host->data, song_file(kidvid, song),
-            song_starts[song] + SONG_LENGTH(song) - length, length);
+kidvid_sound_t kidvid_take_sound(controller_t *controller, uint32_t lines)
+{
+   uint8_t song;
+   kidvid_sound_t sound = { NULL, 0, 0 };
+   kidvid_t *kidvid     = (kidvid_t*)controller;
+
+   if (controller->ops != &kidvid_ops || !kidvid->song_playing || !kidvid->length)
+      return sound;
+
+   song             = CURRENT_SONG(kidvid);
+   sound.file       = song_file(kidvid, song);
+   sound.position   = song_starts[song] + SONG_LENGTH(song) - kidvid->length;
+   sound.length     = lines < kidvid->length ? lines : kidvid->length;
+   kidvid->length  -= sound.length;
+   return sound;
 }
 
 static void next_song(kidvid_t *kidvid)
@@ -347,7 +357,6 @@ static void next_song(kidvid_t *kidvid)
    song           = position & 0x7f;
    kidvid->beep   = !(position & 0x80);
    kidvid->length = SONG_LENGTH(song);
-   play(kidvid, song, kidvid->length);
 
    if (host->message)
    {
@@ -453,17 +462,10 @@ static void write(controller_t *controller, unsigned pin, bool value)
 
 static void update(controller_t *controller)
 {
-   kidvid_t *kidvid              = (kidvid_t*)controller;
-   const controller_host_t *host = &controller->host;
+   kidvid_t *kidvid = (kidvid_t*)controller;
 
    if (!kidvid->enabled)
       return;
-
-   if (kidvid->continue_song)
-   {
-      play(kidvid, song_positions[kidvid->song - 1] & 0x7f, kidvid->length);
-      kidvid->continue_song = false;
-   }
 
    if (!kidvid->bears && controller_event(controller, EVENT_ConsoleReset))
    {
@@ -471,8 +473,7 @@ static void update(controller_t *controller)
       kidvid->tape         = 0;
       kidvid->files_found  = false;
       kidvid->song_playing = false;
-      if (host->stop_wav)
-         host->stop_wav(host->data);
+      kidvid->length       = 0;
    }
    else if (controller_event(controller, EVENT_RightKeyboard6)
          || controller_event(controller, EVENT_ConsoleSelect)
@@ -480,9 +481,9 @@ static void update(controller_t *controller)
    {
       /* Skip a song, but not the first one of the Bears or of Harmony Smurf,
          which the game keeps time with */
-      if (kidvid->song && song_positions[kidvid->song - 1] != 0
-            && song_positions[kidvid->song - 1] != 11 && host->stop_wav)
-         host->stop_wav(host->data);
+      if (kidvid->song_playing && song_positions[kidvid->song - 1] != 0
+            && song_positions[kidvid->song - 1] != 11)
+         kidvid->length = 0;
    }
 
    if (!kidvid->tape)
@@ -501,8 +502,7 @@ static void update(controller_t *controller)
    }
    else if (kidvid->song_playing)
    {
-      kidvid->length = host->wav_size ? host->wav_size(host->data) : 0;
-      kidvid->busy   = kidvid->length > LINE_SAMPLES * TAPE_FRAMES || !kidvid->beep;
+      kidvid->busy = kidvid->length > LINE_SAMPLES * TAPE_FRAMES || !kidvid->beep;
       if (!kidvid->length)
       {
          kidvid->song_playing = false;
@@ -559,8 +559,10 @@ static bool load(controller_t *controller, serializer_t *in)
       kidvid->song         = 0;
       kidvid->song_playing = false;
    }
-   kidvid->continue_song = kidvid->files_found && kidvid->song_playing
-                        && kidvid->tape && kidvid->song;
+   kidvid->song_playing = kidvid->song_playing && kidvid->files_found
+                       && kidvid->tape && kidvid->song;
+   if (kidvid->song_playing && kidvid->length > SONG_LENGTH(CURRENT_SONG(kidvid)))
+      kidvid->length = 0;
 
    return controller_load_pins(controller, in) && valid;
 }

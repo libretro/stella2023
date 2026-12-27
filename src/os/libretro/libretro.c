@@ -172,6 +172,10 @@ typedef struct dc_block
 
 static dc_block_t dc_block[2];
 
+/* The tape of a Kid Vid, from the system directory of the frontend */
+static FILE *tape;
+static const char *tape_name;
+
 #define DC_BLOCK_R 65274
 
 /* Interleaved stereo (L,R,...); 'frames' is the number of stereo pairs. The
@@ -201,6 +205,95 @@ static void dc_block_filter(int16_t *samples, uint32_t frames)
 
    dc_block[0] = left;
    dc_block[1] = right;
+}
+
+/* In the system directory of the frontend */
+static FILE *open_system_file(const char *name)
+{
+   FILE *file;
+   char *path;
+   const char *directory = NULL;
+
+   if (!environ_cb(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &directory) || !directory ||
+         !(path = (char*)malloc(strlen(directory) + strlen(name) + 2)))
+      return NULL;
+
+   sprintf(path, "%s/%s", directory, name);
+   file = fopen(path, "rb");
+   free(path);
+   return file;
+}
+
+/* The songs are found by their place in the file, so there is only one format */
+static FILE *open_tape(const char *name)
+{
+   uint8_t header[44];
+   FILE *file = open_system_file(name);
+
+   if (!file)
+      return NULL;
+   if (fread(header, 1, sizeof(header), file) == sizeof(header) &&
+         !memcmp(header, "RIFF", 4) && !memcmp(header + 8, "WAVEfmt ", 8) &&
+         header[20] == 1 && header[22] == 1 && header[34] == 8)
+      return file;
+
+   logger_error("The sound of a Kid Vid has to be a WAV file with 8 bits and one channel");
+   fclose(file);
+   return NULL;
+}
+
+static void close_tape(void)
+{
+   if (tape)
+      fclose(tape);
+   tape      = NULL;
+   tape_name = NULL;
+}
+
+static int16_t add_sample(int sample, int other)
+{
+   sample += other;
+   return (int16_t)CLAMP(sample, -32768, 32767);
+}
+
+/* A sample of the tape is a scanline, which is two of ours */
+static void play_tape(controller_t *controller, bool audible)
+{
+   uint8_t samples[256 + 1];
+   uint32_t i, count;
+   int16_t *out         = audio_buffer;
+   kidvid_sound_t sound = kidvid_take_sound(controller, audio_frames / 2);
+
+   if (!sound.length || !audible)
+      return;
+   if (tape_name != sound.file)
+   {
+      close_tape();
+      tape      = open_tape(sound.file);
+      tape_name = sound.file;
+   }
+   if (!tape || fseek(tape, (long)sound.position, SEEK_SET))
+      return;
+
+   for (; sound.length; sound.length -= count)
+   {
+      count = sound.length < 256 ? sound.length : 256;
+
+      /* With the next one, for what is in between */
+      memset(samples, 0x80, sizeof(samples));
+      if (!fread(samples, 1, count + 1, tape) || fseek(tape, -1, SEEK_CUR))
+         return;
+      for (i = 0; i < count; i++, out += 4)
+      {
+         const int now  = (samples[i] - 0x80) * 128;
+         const int next = (samples[i] + samples[i + 1] - 0x100) * 64;
+
+         out[0] = add_sample(out[0], now);
+         out[1] = add_sample(out[1], now);
+         out[2] = add_sample(out[2], next);
+         out[3] = add_sample(out[3], next);
+      }
+   }
 }
 
 static void take_audio(void)
@@ -234,20 +327,12 @@ static float get_pixel_aspect(void)
                     : (7.3750000f / (4.43361875f * 4.0f / 5.0f)) / 2.0f;
 }
 
-/* From the system directory of the frontend */
 static void load_user_palette(void)
 {
    uint8_t data[PALETTE_FILE_SIZE + 1];
-   char path[4096];
-   FILE *file;
-   const char *directory = NULL;
+   FILE *file = open_system_file("stella.pal");
 
-   if (!environ_cb(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &directory) || !directory ||
-         strlen(directory) + sizeof("/stella.pal") > sizeof(path))
-      return;
-
-   sprintf(path, "%s/stella.pal", directory);
-   if (!(file = fopen(path, "rb")))
+   if (!file)
       logger_info("There is no stella.pal in the system directory");
    else
    {
@@ -392,9 +477,14 @@ static uint8_t *on_lend_eeprom(void *data)
    return save_ram + CARTRIDGE_NVRAM_SIZE;
 }
 
-/* The tapes of the KidVid run, but can't be heard */
-static bool on_ask_file(void *data, const char *file)
+/* Without the sound of the Kid Vid, its games go on after a short while */
+static bool on_ask_file(void *data, const char *name)
 {
+   FILE *file = open_tape(name);
+
+   if (!file)
+      return false;
+   fclose(file);
    return true;
 }
 
@@ -414,6 +504,7 @@ static void destroy_console(void)
 {
    audio_buffer = NULL;
    audio_frames = 0;
+   close_tape();
    if (!cart)
       return;
 
@@ -1580,6 +1671,7 @@ void retro_run(void)
    if (audio_frames)
    {
       dc_block_filter(audio_buffer, audio_frames);
+      play_tape(console->controllers[1], (enabled & 2) != 0);
       if (enabled & 2)
          audio_batch_cb(audio_buffer, audio_frames);
    }

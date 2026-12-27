@@ -84,9 +84,6 @@ typedef struct controller_host
    void (*message)(void *data, const char *text, bool force);
 
    /* KidVid: samples, in a directory that the host knows */
-   void (*play_wav)(void *data, const char *file, uint32_t position, uint32_t length);
-   void (*stop_wav)(void *data);
-   uint32_t (*wav_size)(void *data);   /* what is left to play */
    bool (*file_exists)(void *data, const char *file);
 
    /* Light gun: x, y, width and height of the picture in the window */
@@ -309,6 +306,19 @@ extern const controller_ops_t trak_ball_ops;
 extern const controller_ops_t mindlink_ops;
 extern const controller_ops_t lightgun_ops;
 extern const controller_ops_t kidvid_ops;
+
+/* What is on the tape of a Kid Vid: bytes of a file, and each is a sample that
+   takes a scanline */
+typedef struct kidvid_sound
+{
+   const char *file;
+   uint32_t position;
+   uint32_t length;     /* 0 if nothing plays */
+} kidvid_sound_t;
+
+/* Plays up to 'lines' more of it. Nothing for any other controller. The names
+   of the files are always the same pointers. */
+kidvid_sound_t kidvid_take_sound(controller_t *controller, uint32_t lines);
 extern const controller_ops_t savekey_ops;
 extern const controller_ops_t atarivox_ops;
 extern const controller_ops_t quadtari_ops;

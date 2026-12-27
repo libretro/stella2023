@@ -8,6 +8,17 @@ The standalone program with its debugger is developed at
 [stella-emu/stella](https://github.com/stella-emu/stella). Please report
 issues with the core here, and not there.
 
+## Files
+
+These are optional, and go into the system directory of the frontend:
+
+* `stella.pal`, for the palette "user".
+* The sound of the Kid Vid: `KVSHARED.WAV` together with `KVS1.WAV`,
+  `KVS2.WAV` and `KVS3.WAV` for Smurfs Save the Day, or `KVB1.WAV`,
+  `KVB2.WAV` and `KVB3.WAV` for The Berenstain Bears. They are at
+  [AtariAge](https://atariage.com/2600/archives/KidVidAudio). The keys 8, 9
+  and 0 choose a tape.
+
 ## Building
 
     make -C src/os/libretro
