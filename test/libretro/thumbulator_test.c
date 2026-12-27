@@ -176,6 +176,15 @@ static void test_errors(void)
    check(run(thumb) && ram[0x100 / 2] == 0x100, "the same if errors aren't trapped");
    thumbulator_free(thumb);
 
+   rom[PROGRAM / 2]     = 0x4800; /* ldr r0, address; bx r0 */
+   rom[PROGRAM / 2 + 1] = 0x4700;
+   rom[PROGRAM / 2 + 2] = 0x0001;
+   rom[PROGRAM / 2 + 3] = 0x8000;
+   thumb                = start(PROGRAM, false);
+   check(!run(thumb) && strstr(thumbulator_message(thumb), "fetch16(80000000)"),
+         "a program that leaves its memory");
+   thumbulator_free(thumb);
+
    rom[PROGRAM / 2] = 0xe7fe;     /* b to itself */
    thumb            = start(PROGRAM, false);
    check(!run(thumb) && strstr(thumbulator_message(thumb), "instructions"),

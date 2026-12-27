@@ -154,6 +154,15 @@ static int fatal_error2(thumbulator_t *t, const char *opcode, uint32_t v1, uint3
 }
 #endif
 
+#ifndef UNSAFE_OPTIMIZATIONS
+/* A program that has left all memory won't come back: that is its end */
+static void fatal_fetch(thumbulator_t *t, uint32_t addr)
+{
+   fatal_error(t, "fetch16", addr, "abort - out of range");
+   longjmp(t->abort_env, 1);
+}
+#endif
+
 static void update_timer(thumbulator_t *t, uint32_t cycles);
 THUMB_INLINE uint32_t fetch16(thumbulator_t *t, uint32_t addr);
 static void write16_checked(thumbulator_t *t, uint32_t addr, uint32_t data);
@@ -346,7 +355,7 @@ THUMB_INLINE uint32_t fetch16(thumbulator_t *t, uint32_t addr)
       if(addr < 0x50)
         fatal_error(t, "fetch16", addr, "abort");
       if(addr >= t->rom_size)
-        return fatal_error(t, "fetch16", addr, "abort - out of range");
+        fatal_fetch(t, addr);
       addr >>= 1;
       data = CONV_RAMROM(t->rom[addr]);
       DO_DBUG((t, "fetch16(%08x)=%04x\n", (unsigned)(addr), (unsigned)(data)));
@@ -362,7 +371,8 @@ THUMB_INLINE uint32_t fetch16(thumbulator_t *t, uint32_t addr)
     default:  /* reserved */
       break;
   }
-  return fatal_error(t, "fetch16", addr, "abort");
+  fatal_fetch(t, addr);
+  return 0;
 #else
   addr &= ROMADDMASK;
   addr >>= 1;

@@ -153,7 +153,9 @@ void cart_arm_call(cart_arm_t *cart, uint8_t function)
       if (cart->inc_cycles)
          system->cycles += cycles;
    }
-   else if (!system->autodetect)
+   else if (system->autodetect)
+      system->cpu->execution_status |= M6502_FATAL_ERROR_BIT;
+   else
       m6502_raise_fatal(system->cpu, thumbulator_message(cart->thumb));
 }
 
