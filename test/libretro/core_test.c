@@ -80,6 +80,8 @@ static unsigned pressed;                     /* a bit for each button of the fir
 static unsigned pressed_on[4];                /* the same for each pad */
 static unsigned key_down[2];                 /* on the keyboard */
 static unsigned trigger_on;                  /* the port of a light gun and 1 */
+static unsigned options_version;             /* that the frontend knows */
+static char options_text[8192];              /* "key; default|value\n" and so on */
 static const char *opt_phosphor;
 static const char *opt_filter;
 static const char *opt_stereo;
@@ -102,6 +104,50 @@ static void check(int ok, const char *what)
 
 /* Frontend side */
 
+static void add_text(const char *text)
+{
+   if (strlen(options_text) + strlen(text) < sizeof(options_text))
+      strcat(options_text, text);
+}
+
+static void take_variables(const struct retro_variable *variable)
+{
+   for (; variable->key; variable++)
+   {
+      add_text(variable->key);
+      add_text(strchr(variable->value, ';'));
+      add_text("\n");
+   }
+}
+
+static void take_options(const struct retro_core_options_v2 *options)
+{
+   const struct retro_core_option_v2_definition *option;
+
+   for (option = options->definitions; option->key; option++)
+   {
+      const struct retro_core_option_value *value;
+      const struct retro_core_option_v2_category *category = options->categories;
+      int defaults = 0;
+
+      while (category->key && strcmp(category->key, option->category_key))
+         category++;
+      add_text(option->key);
+      add_text("; ");
+      add_text(option->default_value);
+      for (value = option->values; value->value; value++)
+         if (!strcmp(value->value, option->default_value))
+            defaults++;
+         else
+         {
+            add_text("|");
+            add_text(value->value);
+         }
+      add_text("\n");
+      check(category->key && option->desc && option->info && defaults == 1, option->key);
+   }
+}
+
 static void RETRO_CALLCONV core_log(enum retro_log_level level,
       const char *fmt, ...)
 {
@@ -117,6 +163,15 @@ static bool RETRO_CALLCONV environment(unsigned cmd, void *data)
          ((struct retro_log_callback*)data)->log = core_log;
          return true;
       case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT:
+         return true;
+      case RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION:
+         *(unsigned*)data = options_version;
+         return options_version != 0;
+      case RETRO_ENVIRONMENT_SET_VARIABLES:
+         take_variables((const struct retro_variable*)data);
+         return true;
+      case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2:
+         take_options((const struct retro_core_options_v2*)data);
          return true;
       case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
          *(bool*)data = opt_updated;
@@ -1356,6 +1411,22 @@ static void run_quadtari_tests(void)
    core.unload_game();
 }
 
+/* New frontends get descriptions as well, but the options are the same */
+static void run_option_list_test(void)
+{
+   static char old[sizeof(options_text)];
+
+   options_text[0] = '\0';
+   options_version = 0;
+   core.set_environment(environment);
+   strcpy(old, options_text);
+   options_text[0] = '\0';
+   options_version = 2;
+   core.set_environment(environment);
+   check(strstr(old, "stella_phosphor_blend; 60|0|5|10|") != NULL, "the options of an old frontend");
+   check(!strcmp(old, options_text), "and those of a new one");
+}
+
 /* The pictures of 200 frames, with one after each that is undone */
 static unsigned long flicker_pictures(const char *mode, const char *later, int run_ahead)
 {
@@ -1846,6 +1917,7 @@ int main(int argc, char **argv)
    run_quadtari_tests();
    run_lightgun_test();
    run_flicker_tests();
+   run_option_list_test();
    run_keypad_tests();
    run_compumate_tests();
    run_cart_ram_tests();

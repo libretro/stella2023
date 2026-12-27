@@ -6,6 +6,7 @@ INCFLAGS += -I$(LIBRETRO_COMM_DIR)/include/compat/msvc
 endif
 
 SOURCES_C := \
+	$(CORE_DIR)/os/libretro/core_options.c \
 	$(CORE_DIR)/os/libretro/libretro.c \
 	$(CORE_DIR)/common/cheats.c \
 	$(CORE_DIR)/common/mouse_control.c \

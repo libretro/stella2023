@@ -283,6 +283,9 @@
     <ClCompile Include="..\..\common\mouse_control.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
+    <ClCompile Include="core_options.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
     <ClCompile Include="libretro.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
@@ -300,6 +303,7 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="core_options.h" />
     <ClInclude Include="..\..\common\version.h" />
     <ClInclude Include="..\..\emucore\md5_text.h" />
     <ClInclude Include="..\..\emucore\rng.h" />

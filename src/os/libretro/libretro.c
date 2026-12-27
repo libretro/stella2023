@@ -25,6 +25,7 @@
 
 #include "cheats.h"
 #include "console.h"
+#include "core_options.h"
 #include "eeprom.h"
 #include "logger.h"
 #include "md5_text.h"
@@ -1452,27 +1453,6 @@ void retro_set_controller_port_device(unsigned port, unsigned device) { }
 
 void retro_set_environment(retro_environment_t cb)
 {
-   static struct retro_variable variables[] = {
-      /* Adding more variables and rearranging them is safe. */
-      { "stella_console", "Console display; auto|ntsc|pal|secam|ntsc50|pal60|secam60" },
-      { "stella_right_controller", "Right port controller (restart required); auto|savekey" },
-      { "stella_palette", "Palette colors; standard|z26|user|custom" },
-      { "stella_filter", "TV effects; disabled|composite|s-video|rgb|badly adjusted" },
-      { "stella_crop_hoverscan", "Crop horizontal overscan; disabled|enabled" },
-      { "stella_crop_voverscan", "Crop vertical overscan; 0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24" },
-      { "stella_ntsc_aspect", "NTSC aspect %; par|100|101|102|103|104|105|106|107|108|109|110|111|112|113|114|115|116|117|118|119|120|121|122|123|124|125|75|76|77|78|79|80|81|82|83|84|85|86|87|88|89|90|91|92|93|94|95|96|97|98|99" },
-      { "stella_pal_aspect", "PAL aspect %; par|100|101|102|103|104|105|106|107|108|109|110|111|112|113|114|115|116|117|118|119|120|121|122|123|124|125|75|76|77|78|79|80|81|82|83|84|85|86|87|88|89|90|91|92|93|94|95|96|97|98|99" },
-      { "stella_stereo", "Stereo sound; auto|off|on" },
-      { "stella_phosphor", "Phosphor mode; auto|off|on|while flickering|after flickering" },
-      { "stella_phosphor_blend", "Phosphor blend %; 60|65|70|75|80|85|90|95|100|0|5|10|15|20|25|30|35|40|45|50|55" },
-      { "stella_paddle_mouse_sensitivity", "Paddle mouse sensitivity; 20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19" },
-      { "stella_paddle_joypad_sensitivity", "Paddle joypad sensitivity; 3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|1|2" },
-      { "stella_paddle_analog_sensitivity", "Paddle analog sensitivity; 20|21|22|23|24|25|26|27|28|29|30|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19" },
-      { "stella_paddle_analog_deadzone", "Paddle analog deadzone; 15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14" },
-      { "stella_paddle_analog_absolute", "Paddle analog absolute; disabled|enabled" },
-      { "stella_lightgun_crosshair", "Lightgun crosshair; disabled|enabled" },
-      { NULL, NULL },
-   };
    /* The content is needed again after each restart */
    static const struct retro_system_content_info_override overrides[] = {
       { ROM_EXTENSIONS, false, true },
@@ -1480,7 +1460,7 @@ void retro_set_environment(retro_environment_t cb)
    };
 
    environ_cb = cb;
-   environ_cb(RETRO_ENVIRONMENT_SET_VARIABLES, variables);
+   core_options_set(cb);
    environ_cb(RETRO_ENVIRONMENT_SET_CONTENT_INFO_OVERRIDE, (void*)overrides);
 }
 
