@@ -416,7 +416,7 @@ static void set_phosphor(const console_t *console, bool enable, int blend)
    console->config.host.set_phosphor(console->config.host.data, enable, blend);
 }
 
-static const char *const phosphor_modes[4] = { "byrom", "always", "autoon", "auto" };
+static const char *const phosphor_modes[5] = { "byrom", "never", "always", "autoon", "auto" };
 
 /* By the ROM for an unknown one */
 static int get_phosphor_mode(const console_t *console)
@@ -424,7 +424,7 @@ static int get_phosphor_mode(const console_t *console)
    int mode;
    const char *name = settings_get(settings_of(console), "tv.phosphor");
 
-   for (mode = 3; mode > 0; mode--)
+   for (mode = 4; mode > 0; mode--)
       if (!strcmp(name, phosphor_modes[mode]))
          break;
    return mode;
@@ -432,15 +432,21 @@ static int get_phosphor_mode(const console_t *console)
 
 void console_set_phosphor(console_t *console)
 {
-   const int mode       = get_phosphor_mode(console);
-   const bool automatic = mode >= 2;
+   const int mode = get_phosphor_mode(console);
+   int blend      = settings_get_int(settings_of(console), "tv.phosblend");
+   bool enable    = mode == 2;
 
    if (mode == 0)
-      set_phosphor(console, property_is(console, PROP_DISPLAY_PHOSPHOR, "YES"),
-            property_int(console, PROP_DISPLAY_PP_BLEND));
-   else
-      set_phosphor(console, !automatic, settings_get_int(settings_of(console), "tv.phosblend"));
-   tia_enable_auto_phosphor(tia_of(console), automatic, mode == 2);
+   {
+      /* A ROM can have a blend of its own */
+      const int own = property_int(console, PROP_DISPLAY_PP_BLEND);
+
+      enable        = property_is(console, PROP_DISPLAY_PHOSPHOR, "YES");
+      if (own >= 0)
+         blend      = own;
+   }
+   set_phosphor(console, enable, blend);
+   tia_enable_auto_phosphor(tia_of(console), mode >= 3, mode == 3);
 }
 
 /* ---------------------------------------------------------------------- */

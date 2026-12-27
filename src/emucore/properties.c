@@ -35,8 +35,6 @@
 
 #define is_owned(properties, prop) (((properties)->owned >> (prop)) & 1)
 
-static char default_blend[8] = "0";
-
 static const char *const defaults[PROP_COUNT] = {
    "",            /* Cart.MD5 */
    "",            /* Cart.Manufacturer */
@@ -66,15 +64,9 @@ static const char *const defaults[PROP_COUNT] = {
    "AUTO",        /* Display.Format */
    "0",           /* Display.VCenter */
    "NO",          /* Display.Phosphor */
-   default_blend, /* Display.PPBlend */
+   "-1",          /* Display.PPBlend, that of the settings */
    ""             /* Bezel.Name */
 };
-
-void properties_set_default_blend(const char *blend)
-{
-   if (strlen(blend) < sizeof(default_blend))
-      strcpy(default_blend, blend);
-}
 
 void properties_init(properties_t *properties)
 {

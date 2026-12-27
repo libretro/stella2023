@@ -67,7 +67,6 @@ static cheats_t cheats;
 static bool cpu_jammed;
 /* What the ROM asks for */
 static char rom_sound[16];
-static bool rom_phosphor;
 /* The timing decides about the sample rate, and only changes with a restart */
 static enum console_timing timing;
 
@@ -362,8 +361,12 @@ static void apply_filter(void)
 
 static void apply_phosphor(void)
 {
-   picture_enable_phosphor(&picture, setting_phosphor == BY_ROM ? rom_phosphor :
-         setting_phosphor == ALWAYS_ON, setting_phosphor_blend);
+   /* "autoon" stays on once the picture has flickered */
+   static const char *const modes[5] = { "byrom", "never", "always", "auto", "autoon" };
+
+   settings_set(&settings, "tv.phosphor", modes[setting_phosphor]);
+   settings_set_int(&settings, "tv.phosblend", setting_phosphor_blend);
+   console_set_phosphor(console);
 }
 
 static void apply_stereo(void)
@@ -375,9 +378,6 @@ static void apply_stereo(void)
 
 static void apply_paddles(void)
 {
-   if (console->controllers[0]->type != CONTROLLER_PADDLES &&
-         console->controllers[1]->type != CONTROLLER_PADDLES)
-      return;
    paddles_set_digital_sensitivity(paddle_joypad_sensitivity);
    paddles_set_sensitivity(paddle_analog_sensitivity);
 }
@@ -628,8 +628,6 @@ static bool open_console(void)
 
 static bool create_console(void)
 {
-   static const char *const phosphor_modes[3] = { "byrom", "never", "always" };
-
    if (!settings_init(&settings))
       return false;
    memset(&events, 0, sizeof(events));
@@ -641,10 +639,6 @@ static bool create_console(void)
    settings_set(&settings, "format", display_format_name(setting_console));
    if (setting_savekey)
       settings_set(&settings, "rc", "SAVEKEY");
-   settings_set(&settings, "tv.phosphor", phosphor_modes[setting_phosphor]);
-   settings_set_int(&settings, "tv.phosblend", setting_phosphor_blend);
-   /* For the ROMs that ask for phosphor, but not for a blend */
-   properties_set_default_blend(settings_get(&settings, "tv.phosblend"));
 
    properties_init(&properties);
    properties_set_init(&known_properties);
@@ -660,15 +654,12 @@ static bool create_console(void)
    if (!open_console())
       return false;
 
-   console_set_phosphor(console);
-   timing       = console->machine->system.timing;
-   rom_phosphor = picture.phosphor;
+   timing = console->machine->system.timing;
    update_mouse();
    apply_palette();
    apply_filter();
    apply_paddles();
-   if (setting_phosphor == ALWAYS_OFF)
-      apply_phosphor();
+   apply_phosphor();
    console_set_sound(console);
    tell_about_console();
 
@@ -1188,7 +1179,9 @@ static void update_options(void)
    static const char *const filters[] = {
       "disabled", "rgb", "s-video", "composite", "badly adjusted"
    };
-   static const char *const modes[]   = { "auto", "off", "on" };
+   static const char *const modes[]   = {
+      "auto", "off", "on", "while flickering", "after flickering"
+   };
    const char *text;
    int format        = setting_console;
    int filter        = setting_filter;
@@ -1233,7 +1226,7 @@ static void update_options(void)
       console_set_sound(console);
    }
 
-   changed = update_choice("stella_phosphor", &setting_phosphor, modes, 3);
+   changed = update_choice("stella_phosphor", &setting_phosphor, modes, 5);
    if ((update_number("stella_phosphor_blend", &setting_phosphor_blend) || changed) && console)
       apply_phosphor();
 
@@ -1470,7 +1463,7 @@ void retro_set_environment(retro_environment_t cb)
       { "stella_ntsc_aspect", "NTSC aspect %; par|100|101|102|103|104|105|106|107|108|109|110|111|112|113|114|115|116|117|118|119|120|121|122|123|124|125|75|76|77|78|79|80|81|82|83|84|85|86|87|88|89|90|91|92|93|94|95|96|97|98|99" },
       { "stella_pal_aspect", "PAL aspect %; par|100|101|102|103|104|105|106|107|108|109|110|111|112|113|114|115|116|117|118|119|120|121|122|123|124|125|75|76|77|78|79|80|81|82|83|84|85|86|87|88|89|90|91|92|93|94|95|96|97|98|99" },
       { "stella_stereo", "Stereo sound; auto|off|on" },
-      { "stella_phosphor", "Phosphor mode; auto|off|on" },
+      { "stella_phosphor", "Phosphor mode; auto|off|on|while flickering|after flickering" },
       { "stella_phosphor_blend", "Phosphor blend %; 60|65|70|75|80|85|90|95|100|0|5|10|15|20|25|30|35|40|45|50|55" },
       { "stella_paddle_mouse_sensitivity", "Paddle mouse sensitivity; 20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19" },
       { "stella_paddle_joypad_sensitivity", "Paddle joypad sensitivity; 3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|1|2" },
@@ -1674,6 +1667,7 @@ void retro_run(void)
       enabled = 1 | 2;
 
    update_input();
+   tia_watch_flicker(&console->machine->tia, (enabled & 1) != 0);
    run_frame();
 
    if (shown_width != get_render_width() || shown_height != get_render_height())

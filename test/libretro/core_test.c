@@ -1356,6 +1356,86 @@ static void run_quadtari_tests(void)
    core.unload_game();
 }
 
+/* The pictures of 200 frames, with one after each that is undone */
+static unsigned long flicker_pictures(const char *mode, const char *later, int run_ahead)
+{
+   static unsigned char state[65536];
+   unsigned long sum;
+   int i;
+
+   opt_phosphor = mode;
+   load();
+   run_frames(60);
+   opt_phosphor = later;
+   opt_updated  = 1;
+   run_frames(40);
+   video_sum = 0;
+   for (i = 0; i < 100; i++)
+   {
+      av_enable = -1;
+      run_frames(1);
+      if (!run_ahead)
+         continue;
+      core.serialize(state, core.serialize_size());
+      av_enable = 0;
+      run_frames(1);
+      core.unserialize(state, core.serialize_size());
+   }
+   av_enable = -1;
+   sum       = video_sum;
+   core.unload_game();
+   opt_phosphor = NULL;
+   return sum;
+}
+
+static void run_flicker_tests(void)
+{
+   static const char *const modes[2] = { "while flickering", "after flickering" };
+   int flickers, i, run_ahead;
+
+   for (flickers = 0; flickers < 2; flickers++)
+   {
+      unsigned long off, on;
+      unsigned loop;
+
+      memset(rom, 0xea, sizeof(rom));
+      rom_pc = 0;
+      op2(0xa9, 0x02);
+      op2(0x85, 0x00);                     /* VSYNC on      */
+      op_wait(3);
+      op2(0xa9, 0x00);
+      op2(0x85, 0x00);                     /* VSYNC off     */
+      op2(0xa2, 0x00);
+      loop = rom_pc;
+      op2(0x85, 0x02);
+      op2(0x86, 0x09);                     /* COLUBK: every line is another one */
+      op1(0xca);
+      branch(0xd0, loop);
+      op_wait(3);
+      op2(0xa9, 0x0e);
+      op2(0x85, 0x08);                     /* COLUPF        */
+      op2(0xe6, 0x80);                     /* inc $80       */
+      op2(0xa5, 0x80);
+      op2(0x29, flickers);                 /* and #flickers */
+      op2(0x85, 0x0e);                     /* PF1           */
+      op3(0x4c, 0xf000);
+      finish_program();
+
+      off = flicker_pictures("off", "off", 0);
+      on  = flicker_pictures("on",  "on",  0);
+      check((on != off) == flickers, "phosphor changes a picture that flickers");
+      check(flicker_pictures("on", "auto", 0) == off, "from on to auto");
+      check(flicker_pictures("auto", "on", 0) == on,  "from auto to on");
+      for (i = 0; i < 2; i++)
+         for (run_ahead = 0; run_ahead < 2; run_ahead++)
+         {
+            check(flicker_pictures(modes[i], modes[i], run_ahead) == on, "flicker is found");
+            check(flicker_pictures("off", modes[i], run_ahead) == on, "also later");
+            check(flicker_pictures(modes[i], "off", run_ahead) == off, "until it is off");
+         }
+   }
+}
+
 /* A light gun that is only in the right port */
 static void run_lightgun_test(void)
 {
@@ -1765,6 +1845,7 @@ int main(int argc, char **argv)
    run_switch_tests();
    run_quadtari_tests();
    run_lightgun_test();
+   run_flicker_tests();
    run_keypad_tests();
    run_compumate_tests();
    run_cart_ram_tests();

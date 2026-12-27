@@ -319,6 +319,7 @@ typedef struct tia
    bool auto_phosphor_enabled;
    bool auto_phosphor_auto_on;
    bool auto_phosphor_active;
+   bool watches_flicker;          /* in this frame */
    bool enable_jitter;
 
    uint8_t shadow_registers[64];
@@ -386,6 +387,10 @@ void tia_bind_controllers(tia_t *tia);
 bool tia_enable_color_loss(tia_t *tia, bool enabled);
 
 void tia_enable_auto_phosphor(tia_t *tia, bool enabled, bool auto_on);
+
+/* Before every frame: only those that are shown can flicker, not one that is
+   going to be undone. */
+void tia_watch_flicker(tia_t *tia, bool shown);
 
 /* Draw every object in a colour of its own. */
 bool tia_enable_fixed_colors(tia_t *tia, bool enable);

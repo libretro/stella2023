@@ -56,6 +56,8 @@ static properties_t properties;
 static uint8_t image[8192];
 
 static int controllers_mapped;
+static bool phosphor;
+static int phosphor_blend;
 
 /* What the core would write into the log */
 void logger_log(const char *message, enum logger_level level) { (void)message; (void)level; }
@@ -69,7 +71,11 @@ static void check(bool ok, const char *what)
 }
 
 static void on_message(void *data, const char *text) { }
-static void on_phosphor(void *data, bool enable, int blend) { }
+static void on_phosphor(void *data, bool enable, int blend)
+{
+   phosphor       = enable;
+   phosphor_blend = blend;
+}
 static void on_detected(void *data, bool enable) { }
 static void on_map(void *data, enum controller_type type, enum controller_jack jack,
                    enum controller_type first, enum controller_type second)
@@ -211,6 +217,46 @@ static void test_options(void)
    check(!strcmp(properties_get(&properties, PROP_DISPLAY_FORMAT), "PAL"), "as the format");
 }
 
+static void test_phosphor(void)
+{
+   static const struct
+   {
+      const char *mode, *rom, *blend;
+      bool enabled;
+      int expected;
+   } cases[] = {
+      { "byrom",  "NO",  "-1", false, 70 },
+      { "byrom",  "YES", "-1", true,  70 },
+      { "byrom",  "YES", "55", true,  55 },     /* that of the ROM */
+      { "always", "YES", "55", true,  70 },
+      { "always", "NO",  "-1", true,  70 },
+      { "never",  "YES", "55", false, 70 },
+      { "auto",   "YES", "55", false, 70 }      /* until it flickers */
+   };
+   unsigned i;
+   cartridge_t *cart;
+   console_t *console;
+
+   write_program(image, 4096, 200, 58);
+   cart    = make_cart(4096, "AUTO");
+   console = make_console(cart, "game.bin");
+   for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+   {
+      settings_set(&settings, "tv.phosphor", cases[i].mode);
+      settings_set_int(&settings, "tv.phosblend", 70);
+      properties_set(&properties, PROP_DISPLAY_PHOSPHOR, cases[i].rom);
+      properties_set(&properties, PROP_DISPLAY_PP_BLEND, cases[i].blend);
+      console_set_phosphor(console);
+      check(phosphor == cases[i].enabled, "whether there is phosphor");
+      check(phosphor_blend == cases[i].expected, "and how much");
+   }
+   settings_set(&settings, "tv.phosphor", "byrom");
+   properties_set(&properties, PROP_DISPLAY_PHOSPHOR, "NO");
+   properties_set(&properties, PROP_DISPLAY_PP_BLEND, "-1");
+   console_delete(console);
+   cartridge_delete(cart);
+}
+
 static void test_sound(void)
 {
    cartridge_t *cart;
@@ -304,6 +350,7 @@ int main(void)
    test_console();
    reset_properties();
    test_sound();
+   test_phosphor();
    reset_properties();
    test_carts();
    test_options();

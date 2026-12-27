@@ -1554,6 +1554,13 @@ void tia_enable_auto_phosphor(tia_t *tia, bool enabled, bool auto_on)
    tia->auto_phosphor_enabled = enabled;
    tia->auto_phosphor_auto_on = auto_on;
    tia->auto_phosphor_active  = false;
+   tia->watches_flicker       = enabled;
+   tia->flicker_count         = 0;
+}
+
+void tia_watch_flicker(tia_t *tia, bool shown)
+{
+   tia->watches_flicker = tia->auto_phosphor_enabled && shown;
 }
 
 void tia_set_pf_bits_delay(tia_t *tia, bool delayed)
@@ -1803,6 +1810,7 @@ static void initialize(tia_t *tia)
    phosphor                   = settings_get(settings, "tv.phosphor");
    tia->auto_phosphor_auto_on = !strcmp(phosphor, "autoon");
    tia->auto_phosphor_enabled = tia->auto_phosphor_auto_on || !strcmp(phosphor, "auto");
+   tia->watches_flicker       = tia->auto_phosphor_enabled;
    tia->auto_phosphor_active  = false;
    tia->flicker_count         = 0;
 }
@@ -2015,7 +2023,7 @@ static void clone_last_line(tia_t *tia)
       memcpy(tia->back_buffer + y * TIA_H_PIXEL,
              tia->back_buffer + (y - 1) * TIA_H_PIXEL, TIA_H_PIXEL);
 
-      if (tia->auto_phosphor_enabled)
+      if (tia->watches_flicker)
       {
          const int f = tia->flicker_frame;
 
@@ -2061,7 +2069,7 @@ TIA_INLINE void next_line(tia_t *tia)
          tia_flush_line_cache(tia);
 
       /* Remember where the objects are, to find out whether they flicker. */
-      if (tia->auto_phosphor_enabled)
+      if (tia->watches_flicker)
       {
          const uint32_t y = tia->frame_manager->y;
          const int f      = tia->flicker_frame;
@@ -2952,7 +2960,7 @@ static void detect_flicker(tia_t *tia)
             set_phosphor(tia, true);
             /* If auto-on, disable phosphor automatic (always on) */
             if (tia->auto_phosphor_auto_on)
-               tia->auto_phosphor_enabled = false;
+               tia->auto_phosphor_enabled = tia->watches_flicker = false;
          }
       }
    }
@@ -2987,7 +2995,7 @@ static void on_frame_complete(void *data)
 
    tia->front_buffer_scanlines = tia_scanlines_last_frame(tia);
 
-   if (tia->auto_phosphor_enabled)
+   if (tia->watches_flicker)
       detect_flicker(tia);
 
    ++tia->frames_since_last_render;

@@ -657,12 +657,11 @@ ifeq ($(STATIC_LINKING), 1)
       machine_new machine_plug machine_save switches_init switches_update \
       tia_bind_controllers def_props def_props_count properties_clear \
       properties_copy properties_equal properties_free properties_init \
-      properties_set properties_set_default_blend properties_set_find \
-      properties_set_free properties_set_init properties_set_insert \
-      settings_free settings_get settings_get_bool settings_get_double \
-      settings_get_int settings_init settings_mode_get settings_mode_get_bool \
-      settings_mode_get_int settings_set settings_set_int cart_create \
-      console_apply_options console_close_controllers console_delete \
+      properties_set properties_set_find properties_set_free properties_set_init \
+      properties_set_insert settings_free settings_get settings_get_bool \
+      settings_get_double settings_get_int settings_init settings_mode_get \
+      settings_mode_get_bool settings_mode_get_int settings_set settings_set_int \
+      cart_create console_apply_options console_close_controllers console_delete \
       console_format_text console_new console_properties_changed \
       console_refresh_rate console_set_controllers console_set_picture \
       controller_close display_format_name tia_apply_settings \
@@ -675,7 +674,7 @@ ifeq ($(STATIC_LINKING), 1)
       console_open_cart console_set_phosphor console_set_sound \
       m6502_execute_lines tia_audio_catch_up picture_free tia_load_ports \
       tia_save_ports rom_is_film serializer_position kidvid_take_sound \
-      paddles_up,\
+      paddles_up tia_watch_flicker,\
       -D$(f)=$(TARGET_NAME)_$(f))
 endif
 

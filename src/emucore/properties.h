@@ -84,10 +84,6 @@ bool properties_equal(const properties_t *a, const properties_t *b);
 /* 'value' is copied. */
 void properties_set(properties_t *properties, enum property prop, const char *value);
 
-/* What a ROM without a phosphor blend of its own gets. Has to be set before
-   any properties are in use. */
-void properties_set_default_blend(const char *blend);
-
 /**
   All ROMs: those only known for the moment, and then the built-in ones.
 */
