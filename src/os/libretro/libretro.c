@@ -985,7 +985,7 @@ static void update_second(int which, unsigned *pad)
    int buttons;
    controller_t *second = controller_attached(console->controllers[which], 1);
 
-   if (!second)
+   if (!second || second->type == CONTROLLER_SAVE_KEY || second->type == CONTROLLER_ATARIVOX)
       return;
 
    buttons = get_buttons((*pad)++);
@@ -1066,6 +1066,11 @@ static int update_side(int which, unsigned *pad)
          if (which == 0)
             update_compumate();
          break;
+
+      case CONTROLLER_SAVE_KEY:
+      case CONTROLLER_ATARIVOX:
+         /* Nobody holds these */
+         return first;
 
       default:
          break;
@@ -1335,6 +1340,187 @@ static void update_options(void)
    }
 }
 
+/* The names of the buttons that do something, for the frontend */
+
+#define MAX_BUTTONS  64
+
+static struct retro_input_descriptor buttons_told[MAX_BUTTONS + 1];
+static unsigned num_buttons;
+
+static void name_input(unsigned pad, unsigned device, unsigned id, const char *name)
+{
+   struct retro_input_descriptor *button = &buttons_told[num_buttons];
+
+   if (num_buttons == MAX_BUTTONS)
+      return;
+   button->port        = pad;
+   button->device      = device;
+   button->index       = 0;
+   button->id          = id;
+   button->description = name;
+   num_buttons++;
+}
+
+#define name_button(pad, button, name) \
+   name_input(pad, RETRO_DEVICE_JOYPAD, RETRO_DEVICE_ID_JOYPAD_##button, name)
+#define name_stick(pad, axis, name) \
+   name_input(pad, RETRO_DEVICE_ANALOG, RETRO_DEVICE_ID_ANALOG_##axis, name)
+
+static void name_directions(unsigned pad)
+{
+   name_button(pad, UP,    "Up");
+   name_button(pad, DOWN,  "Down");
+   name_button(pad, LEFT,  "Left");
+   name_button(pad, RIGHT, "Right");
+}
+
+/* Goes through the pads like 'update_side' */
+static void name_side(int which, unsigned *pad)
+{
+   int i;
+   controller_t *controller = controller_attached(console->controllers[which], 0);
+
+   if (!controller)
+      controller = console->controllers[which];
+
+   switch (controller->type)
+   {
+      case CONTROLLER_BOOSTER_GRIP:
+         name_directions(*pad);
+         name_button(*pad, B, "Fire");
+         name_button(*pad, A, "Booster");
+         name_button(*pad, Y, "Trigger");
+         break;
+
+      case CONTROLLER_JOY_2B_PLUS:
+         name_button(*pad, Y, "Button 3");
+         /* fall through */
+      case CONTROLLER_GENESIS:
+         name_directions(*pad);
+         name_button(*pad, B, "Button B");
+         name_button(*pad, A, "Button C");
+         break;
+
+      case CONTROLLER_JOYSTICK:
+         name_directions(*pad);
+         name_button(*pad, B, "Fire");
+         break;
+
+      case CONTROLLER_DRIVING:
+         name_button(*pad, LEFT,  "Turn Left");
+         name_button(*pad, RIGHT, "Turn Right");
+         name_button(*pad, B,     "Fire");
+         name_stick(*pad, X,      "Wheel");
+         break;
+
+      case CONTROLLER_PADDLES:
+         for (i = 0; i < 2; i++)
+         {
+            if (paddles_up(controller))
+            {
+               name_directions(*pad + i);
+               name_stick(*pad + i, Y, "Paddle");
+            }
+            else
+            {
+               name_button(*pad + i, LEFT,  "Turn Left");
+               name_button(*pad + i, RIGHT, "Turn Right");
+            }
+            name_button(*pad + i, B, "Fire");
+            name_stick(*pad + i, X,  "Paddle");
+         }
+         (*pad)++;
+         break;
+
+      case CONTROLLER_AMIGA_MOUSE:
+      case CONTROLLER_ATARI_MOUSE:
+      case CONTROLLER_TRAK_BALL:
+      case CONTROLLER_MINDLINK:
+         if (which == 0 || !has_mouse(console->controllers[0]->type))
+         {
+            name_directions(*pad);
+            name_button(*pad, B, "Fire");
+            name_stick(*pad, X,  "Left / Right");
+            name_stick(*pad, Y,  "Up / Down");
+         }
+         break;
+
+      case CONTROLLER_KEYBOARD:
+         name_button(*pad, UP,    "Key 2");
+         name_button(*pad, DOWN,  "Key 8");
+         name_button(*pad, LEFT,  "Key 4");
+         name_button(*pad, RIGHT, "Key 6");
+         name_button(*pad, B,     "Key 5");
+         name_button(*pad, Y,     "Key *");
+         name_button(*pad, A,     "Key 0");
+         name_button(*pad, X,     "Key #");
+         break;
+
+      case CONTROLLER_KID_VID:
+         name_button(*pad, UP,    "Choose Tape (with Left / Right)");
+         name_button(*pad, RIGHT, "Skip Song");
+         break;
+
+      case CONTROLLER_SAVE_KEY:
+      case CONTROLLER_ATARIVOX:
+         return;
+
+      default:
+         break;
+   }
+   (*pad)++;
+}
+
+/* And this like 'update_second' */
+static void name_second(int which, unsigned *pad)
+{
+   controller_t *second = controller_attached(console->controllers[which], 1);
+
+   if (!second || second->type == CONTROLLER_SAVE_KEY || second->type == CONTROLLER_ATARIVOX)
+      return;
+
+   if (second->type == CONTROLLER_PADDLES)
+   {
+      name_button(*pad, B, "Fire");
+      (*pad)++;
+      name_button(*pad, B, "Fire");
+   }
+   else if (second->type == CONTROLLER_DRIVING)
+   {
+      name_button(*pad, LEFT,  "Turn Left");
+      name_button(*pad, RIGHT, "Turn Right");
+      name_button(*pad, B,     "Fire");
+   }
+   else if (second->type == CONTROLLER_JOYSTICK)
+   {
+      name_directions(*pad);
+      name_button(*pad, B, "Fire");
+   }
+   (*pad)++;
+}
+
+static void tell_about_buttons(void)
+{
+   unsigned pad = 0;
+
+   num_buttons = 0;
+   name_button(0, SELECT, "Select");
+   name_button(0, START,  "Reset");
+   name_button(0, L,      "Left Difficulty A");
+   name_button(0, L2,     "Left Difficulty B");
+   name_button(0, R,      "Right Difficulty A");
+   name_button(0, R2,     "Right Difficulty B");
+   name_button(0, L3,     "Color");
+   name_button(0, R3,     "Black/White");
+   name_side(0, &pad);
+   name_side(1, &pad);
+   name_second(0, &pad);
+   name_second(1, &pad);
+
+   buttons_told[num_buttons].description = NULL;
+   environ_cb(RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS, buttons_told);
+}
+
 /* A clean restart, with what has to be known before it */
 static bool reset_system(void)
 {
@@ -1346,6 +1532,7 @@ static bool reset_system(void)
       return false;
    }
    reset_pending = false;
+   tell_about_buttons();
 
    /* Cold-start audio output has to be reproducible */
    memset(dc_block, 0, sizeof(dc_block));
@@ -1621,42 +1808,6 @@ bool retro_load_game(const struct retro_game_info *info)
       { controllers, 2 },
       { NULL, 0 }
    };
-#define RETRO_DESCRIPTOR_BLOCK(_user) \
-   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_UP,     "Up" }, \
-   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_DOWN,   "Down" }, \
-   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT,   "Left" }, \
-   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT,  "Right" }, \
-   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_B,      "Fire" }, \
-   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_A,      "Trigger" }, \
-   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_Y,      "Booster" }, \
-   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_SELECT, "Select" }, \
-   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_START,  "Reset" }, \
-   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L,      "Left Difficulty A" }, \
-   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R,      "Right Difficulty A" }, \
-   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L2,     "Left Difficulty B" }, \
-   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R2,     "Right Difficulty B" }, \
-   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L3,     "Color" }, \
-   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R3,     "Black/White" }, \
-   { _user, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT,   RETRO_DEVICE_ID_ANALOG_X, "Axis" } \
-
-#define RETRO_DESCRIPTOR_EXTRA_BLOCK(_user) \
-   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_UP,     "Up" }, \
-   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_DOWN,   "Down" }, \
-   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT,   "Left" }, \
-   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT,  "Right" }, \
-   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_B,      "Fire" }, \
-   { _user, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT,   RETRO_DEVICE_ID_ANALOG_X, "Axis" } \
-
-   static struct retro_input_descriptor input_descriptors[] =
-   {
-      RETRO_DESCRIPTOR_BLOCK(0),
-      RETRO_DESCRIPTOR_BLOCK(1),
-      RETRO_DESCRIPTOR_EXTRA_BLOCK(2),
-      RETRO_DESCRIPTOR_EXTRA_BLOCK(3),
-      {0, 0, 0, 0, NULL},
-   };
-#undef RETRO_DESCRIPTOR_BLOCK
-#undef RETRO_DESCRIPTOR_EXTRA_BLOCK
 
    if (!info || !info->data || !info->size)
       return false;
@@ -1664,7 +1815,6 @@ bool retro_load_game(const struct retro_game_info *info)
       return false;
 
    environ_cb(RETRO_ENVIRONMENT_SET_CONTROLLER_INFO, (void*)controller_info);
-   environ_cb(RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS, (void*)input_descriptors);
 
    if (!environ_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &format))
    {

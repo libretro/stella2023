@@ -84,6 +84,7 @@ static unsigned options_version;             /* that the frontend knows */
 static char options_text[8192];              /* "key; default|value\n" and so on */
 static char hidden[1024];                    /* " key" and so on */
 static retro_core_options_update_display_callback_t show_options;
+static char buttons[4][512];                 /* "id name," of each pad, an axis is 100 more */
 static const char *opt_phosphor;
 static const char *opt_filter;
 static const char *opt_stereo;
@@ -120,6 +121,15 @@ static void take_variables(const struct retro_variable *variable)
       add_text(strchr(variable->value, ';'));
       add_text("\n");
    }
+}
+
+static void take_buttons(const struct retro_input_descriptor *button)
+{
+   memset(buttons, 0, sizeof(buttons));
+   for (; button->description; button++)
+      if (button->port < 4 && strlen(buttons[button->port]) < 400)
+         sprintf(buttons[button->port] + strlen(buttons[button->port]), "%u %s,",
+               button->id + (button->device == RETRO_DEVICE_ANALOG ? 100 : 0), button->description);
 }
 
 static void take_options(const struct retro_core_options_v2 *options)
@@ -184,6 +194,9 @@ static bool RETRO_CALLCONV environment(unsigned cmd, void *data)
                strcat(strcat(hidden, " "), display->key + strlen("stella_"));
             return true;
          }
+      case RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS:
+         take_buttons((const struct retro_input_descriptor*)data);
+         return true;
       case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2:
          take_options((const struct retro_core_options_v2*)data);
          return true;
@@ -1368,6 +1381,9 @@ static void op_wait(unsigned lines)
       op2(0x85, 0x02);
 }
 
+#define JOYSTICK "4 Up,5 Down,6 Left,7 Right,0 Fire,"
+#define KEYPAD   "4 Key 2,5 Key 8,6 Key 4,7 Key 6,0 Key 5,1 Key *,8 Key 0,9 Key #,"
+
 /* Four joysticks, two on each port */
 static void run_quadtari_tests(void)
 {
@@ -1400,6 +1416,9 @@ static void run_quadtari_tests(void)
    finish_program();
    memcpy(rom + 0xe00, signature, sizeof(signature) - 1);
    load();
+   check(strstr(buttons[0], "3 Reset,") && !strstr(buttons[1], "Reset"), "one pad has the switches");
+   check(strstr(buttons[0], JOYSTICK) && !strcmp(buttons[1], JOYSTICK) &&
+         !strcmp(buttons[2], JOYSTICK) && !strcmp(buttons[3], JOYSTICK), "the names of four joysticks");
 
    for (pad = 0; pad < 4; pad++)
    {
@@ -1423,6 +1442,16 @@ static void run_quadtari_tests(void)
       pressed_on[pad] = 0;
    }
    core.unload_game();
+
+   /* With a SaveKey on the right, which needs no pad */
+   opt_right = "savekey";
+   load();
+   check(!strcmp(buttons[1], JOYSTICK) && !buttons[2][0], "two joysticks and a SaveKey");
+   pressed_on[1] = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+   check(((seen()[2] & seen()[5]) & 0xf0) == 0xe0, "the second pad is the second joystick");
+   pressed_on[1] = 0;
+   core.unload_game();
+   opt_right = "auto";
 }
 
 /* New frontends get descriptions as well, but the options are the same */
@@ -1580,6 +1609,7 @@ static void run_lightgun_test(void)
    finish_program();
    memcpy(rom + 0xe00, signature, sizeof(signature) - 1);
    load();
+   check(strstr(buttons[0], JOYSTICK) && !buttons[1][0] && !buttons[2][0], "a gun has no buttons");
    check(seen()[2] == 0xff, "a light gun without its trigger");
    trigger_on = 2;
    check(seen()[2] == 0xfe, "the trigger of a light gun on the right");
@@ -1647,6 +1677,7 @@ static void run_keypad_tests(void)
    finish_program();
    memcpy(rom + 0xe00, signature, sizeof(signature) - 1);
    load();
+   check(strstr(buttons[0], KEYPAD) && !strcmp(buttons[1], KEYPAD) && !buttons[2][0], "the names of keys");
 
    for (right = 0; right < 2; right++)
    {
