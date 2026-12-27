@@ -145,6 +145,10 @@ static uint8_t peek(cartridge_t *base, uint16_t address)
    if (base->hotspots_locked)
       return value;
 
+   /* Most of the program is nothing special */
+   if (address >= 0x28 && address < 0x0fc0 && value != 0xa9 && !cart->lda_immediate)
+      return value;
+
    if (cart->lda_immediate)
    {
       cart->lda_immediate = false;

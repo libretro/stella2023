@@ -106,7 +106,14 @@ void system_install_riot(system_t *system, system_device_t *device)
       registers */
    for (address = 0; address < 0x1000; address += SYSTEM_PAGE_SIZE)
       if ((address & 0x0080) == 0x0080)
+      {
+         /* The RAM needs no device, unless the cartridge wants to know */
+         const bool is_ram = device == &system->riot_device && !(address & 0x0200);
+
+         access.direct_peek_base = is_ram ? &system->riot->ram[address & 0x007f] : NULL;
+         access.direct_poke_base = access.direct_peek_base;
          system_set_page_access(system, address, &access);
+      }
 }
 
 void system_initialize(system_t *system)

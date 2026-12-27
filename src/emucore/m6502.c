@@ -102,6 +102,8 @@ void m6502_reset(m6502_t *cpu)
 
 CPU_INLINE uint8_t cpu_peek(m6502_t *cpu, uint16_t address)
 {
+   const system_page_access_t *access;
+
    handle_halt(cpu);
 
    /* Keep track of distinct accesses, for the autodetection of paddles */
@@ -111,6 +113,9 @@ CPU_INLINE uint8_t cpu_peek(m6502_t *cpu, uint16_t address)
       cpu->last_address = address;
    }
    ++cpu->system->cycles;
+   access = system_get_page_access(cpu->system, address);
+   if (access->direct_peek_base)
+      return cpu->system->data_bus_state = access->direct_peek_base[address & SYSTEM_PAGE_MASK];
    return system_peek(cpu->system, address);
 }
 

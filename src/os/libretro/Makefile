@@ -677,7 +677,7 @@ ifeq ($(STATIC_LINKING), 1)
       ntsc_filter_set_palette ntsc_filter_set_preset ntsc_setups \
       machine_load_state machine_save_state console_load_controller_settings \
       console_open_cart console_set_phosphor console_set_sound \
-      m6502_execute_lines tia_audio_run,\
+      m6502_execute_lines tia_audio_catch_up,\
       -D$(f)=$(TARGET_NAME)_$(f))
 endif
 

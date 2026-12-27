@@ -152,11 +152,11 @@ static uint8_t read_port_a(const system_t *system)
 
 uint8_t m6532_peek(m6532_t *riot, uint16_t address)
 {
-   m6532_update_emulation(riot);
-
    /* A9 distinguishes I/O registers from RAM */
    if ((address & 0x0200) == 0x0000)
       return riot->ram[address & 0x007f];
+
+   m6532_update_emulation(riot);
 
    switch (address & 0x07)
    {
@@ -225,14 +225,14 @@ static void set_pin_state(const m6532_t *riot)
 
 void m6532_poke(m6532_t *riot, uint16_t address, uint8_t value)
 {
-   m6532_update_emulation(riot);
-
    /* A9 distinguishes I/O registers from RAM */
    if ((address & 0x0200) == 0x0000)
    {
       riot->ram[address & 0x007f] = value;
       return;
    }
+
+   m6532_update_emulation(riot);
 
    /* A2 distinguishes I/O registers from the timer; A2 = 1 is write timer,
       A2 = 0 is write I/O */

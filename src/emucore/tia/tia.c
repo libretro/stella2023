@@ -2474,6 +2474,98 @@ static const uint8_t first_objects[3][64] = {
 
 static const uint16_t collisions_of[64] = { ENTRIES64(COLLISIONS) };
 
+/* Often there are only a few until the program or HMOVE does something */
+TIA_INLINE void fill(uint8_t *out, uint8_t color, uint32_t size)
+{
+   switch (size)
+   {
+      case 4:
+         out[3] = color;
+         /* fall through */
+      case 3:
+         out[2] = color;
+         /* fall through */
+      case 2:
+         out[1] = color;
+         /* fall through */
+      case 1:
+         out[0] = color;
+         break;
+      default:
+         memset(out, color, size);
+   }
+}
+
+/* Four pixels of the playfield at a time, or as many as are the same if there are no
+   'pixels' of objects. Bit 'first_bit' of the pattern is for the pixels from 0, and
+   'step' goes to the next. */
+TIA_INLINE uint32_t playfield_run(tia_playfield_t *pf, uint32_t at, uint32_t clocks,
+                                  int first_bit, int step, const uint8_t *pixels,
+                                  uint8_t *out, bool is_blanked, const uint8_t *colors,
+                                  const uint8_t *first, uint32_t *collisions)
+{
+   uint32_t i             = 0;
+   uint32_t is_set        = is_on(pf);
+   const uint32_t pattern = pf->effective_pattern;
+
+#define pattern_bit(x) ((pattern >> (first_bit + step * (int)((x) >> 2))) & 1)
+   if (!(at & 3))
+      is_set = pattern_bit(at);
+
+   for (;;)
+   {
+      uint8_t color;
+      const uint32_t start = i;
+
+      i += 4 - ((at + i) & 3);
+      if (!pixels)
+      {
+         if (!pattern && !is_set)
+            i = clocks;
+         else
+            while (i < clocks && pattern_bit(at + i) == is_set)
+               i += 4;
+      }
+      if (i > clocks)
+         i = clocks;
+
+      color = is_blanked ? 0 : colors[first[is_set ? PFBit : 0]];
+      if (pixels)
+      {
+         uint32_t j;
+         uint32_t some;
+
+         /* Four pixels at most, and there is room for as many */
+         memcpy(&some, pixels + start, sizeof(some));
+         if (some)
+         {
+            for (j = start; j < i; j++)
+            {
+               const unsigned objects = pixels[j] | (is_set ? PFBit : 0);
+
+               *collisions |= collisions_of[objects];
+               if (out)
+                  out[j] = colors[first[objects]];
+            }
+         }
+         else if (out)
+            fill(out + start, color, i - start);
+      }
+      else if (out)
+         fill(out + start, color, i - start);
+
+      if (i == clocks)
+         break;
+      is_set = pattern_bit(at + i);
+   }
+#undef pattern_bit
+
+   /* Unless it still is what it was before */
+   if (((at + clocks - 1) & ~(uint32_t)3) >= at)
+      pf->collision = is_set ? pf->collision_mask_enabled : pf->collision_mask_disabled;
+   return clocks;
+}
+
 #define has_inverted_clock(object) \
    ((object)->use_inverted_phase_clock && (object)->inverted_phase_clock)
 
@@ -2482,7 +2574,6 @@ static const uint16_t collisions_of[64] = { ENTRIES64(COLLISIONS) };
 static uint32_t run_hframe(tia_t *tia, uint32_t clocks)
 {
    uint32_t i;
-   uint32_t end;
    uint8_t pixels[TIA_H_PIXEL + 8];
    uint8_t colors[TIA_FIXED_OBJECTS];
    bool is_seen          = false;
@@ -2505,11 +2596,33 @@ static uint32_t run_hframe(tia_t *tia, uint32_t clocks)
 
    for (i = 0; i < clocks; i += 8)
       memset(pixels + i, 0, 8);
-   is_seen |= player_run(&tia->player0, pixels, clocks, P0Bit);
-   is_seen |= player_run(&tia->player1, pixels, clocks, P1Bit);
-   is_seen |= missile_run(&tia->missile0, pixels, clocks, M0Bit, tia->hctr);
-   is_seen |= missile_run(&tia->missile1, pixels, clocks, M1Bit, tia->hctr);
-   is_seen |= ball_run(&tia->ball, pixels, clocks, BLBit);
+
+/* Most of the time, an object is somewhere else on the line */
+#define run_object(object, start, run) \
+   if (!(object)->is_rendering && (start) >= clocks) \
+   { \
+      (object)->counter   = counter_after((object)->counter, clocks); \
+      (object)->collision = (object)->collision_mask_disabled; \
+   } \
+   else if (run) \
+      is_seen = true
+
+   run_object(&tia->player0, clocks_to_start(tia->player0.decodes_offset, tia->player0.counter),
+         player_run(&tia->player0, pixels, clocks, P0Bit));
+   run_object(&tia->player1, clocks_to_start(tia->player1.decodes_offset, tia->player1.counter),
+         player_run(&tia->player1, pixels, clocks, P1Bit));
+   tia->missile0.is_visible = false;
+   run_object(&tia->missile0, tia->missile0.resmp ? TIA_H_PIXEL :
+         clocks_to_start(tia->missile0.decodes_offset, tia->missile0.counter),
+         missile_run(&tia->missile0, pixels, clocks, M0Bit, tia->hctr));
+   tia->missile1.is_visible = false;
+   run_object(&tia->missile1, tia->missile1.resmp ? TIA_H_PIXEL :
+         clocks_to_start(tia->missile1.decodes_offset, tia->missile1.counter),
+         missile_run(&tia->missile1, pixels, clocks, M1Bit, tia->hctr));
+   tia->ball.signal_active = false;
+   run_object(&tia->ball, clocks_to_start(0, tia->ball.counter),
+         ball_run(&tia->ball, pixels, clocks, BLBit));
+#undef run_object
 
    colors[TIA_FIXED_P0] = tia->player0.color;
    colors[TIA_FIXED_M0] = tia->missile0.color;
@@ -2518,36 +2631,47 @@ static uint32_t run_hframe(tia_t *tia, uint32_t clocks)
    colors[TIA_FIXED_BL] = tia->ball.color;
    colors[TIA_FIXED_BK] = tia->background.color;
 
-   /* The playfield has four pixels at a time. It changes its color in the center, and
-      maybe one clock before. */
-   for (i = 0; i < clocks; i = end)
+   i = 0;
+   if (!is_seen && (x & 3) + clocks <= 4 && (x >> 2) != (TIA_H_PIXEL / 2 - 1) >> 2)
    {
-      unsigned playfield;
-      const uint32_t at = x + i;
+      /* While HMOVE is going on, it is just these four */
+      playfield_tick(pf, x);
+      if (out)
+         fill(out, is_blanked ? 0 : is_on(pf) ? playfield_color(pf) :
+               tia->background.color, clocks);
+      i = clocks;
+   }
 
-      end = (at | 3) + 1;
-      if (at < TIA_H_PIXEL / 2 - 1 && end > TIA_H_PIXEL / 2 - 1)
-         end = TIA_H_PIXEL / 2 - 1;
-      end -= x;
-      if (end > clocks)
-         end = clocks;
+   /* The playfield changes its color in the center, and maybe one clock before. Which way
+      round the right half is depends on that clock, too. */
+   while (i < clocks)
+   {
+      int first_bit;
+      int step                = 1;
+      uint32_t left           = clocks - i;
+      const uint32_t at       = x + i;
+      const uint32_t part_end = at < TIA_H_PIXEL / 2 - 1 ? TIA_H_PIXEL / 2 - 1 :
+            at < TIA_H_PIXEL / 2 ? TIA_H_PIXEL / 2 : TIA_H_PIXEL;
 
-      playfield_tick(pf, at);
-      playfield            = is_on(pf) ? PFBit : 0;
-      colors[TIA_FIXED_PF] = playfield_color(pf);
-
-      if (is_seen && !is_blanked)
+      if (at == 0 || at == TIA_H_PIXEL / 2 - 1)
+         pf->refp = pf->reflected;
+      if (left > part_end - at)
+         left = part_end - at;
+      if (at < TIA_H_PIXEL / 2)
+         first_bit = 0;
+      else if (pf->refp)
       {
-         uint32_t j;
-
-         for (j = i; j < end; j++)
-            collisions |= collisions_of[pixels[j] | playfield];
-         if (out)
-            for (j = i; j < end; j++)
-               out[j] = colors[first[pixels[j] | playfield]];
+         first_bit = 39;
+         step      = -1;
       }
-      else if (out)
-         memset(out + i, is_blanked ? 0 : colors[first[playfield]], end - i);
+      else
+         first_bit = -20;
+
+      pf->x                = at;
+      colors[TIA_FIXED_PF] = playfield_color(pf);
+      i                   += playfield_run(pf, at, left, first_bit, step,
+            is_blanked ? NULL : is_seen ? pixels + i : NULL, out ? out + i : NULL,
+            is_blanked, colors, first, &collisions);
    }
    pf->x = x + clocks - 1;
 
@@ -2886,6 +3010,7 @@ void tia_render_to_frame_buffer(tia_t *tia)
 
 int16_t *tia_take_audio_frame(tia_t *tia, uint32_t *frames)
 {
+   tia_audio_catch_up(&tia->audio);
    *frames                 = tia->audio.sample_index;
    tia->audio.sample_index = 0;
    return tia->audio.frame;
@@ -3108,31 +3233,37 @@ void tia_poke(tia_t *tia, uint16_t address, uint8_t value)
          break;
 
       case AUDV0:
+         tia_audio_catch_up(&tia->audio);
          tia_audio_channel_audv(&tia->audio.channel0, value);
          tia->shadow_registers[address] = value;
          break;
 
       case AUDV1:
+         tia_audio_catch_up(&tia->audio);
          tia_audio_channel_audv(&tia->audio.channel1, value);
          tia->shadow_registers[address] = value;
          break;
 
       case AUDF0:
+         tia_audio_catch_up(&tia->audio);
          tia_audio_channel_audf(&tia->audio.channel0, value);
          tia->shadow_registers[address] = value;
          break;
 
       case AUDF1:
+         tia_audio_catch_up(&tia->audio);
          tia_audio_channel_audf(&tia->audio.channel1, value);
          tia->shadow_registers[address] = value;
          break;
 
       case AUDC0:
+         tia_audio_catch_up(&tia->audio);
          tia_audio_channel_audc(&tia->audio.channel0, value);
          tia->shadow_registers[address] = value;
          break;
 
       case AUDC1:
+         tia_audio_catch_up(&tia->audio);
          tia_audio_channel_audc(&tia->audio.channel1, value);
          tia->shadow_registers[address] = value;
          break;
@@ -3323,7 +3454,7 @@ void tia_poke(tia_t *tia, uint16_t address, uint8_t value)
 /* States                                                                 */
 /* ---------------------------------------------------------------------- */
 
-bool tia_save(const tia_t *tia, serializer_t *out)
+bool tia_save(tia_t *tia, serializer_t *out)
 {
    unsigned i;
 
@@ -3339,6 +3470,7 @@ bool tia_save(const tia_t *tia, serializer_t *out)
    player_save(&tia->player0, out);
    player_save(&tia->player1, out);
    ball_save(&tia->ball, out);
+   tia_audio_catch_up(&tia->audio);
    if (!tia_audio_save(&tia->audio, out))
       return false;
 

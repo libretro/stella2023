@@ -175,8 +175,9 @@ void tia_audio_init(tia_audio_t *audio)
 
 void tia_audio_reset(tia_audio_t *audio)
 {
-   audio->counter      = 0;
-   audio->sample_index = 0;
+   audio->counter       = 0;
+   audio->sample_index  = 0;
+   audio->clocks_behind = 0;
 
    channel_reset(&audio->channel0);
    channel_reset(&audio->channel1);
@@ -203,8 +204,9 @@ static void add_sample(tia_audio_t *audio)
       pair[0] = pair[1] = audio->mixing_table_sum[sample0 + sample1];
 }
 
-void tia_audio_run(tia_audio_t *audio, uint32_t clocks)
+void tia_audio_catch_up(tia_audio_t *audio)
 {
+   uint32_t clocks = audio->clocks_behind;
    /* Where in the line something happens, on the clock with this number */
    uint32_t counter = audio->counter;
 
@@ -232,7 +234,8 @@ void tia_audio_run(tia_audio_t *audio, uint32_t clocks)
       else
          counter = 0;
    }
-   audio->counter = (uint8_t)counter;
+   audio->counter       = (uint8_t)counter;
+   audio->clocks_behind = 0;
 }
 
 bool tia_audio_save(const tia_audio_t *audio, serializer_t *out)
@@ -247,7 +250,8 @@ bool tia_audio_save(const tia_audio_t *audio, serializer_t *out)
 
 bool tia_audio_load(tia_audio_t *audio, serializer_t *in)
 {
-   audio->counter = serializer_get_byte(in) % 228;
+   audio->counter       = serializer_get_byte(in) % 228;
+   audio->clocks_behind = 0;
 
    channel_load(&audio->channel0, in);
    channel_load(&audio->channel1, in);

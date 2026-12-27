@@ -170,6 +170,15 @@ static uint8_t peek(cartridge_t *base, uint16_t address)
    if (base->hotspots_locked)
       return value;
 
+   /* Most of the program is nothing special */
+   if (address >= 0x0020 && address < 0x0fc0 && value != 0x84 && value != 0x4c
+         && !cart->sty_address && !cart->jump_active)
+   {
+      if (cart->type == CART_BUS3)
+         cart->jump_address = 0;
+      return value;
+   }
+
    if (cart->type == CART_BUS3)
    {
       if (cart->jump_active && cart->jump_address == address)

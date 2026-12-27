@@ -58,6 +58,7 @@ typedef struct tia_audio
    tia_audio_channel_t channel0;
    tia_audio_channel_t channel1;
 
+   uint32_t clocks_behind;  /* that went by since tia_audio_catch_up() */
    uint8_t counter;
    bool is_stereo;      /* each channel has its own side */
 } tia_audio_t;
@@ -68,8 +69,11 @@ void tia_audio_reset(tia_audio_t *audio);
 bool tia_audio_save(const tia_audio_t *audio, serializer_t *out);
 bool tia_audio_load(tia_audio_t *audio, serializer_t *in);
 
-/* Goes on by so many color clocks. There are two samples in the 228 of a line. */
-void tia_audio_run(tia_audio_t *audio, uint32_t clocks);
+/* So many color clocks go by. There are two samples in the 228 of a line. */
+#define tia_audio_run(audio, clocks) ((void)((audio)->clocks_behind += (clocks)))
+/* Does what is left to do for them: before a register changes, and before anything
+   is taken from here. */
+void tia_audio_catch_up(tia_audio_t *audio);
 
 #define tia_audio_channel_audc(channel, value) ((void)((channel)->audc = (value) & 0x0f))
 #define tia_audio_channel_audv(channel, value) ((void)((channel)->audv = (value) & 0x0f))

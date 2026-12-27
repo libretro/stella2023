@@ -357,7 +357,7 @@ void tia_clear_frame_manager(tia_t *tia);
 uint8_t tia_peek(tia_t *tia, uint16_t address);
 void tia_poke(tia_t *tia, uint16_t address, uint8_t value);
 
-bool tia_save(const tia_t *tia, serializer_t *out);
+bool tia_save(tia_t *tia, serializer_t *out);
 bool tia_load(tia_t *tia, serializer_t *in);
 
 /* CPU cycles until the line ends, at least one. Nothing happens before that by
@@ -449,7 +449,8 @@ uint8_t tia_ball_position(const tia_t *tia, const tia_ball_t *ball);
 /* The pixel the beam is at, 0 during the horizontal blank. */
 uint8_t tia_position(const tia_t *tia);
 
-#define tia_set_audio_stereo(tia, stereo) ((void)((tia)->audio.is_stereo = (stereo)))
+#define tia_set_audio_stereo(tia, stereo) \
+   (tia_audio_catch_up(&(tia)->audio), (void)((tia)->audio.is_stereo = (stereo)))
 
 /* The samples of the frame, lent until the next one */
 int16_t *tia_take_audio_frame(tia_t *tia, uint32_t *frames);
