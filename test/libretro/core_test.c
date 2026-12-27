@@ -57,9 +57,10 @@ typedef struct
 } core_t;
 
 static core_t core;
-static unsigned char rom[4 * ROM_SIZE];
+static unsigned char rom[8 * ROM_SIZE];
 static unsigned rom_size = ROM_SIZE;
 static unsigned rom_pc;
+static const char *rom_name    = "core_test.a26";
 static const char *opt_right   = "auto";
 static const char *opt_console = "auto";
 static bool opt_updated;
@@ -464,7 +465,7 @@ static unsigned char *load(void)
    struct retro_game_info info;
 
    memset(&info, 0, sizeof(info));
-   info.path = "core_test.a26";
+   info.path = rom_name;
    info.data = rom;
    info.size = rom_size;
    if (!core.load_game(&info))
@@ -1276,6 +1277,89 @@ static void run_switch_tests(void)
    core.unload_game();
 }
 
+/* Has the flash of an FA2 do 'operation' and waits for it */
+static void flash(unsigned operation)
+{
+   unsigned loop;
+
+   op2(0xa9, operation);
+   op3(0x8d, 0xf0ff);
+   op3(0xad, 0xfff4);
+   loop = rom_pc;
+   op3(0xad, 0xfff4);
+   op2(0x29, 0x40);                        /* and #$40   */
+   branch(0xd0, loop);
+}
+
+/* What a cartridge keeps without power is save RAM, and a part of the states */
+static void run_cart_ram_tests(void)
+{
+   static unsigned char state[65536];
+   unsigned char *save;
+   unsigned bank, loop;
+   size_t size;
+   int i;
+   FILE *file;
+
+   memset(rom, 0xea, sizeof(rom));
+   for (bank = 0; bank < 7; bank++)
+   {
+      rom_pc = bank * ROM_SIZE + 0x200;
+      flash(1);                            /* read       */
+      op3(0xad, 0xf110);
+      op2(0x85, 0x80);
+      op1(0x18);
+      op2(0x69, 0x01);                     /* adc #1     */
+      op3(0x8d, 0xf010);
+      flash(2);                            /* write      */
+      loop = rom_pc & (ROM_SIZE - 1);
+      op_frame();
+      op3(0x4c, 0xf000 + loop);
+      rom[bank * ROM_SIZE + 0xffc] = 0x00;
+      rom[bank * ROM_SIZE + 0xffd] = 0xf2;
+   }
+   rom_size = 7 * ROM_SIZE;
+   rom_name = "core_test.fa2";
+
+   for (i = 0; i < 2; i++)
+   {
+      opt_right = i ? "savekey" : "auto";
+      save      = load();
+      check(save && core.get_memory_size(RETRO_MEMORY_SAVE_RAM) == (i ? 256 + SAVE_SIZE : 256),
+            "a cartridge with flash has save RAM");
+      if (!save)
+      {
+         core.unload_game();
+         continue;
+      }
+      check(!save[0x10] && (!i || is_blank(save + 256)), "which starts empty");
+      save[0x10] = 0x3c;
+      size       = core.serialize_size();
+      check(core.serialize(state, size), "a state before it is written");
+      run_frames(60);
+      check(ram0() == 0x3c, "the program reads what was restored");
+      check(save[0x10] == 0x3d, "and what it writes is there");
+      core.reset();
+      run_frames(60);
+      check(ram0() == 0x3d && save[0x10] == 0x3e, "a reset keeps it");
+      opt_console = "pal";
+      opt_updated = true;
+      run_frames(60);
+      check(core.get_memory_data(RETRO_MEMORY_SAVE_RAM) == save && save[0x10] == 0x3f,
+            "a restart keeps it");
+      check(core.unserialize(state, size) && save[0x10] == 0x3c, "a state brings it back");
+      opt_console = "auto";
+      core.unload_game();
+   }
+   file = fopen("core_test_flash.dat", "rb");
+   check(!file, "no flash file in the working directory");
+   if (file)
+      fclose(file);
+   opt_right = "auto";
+   rom_name  = "core_test.a26";
+   rom_size  = ROM_SIZE;
+}
+
 /* The frontend makes room for the largest picture, and none is larger */
 static void run_geometry_tests(void)
 {
@@ -1354,6 +1438,7 @@ int main(int argc, char **argv)
    run_video_tests();
    run_option_tests();
    run_switch_tests();
+   run_cart_ram_tests();
    run_geometry_tests();
    run_playback_tests();
    run_cheat_tests();

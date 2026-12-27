@@ -779,29 +779,6 @@ static void setup_fa2(cart_enhanced_t *cart, const uint8_t *image, size_t size)
    }
 }
 
-void cart_fa2_flash(cart_enhanced_t *cart, enum cart_fa2_flash operation)
-{
-   static const uint8_t empty[256] = { 0 };
-   serializer_t file;
-
-   if (!cart->flash_file || !serializer_open(&file, cart->flash_file, SERIALIZER_READ_WRITE))
-      return;
-
-   if (operation == CART_FA2_READ)
-      /* Zeros when it can't be read */
-      serializer_get_byte_array(&file, cart->ram, cart->ram_size);
-   else
-   {
-      serializer_put_byte_array(&file, operation == CART_FA2_ERASE ? empty : cart->ram,
-                                cart->ram_size);
-      if (!serializer_ok(&file))
-         logger_error(operation == CART_FA2_ERASE
-                      ? "CartridgeFA2: ERROR erasing score table"
-                      : "CartridgeFA2: ERROR saving score table");
-   }
-   serializer_free(&file);
-}
-
 /* An access to $1FF4 starts the operation that the last byte of RAM asks for,
    1 to read and 2 to write. Bit 6 is set for as long as that takes on the
    real thing; then the byte is cleared, which means success. */
@@ -813,16 +790,16 @@ static uint8_t fa2_flash_status(cart_enhanced_t *cart)
    if (cart->timeout == 0)
    {
       cart->timeout = cycles;
-      if (cart->flash_file)
+      if (cart->flash)
       {
-         if (cart->ram[255] == CART_FA2_READ)
+         if (cart->ram[255] == 1)
          {
-            cart_fa2_flash(cart, CART_FA2_READ);
+            memcpy(cart->ram, cart->flash, CARTRIDGE_NVRAM_SIZE);
             cart->timeout += FA2_READ_CYCLES;
          }
-         else if (cart->ram[255] == CART_FA2_WRITE)
+         else if (cart->ram[255] == 2)
          {
-            cart_fa2_flash(cart, CART_FA2_WRITE);
+            memcpy(cart->flash, cart->ram, CARTRIDGE_NVRAM_SIZE);
             cart->timeout += FA2_WRITE_CYCLES;
          }
       }
@@ -1621,7 +1598,6 @@ static void enhanced_free(cartridge_t *base)
    free(cart->image);
    free(cart->ram);
    free(cart->initial_ram);
-   free(cart->flash_file);
 }
 
 static void enhanced_install(cartridge_t *base)
@@ -1790,23 +1766,16 @@ static void enhanced_load_carried(cartridge_t *base, serializer_t *in)
       cart->timeout = serializer_get_long(in);
 }
 
-/* The FA2 has flash memory */
-static void enhanced_set_nvram_file(cartridge_t *base, const char *path)
+/* The FA2 has flash memory, if there is room for it behind the program */
+static bool enhanced_lend_nvram(cartridge_t *base, uint8_t *data)
 {
-   static const char suffix[] = "_flash.dat";
-   const size_t len           = strlen(path);
-   cart_enhanced_t *cart      = (cart_enhanced_t*)base;
+   cart_enhanced_t *cart = (cart_enhanced_t*)base;
 
-   if (cart->type->ops != &ops_fa2)
-      return;
+   if (cart->type->ops != &ops_fa2 || cart->size != KB(28))
+      return false;
 
-   free(cart->flash_file);
-   cart->flash_file = (char*)malloc(len + sizeof(suffix));
-   if (cart->flash_file)
-   {
-      memcpy(cart->flash_file, path, len);
-      memcpy(cart->flash_file + len, suffix, sizeof(suffix));
-   }
+   cart->flash = data;
+   return true;
 }
 
 /* Straight to the scheme */
@@ -1831,5 +1800,5 @@ const cartridge_ops_t cart_enhanced_ops = {
    enhanced_install, enhanced_reset, enhanced_console_changed, enhanced_peek, enhanced_poke,
    enhanced_save, enhanced_load, enhanced_bank_count, enhanced_bank, enhanced_get_bank,
    enhanced_patch, enhanced_image, enhanced_save_carried, enhanced_load_carried,
-   enhanced_set_nvram_file, enhanced_device
+   enhanced_lend_nvram, enhanced_device
 };

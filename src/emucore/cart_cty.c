@@ -20,14 +20,13 @@
 #include <string.h>
 
 #include "cart_cty.h"
-#include "logger.h"
 
 /* The passing of an operation of the EEPROM, in cycles */
 #define READ_CYCLES  596591    /* 0.5 s */
 #define WRITE_CYCLES 1193182   /* 1 s */
 
-#define EEPROM_SIZE  256       /* four score tables of 64 bytes */
-#define TABLE_SIZE   60        /* what is kept of each, from its fifth byte on */
+#define TABLE_SIZE   60        /* what is kept of each score table of 64 bytes, from its
+                                  fifth byte on */
 
 #define RANDOM_SEED  0x2b435044UL
 
@@ -141,7 +140,6 @@ static void cart_free(cartridge_t *base)
    cart_cty_t *cart = (cart_cty_t*)base;
 
    free(cart->image);
-   free(cart->eeprom_file);
 }
 
 static void reset(cartridge_t *base)
@@ -173,57 +171,28 @@ static void install(cartridge_t *base)
    bank(base, base->start_bank, 0);
 }
 
-static void set_nvram_file(cartridge_t *base, const char *path)
+static bool lend_nvram(cartridge_t *base, uint8_t *data)
 {
-   static const char suffix[] = "_eeprom.dat";
-   const size_t len           = strlen(path);
-   cart_cty_t *cart           = (cart_cty_t*)base;
-
-   free(cart->eeprom_file);
-   cart->eeprom_file = (char*)malloc(len + sizeof(suffix));
-   if (cart->eeprom_file)
-   {
-      memcpy(cart->eeprom_file, path, len);
-      memcpy(cart->eeprom_file + len, suffix, sizeof(suffix));
-   }
+   ((cart_cty_t*)base)->eeprom = data;
+   return true;
 }
 
 static void load_score(cart_cty_t *cart, unsigned index)
 {
-   uint8_t scores[EEPROM_SIZE];
-   serializer_t file;
-
-   if (!cart->eeprom_file || !serializer_open(&file, cart->eeprom_file, SERIALIZER_READ_ONLY))
-      return;
-
-   /* Zeros when it can't be read */
-   serializer_get_byte_array(&file, scores, EEPROM_SIZE);
-   memcpy(cart->ram + 4, scores + (index << 6) + 4, TABLE_SIZE);
-   serializer_free(&file);
+   if (cart->eeprom)
+      memcpy(cart->ram + 4, cart->eeprom + (index << 6) + 4, TABLE_SIZE);
 }
 
 /* All of them are erased with an index beyond the last one */
 static void save_score(cart_cty_t *cart, unsigned index)
 {
-   uint8_t scores[EEPROM_SIZE];
-   serializer_t file;
-
-   if (!cart->eeprom_file || !serializer_open(&file, cart->eeprom_file, SERIALIZER_READ_WRITE))
+   if (!cart->eeprom)
       return;
 
    if (index < 4)
-   {
-      serializer_get_byte_array(&file, scores, EEPROM_SIZE);
-      memcpy(scores + (index << 6) + 4, cart->ram + 4, TABLE_SIZE);
-      serializer_rewind(&file);
-   }
+      memcpy(cart->eeprom + (index << 6) + 4, cart->ram + 4, TABLE_SIZE);
    else
-      memset(scores, 0, EEPROM_SIZE);
-
-   serializer_put_byte_array(&file, scores, EEPROM_SIZE);
-   if (!serializer_ok(&file))
-      logger_error("CartridgeCTY: ERROR saving score table");
-   serializer_free(&file);
+      memset(cart->eeprom, 0, CARTRIDGE_NVRAM_SIZE);
 }
 
 /* An access to $1FF4 starts the operation that was written to $1000, with an
@@ -497,5 +466,5 @@ static void load_carried(cartridge_t *base, serializer_t *in)
 const cartridge_ops_t cart_cty_ops = {
    "CartridgeCTY", sizeof(cart_cty_t), setup, cart_free, install, reset, console_changed,
    peek, poke, save, load, bank_count, bank, get_bank, patch, image_of, save_carried,
-   load_carried, set_nvram_file, NULL
+   load_carried, lend_nvram, NULL
 };

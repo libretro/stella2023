@@ -43,7 +43,7 @@ typedef struct cart_cty
    cartridge_t base;
 
    uint8_t *image;             /* the ROM, and then seven tunes of 4K */
-   char *eeprom_file;
+   uint8_t *eeprom;   /* four tables of scores, lent to it */
 
    uint64_t timeout;           /* when the EEPROM is done, 0 if it isn't busy */
    uint64_t audio_cycles;      /* of the last update */

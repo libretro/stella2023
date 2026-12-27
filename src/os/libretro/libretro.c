@@ -82,8 +82,10 @@ static uint32_t shown_width, shown_height;
    console, so that the address stays the same. */
 static uint8_t system_ram[128];
 /* The EEPROM of a SaveKey or AtariVox, whichever port it is plugged into */
-static uint8_t save_ram[EEPROM_SIZE];
-static bool save_ram_lent;
+/* That of the cartridge, then that of a SaveKey. The frontend sees what there is. */
+static uint8_t save_ram[CARTRIDGE_NVRAM_SIZE + EEPROM_SIZE];
+static bool nvram_lent;
+static bool eeprom_lent;
 
 /* Lent by the TIA until the next frame */
 static int16_t *audio_buffer;
@@ -384,8 +386,8 @@ static void on_phosphor_detected(void *data, bool enable)
 /* The frontend loads and saves this memory, so no file is involved */
 static uint8_t *on_lend_eeprom(void *data)
 {
-   save_ram_lent = true;
-   return save_ram;
+   eeprom_lent = true;
+   return save_ram + CARTRIDGE_NVRAM_SIZE;
 }
 
 /* The tapes of the KidVid run, but can't be heard */
@@ -503,7 +505,6 @@ static bool open_cart(void)
 static bool open_console(void)
 {
    console_config_t config;
-   char file[300];
 
    memset(&config, 0, sizeof(config));
    config.host.set_phosphor            = on_set_phosphor;
@@ -527,12 +528,8 @@ static bool open_console(void)
       return false;
    }
 
-   /* Some carts have an associated nvram file */
-   if (cart->ops->set_nvram_file)
-   {
-      sprintf(file, "./%.250s", properties_get(&properties, PROP_CART_NAME));
-      cart->ops->set_nvram_file(cart, file);
-   }
+   if (cart->ops->lend_nvram)
+      nvram_lent = cart->ops->lend_nvram(cart, save_ram);
    return true;
 }
 
@@ -1057,8 +1054,8 @@ static bool save_state(serializer_t *out)
       serializer_put_int(out, paddle_axis[i]);
 
    /* Whether the CPU has jammed, the last VSYNC, some details of the cartridge,
-      where the controllers have been moved to, and when the paddle ports were
-      switched */
+      where the controllers have been moved to, when the paddle ports were
+      switched, and what the cartridge keeps without power */
    serializer_put_bool(out, cpu_jammed);
    tia_save_vsync(tia, out);
    if (cart->ops->save_carried)
@@ -1066,6 +1063,9 @@ static bool save_state(serializer_t *out)
    controller_save_motion(console->controllers[0], out);
    controller_save_motion(console->controllers[1], out);
    tia_save_ports(tia, out);
+   serializer_put_bool(out, nvram_lent);
+   if (nvram_lent)
+      serializer_put_byte_array(out, save_ram, CARTRIDGE_NVRAM_SIZE);
 
    /* The frontend asks for the size only once in a while, it must not vary */
    for (room = tia_save_room(tia); room > sizeof(blank); room -= sizeof(blank))
@@ -1091,11 +1091,11 @@ static bool load_state(serializer_t *in)
 
    for (i = 0; i < 2; i++)
    {
-      dc_block[i].x = (int32_t)serializer_get_int(in);
-      dc_block[i].y = (int32_t)serializer_get_int(in);
+      dc_block[i].x = (int16_t)serializer_get_int(in);
+      dc_block[i].y = (int16_t)serializer_get_int(in);
    }
    for (i = 0; i < 4; i++)
-      paddle_axis[i] = (int32_t)serializer_get_int(in);
+      paddle_axis[i] = (int16_t)serializer_get_int(in);
 
    /* This grows, and what an older state lacks stays as it is */
    cpu_jammed = serializer_get_bool(in);
@@ -1105,6 +1105,8 @@ static bool load_state(serializer_t *in)
    controller_load_motion(console->controllers[0], in);
    controller_load_motion(console->controllers[1], in);
    tia_load_ports(&console->machine->tia, in);
+   if (serializer_get_bool(in) && nvram_lent)
+      serializer_get_byte_array(in, save_ram, CARTRIDGE_NVRAM_SIZE);
    return true;
 }
 
@@ -1142,14 +1144,18 @@ void *retro_get_memory_data(unsigned id)
 {
    if (id == RETRO_MEMORY_SYSTEM_RAM)
       return system_ram;
-   return id == RETRO_MEMORY_SAVE_RAM && save_ram_lent ? save_ram : NULL;
+   if (id != RETRO_MEMORY_SAVE_RAM || (!nvram_lent && !eeprom_lent))
+      return NULL;
+   return nvram_lent ? save_ram : save_ram + CARTRIDGE_NVRAM_SIZE;
 }
 
 size_t retro_get_memory_size(unsigned id)
 {
    if (id == RETRO_MEMORY_SYSTEM_RAM)
       return sizeof(system_ram);
-   return id == RETRO_MEMORY_SAVE_RAM && save_ram_lent ? sizeof(save_ram) : 0;
+   if (id != RETRO_MEMORY_SAVE_RAM)
+      return 0;
+   return (nvram_lent ? CARTRIDGE_NVRAM_SIZE : 0) + (eeprom_lent ? EEPROM_SIZE : 0);
 }
 
 /* ---------------------------------------------------------------------- */
@@ -1280,6 +1286,12 @@ static bool set_rom(const struct retro_game_info *info)
    return true;
 }
 
+static void clear_save_ram(void)
+{
+   memset(save_ram, 0, CARTRIDGE_NVRAM_SIZE);
+   memset(save_ram + CARTRIDGE_NVRAM_SIZE, EEPROM_INITIAL_VALUE, EEPROM_SIZE);
+}
+
 bool retro_load_game(const struct retro_game_info *info)
 {
    enum retro_pixel_format format = RETRO_PIXEL_FORMAT_XRGB8888;
@@ -1346,8 +1358,9 @@ bool retro_load_game(const struct retro_game_info *info)
    /* Only read here: the save RAM must not come or go while content is running */
    right           = get_option("stella_right_controller");
    setting_savekey = right && !strcmp(right, "savekey");
-   save_ram_lent   = false;
-   memset(save_ram, EEPROM_INITIAL_VALUE, sizeof(save_ram));
+   nvram_lent      = false;
+   eeprom_lent     = false;
+   clear_save_ram();
 
    if (!set_rom(info) || !reset_system())
    {
@@ -1356,7 +1369,7 @@ bool retro_load_game(const struct retro_game_info *info)
    }
 
    /* Detecting the format has already run the program for a while */
-   memset(save_ram, EEPROM_INITIAL_VALUE, sizeof(save_ram));
+   clear_save_ram();
    return true;
 }
 

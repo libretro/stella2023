@@ -42,6 +42,8 @@ RETRO_BEGIN_DECLS
 #define CARTRIDGE_ROM_OFFSET   0x1000
 #define CARTRIDGE_ROM_MASK     0x0fff
 
+#define CARTRIDGE_NVRAM_SIZE 256
+
 struct cartridge;
 
 /* A kind of cartridge. What is NULL has nothing to do, but only where that is
@@ -74,8 +76,9 @@ typedef struct cartridge_ops
    void (*save_carried)(const struct cartridge *cart, serializer_t *out);
    void (*load_carried)(struct cartridge *cart, serializer_t *in);
 
-   /* What the name of a file kept for it starts with, or NULL */
-   void (*set_nvram_file)(struct cartridge *cart, const char *path);
+   /* Lends it CARTRIDGE_NVRAM_SIZE bytes for the memory that it keeps without power,
+      which start as zeros. False if it has none. Or NULL */
+   bool (*lend_nvram)(struct cartridge *cart, uint8_t *data);
 
    /* Has the system call something quicker than the operations, or NULL */
    void (*device)(struct cartridge *cart);

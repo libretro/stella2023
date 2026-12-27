@@ -114,7 +114,7 @@ typedef struct cart_enhanced
    uint8_t *image;
    uint8_t *ram;
    uint8_t *initial_ram;      /* what RAM starts with, or NULL */
-   char *flash_file;          /* FA2 */
+   uint8_t *flash;            /* FA2, lent to it */
 
    size_t size;               /* of the ROM */
    size_t ram_size;
@@ -164,14 +164,6 @@ extern const cartridge_ops_t cart_enhanced_ops;
 #define cart_enhanced_segment_bank(cart, segment) \
    ((uint16_t)((cart)->segment_offset[(segment) % (cart)->bank_segments] >> (cart)->bank_shift))
 #define cart_enhanced_bank_count(cart) ((uint16_t)((cart)->size >> (cart)->bank_shift))
-
-enum cart_fa2_flash
-{
-   CART_FA2_ERASE = 0,
-   CART_FA2_READ,
-   CART_FA2_WRITE
-};
-void cart_fa2_flash(cart_enhanced_t *cart, enum cart_fa2_flash operation);
 
 RETRO_END_DECLS
 

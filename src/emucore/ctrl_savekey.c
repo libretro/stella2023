@@ -79,6 +79,11 @@ static void reset(controller_t *controller)
    savekey_t *savekey = (savekey_t*)controller;
 
    savekey->last_bit = 0;
+   /* The cycles start at 0 again, so these would be in the future */
+   savekey->eeprom.sda_set    = 0;
+   savekey->eeprom.scl_set    = 0;
+   savekey->eeprom.busy_since = 0;
+   savekey->eeprom.busy       = false;
 }
 
 /* The time of an access matters, so that these can't wait for the end of the

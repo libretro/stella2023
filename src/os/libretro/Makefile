@@ -629,7 +629,7 @@ ifeq ($(STATIC_LINKING), 1)
       plus_rom_peek_hotspot plus_rom_poke_hotspot plus_rom_reset plus_rom_save \
       bankswitch_from_extension bankswitch_from_name bankswitch_list \
       controller_list controller_type_from_prop logger_log rom_detect_bankswitch \
-      rom_detect_controller cart_enhanced_ops cart_enhanced_type cart_fa2_flash \
+      rom_detect_controller cart_enhanced_ops cart_enhanced_type \
       cart_wd_segments cartridge_init cartridge_initialize_ram \
       cartridge_initialize_start_bank cartridge_peek_ram cart_4a50_map \
       cart_4a50_ops cart_ar_ops cart_cm_ops cart_cty_ops cart_e7_bank_ram \
