@@ -674,7 +674,9 @@ ifeq ($(STATIC_LINKING), 1)
       console_open_cart console_set_phosphor console_set_sound \
       m6502_execute_lines tia_audio_catch_up picture_free tia_load_ports \
       tia_save_ports rom_is_film serializer_position kidvid_take_sound \
-      paddles_up tia_watch_flicker core_options_set,\
+      paddles_up tia_watch_flicker core_options_set cart_arm_ram \
+      cartridge_delete_ram cartridge_memory_free cartridge_new_in \
+      cartridge_new_ram,\
       -D$(f)=$(TARGET_NAME)_$(f))
 endif
 

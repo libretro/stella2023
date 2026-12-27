@@ -244,6 +244,14 @@ const uint8_t *cart_arm_image(const cartridge_t *base, size_t *size)
    return cart->shown_image;
 }
 
+uint8_t *cart_arm_ram(cartridge_t *base, size_t *size)
+{
+   cart_arm_t *cart = (cart_arm_t*)base;
+
+   *size = cart->ram_size;
+   return cart->ram.bytes;
+}
+
 bool cart_arm_save(const cart_arm_t *cart, serializer_t *out)
 {
    if (plus_rom_is_valid(&cart->base.plus_rom) && !plus_rom_save(&cart->base.plus_rom, out))

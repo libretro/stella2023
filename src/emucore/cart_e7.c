@@ -269,7 +269,15 @@ static bool load(cartridge_t *base, serializer_t *in)
    return serializer_ok(in);
 }
 
+static uint8_t *ram_of(cartridge_t *base, size_t *size)
+{
+   cart_e7_t *cart = (cart_e7_t*)base;
+
+   *size = CART_E7_RAM_SIZE;
+   return cart->ram;
+}
+
 const cartridge_ops_t cart_e7_ops = {
    "CartridgeE7", sizeof(cart_e7_t), setup, cart_free, install, reset, NULL, peek, poke,
-   save, load, bank_count, bank, get_bank, patch, image_of, NULL, NULL, NULL, NULL
+   save, load, bank_count, bank, get_bank, patch, image_of, NULL, NULL, NULL, NULL, ram_of
 };

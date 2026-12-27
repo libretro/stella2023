@@ -82,6 +82,7 @@ static uint32_t shown_width, shown_height;
 /* Memory that the frontend may change between the frames. It outlives the
    console, so that the address stays the same. */
 static uint8_t system_ram[128];
+static cartridge_memory_t cart_memory;   /* its RAM stays there for the frontend */
 /* The EEPROM of a SaveKey or AtariVox, whichever port it is plugged into */
 /* That of the cartridge, then that of a SaveKey. The frontend sees what there is. */
 static uint8_t save_ram[CARTRIDGE_NVRAM_SIZE + EEPROM_SIZE];
@@ -588,6 +589,7 @@ static bool open_cart(void)
    source.size     = rom_size;
    source.path     = rom_path;
    source.settings = &settings;
+   source.memory   = &cart_memory;
    source.message  = on_message;
    strcpy(source.md5, rom_md5);
 
@@ -1752,6 +1754,7 @@ void retro_init(void)
 
 static void free_rom(void)
 {
+   cartridge_memory_free(&cart_memory);
    free(rom_copy);
    free(rom_path);
    rom_copy  = NULL;
@@ -1765,6 +1768,7 @@ static bool set_rom(const struct retro_game_info *info)
    const struct retro_game_info_ext *ext = NULL;
    const char *path = info->path ? info->path : "";
 
+   destroy_console();
    free_rom();
    if (!(rom_path = (char*)malloc(strlen(path) + 1)))
       return false;
@@ -1790,6 +1794,33 @@ static void clear_save_ram(void)
 {
    memset(save_ram, 0, CARTRIDGE_NVRAM_SIZE);
    memset(save_ram + CARTRIDGE_NVRAM_SIZE, EEPROM_INITIAL_VALUE, EEPROM_SIZE);
+}
+
+/* The RAM of the console is where it is, and that of the cartridge behind everything
+   that there is, because only a bank of it may have an address */
+static void tell_about_memory(void)
+{
+   enum { CART_RAM_START = 0x100000 };
+
+   size_t size  = 0;
+   uint8_t *ram = cart->ops->ram ? cart->ops->ram(cart, &size) : NULL;
+   struct retro_memory_descriptor regions[2];
+   struct retro_memory_map map;
+
+   memset(regions, 0, sizeof(regions));
+   regions[0].flags    = RETRO_MEMDESC_SYSTEM_RAM;
+   regions[0].ptr      = system_ram;
+   regions[0].start    = 0x80;
+   regions[0].select   = ~(size_t)0x7f;
+   regions[0].len      = sizeof(system_ram);
+   regions[1].flags    = RETRO_MEMDESC_SYSTEM_RAM;
+   regions[1].ptr      = ram;
+   regions[1].start    = CART_RAM_START;
+   regions[1].select   = ~(size_t)(CART_RAM_START - 1);
+   regions[1].len      = size;
+   map.descriptors     = regions;
+   map.num_descriptors = ram && size ? 2 : 1;
+   environ_cb(RETRO_ENVIRONMENT_SET_MEMORY_MAPS, &map);
 }
 
 bool retro_load_game(const struct retro_game_info *info)
@@ -1837,6 +1868,7 @@ bool retro_load_game(const struct retro_game_info *info)
 
    /* Detecting the format has already run the program for a while */
    clear_save_ram();
+   tell_about_memory();
    return true;
 }
 

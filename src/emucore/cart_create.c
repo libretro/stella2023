@@ -153,7 +153,7 @@ cartridge_t *cart_create(cart_source_t *source)
    if (!cartridge_ops_for(game))
       return fail(source, "No support for type", game);
 
-   if (!(cart = cartridge_new(game)))
+   if (!(cart = cartridge_new_in(source->memory, game)))
    {
       strcpy(source->error, "Out of memory");
       return NULL;

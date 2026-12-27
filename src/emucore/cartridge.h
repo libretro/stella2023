@@ -82,12 +82,27 @@ typedef struct cartridge_ops
 
    /* Has the system call something quicker than the operations, or NULL */
    void (*device)(struct cartridge *cart);
+
+   /* The RAM that a program has besides that of the console. No bytes if there is
+      none. Or NULL */
+   uint8_t *(*ram)(struct cartridge *cart, size_t *size);
 } cartridge_ops_t;
+
+/* Where cartridges are, one after the other, if the RAM of the same one has to stay
+   in its place. Starts as zeros. */
+typedef struct cartridge_memory
+{
+   void *cart;
+   uint8_t *ram;
+   size_t cart_size;
+   size_t ram_size;
+} cartridge_memory_t;
 
 typedef struct cartridge
 {
    const cartridge_ops_t *ops;
    const char *name;          /* that of 'ops', or of its version of it */
+   cartridge_memory_t *memory;   /* or NULL */
    system_t *system;
    system_device_t device;    /* what the system and the pages of it call */
 
@@ -119,6 +134,12 @@ const cartridge_ops_t *cartridge_ops_for(enum bankswitch_type type);
 /* A zeroed structure for it, to be given to cartridge_init, or NULL also if
    there is no memory */
 cartridge_t *cartridge_new(enum bankswitch_type type);
+/* The same in 'memory', which has to be there for as long and is freed on its own */
+cartridge_t *cartridge_new_in(cartridge_memory_t *memory, enum bankswitch_type type);
+void cartridge_memory_free(cartridge_memory_t *memory);
+/* For RAM that isn't in the structure: zeros, or NULL */
+uint8_t *cartridge_new_ram(cartridge_t *cart, size_t size);
+void cartridge_delete_ram(cartridge_t *cart, uint8_t *ram);
 /* Takes it back, with all it has */
 void cartridge_delete(cartridge_t *cart);
 

@@ -85,6 +85,8 @@ static char options_text[8192];              /* "key; default|value\n" and so on
 static char hidden[1024];                    /* " key" and so on */
 static retro_core_options_update_display_callback_t show_options;
 static char buttons[4][512];                 /* "id name," of each pad, an axis is 100 more */
+static struct retro_memory_descriptor regions[2];
+static unsigned num_regions;
 static const char *opt_phosphor;
 static const char *opt_filter;
 static const char *opt_stereo;
@@ -192,6 +194,14 @@ static bool RETRO_CALLCONV environment(unsigned cmd, void *data)
 
             if (!display->visible && strlen(hidden) + strlen(display->key) + 2 < sizeof(hidden))
                strcat(strcat(hidden, " "), display->key + strlen("stella_"));
+            return true;
+         }
+      case RETRO_ENVIRONMENT_SET_MEMORY_MAPS:
+         {
+            const struct retro_memory_map *map = (const struct retro_memory_map*)data;
+
+            num_regions = map->num_descriptors;
+            memcpy(regions, map->descriptors, num_regions * sizeof(regions[0]));
             return true;
          }
       case RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS:
@@ -1504,7 +1514,9 @@ static void run_hidden_options_test(void)
    opt_console = "auto";
 
    load();
+   load();                                 /* without retro_unload_game */
    check(!show_options(), "nothing changes by itself");
+   check(num_regions == 1, "a cartridge without RAM");
    opt_phosphor = "on";
    check(show_options(), "the blend is shown with phosphor");
    check(!show_options(), "and then it is");
@@ -1898,6 +1910,8 @@ static void run_cart_ram_tests(void)
          continue;
       }
       check(!save[0x10] && (!i || is_blank(save + 256)), "which starts empty");
+      check(num_regions == 2 && regions[0].ptr == core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM) &&
+            regions[1].len == 256, "a map of both RAMs");
       save[0x10] = 0x3c;
       size       = core.serialize_size();
       check(core.serialize(state, size), "a state before it is written");
@@ -1912,6 +1926,8 @@ static void run_cart_ram_tests(void)
       run_frames(60);
       check(core.get_memory_data(RETRO_MEMORY_SAVE_RAM) == save && save[0x10] == 0x3f,
             "a restart keeps it");
+      check(((const unsigned char*)regions[1].ptr)[0x10] == ram0() + 1,
+            "and the RAM is still where it was");
       check(core.unserialize(state, size) && save[0x10] == 0x3c, "a state brings it back");
       opt_console = "auto";
       core.unload_game();

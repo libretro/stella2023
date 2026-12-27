@@ -1585,7 +1585,7 @@ static bool enhanced_setup(cartridge_t *base, const uint8_t *image, size_t size)
    if (type->ops->setup)
       type->ops->setup(cart, image, size);
 
-   if (cart->ram_size > 0 && !(cart->ram = (uint8_t*)calloc(cart->ram_size, 1)))
+   if (cart->ram_size > 0 && !(cart->ram = cartridge_new_ram(&cart->base, cart->ram_size)))
       return false;
 
    return true;
@@ -1596,7 +1596,7 @@ static void enhanced_free(cartridge_t *base)
    cart_enhanced_t *cart = (cart_enhanced_t*)base;
 
    free(cart->image);
-   free(cart->ram);
+   cartridge_delete_ram(&cart->base, cart->ram);
    free(cart->initial_ram);
 }
 
@@ -1795,10 +1795,18 @@ static void enhanced_device(cartridge_t *base)
    base->device.poke = device_poke;
 }
 
+static uint8_t *ram_of(cartridge_t *base, size_t *size)
+{
+   cart_enhanced_t *cart = (cart_enhanced_t*)base;
+
+   *size = cart->ram_size;
+   return cart->ram;
+}
+
 const cartridge_ops_t cart_enhanced_ops = {
    "CartridgeEnhanced", sizeof(cart_enhanced_t), enhanced_setup, enhanced_free,
    enhanced_install, enhanced_reset, enhanced_console_changed, enhanced_peek, enhanced_poke,
    enhanced_save, enhanced_load, enhanced_bank_count, enhanced_bank, enhanced_get_bank,
    enhanced_patch, enhanced_image, enhanced_save_carried, enhanced_load_carried,
-   enhanced_lend_nvram, enhanced_device
+   enhanced_lend_nvram, enhanced_device, ram_of
 };

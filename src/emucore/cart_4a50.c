@@ -75,7 +75,7 @@ static bool setup(cartridge_t *base, const uint8_t *image, size_t size)
    cart_4a50_t *cart = (cart_4a50_t*)base;
 
    cart->image = (uint8_t*)calloc(CART_4A50_IMAGE_SIZE, 1);
-   cart->ram   = (uint8_t*)calloc(CART_4A50_RAM_SIZE, 1);
+   cart->ram   = cartridge_new_ram(base, CART_4A50_RAM_SIZE);
    if (!cart->image || !cart->ram)
       return false;
 
@@ -93,7 +93,7 @@ static void cart_free(cartridge_t *base)
    cart_4a50_t *cart = (cart_4a50_t*)base;
 
    free(cart->image);
-   free(cart->ram);
+   cartridge_delete_ram(base, cart->ram);
 }
 
 static void reset(cartridge_t *base)
@@ -311,7 +311,15 @@ static bool load(cartridge_t *base, serializer_t *in)
    return serializer_ok(in);
 }
 
+static uint8_t *ram_of(cartridge_t *base, size_t *size)
+{
+   cart_4a50_t *cart = (cart_4a50_t*)base;
+
+   *size = CART_4A50_RAM_SIZE;
+   return cart->ram;
+}
+
 const cartridge_ops_t cart_4a50_ops = {
    "Cartridge4A50", sizeof(cart_4a50_t), setup, cart_free, install, reset, NULL, peek, poke,
-   save, load, bank_count, bank, get_bank, patch, image_of, NULL, NULL, NULL, NULL
+   save, load, bank_count, bank, get_bank, patch, image_of, NULL, NULL, NULL, NULL, ram_of
 };

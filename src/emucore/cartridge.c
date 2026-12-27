@@ -108,13 +108,61 @@ const cartridge_ops_t *cartridge_ops_for(enum bankswitch_type type)
    }
 }
 
+/* 'size' zeros, where they were the last time if it is as much */
+static void *reuse(void *block, size_t *block_size, size_t size)
+{
+   if (block && *block_size == size)
+      return memset(block, 0, size);
+
+   free(block);
+   block       = calloc(size, 1);
+   *block_size = block ? size : 0;
+   return block;
+}
+
+uint8_t *cartridge_new_ram(cartridge_t *cart, size_t size)
+{
+   cartridge_memory_t *memory = cart->memory;
+
+   if (!memory)
+      return (uint8_t*)calloc(size, 1);
+   return memory->ram = (uint8_t*)reuse(memory->ram, &memory->ram_size, size);
+}
+
+void cartridge_delete_ram(cartridge_t *cart, uint8_t *ram)
+{
+   if (!cart->memory)
+      free(ram);
+}
+
+void cartridge_memory_free(cartridge_memory_t *memory)
+{
+   free(memory->cart);
+   free(memory->ram);
+   memset(memory, 0, sizeof(*memory));
+}
+
 cartridge_t *cartridge_new(enum bankswitch_type type)
+{
+   return cartridge_new_in(NULL, type);
+}
+
+cartridge_t *cartridge_new_in(cartridge_memory_t *memory, enum bankswitch_type type)
 {
    cartridge_t *cart          = NULL;
    const cartridge_ops_t *ops = cartridge_ops_for(type);
 
-   if (ops && (cart = (cartridge_t*)calloc(1, ops->struct_size)))
+   if (!ops)
+      return NULL;
+   if (memory)
+      cart = (cartridge_t*)(memory->cart =
+            reuse(memory->cart, &memory->cart_size, ops->struct_size));
+   else
+      cart = (cartridge_t*)calloc(1, ops->struct_size);
+
+   if (cart)
    {
+      cart->memory = memory;
       cart->ops    = ops;
       cart->name   = ops->name;
       cart->scheme = type;
@@ -130,7 +178,8 @@ void cartridge_delete(cartridge_t *cart)
    if (cart->ops->free)
       cart->ops->free(cart);
    plus_rom_free(&cart->plus_rom);
-   free(cart);
+   if (!cart->memory)
+      free(cart);
 }
 
 static uint8_t device_peek(void *data, uint16_t address)

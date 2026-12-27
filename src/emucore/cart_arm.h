@@ -102,6 +102,8 @@ void cart_arm_update_music(cart_arm_t *cart);
    display data */
 uint8_t cart_arm_mix(const cart_arm_t *cart, const uint32_t waveforms[3]);
 
+uint8_t *cart_arm_ram(cartridge_t *cart, size_t *size);
+
 /* The end of a state */
 bool cart_arm_save(const cart_arm_t *cart, serializer_t *out);
 bool cart_arm_load(cart_arm_t *cart, serializer_t *in);

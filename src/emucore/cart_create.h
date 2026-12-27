@@ -36,6 +36,7 @@ typedef struct cart_source
    const char *path;             /* of the ROM file */
    const char *type;             /* the name of its bankswitch scheme, or "AUTO" */
    settings_t *settings;
+   cartridge_memory_t *memory;   /* to be in, or NULL */
    /* Gets what is to be shown to the player, along with 'data' */
    void (*message)(void *data, const char *text);
    void *data;

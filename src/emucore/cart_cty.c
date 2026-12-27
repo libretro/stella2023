@@ -463,8 +463,16 @@ static void load_carried(cartridge_t *base, serializer_t *in)
    ((cart_cty_t*)base)->timeout = serializer_get_long(in);
 }
 
+static uint8_t *ram_of(cartridge_t *base, size_t *size)
+{
+   cart_cty_t *cart = (cart_cty_t*)base;
+
+   *size = CART_CTY_RAM_SIZE;
+   return cart->ram;
+}
+
 const cartridge_ops_t cart_cty_ops = {
    "CartridgeCTY", sizeof(cart_cty_t), setup, cart_free, install, reset, console_changed,
    peek, poke, save, load, bank_count, bank, get_bank, patch, image_of, save_carried,
-   load_carried, lend_nvram, NULL
+   load_carried, lend_nvram, NULL, ram_of
 };
