@@ -28,30 +28,6 @@
   #define NOTSAMEPAGE(_addr1, _addr2) (((_addr1) ^ (_addr2)) & 0xff00)
 #endif
 
-#ifndef SET_LAST_PEEK
-  #ifdef DEBUGGER_SUPPORT
-    #define SET_LAST_PEEK(_addr1, _addr2) _addr1 = _addr2;
-  #else
-    #define SET_LAST_PEEK(_addr1, _addr2)
-  #endif
-#endif
-
-#ifndef CLEAR_LAST_PEEK
-  #ifdef DEBUGGER_SUPPORT
-    #define CLEAR_LAST_PEEK(_addr) _addr = -1;
-  #else
-    #define CLEAR_LAST_PEEK(_addr)
-  #endif
-#endif
-
-#ifndef SET_LAST_POKE
-  #ifdef DEBUGGER_SUPPORT
-    #define SET_LAST_POKE(_addr) cpu->data_address_for_poke = _addr;
-  #else
-    #define SET_LAST_POKE(_addr)
-  #endif
-#endif
-
 
 define(M6502_IMPLIED, `{
   peek(PC, DISASM_NONE);
@@ -1596,43 +1572,31 @@ break;
 /* LAX */
 case 0xaf:
 M6502_ABSOLUTE_READ
-SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
-SET_LAST_PEEK(cpu->last_src_address_x, intermediateAddress)
 M6502_LAX
 break;
 
 case 0xbf:
 M6502_ABSOLUTEY_READ
-SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
-SET_LAST_PEEK(cpu->last_src_address_x, intermediateAddress)
 M6502_LAX
 break;
 
 case 0xa7:
 M6502_ZERO_READ
-SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
-SET_LAST_PEEK(cpu->last_src_address_x, intermediateAddress)
 M6502_LAX
 break;
 
 case 0xb7:
 M6502_ZEROY_READ
-SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)  /* TODO - check this */
-SET_LAST_PEEK(cpu->last_src_address_x, intermediateAddress)
 M6502_LAX
 break;
 
 case 0xa3:
 M6502_INDIRECTX_READ
-SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
-SET_LAST_PEEK(cpu->last_src_address_x, intermediateAddress)  /* TODO - check this */
 M6502_LAX
 break;
 
 case 0xb3:
 M6502_INDIRECTY_READ
-SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
-SET_LAST_PEEK(cpu->last_src_address_x, intermediateAddress)  /* TODO - check this */
 M6502_LAX
 break;
 /* //////////////////////////////////////////////// */
@@ -1642,49 +1606,41 @@ break;
 /* LDA */
 case 0xa9:
 M6502_IMMEDIATE_READ
-CLEAR_LAST_PEEK(cpu->last_src_address_a)
 M6502_LDA
 break;
 
 case 0xa5:
 M6502_ZERO_READ
-SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_LDA
 break;
 
 case 0xb5:
 M6502_ZEROX_READ
-SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_LDA
 break;
 
 case 0xad:
 M6502_ABSOLUTE_READ
-SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_LDA
 break;
 
 case 0xbd:
 M6502_ABSOLUTEX_READ
-SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_LDA
 break;
 
 case 0xb9:
 M6502_ABSOLUTEY_READ
-SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_LDA
 break;
 
 case 0xa1:
 M6502_INDIRECTX_READ
-SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_LDA
 break;
 
 case 0xb1:
 M6502_INDIRECTY_READ
-SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_LDA
 break;
 /* //////////////////////////////////////////////// */
@@ -1694,31 +1650,26 @@ break;
 /* LDX */
 case 0xa2:
 M6502_IMMEDIATE_READ
-CLEAR_LAST_PEEK(cpu->last_src_address_x)
 M6502_LDX
 break;
 
 case 0xa6:
 M6502_ZERO_READ
-SET_LAST_PEEK(cpu->last_src_address_x, intermediateAddress)
 M6502_LDX
 break;
 
 case 0xb6:
 M6502_ZEROY_READ
-SET_LAST_PEEK(cpu->last_src_address_x, intermediateAddress)
 M6502_LDX
 break;
 
 case 0xae:
 M6502_ABSOLUTE_READ
-SET_LAST_PEEK(cpu->last_src_address_x, intermediateAddress)
 M6502_LDX
 break;
 
 case 0xbe:
 M6502_ABSOLUTEY_READ
-SET_LAST_PEEK(cpu->last_src_address_x, intermediateAddress)
 M6502_LDX
 break;
 /* //////////////////////////////////////////////// */
@@ -1728,31 +1679,26 @@ break;
 /* LDY */
 case 0xa0:
 M6502_IMMEDIATE_READ
-CLEAR_LAST_PEEK(cpu->last_src_address_y)
 M6502_LDY
 break;
 
 case 0xa4:
 M6502_ZERO_READ
-SET_LAST_PEEK(cpu->last_src_address_y, intermediateAddress)
 M6502_LDY
 break;
 
 case 0xb4:
 M6502_ZEROX_READ
-SET_LAST_PEEK(cpu->last_src_address_y, intermediateAddress)
 M6502_LDY
 break;
 
 case 0xac:
 M6502_ABSOLUTE_READ
-SET_LAST_PEEK(cpu->last_src_address_y, intermediateAddress)
 M6502_LDY
 break;
 
 case 0xbc:
 M6502_ABSOLUTEX_READ
-SET_LAST_PEEK(cpu->last_src_address_y, intermediateAddress)
 M6502_LDY
 break;
 /* //////////////////////////////////////////////// */
@@ -1851,49 +1797,41 @@ break;
 /* ORA */
 case 0x09:
 M6502_IMMEDIATE_READ
-CLEAR_LAST_PEEK(cpu->last_src_address_a)
 M6502_ORA
 break;
 
 case 0x05:
 M6502_ZERO_READ
-SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_ORA
 break;
 
 case 0x15:
 M6502_ZEROX_READ
-SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_ORA
 break;
 
 case 0x0d:
 M6502_ABSOLUTE_READ
-SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_ORA
 break;
 
 case 0x1d:
 M6502_ABSOLUTEX_READ
-SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_ORA
 break;
 
 case 0x19:
 M6502_ABSOLUTEY_READ
-SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_ORA
 break;
 
 case 0x01:
 M6502_INDIRECTX_READ
-SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_ORA
 break;
 
 case 0x11:
 M6502_INDIRECTY_READ
-SET_LAST_PEEK(cpu->last_src_address_a, intermediateAddress)
 M6502_ORA
 break;
 /* //////////////////////////////////////////////// */
@@ -1902,7 +1840,6 @@ break;
 /* PHA */
 case 0x48:
 M6502_IMPLIED
-SET_LAST_POKE(cpu->last_src_address_a)
 M6502_PHA
 break;
 
@@ -2277,7 +2214,6 @@ break;
 /* STA */
 case 0x85:
 M6502_ZERO_WRITE
-SET_LAST_POKE(cpu->last_src_address_a)
 M6502_STA
 break;
 
@@ -2288,7 +2224,6 @@ break;
 
 case 0x8d:
 M6502_ABSOLUTE_WRITE
-SET_LAST_POKE(cpu->last_src_address_a)
 M6502_STA
 break;
 
@@ -2318,7 +2253,6 @@ break;
 /* STX */
 case 0x86:
 M6502_ZERO_WRITE
-SET_LAST_POKE(cpu->last_src_address_x)
 M6502_STX
 break;
 
@@ -2329,7 +2263,6 @@ break;
 
 case 0x8e:
 M6502_ABSOLUTE_WRITE
-SET_LAST_POKE(cpu->last_src_address_x)
 M6502_STX
 break;
 /* //////////////////////////////////////////////// */
@@ -2339,7 +2272,6 @@ break;
 /* STY */
 case 0x84:
 M6502_ZERO_WRITE
-SET_LAST_POKE(cpu->last_src_address_y)
 M6502_STY
 break;
 
@@ -2350,7 +2282,6 @@ break;
 
 case 0x8c:
 M6502_ABSOLUTE_WRITE
-SET_LAST_POKE(cpu->last_src_address_y)
 M6502_STY
 break;
 /* //////////////////////////////////////////////// */
@@ -2360,42 +2291,36 @@ break;
 /* Remaining MOVE opcodes */
 case 0xaa:
 M6502_IMPLIED
-SET_LAST_PEEK(cpu->last_src_address_x, cpu->last_src_address_a)
 M6502_TAX
 break;
 
 
 case 0xa8:
 M6502_IMPLIED
-SET_LAST_PEEK(cpu->last_src_address_y, cpu->last_src_address_a)
 M6502_TAY
 break;
 
 
 case 0xba:
 M6502_IMPLIED
-SET_LAST_PEEK(cpu->last_src_address_x, cpu->last_src_address_s)
 M6502_TSX
 break;
 
 
 case 0x8a:
 M6502_IMPLIED
-SET_LAST_PEEK(cpu->last_src_address_a, cpu->last_src_address_x)
 M6502_TXA
 break;
 
 
 case 0x9a:
 M6502_IMPLIED
-SET_LAST_PEEK(cpu->last_src_address_s, cpu->last_src_address_x)
 M6502_TXS
 break;
 
 
 case 0x98:
 M6502_IMPLIED
-SET_LAST_PEEK(cpu->last_src_address_a, cpu->last_src_address_y)
 M6502_TYA
 break;
 /* //////////////////////////////////////////////// */

@@ -25,7 +25,7 @@
        test/libretro/picture_test.c \
        src/common/picture.c src/common/palette.c src/common/phosphor.c \
        src/common/tv_filters/ntsc_filter.c \
-       src/emucore/settings.c src/common/audio_settings.c src/common/logger.c \
+       src/emucore/settings.c src/common/audio_settings.c \
        libretro-common/string/stdstring.c libretro-common/string/rstrtod.c \
        libretro-common/compat/compat_strl.c \
        libretro-common/encodings/encoding_utf.c -lm -o picture_test \
@@ -35,6 +35,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "logger.h"
 #include "palette.h"
 #include "phosphor.h"
 #include "picture.h"
@@ -47,6 +48,9 @@ static int failures;
 static settings_t settings;
 static uint8_t in[WIDTH * HEIGHT];
 static uint32_t out[PITCH * HEIGHT];
+
+/* What the core would write into the log */
+void logger_log(const char *message, enum logger_level level) { (void)message; (void)level; }
 
 static void check(bool ok, const char *what)
 {
@@ -179,7 +183,7 @@ static void test_pictures(void)
       ntsc_filter_set_preset(&picture.ntsc, (enum ntsc_preset)i);
       render(&picture, 128);
       check(abs((int)(out[200] & 0xff) - 128) <= 1 && out[200] == out[PITCH * 5 + 340],
-            ntsc_preset_name((enum ntsc_preset)i));
+            "a filtered color");
       check(out[PICTURE_MAX_WIDTH - 1] == 0 && out[PICTURE_MAX_WIDTH] == 0x12345678,
             "all of the row, and no more");
    }
@@ -187,7 +191,6 @@ static void test_pictures(void)
    render(&picture, 128);
    render(&picture, 0);
    check(abs((int)(out[200] & 0xff) - 64) <= 1, "the filter with phosphor");
-   picture_free(&picture);
 }
 
 int main(void)

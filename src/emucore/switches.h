@@ -53,9 +53,6 @@ void switches_init(switches_t *switches, const events_t *events, uint8_t value, 
 void switches_update(switches_t *switches);
 
 #define switches_is_set(switches, which) (((switches)->value & (which)) != 0)
-#define switches_set(switches, which, on) \
-   ((void)((on) ? ((switches)->value |= (which)) \
-                : ((switches)->value &= (uint8_t)~(which))))
 
 RETRO_END_DECLS
 

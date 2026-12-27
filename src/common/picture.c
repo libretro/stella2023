@@ -30,13 +30,6 @@ void picture_init(picture_t *picture)
    ntsc_filter_init(&picture->ntsc);
 }
 
-void picture_free(picture_t *picture)
-{
-   ntsc_filter_free(&picture->ntsc);
-   free(picture->previous);
-   picture->previous = NULL;
-}
-
 void picture_set_palette(picture_t *picture, const uint32_t *colors, const uint32_t *screen)
 {
    memcpy(picture->palette, screen ? screen : colors, sizeof(picture->palette));

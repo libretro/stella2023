@@ -25,7 +25,7 @@
        -Ilibretro-common/include test/libretro/rom_detect_test.c \
        src/emucore/rom_detect.c src/emucore/bankswitch.c \
        src/emucore/controller_type.c src/emucore/serializer.c \
-       src/common/logger.c libretro-common/string/stdstring.c \
+ libretro-common/string/stdstring.c \
        libretro-common/compat/compat_strl.c \
        libretro-common/encodings/encoding_utf.c \
        -o rom_detect_test && ./rom_detect_test
@@ -38,6 +38,9 @@
 #include "rom_detect.h"
 
 static int failures;
+
+/* What the core would write into the log */
+void logger_log(const char *message, enum logger_level level) { (void)message; (void)level; }
 
 static void check(int ok, const char *what)
 {
@@ -80,10 +83,8 @@ int main(void)
 {
    int i;
    int ok;
-   const char *ext;
    size_t size;
 
-   logger_set_parameters(LOGGER_INFO, false);
 
    for (i = 0, ok = 1; i < BS_NUM_SCHEMES; i++)
       ok &= bankswitch_from_name(bankswitch_list[i].name) == (enum bankswitch_type)i;
@@ -95,10 +96,6 @@ int main(void)
    check(ok, "every controller is found by its name");
    check(controller_type_from_prop("keypad") == CONTROLLER_KEYBOARD, "a keypad is a keyboard");
 
-   ext = bankswitch_rom_extension("a.dir/game.v2.A26");
-   check(ext && !strcmp(ext, "A26"), "the extension is what follows the last dot");
-   check(!bankswitch_rom_extension("game") && !bankswitch_rom_extension("game.txt")
-         && !bankswitch_rom_extension("game."), "other files are not ROMs");
    check(bankswitch_from_extension("game.f8s") == BS_F8SC
          && bankswitch_from_extension("game.bin") == BS_AUTO, "some extensions name a scheme");
 

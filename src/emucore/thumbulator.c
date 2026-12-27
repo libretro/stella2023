@@ -2309,24 +2309,6 @@ THUMB_INLINE int thumb_execute(thumbulator_t *t)  /* NOLINT (readability-functio
       DO_DISS((t, "muls r%u,r%u\n", (unsigned)(rd), (unsigned)(rm)));
       ra = read_register(t, rd);
       rb = read_register(t, rm);
-    #ifdef DEBUGGER_SUPPORT
-      if((rb & 0xffffff00) == 0 || (rb & 0xffffff00) == 0xffffff00)       /* -2^8 <= rb < 2^8 */
-      {
-        INC_I_CYCLES;
-      }
-      else if((rb & 0xffff0000) == 0 || (rb & 0xffff0000) == 0xffff0000)  /* -2^16 <= rb < 2^16 */
-      {
-        INC_I_CYCLES_M(2);
-      }
-      else if((rb & 0xff000000) == 0 || (rb & 0xff000000) == 0xff000000)  /* -2^24 <= rb < 2^24 */
-      {
-        INC_I_CYCLES_M(3);
-      }
-      else
-      {
-        INC_I_CYCLES_M(4);
-      }
-    #endif
       rc = ra * rb;
       write_register(t, rd, rc, true);
       do_znflags(rc);
@@ -3365,11 +3347,7 @@ thumbulator_t *thumbulator_new(const uint16_t *rom, uint16_t *ram, uint32_t rom_
 #else
    (void)trap_on_fatal;
 #endif
-#ifdef DEBUGGER_SUPPORT
-   thumbulator_set_cycle_factor(t, cycle_factor);
-#else
    (void)cycle_factor;
-#endif
    thumb_reset(t);
 
    return t;

@@ -39,8 +39,6 @@ static const preset_values_t presets[] = {
 
 #define is_preset(number) \
    ((number) >= AUDIO_PRESET_CUSTOM && (number) <= AUDIO_PRESET_ULTRA_QUALITY_MINIMAL_LAG)
-#define is_resampling_quality(number) \
-   ((number) >= RESAMPLING_NEAREST && (number) <= RESAMPLING_LANCZOS_3)
 
 /* The value of a setting, or something else if it isn't positive */
 static unsigned positive(const audio_settings_t *audio, const char *key, unsigned otherwise)
@@ -48,56 +46,6 @@ static unsigned positive(const audio_settings_t *audio, const char *key, unsigne
    const int value = settings_get_int(audio->settings, key);
 
    return value <= 0 ? otherwise : (unsigned)value;
-}
-
-static void keep_in_range(settings_t *settings, const char *key, int max, int otherwise)
-{
-   const int value = settings_get_int(settings, key);
-
-   if (value < 0 || value > max)
-      settings_set_int(settings, key, otherwise);
-}
-
-void audio_settings_normalize(settings_t *settings)
-{
-   if (!is_preset(settings_get_int(settings, SETTING_AUDIO_PRESET)))
-      settings_set_int(settings, SETTING_AUDIO_PRESET, AUDIO_DEFAULT_PRESET);
-
-   switch (settings_get_int(settings, SETTING_AUDIO_SAMPLE_RATE))
-   {
-      case 44100:
-      case 48000:
-      case 96000:
-         break;
-      default:
-         settings_set_int(settings, SETTING_AUDIO_SAMPLE_RATE, AUDIO_DEFAULT_SAMPLE_RATE);
-         break;
-   }
-
-   switch (settings_get_int(settings, SETTING_AUDIO_FRAGMENT_SIZE))
-   {
-      case 128:
-      case 256:
-      case 512:
-      case 1024:
-      case 2048:
-      case 4096:
-         break;
-      default:
-         settings_set_int(settings, SETTING_AUDIO_FRAGMENT_SIZE, AUDIO_DEFAULT_FRAGMENT_SIZE);
-         break;
-   }
-
-   keep_in_range(settings, SETTING_AUDIO_BUFFER_SIZE, AUDIO_MAX_BUFFER_SIZE,
-         AUDIO_DEFAULT_BUFFER_SIZE);
-   keep_in_range(settings, SETTING_AUDIO_HEADROOM, AUDIO_MAX_HEADROOM,
-         AUDIO_DEFAULT_HEADROOM);
-
-   if (!is_resampling_quality(settings_get_int(settings, SETTING_AUDIO_RESAMPLING_QUALITY)))
-      settings_set_int(settings, SETTING_AUDIO_RESAMPLING_QUALITY,
-            AUDIO_DEFAULT_RESAMPLING_QUALITY);
-
-   keep_in_range(settings, SETTING_AUDIO_VOLUME, 100, AUDIO_DEFAULT_VOLUME);
 }
 
 /* The preset may have been changed in the settings meanwhile */
@@ -117,12 +65,6 @@ void audio_settings_init(audio_settings_t *audio, settings_t *settings)
    audio->settings   = settings;
    audio->persistent = true;
    is_custom(audio);
-}
-
-enum audio_preset audio_settings_preset(audio_settings_t *audio)
-{
-   is_custom(audio);
-   return audio->preset;
 }
 
 unsigned audio_settings_sample_rate(audio_settings_t *audio)
@@ -149,41 +91,4 @@ unsigned audio_settings_headroom(audio_settings_t *audio)
 {
    return is_custom(audio) ? positive(audio, SETTING_AUDIO_HEADROOM, 0) :
       values_of(audio)->headroom;
-}
-
-enum resampling_quality audio_settings_resampling_quality(audio_settings_t *audio)
-{
-   int quality;
-
-   if (!is_custom(audio))
-      return values_of(audio)->resampling_quality;
-
-   quality = settings_get_int(audio->settings, SETTING_AUDIO_RESAMPLING_QUALITY);
-   return is_resampling_quality(quality) ? (enum resampling_quality)quality :
-      AUDIO_DEFAULT_RESAMPLING_QUALITY;
-}
-
-unsigned audio_settings_volume(const audio_settings_t *audio)
-{
-   return positive(audio, SETTING_AUDIO_VOLUME, 0);
-}
-
-unsigned audio_settings_dpc_pitch(const audio_settings_t *audio)
-{
-   return positive(audio, SETTING_AUDIO_DPC_PITCH, 10000);
-}
-
-void audio_settings_set_preset(audio_settings_t *audio, enum audio_preset preset)
-{
-   audio->preset = preset;
-   if (audio->persistent)
-      settings_set_int(audio->settings, SETTING_AUDIO_PRESET, preset);
-}
-
-void audio_settings_set(audio_settings_t *audio, const char *key, int value)
-{
-   if (!audio->persistent)
-      return;
-   settings_set_int(audio->settings, key, value);
-   audio_settings_normalize(audio->settings);
 }

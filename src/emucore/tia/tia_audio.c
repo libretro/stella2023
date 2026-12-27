@@ -171,17 +171,6 @@ void tia_audio_init(tia_audio_t *audio)
       audio->mixing_table_sum[i] = mixing_table_entry(i, 0x1e);
    for (i = 0; i <= 0x0f; ++i)
       audio->mixing_table_individual[i] = mixing_table_entry(i, 0x0f);
-
-   audio->fragment      = audio->frame;
-   audio->fragment_size = TIA_AUDIO_FRAME_SAMPLES;
-}
-
-void tia_audio_free(tia_audio_t *audio)
-{
-   free(audio->rewind_samples);
-   audio->rewind_samples  = NULL;
-   audio->rewind_count    = 0;
-   audio->rewind_capacity = 0;
 }
 
 void tia_audio_reset(tia_audio_t *audio)
@@ -193,94 +182,33 @@ void tia_audio_reset(tia_audio_t *audio)
    channel_reset(&audio->channel1);
 }
 
-void tia_audio_set_queue(tia_audio_t *audio, tia_audio_next_fragment_t next,
-      void *data, int16_t *fragment, uint32_t fragment_size, bool stereo)
+void tia_audio_phase1(tia_audio_t *audio)
 {
-   audio->next_fragment      = next;
-   audio->next_fragment_data = data;
-   audio->fragment           = fragment;
-   audio->fragment_size      = fragment_size;
-   audio->is_stereo          = stereo;
-   audio->has_queue          = true;
-   audio->sample_index       = 0;
-}
+   int16_t *pair;
+   const uint8_t sample0 = channel_phase1(&audio->channel0);
+   const uint8_t sample1 = channel_phase1(&audio->channel1);
 
-static void add_sample(tia_audio_t *audio, uint8_t sample0, uint8_t sample1)
-{
-   if (!audio->has_queue)
-   {
-      /* Always pairs; what doesn't fit is dropped */
-      int16_t *pair;
-
-      if (audio->sample_index == audio->fragment_size)
-         return;
-
-      pair = &audio->fragment[2 * (size_t)audio->sample_index++];
-
-      if (audio->is_stereo)
-      {
-         pair[0] = audio->mixing_table_individual[sample0];
-         pair[1] = audio->mixing_table_individual[sample1];
-      }
-      else
-         pair[0] = pair[1] = audio->mixing_table_sum[sample0 + sample1];
+   /* What doesn't fit is dropped */
+   if (audio->sample_index == TIA_AUDIO_FRAME_SAMPLES)
       return;
-   }
+
+   pair = &audio->frame[2 * (size_t)audio->sample_index++];
 
    if (audio->is_stereo)
    {
-      audio->fragment[2 * (size_t)audio->sample_index]     = audio->mixing_table_individual[sample0];
-      audio->fragment[2 * (size_t)audio->sample_index + 1] = audio->mixing_table_individual[sample1];
+      pair[0] = audio->mixing_table_individual[sample0];
+      pair[1] = audio->mixing_table_individual[sample1];
    }
    else
-      audio->fragment[audio->sample_index] = audio->mixing_table_sum[sample0 + sample1];
-
-   if (++audio->sample_index == audio->fragment_size)
-   {
-      audio->sample_index = 0;
-      audio->fragment     = audio->next_fragment(audio->next_fragment_data, audio->fragment);
-   }
+      pair[0] = pair[1] = audio->mixing_table_sum[sample0 + sample1];
 }
 
-void tia_audio_phase1(tia_audio_t *audio)
-{
-   uint8_t sample0 = channel_phase1(&audio->channel0);
-   uint8_t sample1 = channel_phase1(&audio->channel1);
-
-   add_sample(audio, sample0, sample1);
-
-   if (audio->rewind_mode)
-   {
-      if (audio->rewind_count == audio->rewind_capacity)
-      {
-         size_t capacity  = audio->rewind_capacity ? 2 * audio->rewind_capacity : 1024;
-         uint8_t *samples = (uint8_t*)realloc(audio->rewind_samples, capacity);
-
-         if (!samples)
-            return;
-         audio->rewind_samples  = samples;
-         audio->rewind_capacity = capacity;
-      }
-      audio->rewind_samples[audio->rewind_count++] = sample0 | (sample1 << 4);
-   }
-}
-
-bool tia_audio_save(tia_audio_t *audio, serializer_t *out)
+bool tia_audio_save(const tia_audio_t *audio, serializer_t *out)
 {
    serializer_put_byte(out, audio->counter);
 
-   /* The queue starts out pristine after loading, so we don't need to save
-    * any other parts of our state */
-
    channel_save(&audio->channel0, out);
    channel_save(&audio->channel1, out);
-
-   if (audio->rewind_state)
-   {
-      serializer_put_long(out, (uint64_t)audio->rewind_count);
-      serializer_put_byte_array(out, audio->rewind_samples, audio->rewind_count);
-      audio->rewind_count = 0;
-   }
 
    return serializer_ok(out);
 }
@@ -291,21 +219,6 @@ bool tia_audio_load(tia_audio_t *audio, serializer_t *in)
 
    channel_load(&audio->channel0, in);
    channel_load(&audio->channel1, in);
-
-   if (audio->rewind_state)
-   {
-      /* Feed all loaded samples into the audio queue; a damaged count ends
-       * with the first sample that isn't there */
-      uint64_t count = serializer_get_long(in);
-
-      while (count-- && serializer_ok(in))
-      {
-         uint8_t sample = serializer_get_byte(in);
-
-         if (serializer_ok(in))
-            add_sample(audio, sample & 0x0f, sample >> 4);
-      }
-   }
 
    return serializer_ok(in);
 }

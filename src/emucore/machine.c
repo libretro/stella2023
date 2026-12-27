@@ -41,8 +41,6 @@ machine_t *machine_new(rng_t *rng, system_device_t *cart, const system_host_t *h
 
 void machine_delete(machine_t *machine)
 {
-   if (machine)
-      tia_free(&machine->tia);
    free(machine);
 }
 
@@ -56,13 +54,6 @@ void machine_plug(machine_t *machine, controller_t *left, controller_t *right)
 void machine_run(machine_t *machine, dispatch_result_t *result, uint64_t max_cycles)
 {
    m6502_execute(&machine->cpu, max_cycles, result);
-}
-
-void machine_run_scanline(machine_t *machine)
-{
-   const uint32_t line = tia_scanlines(&machine->tia);
-
-   while (line == tia_scanlines(&machine->tia) && m6502_execute(&machine->cpu, 1, NULL));
 }
 
 bool machine_save(machine_t *machine, serializer_t *out)

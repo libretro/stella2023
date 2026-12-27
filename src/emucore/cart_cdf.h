@@ -74,9 +74,7 @@ typedef struct cart_cdf
 
 extern const cartridge_ops_t cart_cdf_ops;
 
-/* What the debugger shows */
-#define cart_cdf_pointer(cart, stream) \
-   cart_arm_get32(&(cart)->arm.ram.bytes[(cart)->pointers + (stream) * 4])
+/* How far a stream goes with each read */
 #define cart_cdf_increment(cart, stream) \
    cart_arm_get32(&(cart)->arm.ram.bytes[(cart)->increments + (stream) * 4])
 #define cart_cdf_sample(cart) \

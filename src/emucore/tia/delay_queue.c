@@ -133,33 +133,3 @@ size_t delay_queue_save_room(const delay_queue_t *queue)
       room -= queue->members[i].size;
    return 2 * room;
 }
-
-#define CURRENT_MEMBER(it) \
-   ((it)->queue->members[((it)->queue->index + (it)->delay_cycle) % DELAY_QUEUE_LENGTH])
-
-void delay_queue_iterator_start(delay_queue_iterator_t *it, const delay_queue_t *queue)
-{
-   it->queue       = queue;
-   it->delay_cycle = 0;
-   it->index       = 0;
-
-   while (delay_queue_iterator_is_valid(it) && CURRENT_MEMBER(it).size == 0)
-      it->delay_cycle++;
-}
-
-bool delay_queue_iterator_next(delay_queue_iterator_t *it)
-{
-   if (!delay_queue_iterator_is_valid(it))
-      return false;
-
-   if (++it->index < CURRENT_MEMBER(it).size)
-      return true;
-
-   it->index = 0;
-
-   do
-      ++it->delay_cycle;
-   while (delay_queue_iterator_is_valid(it) && CURRENT_MEMBER(it).size == 0);
-
-   return delay_queue_iterator_is_valid(it);
-}

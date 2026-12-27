@@ -20,29 +20,25 @@
 
   Build and run, from the top of the tree:
 
-    cc -std=c89 -D_GNU_SOURCE -DSOUND_SUPPORT -Isrc/emucore \
-       -Isrc/emucore/tia -Isrc/common \
+    cc -std=c89 -D_GNU_SOURCE -Isrc/emucore -Isrc/emucore/tia -Isrc/common \
        -Ilibretro-common/include test/libretro/console_test.c \
        src/emucore/console.c src/emucore/cart*.c \
-       src/emucore/emulation_timing.c src/common/audio_queue.c \
-       src/emucore/plus_rom.c src/emucore/controller_type.c \
-       src/emucore/bankswitch.c src/emucore/rom_detect.c \
-       src/emucore/md5_text.c src/emucore/thumbulator.c \
-       src/emucore/properties.c src/emucore/def_props.c \
-       src/emucore/machine.c \
-       src/emucore/system.c src/emucore/switches.c src/emucore/m6502.c \
-       src/emucore/m6532.c src/emucore/serializer.c \
-       src/emucore/controller.c src/emucore/ctrl_*.c src/emucore/eeprom.c \
-       src/emucore/tia/tia.c src/emucore/tia/tia_audio.c \
-       src/emucore/tia/tia_input.c src/emucore/tia/delay_queue.c \
-       src/emucore/tia/draw_counter_decodes.c \
-       src/emucore/tia/frame-manager/frame_manager.c \
-       src/emucore/settings.c src/common/audio_settings.c src/common/logger.c \
-       libretro-common/queues/retro_spsc.c libretro-common/utils/md5.c \
-       libretro-common/string/stdstring.c libretro-common/string/rstrtod.c \
-       libretro-common/compat/compat_strl.c \
-       libretro-common/encodings/encoding_utf.c -lm -o console_test \
-       && ./console_test
+       src/emucore/emulation_timing.c src/emucore/plus_rom.c \
+       src/emucore/controller_type.c src/emucore/bankswitch.c \
+       src/emucore/rom_detect.c src/emucore/md5_text.c \
+       src/emucore/thumbulator.c src/emucore/properties.c \
+       src/emucore/def_props.c src/emucore/machine.c src/emucore/system.c \
+       src/emucore/switches.c src/emucore/m6502.c src/emucore/m6532.c \
+       src/emucore/serializer.c src/emucore/controller.c \
+       src/emucore/ctrl_*.c src/emucore/eeprom.c src/emucore/tia/tia.c \
+       src/emucore/tia/tia_audio.c src/emucore/tia/tia_input.c \
+       src/emucore/tia/delay_queue.c src/emucore/tia/draw_counter_decodes.c \
+       src/emucore/tia/frame-manager/frame_manager.c src/emucore/settings.c \
+       src/common/audio_settings.c \
+       libretro-common/utils/md5.c libretro-common/string/stdstring.c \
+       libretro-common/string/rstrtod.c libretro-common/compat/compat_strl.c \
+       libretro-common/encodings/encoding_utf.c -lm -o console_test && \
+       ./console_test
 */
 #include <stdio.h>
 #include <stdlib.h>
@@ -50,6 +46,7 @@
 
 #include "cart_create.h"
 #include "console.h"
+#include "logger.h"
 #include "tia.h"
 
 static int failures;
@@ -60,46 +57,27 @@ static audio_settings_t audio;
 static properties_t properties;
 static uint8_t image[8192];
 
-/* What the console has told */
-static char said[200];
-static int gauge_value, gauge_min, gauge_max;
-static int videos_opened, controllers_changed, modes_changed;
-static bool has_phosphor;
-static audio_queue_t *playing;
+static int controllers_mapped;
+
+/* What the core would write into the log */
+void logger_log(const char *message, enum logger_level level) { (void)message; (void)level; }
 
 static void check(bool ok, const char *what)
 {
    if (ok)
       return;
-   printf("FAILED: %s (\"%s\")\n", what, said);
+   printf("FAILED: %s\n", what);
    failures++;
 }
 
-static void on_message(void *data, const char *text) { strcpy(said, text); }
-
-static void on_gauge(void *data, const char *what, const char *text, int value, int min, int max)
-{
-   sprintf(said, "%.80s|%.80s", what, text);
-   gauge_value = value;
-   gauge_min   = min;
-   gauge_max   = max;
-}
-
-static void on_video(void *data)               { videos_opened++; }
-static bool on_format(void *data)              { videos_opened++; return true; }
-static void on_filter(void *data)              { }
-static void on_phosphor(void *data, bool enable, int blend) { has_phosphor = enable; }
-static bool on_ask_phosphor(void *data)        { return has_phosphor; }
-static void on_detected(void *data, bool enable) { has_phosphor = enable; }
-static void on_audio(void *data, audio_queue_t *queue, const emulation_timing_t *timing)
-{
-   playing = queue;
-}
+static void on_message(void *data, const char *text) { }
+static void on_phosphor(void *data, bool enable, int blend) { }
+static void on_detected(void *data, bool enable) { }
 static void on_map(void *data, enum controller_type type, enum controller_jack jack,
-                   enum controller_type first, enum controller_type second) { }
-static void on_controllers(void *data)         { controllers_changed++; }
-static void on_mode(void *data)                { modes_changed++; }
-static bool on_ask_recording(void *data)       { return false; }
+                   enum controller_type first, enum controller_type second)
+{
+   controllers_mapped++;
+}
 
 /* A picture with this many lines, but for four. Both numbers are up to 255. */
 static void write_program(uint8_t *rom, size_t size, uint8_t lines1, uint8_t lines2)
@@ -142,19 +120,9 @@ static console_t *make_console(cartridge_t *cart, const char *rom_name)
    console_config_t config;
 
    memset(&config, 0, sizeof(config));
-   config.host.message             = on_message;
-   config.host.gauge               = on_gauge;
-   config.host.open_video          = on_video;
-   config.host.format_changed      = on_format;
-   config.host.filter_changed      = on_filter;
    config.host.set_phosphor        = on_phosphor;
-   config.host.has_phosphor        = on_ask_phosphor;
    config.host.phosphor_detected   = on_detected;
-   config.host.open_audio          = on_audio;
    config.host.map_controller      = on_map;
-   config.host.controllers_changed = on_controllers;
-   config.host.mode_changed        = on_mode;
-   config.host.is_recording        = on_ask_recording;
 
    config.settings       = &settings;
    config.audio_settings = &audio;
@@ -176,8 +144,7 @@ static void check_format(uint8_t lines1, uint8_t lines2, const char *name, const
    write_program(image, 4096, lines1, lines2);
    cart    = make_cart(4096, "AUTO");
    console = make_console(cart, name);
-   strcpy(said, console_format_text(console));
-   check(!strcmp(said, format), name);
+   check(!strcmp(console_format_text(console), format), name);
    check(settings_get_bool(&settings, "fastscbios"), "the setting is as it was before");
    console_delete(console);
    cartridge_delete(cart);
@@ -210,94 +177,26 @@ static void test_formats(void)
    check_format(129, 129, "Opal.bin", "NTSC*");
 }
 
-static void test_changes(void)
+static void test_console(void)
 {
    cartridge_t *cart;
    console_t *console;
-   int changed;
-   int i;
 
    write_program(image, 4096, 129, 129);
-   cart    = make_cart(4096, "AUTO");
-   changed = controllers_changed;
-   console = make_console(cart, "game.bin");
-   check(console && controllers_changed == changed + 1, "the controllers are told about");
+   cart               = make_cart(4096, "AUTO");
+   controllers_mapped = 0;
+   console            = make_console(cart, "game.bin");
+   check(console && controllers_mapped == 2, "the controllers are told about");
    check(!strcmp(cart->about, "4K* (4K) "), "about the cartridge");
    check(console_refresh_rate(console) == 60, "60 Hz");
-   run_frames(console, 5);
-   sprintf(said, "%f", console_frame_rate(console));
-   check(console_frame_rate(console) == 60.0f, "its frame rate");
-
-   /* Just told, and nothing is changed by that */
-   console_change_format(console, 0);
-   check(!strcmp(said, "NTSC* mode"), "the format is told");
-   check(!strcmp(properties_get(&properties, PROP_DISPLAY_FORMAT), "AUTO"), "and still automatic");
-   console_change_format(console, 1);
-   check(!strcmp(said, "PAL mode") && console_refresh_rate(console) == 50, "PAL");
-   check(console->machine->system.timing == CONSOLE_PAL, "the system knows it");
-   check(!strcmp(properties_get(&properties, PROP_DISPLAY_FORMAT), "PAL"), "and the properties");
-   for (i = 0; i < 5; i++)
-      console_change_format(console, 1);
-   check(!strcmp(said, "Auto-detect mode: NTSC"), "back to automatic");
-   console_change_format(console, -1);
-   check(!strcmp(said, "SECAM60 mode"), "backwards");
-   console_set_format(console, DISPLAY_FORMAT_AUTO, false);
-
-   /* The next one of a controller that was detected */
    check(console->controllers[0]->type == CONTROLLER_JOYSTICK, "a joystick");
-   console_change_left_controller(console, 0);
-   check(!strcmp(said, "Left controller Joystick"), "which is told");
-   check(!strcmp(properties_get(&properties, PROP_CONTROLLER_LEFT), "AUTO"), "and still automatic");
-   console_change_left_controller(console, 1);
-   check(console->controllers[0]->type == CONTROLLER_JOYSTICK + 1, "the next one");
-   console_change_swap_ports(console, 1);
-   check(!strcmp(said, "Swap ports enabled"), "swap ports");
-   check(console->controllers[1]->type == CONTROLLER_JOYSTICK + 1, "on the other side");
-   console_change_right_controller(console, 0);
-   check(!strcmp(said, "Right controller Joystick"), "the one that belongs to the right");
-   for (i = 1; i < CONTROLLER_LAST; i++)
-   {
-      console_change_left_controller(console, 1);
-      run_frames(console, 1);
-   }
-   check(console->controllers[1]->type == CONTROLLER_JOYSTICK + 1, "all of them once");
-   console_change_swap_ports(console, 1);
 
-   /* Limits */
-   for (i = 0; i < 30; i++)
-      console_change_vcenter(console, 1);
-   check(gauge_value == gauge_max && gauge_min < 0, "the highest position");
-   for (i = 0; i < 60; i++)
-      console_change_vcenter(console, -1);
-   check(gauge_value == gauge_min, "the lowest position");
-   for (i = 0; i < 40; i++)
-      console_change_auto_fire_rate(console, 1);
-   check(!strcmp(said, "Autofire rate|30 Hz"), "autofire");
-   check(settings_get_bool(&settings, "autofire"), "which is on then");
-   for (i = 0; i < 40; i++)
-      console_change_auto_fire_rate(console, -1);
-   check(!strcmp(said, "Autofire rate|Off"), "and off");
-
-   has_phosphor = false;
-   console_change_phosphor(console, 1);
-   check(has_phosphor && !strcmp(said, "Phosphor effect enabled"), "phosphor");
-
-   console_change_object(console, 0, 1);
-   check(!strcmp(said, "TIA bits disabled"), "the objects");
-   console_change_object(console, 0, 1);
-   check(!strcmp(said, "TIA bits enabled"), "and again");
-   console_change_collision(console, P0Bit, 1);
-   check(!strcmp(said, "P0 collision disabled"), "one collision");
-
-   changed = modes_changed;
-   console_change_developer(console, 0);
-   check(modes_changed == changed, "the mode is told");
-   console_change_developer(console, 1);
-   check(modes_changed == changed + 1 && settings_developer(&settings), "developer settings");
-   console_change_developer(console, 1);
-   check(!settings_developer(&settings), "player settings");
-
-   console_fry(console);
+   properties_set(&properties, PROP_CONTROLLER_LEFT, "DRIVING");
+   properties_set(&properties, PROP_CONSOLE_SWAP_PORTS, "YES");
+   console_set_controllers(console);
+   check(console->controllers[0]->type == CONTROLLER_JOYSTICK
+         && console->controllers[1]->type == CONTROLLER_DRIVING, "others, on the other side");
+   run_frames(console, 5);
    console_delete(console);
    cartridge_delete(cart);
 }
@@ -319,64 +218,29 @@ static void test_sound(void)
 {
    cartridge_t *cart;
    console_t *console;
-   const audio_queue_t *first;
-   int16_t *fragment = NULL;
-   int16_t *next;
-   int count         = 0;
+   uint32_t frames;
+   uint32_t i;
+   bool are_equal = true;
+   int16_t *samples;
 
    write_program(image, 4096, 129, 129);
    cart    = make_cart(4096, "AUTO");
    console = make_console(cart, "game.bin");
    console_open_audio(console);
-   first = playing;
-   check(first && first->fragment_size == console->timing.audio_fragment_size, "a queue");
-   run_frames(console, 40);
-   /* One more as long as none of them is played */
-   sprintf(said, "%u of %u", (unsigned)audio_queue_size(playing),
-         (unsigned)console->timing.audio_queue_capacity);
-   check(audio_queue_size(playing) == console->timing.audio_queue_capacity + 1, "it is full");
-   while ((next = audio_queue_dequeue(playing, fragment)))
-   {
-      fragment = next;
-      count++;
-   }
-   check((uint32_t)count == console->timing.audio_queue_capacity + 1, "all of it is played");
-
-   console_change_speed(console, 1);
-   check(!strcmp(said, "Emulation speed|110%"), "faster");
-   check(playing == console->audio_queue, "from another queue");
-   console_change_turbo(console, 1);
-   check(console->timing.cycles_per_second > 40 * 1190000, "turbo");
-   check(console->timing.audio_queue_capacity < 100, "which needs no longer queue");
    run_frames(console, 5);
+   tia_take_audio_frame(&console->machine->tia, &frames);
+   run_frames(console, 1);
+   samples = tia_take_audio_frame(&console->machine->tia, &frames);
+   check(frames >= 520 && frames <= 530, "two samples for each line");
+   for (i = 0; i < frames; i++)
+      are_equal = are_equal && samples[2 * i] == samples[2 * i + 1];
+   check(are_equal, "the same on both sides");
 
+   run_frames(console, 20);
+   tia_take_audio_frame(&console->machine->tia, &frames);
+   check(frames == TIA_AUDIO_FRAME_SAMPLES, "no more than there is room for");
    console_delete(console);
    cartridge_delete(cart);
-   check(!playing, "silence at the end");
-}
-
-static void test_queue(void)
-{
-   /* Until one is played there is room for one more */
-   audio_queue_t *queue = audio_queue_new(100, 2, true);
-   int16_t *in          = audio_queue_enqueue(queue, NULL);
-   int16_t *out         = NULL;
-   int i;
-
-   check(!audio_queue_dequeue(queue, NULL), "nothing yet");
-   for (i = 1; i <= 5; i++)
-   {
-      in[0] = in[199] = (int16_t)i;
-      in = audio_queue_enqueue(queue, in);
-   }
-   check(audio_queue_size(queue) == 3, "no more than its capacity");
-   for (i = 1; i <= 3; i++)
-   {
-      out = audio_queue_dequeue(queue, out);
-      check(out && out[0] == i && out[199] == i, "in order");
-   }
-   check(!audio_queue_dequeue(queue, out) && out[0] == 3, "the last one stays");
-   audio_queue_free(queue);
 }
 
 static void reset_properties(void)
@@ -441,10 +305,9 @@ int main(void)
    properties_init(&properties);
 
    test_formats();
-   test_changes();
+   test_console();
    reset_properties();
    test_sound();
-   test_queue();
    reset_properties();
    test_carts();
    test_options();

@@ -20,9 +20,6 @@
 #include "m6532.h"
 #include "switches.h"
 
-/* Number of the first accesses of a zero page address that aren't tracked. */
-#define ZP_DELAY (1 * 2)
-
 /* What a 7800 leaves in the RAM when it starts a 2600 game. */
 static const uint8_t ram_7800[M6532_RAM_SIZE] = {
      0xA9, 0x00, 0xAA, 0x85, 0x01, 0x95, 0x03, 0xE8, 0xE0, 0x2A, 0xD0, 0xF9, 0x85, 0x02, 0xA9, 0x04,
@@ -86,16 +83,6 @@ void m6532_reset(m6532_t *riot)
    /* Let the controllers know about the reset */
    controller_reset(system->left);
    controller_reset(system->right);
-
-#ifdef DEBUGGER_SUPPORT
-   memset(riot->ram_access_base, 0, sizeof(riot->ram_access_base));
-   memset(riot->stack_access_base, 0, sizeof(riot->stack_access_base));
-   memset(riot->io_access_base, 0, sizeof(riot->io_access_base));
-   memset(riot->ram_access_counter, 0, sizeof(riot->ram_access_counter));
-   memset(riot->stack_access_counter, 0, sizeof(riot->stack_access_counter));
-   memset(riot->io_access_counter, 0, sizeof(riot->io_access_counter));
-   memset(riot->zp_access_delay, ZP_DELAY, sizeof(riot->zp_access_delay));
-#endif
 }
 
 void m6532_update(m6532_t *riot)
@@ -154,11 +141,6 @@ void m6532_update_emulation(m6532_t *riot)
    }
 
    riot->last_cycle = system_cycles;
-
-#ifdef DEBUGGER_SUPPORT
-   riot->tim_wrapped_on_read  = false;
-   riot->tim_wrapped_on_write = false;
-#endif
 }
 
 static uint8_t read_port_a(const system_t *system)
@@ -196,10 +178,6 @@ uint8_t m6532_peek(m6532_t *riot, uint16_t address)
          /* Timer Flag is always cleared when accessing INTIM */
          if (!riot->wrapped_this_cycle)
             riot->interrupt_flag &= ~M6532_TIMER_BIT;
-#ifdef DEBUGGER_SUPPORT
-         riot->tim_wrapped_on_read = riot->wrapped_this_cycle;
-         riot->tim_read_cycles    += 7;
-#endif
          return riot->timer;
 
       default:      /* TIMINT/INSTAT - Interrupt Flag */
@@ -208,9 +186,6 @@ uint8_t m6532_peek(m6532_t *riot, uint16_t address)
          const uint8_t result = riot->interrupt_flag;
 
          riot->interrupt_flag &= ~M6532_PA7_BIT;
-#ifdef DEBUGGER_SUPPORT
-         riot->tim_read_cycles += 7;
-#endif
          return result;
       }
    }
@@ -230,9 +205,6 @@ static void set_timer_register(m6532_t *riot, uint8_t value, uint8_t interval)
       timer */
    if (!riot->wrapped_this_cycle)
       riot->interrupt_flag &= ~M6532_TIMER_BIT;
-#ifdef DEBUGGER_SUPPORT
-   riot->tim_wrapped_on_write = riot->wrapped_this_cycle;
-#endif
 
    riot->set_timer_cycle = riot->system->cycles;
 }
@@ -310,9 +282,6 @@ bool m6532_save(const m6532_t *riot, serializer_t *out)
    serializer_put_bool(out, riot->wrapped_this_cycle);
    serializer_put_long(out, riot->last_cycle);
    serializer_put_long(out, riot->set_timer_cycle);
-#ifdef DEBUGGER_SUPPORT
-   serializer_put_int(out, riot->tim_read_cycles);
-#endif
 
    serializer_put_byte(out, riot->ddra);
    serializer_put_byte(out, riot->ddrb);
@@ -336,9 +305,6 @@ bool m6532_load(m6532_t *riot, serializer_t *in)
    riot->wrapped_this_cycle = serializer_get_bool(in);
    riot->last_cycle         = serializer_get_long(in);
    riot->set_timer_cycle    = serializer_get_long(in);
-#ifdef DEBUGGER_SUPPORT
-   riot->tim_read_cycles = (uint16_t)serializer_get_int(in);
-#endif
 
    /* A divider of zero would divide by it. */
    if (riot->divider == 0)
@@ -356,69 +322,3 @@ bool m6532_load(m6532_t *riot, serializer_t *in)
    return serializer_ok(in);
 }
 
-#ifdef DEBUGGER_SUPPORT
-uint8_t m6532_intim(m6532_t *riot)
-{
-   m6532_update_emulation(riot);
-
-   return riot->timer;
-}
-
-uint8_t m6532_timint(m6532_t *riot)
-{
-   m6532_update_emulation(riot);
-
-   return riot->interrupt_flag;
-}
-
-int32_t m6532_intim_clocks(m6532_t *riot)
-{
-   m6532_update_emulation(riot);
-
-   /* This method is similar to intim(), except instead of giving the actual
-      INTIM value, it will give the current number of CPU clocks since the
-      last timer register write */
-   return ((riot->interrupt_flag & M6532_TIMER_BIT) != 0)
-      ? 1 : (int32_t)(riot->divider - riot->sub_timer);
-}
-
-system_access_flags_t m6532_get_access_flags(const m6532_t *riot, uint16_t address)
-{
-   if (address & M6532_IO_BIT)
-      return riot->io_access_base[address & M6532_IO_MASK];
-   if (address & M6532_STACK_BIT)
-      return riot->stack_access_base[address & M6532_STACK_MASK];
-   return riot->ram_access_base[address & M6532_RAM_MASK];
-}
-
-void m6532_set_access_flags(m6532_t *riot, uint16_t address, system_access_flags_t flags)
-{
-   if (flags == SYSTEM_ACCESS_NONE)
-      return;
-
-   if (address & M6532_IO_BIT)
-      riot->io_access_base[address & M6532_IO_MASK] |= flags;
-   else if (riot->zp_access_delay[address & M6532_RAM_MASK])
-      /* the first access, either by direct RAM or stack access is assumed
-         as initialization */
-      riot->zp_access_delay[address & M6532_RAM_MASK]--;
-   else if (address & M6532_STACK_BIT)
-      riot->stack_access_base[address & M6532_STACK_MASK] |= flags;
-   else
-      riot->ram_access_base[address & M6532_RAM_MASK] |= flags;
-}
-
-void m6532_increase_access_counter(m6532_t *riot, uint16_t address, bool is_write)
-{
-   if (address & M6532_IO_BIT)
-      riot->io_access_counter[(is_write ? M6532_IO_SIZE : 0) + (address & M6532_IO_MASK)]++;
-   else if (riot->zp_access_delay[address & M6532_RAM_MASK])
-      riot->zp_access_delay[address & M6532_RAM_MASK]--;
-   else if (address & M6532_STACK_BIT)
-      riot->stack_access_counter[(is_write ? M6532_STACK_SIZE : 0)
-                                 + (address & M6532_STACK_MASK)]++;
-   else
-      riot->ram_access_counter[(is_write ? M6532_RAM_SIZE : 0)
-                               + (address & M6532_RAM_MASK)]++;
-}
-#endif

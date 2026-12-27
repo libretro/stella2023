@@ -63,8 +63,6 @@ void machine_plug(machine_t *machine, controller_t *left, controller_t *right);
 /* Until a frame is complete or 'max_cycles' are used up. 'result' may be
    NULL. */
 void machine_run(machine_t *machine, dispatch_result_t *result, uint64_t max_cycles);
-/* To the end of the scanline */
-void machine_run_scanline(machine_t *machine);
 
 bool machine_save(machine_t *machine, serializer_t *out);
 bool machine_load(machine_t *machine, serializer_t *in);

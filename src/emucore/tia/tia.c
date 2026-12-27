@@ -63,10 +63,6 @@
 
 #define is_on(object) (((object)->collision & 0x8000) != 0)
 
-/* An object drawn in a different colour still collides. */
-#define collision_mask_for(object, enabled) \
-   ((enabled) ? 0xFFFF : (0x8000 | (object)->collision_mask_disabled))
-
 #define schedule_collision_update(tia) ((void)((tia)->collision_update_scheduled = true))
 
 static const uint8_t object_widths[4] = { 1, 2, 4, 8 };
@@ -262,13 +258,6 @@ static void playfield_ctrlpf(tia_t *tia, tia_playfield_t *pf, uint8_t value)
    pf->score_mode = score_mode;
    playfield_update_score_haste(pf);
    playfield_apply_colors(tia, pf);
-}
-
-static void playfield_toggle_enabled(tia_playfield_t *pf, bool enabled)
-{
-   pf->is_suppressed = !enabled;
-
-   playfield_update_pattern(pf);
 }
 
 static void playfield_set_color(tia_t *tia, tia_playfield_t *pf, uint8_t color)
@@ -592,12 +581,6 @@ static void missile_resmp(tia_t *tia, tia_missile_t *ms, uint8_t value,
    missile_update_enabled(tia, ms);
 }
 
-static void missile_toggle_enabled(tia_t *tia, tia_missile_t *ms, bool enabled)
-{
-   ms->is_suppressed = !enabled;
-   missile_update_enabled(tia, ms);
-}
-
 static void missile_nusiz(tia_missile_t *ms, uint8_t value)
 {
    ms->decodes_offset = value & 0x07;
@@ -727,13 +710,6 @@ uint8_t tia_missile_position(const tia_t *tia, const tia_missile_t *ms)
 {
    /* The position is where the counter wraps, relative to the beam. */
    return (317 - ms->counter - MISSILE_RENDER_COUNTER_OFFSET + tia_position(tia)) % TIA_H_PIXEL;
-}
-
-void tia_missile_set_position(tia_t *tia, tia_missile_t *ms, uint8_t position)
-{
-   tia_flush_line_cache(tia);
-
-   ms->counter = (317 - position - MISSILE_RENDER_COUNTER_OFFSET + tia_position(tia)) % TIA_H_PIXEL;
 }
 
 static void missile_save(const tia_missile_t *ms, serializer_t *out)
@@ -901,12 +877,6 @@ static void ball_vdelbl(tia_t *tia, tia_ball_t *bl, uint8_t value)
    }
 }
 
-static void ball_toggle_enabled(tia_t *tia, tia_ball_t *bl, bool enabled)
-{
-   bl->is_suppressed = !enabled;
-   ball_update_enabled(tia, bl);
-}
-
 static void ball_set_color(tia_t *tia, tia_ball_t *bl, uint8_t color)
 {
    if (color != bl->object_color && bl->is_enabled)
@@ -940,14 +910,6 @@ static void ball_next_line(tia_ball_t *bl)
 {
    bl->signal_active = bl->is_rendering && bl->render_counter >= 0;
    ball_update_collision(bl);
-}
-
-void tia_ball_set_enabl_old(tia_t *tia, tia_ball_t *bl, bool enabled)
-{
-   tia_flush_line_cache(tia);
-
-   bl->is_enabled_old = enabled;
-   ball_update_enabled(tia, bl);
 }
 
 /* GRP1 was written: the delayed copy of ENABL takes the new value. */
@@ -1035,13 +997,6 @@ TIA_INLINE void ball_movement_tick(tia_ball_t *bl, uint32_t clock, bool hblank)
 uint8_t tia_ball_position(const tia_t *tia, const tia_ball_t *bl)
 {
    return (317 - bl->counter - BALL_RENDER_COUNTER_OFFSET + tia_position(tia)) % TIA_H_PIXEL;
-}
-
-void tia_ball_set_position(tia_t *tia, tia_ball_t *bl, uint8_t position)
-{
-   tia_flush_line_cache(tia);
-
-   bl->counter = (317 - position - BALL_RENDER_COUNTER_OFFSET + tia_position(tia)) % TIA_H_PIXEL;
 }
 
 static void ball_save(const tia_ball_t *bl, serializer_t *out)
@@ -1344,16 +1299,6 @@ static void player_vdelp(tia_t *tia, tia_player_t *pl, uint8_t value)
    }
 }
 
-static void player_toggle_enabled(tia_t *tia, tia_player_t *pl, bool enabled)
-{
-   const bool old_is_suppressed = pl->is_suppressed;
-
-   pl->is_suppressed = !enabled;
-
-   if (old_is_suppressed != pl->is_suppressed)
-      player_update_pattern(tia, pl);
-}
-
 static void player_set_color(tia_t *tia, tia_player_t *pl, uint8_t color)
 {
    if (color != pl->object_color && pl->pattern)
@@ -1395,14 +1340,6 @@ static void player_shuffle_patterns(tia_t *tia, tia_player_t *pl)
       tia_flush_line_cache(tia);
       player_update_pattern(tia, pl);
    }
-}
-
-void tia_player_set_grp_old(tia_t *tia, tia_player_t *pl, uint8_t pattern)
-{
-   tia_flush_line_cache(tia);
-
-   pl->pattern_old = pattern;
-   player_update_pattern(tia, pl);
 }
 
 TIA_INLINE void player_tick(tia_player_t *pl)
@@ -1476,16 +1413,6 @@ uint8_t tia_player_position(const tia_t *tia, const tia_player_t *pl)
    const uint8_t shift = pl->divider == 1 ? 0 : 1;
 
    return (317 - pl->counter - PLAYER_RENDER_COUNTER_OFFSET + shift + tia_position(tia))
-      % TIA_H_PIXEL;
-}
-
-void tia_player_set_position(tia_t *tia, tia_player_t *pl, uint8_t position)
-{
-   const uint8_t shift = pl->divider == 1 ? 0 : 1;
-
-   tia_flush_line_cache(tia);
-
-   pl->counter = (317 - position - PLAYER_RENDER_COUNTER_OFFSET + shift + tia_position(tia))
       % TIA_H_PIXEL;
 }
 
@@ -1571,14 +1498,7 @@ static void player_load(const tia_t *tia, tia_player_t *pl, serializer_t *in)
 /* ---------------------------------------------------------------------- */
 
 /* Remember what the byte the CPU just wrote was used for. */
-#ifdef DEBUGGER_SUPPORT
-#define data_used(tia, kind) \
-   ((void)((tia)->system->cpu->data_address_for_poke \
-      ? (system_set_access_flags((tia)->system, \
-            (tia)->system->cpu->data_address_for_poke, kind), 0) : 0))
-#else
 #define data_used(tia, kind) ((void)0)
-#endif
 
 #define TIA_DATA_GFX  SYSTEM_ACCESS_GFX
 #define TIA_DATA_PGFX SYSTEM_ACCESS_PGFX
@@ -1586,9 +1506,6 @@ static void player_load(const tia_t *tia, tia_player_t *pl, serializer_t *in)
 #define TIA_DATA_PCOL SYSTEM_ACCESS_PCOL
 #define TIA_DATA_BCOL SYSTEM_ACCESS_BCOL
 #define TIA_DATA_AUD  SYSTEM_ACCESS_AUD
-
-/* Number of the first accesses of a register that aren't tracked. */
-#define ACCESS_DELAY (2 * 2)
 
 uint8_t tia_position(const tia_t *tia)
 {
@@ -1866,9 +1783,6 @@ static void initialize(tia_t *tia)
    tia->frames_since_last_render = 0;
 
    memset(tia->back_buffer, 0, sizeof(tia->back_buffer));
-#ifndef __LIB_RETRO__
-   memset(tia->buffers, 0, sizeof(tia->buffers));
-#endif
 
    memset(tia->pos_p0, 0, sizeof(tia->pos_p0));
    memset(tia->pos_p1, 0, sizeof(tia->pos_p1));
@@ -1887,48 +1801,7 @@ static void initialize(tia_t *tia)
    tia->auto_phosphor_enabled = tia->auto_phosphor_auto_on || !strcmp(phosphor, "auto");
    tia->auto_phosphor_active  = false;
    tia->flicker_count         = 0;
-
-#ifdef DEBUGGER_SUPPORT
-   memset(tia->access_base, 0, sizeof(tia->access_base));
-   memset(tia->access_counter, 0, sizeof(tia->access_counter));
-   memset(tia->access_delay, ACCESS_DELAY, sizeof(tia->access_delay));
-#endif
 }
-
-#ifdef DEBUGGER_SUPPORT
-system_access_flags_t tia_get_access_flags(const tia_t *tia, uint16_t address)
-{
-   return tia->access_base[address & TIA_MASK];
-}
-
-void tia_set_access_flags(tia_t *tia, uint16_t address, system_access_flags_t flags)
-{
-   if (flags == SYSTEM_ACCESS_NONE)
-      return;
-
-   /* the first two write accesses are assumed as initialization */
-   if (flags == SYSTEM_ACCESS_WRITE)
-   {
-      if (tia->access_delay[address & TIA_MASK])
-         tia->access_delay[address & TIA_MASK]--;
-      else
-         tia->access_base[address & TIA_MASK] |= flags;
-   }
-   else
-      tia->access_base[address & TIA_READ_MASK] |= flags;
-}
-
-void tia_increase_access_counter(tia_t *tia, uint16_t address, bool is_write)
-{
-   if (!is_write)
-      tia->access_counter[TIA_SIZE + (address & TIA_READ_MASK)]++;
-   /* the first two write accesses are assumed as initialization */
-   else if (tia->access_delay[address & TIA_MASK])
-      tia->access_delay[address & TIA_MASK]--;
-   else
-      tia->access_counter[address & TIA_MASK]++;
-}
-#endif
 
 void tia_init(tia_t *tia, system_t *system)
 {
@@ -1936,10 +1809,6 @@ void tia_init(tia_t *tia, system_t *system)
 
    memset(tia, 0, sizeof(*tia));
    tia->system = system;
-#ifndef __LIB_RETRO__
-   tia->front_buffer = tia->buffers[0];
-   tia->frame_buffer = tia->buffers[1];
-#endif
 
    tia->playfield.collision_mask_disabled = ~TIA_COLLISION_PLAYFIELD & 0x7FFF;
    tia->missile0.collision_mask_disabled  = ~TIA_COLLISION_MISSILE0 & 0x7FFF;
@@ -1962,19 +1831,10 @@ void tia_init(tia_t *tia, system_t *system)
       tia->fixed_color_names[i] = "";
 
    tia_audio_init(&tia->audio);
-#ifdef GUI_SUPPORT
-   tia->audio.rewind_state = true;
-#endif
    for (i = 0; i < 4; ++i)
       analog_readout_init(&tia->analog_readouts[i]);
 
    initialize(tia);
-}
-
-void tia_free(tia_t *tia)
-{
-   tia_clear_frame_manager(tia);
-   tia_audio_free(&tia->audio);
 }
 
 /* ---------------------------------------------------------------------- */
@@ -2414,9 +2274,7 @@ static void cycle(tia_t *tia, uint32_t color_clocks)
       if (++tia->hctr >= TIA_H_CLOCKS)
          next_line(tia);
 
-#ifdef SOUND_SUPPORT
       tia_audio_tick(&tia->audio);
-#endif
 
       ++tia->timestamp;
    }
@@ -2439,9 +2297,6 @@ void tia_on_halt(tia_t *tia)
    /* The rest of the line, in CPU cycles and what is left of one. */
    tia->sub_clock += (TIA_H_CLOCKS - tia->hctr) % TIA_H_CLOCKS;
    tia->system->cycles += tia->sub_clock / TIA_CYCLE_CLOCKS;
-#ifdef DEBUGGER_SUPPORT
-   tia->frame_wsync_cycles += 3 + tia->sub_clock / TIA_CYCLE_CLOCKS;
-#endif
    tia->sub_clock %= TIA_CYCLE_CLOCKS;
 }
 
@@ -2454,10 +2309,6 @@ static void on_frame_start(void *data)
    tia_t *tia = (tia_t*)data;
 
    tia->x_at_rendering_start = 0;
-#ifdef DEBUGGER_SUPPORT
-   tia->frame_wsync_cycles = 0;
-   m6532_reset_tim_read_cycles(tia->system->riot);
-#endif
 
    /* Check for colour-loss emulation: frames with an odd number of lines
       have no colour on PAL. */
@@ -2556,9 +2407,6 @@ static void on_frame_complete(void *data)
    int32_t missing_scanlines;
 
    m6502_stop(tia->system->cpu);
-#ifdef DEBUGGER_SUPPORT
-   tia->cycles_at_frame_start = tia->system->cycles;
-#endif
 
    if (tia->x_at_rendering_start > 0)
       memset(tia->back_buffer, 0, tia->x_at_rendering_start);
@@ -2568,10 +2416,6 @@ static void on_frame_complete(void *data)
    if (missing_scanlines > 0)
       memset(tia->back_buffer + TIA_H_PIXEL * tia->frame_manager->y, 0,
              missing_scanlines * TIA_H_PIXEL);
-
-#ifndef __LIB_RETRO__
-   memcpy(tia->front_buffer, tia->back_buffer, TIA_FRAME_BUFFER_SIZE);
-#endif
 
    tia->front_buffer_scanlines = tia_scanlines_last_frame(tia);
 
@@ -2637,25 +2481,7 @@ void tia_render_to_frame_buffer(tia_t *tia)
 
    tia->frames_since_last_render = 0;
 
-#ifndef __LIB_RETRO__
-   {
-      uint8_t *front = tia->front_buffer;
-
-      tia->front_buffer = tia->frame_buffer;
-      tia->frame_buffer = front;
-   }
-#endif
-
    tia->frame_buffer_scanlines = tia->front_buffer_scanlines;
-}
-
-void tia_clear_frame_buffer(tia_t *tia)
-{
-#ifdef __LIB_RETRO__
-   memset(tia->back_buffer, 0, sizeof(tia->back_buffer));
-#else
-   memset(tia->buffers, 0, sizeof(tia->buffers));
-#endif
 }
 
 int16_t *tia_take_audio_frame(tia_t *tia, uint32_t *frames)
@@ -2663,16 +2489,6 @@ int16_t *tia_take_audio_frame(tia_t *tia, uint32_t *frames)
    *frames                 = tia->audio.sample_index;
    tia->audio.sample_index = 0;
    return tia->audio.frame;
-}
-
-bool tia_electron_beam_pos(const tia_t *tia, uint32_t *x, uint32_t *y)
-{
-   const uint8_t clocks = (uint8_t)tia_clocks_this_line(tia);
-
-   *x = (clocks < TIA_H_BLANK_CLOCKS) ? 0 : clocks - TIA_H_BLANK_CLOCKS;
-   *y = tia->frame_manager->y;
-
-   return tia->frame_manager->is_rendering;
 }
 
 /* ---------------------------------------------------------------------- */
@@ -3117,134 +2933,6 @@ void tia_poke(tia_t *tia, uint16_t address, uint8_t value)
 }
 
 /* ---------------------------------------------------------------------- */
-/* Switches of the emulation                                              */
-/* ---------------------------------------------------------------------- */
-
-static uint8_t toggle_mask(uint8_t current, uint8_t bits, uint8_t mode)
-{
-   switch (mode)
-   {
-      case 0:
-         return 0;
-
-      case 1:
-         return bits;
-
-      case 2:
-         return ~current & bits;
-
-      default:
-         return current & bits;
-   }
-}
-
-bool tia_toggle_bit(tia_t *tia, uint8_t bits, uint8_t mode)
-{
-   const uint8_t mask = toggle_mask(tia->sprite_enabled_bits, bits, mode);
-   uint8_t enabled;
-
-   tia->sprite_enabled_bits = (tia->sprite_enabled_bits & ~bits) | mask;
-   enabled                  = tia->sprite_enabled_bits;
-
-   missile_toggle_enabled(tia, &tia->missile0, (enabled & M0Bit) != 0);
-   missile_toggle_enabled(tia, &tia->missile1, (enabled & M1Bit) != 0);
-   player_toggle_enabled(tia, &tia->player0, (enabled & P0Bit) != 0);
-   player_toggle_enabled(tia, &tia->player1, (enabled & P1Bit) != 0);
-   ball_toggle_enabled(tia, &tia->ball, (enabled & BLBit) != 0);
-   playfield_toggle_enabled(&tia->playfield, (enabled & PFBit) != 0);
-
-   return mask != 0;
-}
-
-bool tia_toggle_bits(tia_t *tia, bool toggle)
-{
-   tia_toggle_bit(tia, AllBits, toggle
-      ? (tia->sprite_enabled_bits > 0 ? 0 : 1)
-      : tia->sprite_enabled_bits);
-
-   return tia->sprite_enabled_bits != 0;
-}
-
-bool tia_toggle_collision(tia_t *tia, uint8_t bits, uint8_t mode)
-{
-   const uint8_t mask = toggle_mask(tia->collisions_enabled_bits, bits, mode);
-   uint8_t enabled;
-
-   tia->collisions_enabled_bits = (tia->collisions_enabled_bits & ~bits) | mask;
-   enabled                      = tia->collisions_enabled_bits;
-
-   tia->missile0.collision_mask_enabled  = collision_mask_for(&tia->missile0, enabled & M0Bit);
-   tia->missile1.collision_mask_enabled  = collision_mask_for(&tia->missile1, enabled & M1Bit);
-   tia->player0.collision_mask_enabled   = collision_mask_for(&tia->player0, enabled & P0Bit);
-   tia->player1.collision_mask_enabled   = collision_mask_for(&tia->player1, enabled & P1Bit);
-   tia->ball.collision_mask_enabled      = collision_mask_for(&tia->ball, enabled & BLBit);
-   tia->playfield.collision_mask_enabled = collision_mask_for(&tia->playfield, enabled & PFBit);
-
-   return mask != 0;
-}
-
-bool tia_toggle_collisions(tia_t *tia, bool toggle)
-{
-   tia_toggle_collision(tia, AllBits, toggle
-      ? (tia->collisions_enabled_bits > 0 ? 0 : 1)
-      : tia->collisions_enabled_bits);
-
-   return tia->collisions_enabled_bits != 0;
-}
-
-bool tia_drive_unused_pins_random(tia_t *tia, uint8_t mode)
-{
-   /* If mode is 0 or 1, use it as a boolean (off or on). Otherwise, return
-      the state. */
-   if (mode == 0 || mode == 1)
-      tia->pins_driven = mode != 0;
-
-   return tia->pins_driven;
-}
-
-bool tia_toggle_jitter(tia_t *tia, uint8_t mode)
-{
-   switch (mode)
-   {
-      case 0:
-         tia->enable_jitter = false;
-         break;
-
-      case 1:
-         tia->enable_jitter = true;
-         break;
-
-      case 2:
-         tia->enable_jitter = !tia->enable_jitter;
-         break;
-
-      default:
-         break;
-   }
-
-   if (tia->frame_manager)
-      frame_manager_enable_jitter(tia->frame_manager, tia->enable_jitter);
-
-   return tia->enable_jitter;
-}
-
-void tia_set_jitter_sensitivity(tia_t *tia, int32_t sensitivity)
-{
-   tia->jitter_sensitivity = (uint8_t)sensitivity;
-
-   if (tia->frame_manager)
-      frame_manager_set_jitter_sensitivity(tia->frame_manager, sensitivity);
-}
-
-void tia_set_jitter_recovery_factor(tia_t *tia, int32_t factor)
-{
-   tia->jitter_recovery = (uint8_t)factor;
-
-   if (tia->frame_manager)
-      tia->frame_manager->jitter_recovery = tia->jitter_recovery;
-}
-
-/* ---------------------------------------------------------------------- */
 /* States                                                                 */
 /* ---------------------------------------------------------------------- */
 
@@ -3264,9 +2952,7 @@ bool tia_save(const tia_t *tia, serializer_t *out)
    player_save(&tia->player0, out);
    player_save(&tia->player1, out);
    ball_save(&tia->ball, out);
-   /* The audio has no state that changes with saving it, only a rewind
-      buffer it hands over. */
-   if (!tia_audio_save((tia_audio_t*)&tia->audio, out))
+   if (!tia_audio_save(&tia->audio, out))
       return false;
 
    for (i = 0; i < 4; ++i)
@@ -3307,11 +2993,6 @@ bool tia_save(const tia_t *tia, serializer_t *out)
    serializer_put_long(out, tia->timestamp);
 
    serializer_put_byte_array(out, tia->shadow_registers, sizeof(tia->shadow_registers));
-
-#ifdef DEBUGGER_SUPPORT
-   serializer_put_long(out, tia->cycles_at_frame_start);
-   serializer_put_long(out, tia->frame_wsync_cycles);
-#endif
 
    serializer_put_int(out, tia->frame_buffer_scanlines);
    serializer_put_int(out, tia->front_buffer_scanlines);
@@ -3385,11 +3066,6 @@ bool tia_load(tia_t *tia, serializer_t *in)
 
    serializer_get_byte_array(in, tia->shadow_registers, sizeof(tia->shadow_registers));
 
-#ifdef DEBUGGER_SUPPORT
-   tia->cycles_at_frame_start = serializer_get_long(in);
-   tia->frame_wsync_cycles    = serializer_get_long(in);
-#endif
-
    tia->frame_buffer_scanlines = serializer_get_int(in);
    tia->front_buffer_scanlines = serializer_get_int(in);
 
@@ -3400,30 +3076,6 @@ bool tia_load(tia_t *tia, serializer_t *in)
 
    /* The settings of this machine win over those of the state. */
    tia_apply_settings(tia);
-
-   return serializer_ok(in);
-}
-
-bool tia_save_display(const tia_t *tia, serializer_t *out)
-{
-   serializer_put_byte_array(out, tia->back_buffer, sizeof(tia->back_buffer));
-#ifndef __LIB_RETRO__
-   serializer_put_byte_array(out, tia->frame_buffer, TIA_FRAME_BUFFER_SIZE);
-   serializer_put_byte_array(out, tia->front_buffer, TIA_FRAME_BUFFER_SIZE);
-#endif
-   serializer_put_int(out, tia->frames_since_last_render);
-
-   return serializer_ok(out);
-}
-
-bool tia_load_display(tia_t *tia, serializer_t *in)
-{
-   serializer_get_byte_array(in, tia->back_buffer, sizeof(tia->back_buffer));
-#ifndef __LIB_RETRO__
-   serializer_get_byte_array(in, tia->frame_buffer, TIA_FRAME_BUFFER_SIZE);
-   serializer_get_byte_array(in, tia->front_buffer, TIA_FRAME_BUFFER_SIZE);
-#endif
-   tia->frames_since_last_render = serializer_get_int(in);
 
    return serializer_ok(in);
 }

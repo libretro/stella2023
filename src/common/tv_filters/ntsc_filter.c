@@ -33,11 +33,6 @@
 #include <math.h>
 #include <string.h>
 
-#ifdef HAVE_THREADS
-#include <rthreads/rthreads.h>
-#include <rthreads/tpool.h>
-#endif
-
 #include "ntsc_filter.h"
 #include "phosphor.h"
 
@@ -73,14 +68,6 @@ const ntsc_setup_t ntsc_setups[NTSC_NUM_PRESETS] = {
    { 0.2f, 0.1f,  0.5f,  0.5f,  0.5f },    /* badly adjusted TV */
    { 0.0f, 0.0f,  0.0f,  0.0f,  0.0f }
 };
-
-const char *ntsc_preset_name(enum ntsc_preset preset)
-{
-   static const char *const names[NTSC_NUM_PRESETS] = {
-      "Disabled", "RGB", "S-VIDEO", "COMPOSITE", "BAD ADJUST", "CUSTOM"
-   };
-   return names[preset];
-}
 
 /* ---------------------------------------------------------------------- */
 /* Kernels                                                                */
@@ -316,13 +303,7 @@ static void make_kernels(ntsc_filter_t *filter)
 void ntsc_filter_init(ntsc_filter_t *filter)
 {
    memset(filter, 0, sizeof(*filter));
-   filter->custom  = ntsc_setups[NTSC_PRESET_COMPOSITE];
-   filter->threads = 1;
-}
-
-void ntsc_filter_free(ntsc_filter_t *filter)
-{
-   ntsc_filter_enable_threads(filter, false);
+   filter->custom = ntsc_setups[NTSC_PRESET_COMPOSITE];
 }
 
 void ntsc_filter_set_preset(ntsc_filter_t *filter, enum ntsc_preset preset)
@@ -335,22 +316,6 @@ void ntsc_filter_set_palette(ntsc_filter_t *filter, const uint32_t *palette)
 {
    memcpy(filter->palette, palette, sizeof(filter->palette));
    make_kernels(filter);
-}
-
-static float load_value(const settings_t *settings, const char *key)
-{
-   const float value = (float)settings_get_double(settings, key);
-
-   return value < -1.0f ? -1.0f : value > 1.0f ? 1.0f : value;
-}
-
-void ntsc_filter_load_custom(ntsc_filter_t *filter, const settings_t *settings)
-{
-   filter->custom.sharpness  = load_value(settings, "tv.sharpness");
-   filter->custom.resolution = load_value(settings, "tv.resolution");
-   filter->custom.artifacts  = load_value(settings, "tv.artifacts");
-   filter->custom.fringing   = load_value(settings, "tv.fringing");
-   filter->custom.bleed      = load_value(settings, "tv.bleed");
 }
 
 /* ---------------------------------------------------------------------- */
@@ -429,96 +394,28 @@ static void filter_row(const uint32_t (*kernels)[NTSC_FILTER_ENTRY_SIZE],
    out[5] = 0;
 }
 
-static void render_slice(void *data)
+void ntsc_filter_render(const ntsc_filter_t *filter, const uint8_t *in, uint32_t width,
+      uint32_t height, uint32_t *out, uint32_t pitch, uint32_t *previous,
+      uint16_t glow)
 {
    uint32_t y;
-   const ntsc_slice_t *slice = (const ntsc_slice_t*)data;
-   const uint32_t first      = slice->height * slice->index / slice->filter->threads;
-   const uint32_t end        = slice->height * (slice->index + 1) / slice->filter->threads;
-   const uint32_t out_width  = NTSC_FILTER_WIDTH(slice->width);
-   const uint8_t *in         = slice->in + (size_t)slice->width * first;
-   uint32_t *out             = slice->out + (size_t)slice->pitch * first;
+   const uint32_t out_width = NTSC_FILTER_WIDTH(width);
    const uint32_t (*kernels)[NTSC_FILTER_ENTRY_SIZE] =
-         (const uint32_t (*)[NTSC_FILTER_ENTRY_SIZE])slice->filter->kernels;
+         (const uint32_t (*)[NTSC_FILTER_ENTRY_SIZE])filter->kernels;
 
-   if (!slice->previous)
+   if (!previous)
    {
-      for (y = first; y < end; y++, in += slice->width, out += slice->pitch)
-         filter_row(kernels, in, slice->width, out);
+      for (y = 0; y < height; y++, in += width, out += pitch)
+         filter_row(kernels, in, width, out);
    }
    else
    {
       uint32_t row[NTSC_FILTER_WIDTH(160)];
-      uint32_t *previous = slice->previous + (size_t)out_width * first;
 
-      for (y = first; y < end; y++, in += slice->width, out += slice->pitch,
-            previous += out_width)
+      for (y = 0; y < height; y++, in += width, out += pitch, previous += out_width)
       {
-         filter_row(kernels, in, slice->width, row);
-         phosphor_blend_row(slice->glow, row, previous, out, out_width);
+         filter_row(kernels, in, width, row);
+         phosphor_blend_row(glow, row, previous, out, out_width);
       }
    }
-}
-
-void ntsc_filter_enable_threads(ntsc_filter_t *filter, bool enable)
-{
-#ifdef HAVE_THREADS
-   unsigned fast = 1;
-   unsigned slow = 0;
-
-   if (filter->pool)
-      tpool_destroy(filter->pool);
-   filter->pool    = NULL;
-   filter->threads = 1;
-
-   /* Leave a core to the emulation */
-   if (enable && sthread_get_core_topology(&fast, &slow) && fast + slow > 2)
-   {
-      const uint32_t threads = fast + slow - 1 < NTSC_FILTER_THREADS ?
-         fast + slow - 1 : NTSC_FILTER_THREADS;
-
-      if ((filter->pool = tpool_create(threads - 1)))
-         filter->threads = threads;
-   }
-#else
-   (void)enable;
-   filter->threads = 1;
-#endif
-}
-
-void ntsc_filter_render(ntsc_filter_t *filter, const uint8_t *in, uint32_t width,
-      uint32_t height, uint32_t *out, uint32_t pitch, uint32_t *previous,
-      uint16_t glow)
-{
-   uint32_t i;
-
-   for (i = 0; i < filter->threads; i++)
-   {
-      ntsc_slice_t *slice = &filter->slices[i];
-
-      slice->filter   = filter;
-      slice->in       = in;
-      slice->out      = out;
-      slice->previous = previous;
-      slice->width    = width;
-      slice->height   = height;
-      slice->pitch    = pitch;
-      slice->index    = i;
-      slice->glow     = glow;
-   }
-
-#ifdef HAVE_THREADS
-   /* A slice that cannot be posted is rendered right here */
-   for (i = 1; i < filter->threads; i++)
-      if (!tpool_add_work(filter->pool, render_slice, &filter->slices[i]))
-         render_slice(&filter->slices[i]);
-#endif
-
-   /* Keep the calling thread busy too */
-   render_slice(&filter->slices[0]);
-
-#ifdef HAVE_THREADS
-   if (filter->pool)
-      tpool_wait(filter->pool);
-#endif
 }

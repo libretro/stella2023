@@ -28,9 +28,6 @@
 #include "rom_detect.h"
 #include "serializer.h"
 
-/* The part of a streamed movie that is read to recognise it: two fields */
-#define MVC_FRAME_SIZE (2 * 4096)
-
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 
 /* Whether one of the rows of 'table' is found in the image */
@@ -810,32 +807,6 @@ enum bankswitch_type rom_detect_bankswitch(const uint8_t *image, size_t size)
    logger_debug(text);
 
    return type;
-}
-
-size_t rom_detect_streamed(const char *path)
-{
-   serializer_t s;
-   uint8_t *image;
-   size_t found = 0;
-
-   if (bankswitch_from_extension(path) == BS_MVC)
-      return MVC_FRAME_SIZE;
-
-   if (!serializer_open(&s, path, SERIALIZER_READ_ONLY))
-      return 0;
-
-   if ((image = (uint8_t*)malloc(MVC_FRAME_SIZE)))
-   {
-      static const uint8_t sig[] = { 'M', 'V', 'C', 0 };  /* MVC version 0 */
-
-      serializer_get_byte_array(&s, image, MVC_FRAME_SIZE);  /* fails if it is shorter */
-      if (serializer_ok(&s) && search_for_bytes(image, MVC_FRAME_SIZE, sig, sizeof(sig), 1))
-         found = MVC_FRAME_SIZE;
-      free(image);
-   }
-   serializer_free(&s);
-
-   return found;
 }
 
 static bool uses_joystick_button(const uint8_t *image, size_t size,

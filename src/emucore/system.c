@@ -49,40 +49,6 @@ static bool riot_device_poke(void *data, uint16_t address, uint8_t value)
    return m6532_poke((m6532_t*)data, address, value);
 }
 
-#ifdef DEBUGGER_SUPPORT
-static system_access_flags_t tia_device_get_access_flags(void *data, uint16_t address)
-{
-   return tia_get_access_flags((tia_t*)data, address);
-}
-
-static void tia_device_set_access_flags(void *data, uint16_t address,
-                                        system_access_flags_t flags)
-{
-   tia_set_access_flags((tia_t*)data, address, flags);
-}
-
-static void tia_device_increase_access_counter(void *data, uint16_t address, bool is_write)
-{
-   tia_increase_access_counter((tia_t*)data, address, is_write);
-}
-
-static system_access_flags_t riot_device_get_access_flags(void *data, uint16_t address)
-{
-   return m6532_get_access_flags((m6532_t*)data, address);
-}
-
-static void riot_device_set_access_flags(void *data, uint16_t address,
-                                         system_access_flags_t flags)
-{
-   m6532_set_access_flags((m6532_t*)data, address, flags);
-}
-
-static void riot_device_increase_access_counter(void *data, uint16_t address, bool is_write)
-{
-   m6532_increase_access_counter((m6532_t*)data, address, is_write);
-}
-#endif
-
 void system_init(system_t *system, rng_t *rng, m6502_t *cpu, m6532_t *riot, tia_t *tia,
                  system_device_t *cart, const system_host_t *host)
 {
@@ -109,16 +75,6 @@ void system_init(system_t *system, rng_t *rng, m6502_t *cpu, m6532_t *riot, tia_
    system->riot_device.data = riot;
    system->riot_device.peek = riot_device_peek;
    system->riot_device.poke = riot_device_poke;
-
-#ifdef DEBUGGER_SUPPORT
-   system->tia_device.get_access_flags        = tia_device_get_access_flags;
-   system->tia_device.set_access_flags        = tia_device_set_access_flags;
-   system->tia_device.increase_access_counter = tia_device_increase_access_counter;
-
-   system->riot_device.get_access_flags        = riot_device_get_access_flags;
-   system->riot_device.set_access_flags        = riot_device_set_access_flags;
-   system->riot_device.increase_access_counter = riot_device_increase_access_counter;
-#endif
 
    /* Nothing is on the bus yet */
    for (page = 0; page < SYSTEM_NUM_PAGES; ++page)
@@ -193,46 +149,12 @@ void system_console_changed(system_t *system, enum console_timing timing)
       system->cart->console_changed(system->cart->data, timing);
 }
 
-bool system_is_page_dirty(const system_t *system, uint16_t start_address,
-                          uint16_t end_address)
-{
-   const uint16_t start_page = system_page_of(start_address);
-   const uint16_t end_page   = system_page_of(end_address);
-   uint16_t page;
-
-   for (page = start_page; page <= end_page; ++page)
-      if (system->page_is_dirty_table[page])
-         return true;
-
-   return false;
-}
-
 void system_clear_dirty_pages(system_t *system)
 {
    memset(system->page_is_dirty_table, 0, sizeof(system->page_is_dirty_table));
 }
 
-#ifdef DEBUGGER_SUPPORT
-/* Keep track of what the address is used for and how often. */
-#define track_access(access, address, flags, counter, is_write) \
-   do { \
-      if ((access)->rom_access_base) \
-         *((access)->rom_access_base + ((address) & SYSTEM_PAGE_MASK)) \
-            |= ((flags) | ((address) & SYSTEM_ACCESS_HADDR)); \
-      else if ((access)->device->set_access_flags) \
-         (access)->device->set_access_flags((access)->device->data, address, flags); \
-      if ((flags) != SYSTEM_ACCESS_NONE) \
-      { \
-         if ((access)->counter) \
-            *((access)->counter + ((address) & SYSTEM_PAGE_MASK)) += 1; \
-         else if ((access)->device->increase_access_counter) \
-            (access)->device->increase_access_counter((access)->device->data, address, \
-                                                      is_write); \
-      } \
-   } while (0)
-#else
 #define track_access(access, address, flags, counter, is_write) ((void)(flags))
-#endif
 
 uint8_t system_peek(system_t *system, uint16_t address, system_access_flags_t flags)
 {
@@ -246,10 +168,7 @@ uint8_t system_peek(system_t *system, uint16_t address, system_access_flags_t fl
       ? *(access->direct_peek_base + (address & SYSTEM_PAGE_MASK))
       : access->device->peek(access->device->data, address);
 
-#ifdef DEBUGGER_SUPPORT
-   if (!system->data_bus_locked)
-#endif
-      system->data_bus_state = result;
+   system->data_bus_state = result;
 
    return result;
 }
@@ -274,49 +193,8 @@ void system_poke(system_t *system, uint16_t address, uint8_t value,
       system->page_is_dirty_table[page] = access->device->poke
          ? access->device->poke(access->device->data, address, value) : false;
 
-#ifdef DEBUGGER_SUPPORT
-   if (!system->data_bus_locked)
-#endif
-      system->data_bus_state = value;
+   system->data_bus_state = value;
 }
-
-#ifdef DEBUGGER_SUPPORT
-system_access_flags_t system_get_access_flags(const system_t *system, uint16_t address)
-{
-   const system_page_access_t *access = system_get_page_access(system, address);
-
-   if (access->rom_access_base)
-      return *(access->rom_access_base + (address & SYSTEM_PAGE_MASK));
-   if (access->device->get_access_flags)
-      return access->device->get_access_flags(access->device->data, address);
-   return SYSTEM_ACCESS_NONE;
-}
-
-void system_set_access_flags(const system_t *system, uint16_t address,
-                             system_access_flags_t flags)
-{
-   const system_page_access_t *access = system_get_page_access(system, address);
-
-   if (access->rom_access_base)
-      *(access->rom_access_base + (address & SYSTEM_PAGE_MASK))
-         |= (flags | (address & SYSTEM_ACCESS_HADDR));
-   else if (access->device->set_access_flags)
-      access->device->set_access_flags(access->device->data, address, flags);
-}
-
-void system_increase_access_counter(const system_t *system, uint16_t address,
-                                    bool is_write)
-{
-   const system_page_access_t *access   = system_get_page_access(system, address);
-   system_access_counter_t *rom_counter =
-      is_write ? access->rom_poke_counter : access->rom_peek_counter;
-
-   if (rom_counter)
-      *(rom_counter + (address & SYSTEM_PAGE_MASK)) += 1;
-   else if (access->device->increase_access_counter)
-      access->device->increase_access_counter(access->device->data, address, is_write);
-}
-#endif
 
 bool system_save(system_t *system, serializer_t *out)
 {

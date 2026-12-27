@@ -74,7 +74,6 @@ bool palette_load_user(palette_t *palette, const uint8_t *data, size_t size);
 
 /* The standard one if there is no user palette, or for an unknown name. */
 enum palette_type palette_type_from_name(const palette_t *palette, const char *name);
-const char *palette_type_name(enum palette_type type);
 
 /* All colors as 0x00RRGGBB, by the values that the TIA uses. The odd ones are
    the same in grey. */

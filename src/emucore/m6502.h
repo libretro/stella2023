@@ -38,29 +38,9 @@ RETRO_BEGIN_DECLS
 #define M6502_MASKABLE_INTERRUPT_BIT    0x04
 #define M6502_NONMASKABLE_INTERRUPT_BIT 0x08
 
-/* What the debugger hook that runs before each instruction decided. */
-enum m6502_hook_result
-{
-   M6502_HOOK_CONTINUE,
-   M6502_HOOK_RETURN,     /* leave m6502_execute, the result is filled in */
-   M6502_HOOK_FATAL       /* the message of the result is filled in        */
-};
-
-struct m6502;
-
 typedef struct m6502
 {
    system_t *system;
-
-   /* Debugger hooks, called with 'hook_data'; all may be NULL. */
-   void *hook_data;
-   enum m6502_hook_result (*before_instruction)(void *data, dispatch_result_t *result,
-                                                uint64_t current_cycles);
-   /* Returns whether to leave m6502_execute. */
-   bool (*after_instruction)(void *data, dispatch_result_t *result,
-                             uint64_t current_cycles, uint16_t old_pc);
-   void (*peeked)(void *data, uint16_t address, system_access_flags_t flags);
-   void (*poked)(void *data, uint16_t address);
 
    uint64_t last_break_cycle;
 
@@ -109,8 +89,6 @@ typedef struct m6502
    bool ghost_reads_trap;
    bool read_from_write_port_break;
    bool write_to_read_port_break;
-   /* Debugger: have TIA and RIOT catch up after every instruction. */
-   bool step_state_by_instruction;
    bool log_breaks;
    bool log_trace;
 } m6502_t;
@@ -118,9 +96,6 @@ typedef struct m6502
 void m6502_init(m6502_t *cpu);
 
 void m6502_reset(m6502_t *cpu);
-
-#define m6502_irq(cpu) ((void)((cpu)->execution_status |= M6502_MASKABLE_INTERRUPT_BIT))
-#define m6502_nmi(cpu) ((void)((cpu)->execution_status |= M6502_NONMASKABLE_INTERRUPT_BIT))
 
 /* Have the CPU wait for the TIA to finish the line. */
 #define m6502_request_halt(cpu)       ((void)((cpu)->halt_requested = true))
@@ -134,10 +109,6 @@ void m6502_reset(m6502_t *cpu);
   The CPU stops after the current instruction, with 'message' in the result.
 */
 void m6502_raise_fatal(m6502_t *cpu, const char *message);
-
-#define m6502_fatal_error(cpu) (((cpu)->execution_status & M6502_FATAL_ERROR_BIT) != 0)
-
-#define m6502_last_was_ghost_peek(cpu) ((cpu)->flags == 0)
 
 /**
   Run instructions until 'cycles' are used up, m6502_stop is called or an

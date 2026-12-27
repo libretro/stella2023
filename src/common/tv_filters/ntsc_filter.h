@@ -44,7 +44,6 @@ RETRO_BEGIN_DECLS
 
 #define NTSC_FILTER_COLORS     256
 #define NTSC_FILTER_ENTRY_SIZE 28
-#define NTSC_FILTER_THREADS    4
 
 /* The pixels of a filtered row, for an even number of them in it */
 #define NTSC_FILTER_WIDTH(width) ((((width) - 1) / 2 + 1) * 7 + 8)
@@ -70,21 +69,6 @@ typedef struct ntsc_setup
    float bleed;         /* color bleed (color resolution reduction) */
 } ntsc_setup_t;
 
-struct ntsc_filter;
-
-typedef struct ntsc_slice
-{
-   struct ntsc_filter *filter;
-   const uint8_t *in;
-   uint32_t *out;
-   uint32_t *previous;
-   uint32_t width;
-   uint32_t height;
-   uint32_t pitch;
-   uint32_t index;
-   uint16_t glow;
-} ntsc_slice_t;
-
 /**
   Makes a picture look like that of a TV of the time, with the signal that a
   2600 has sent to it.
@@ -95,27 +79,18 @@ typedef struct ntsc_filter
    uint32_t palette[NTSC_FILTER_COLORS];
    enum ntsc_preset preset;
    ntsc_setup_t custom;
-
-   struct tpool *pool;           /* or NULL */
-   uint32_t threads;             /* with the one that calls */
-   ntsc_slice_t slices[NTSC_FILTER_THREADS];
 } ntsc_filter_t;
 
 /* Off, and with a black palette */
 void ntsc_filter_init(ntsc_filter_t *filter);
-void ntsc_filter_free(ntsc_filter_t *filter);
 
 /* What the presets are, but for the custom one */
 extern const ntsc_setup_t ntsc_setups[NTSC_NUM_PRESETS];
-const char *ntsc_preset_name(enum ntsc_preset preset);
 
 /* The custom preset is what 'custom' says at this time. */
 void ntsc_filter_set_preset(ntsc_filter_t *filter, enum ntsc_preset preset);
-void ntsc_filter_load_custom(ntsc_filter_t *filter, const settings_t *settings);
 /* 0x00RRGGBB for each color */
 void ntsc_filter_set_palette(ntsc_filter_t *filter, const uint32_t *palette);
-/* Share the work between the cores, if there are any that have nothing to do */
-void ntsc_filter_enable_threads(ntsc_filter_t *filter, bool enable);
 
 /**
   Filter a picture of 'width' pixels a row into 'out', whose rows are 'pitch'
@@ -125,7 +100,7 @@ void ntsc_filter_enable_threads(ntsc_filter_t *filter, bool enable);
   afterglows as 'glow' says (see phosphor.h). The result is kept there for the
   next picture.
 */
-void ntsc_filter_render(ntsc_filter_t *filter, const uint8_t *in, uint32_t width,
+void ntsc_filter_render(const ntsc_filter_t *filter, const uint8_t *in, uint32_t width,
       uint32_t height, uint32_t *out, uint32_t pitch, uint32_t *previous,
       uint16_t glow);
 

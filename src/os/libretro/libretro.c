@@ -127,7 +127,7 @@ static void fallback_log(enum retro_log_level level, const char *format, ...)
    va_end(args);
 }
 
-void libretro_logger(int level, const char *message)
+void logger_log(const char *message, enum logger_level level)
 {
    const enum retro_log_level mode = level == LOGGER_DEBUG ? RETRO_LOG_DEBUG :
       level == LOGGER_ERROR ? RETRO_LOG_ERROR : RETRO_LOG_INFO;
@@ -367,11 +367,6 @@ static void render_video(void)
 /* ---------------------------------------------------------------------- */
 
 static void on_message(void *data, const char *text) { }
-static void on_gauge(void *data, const char *what, const char *text, int value,
-                     int min, int max) { }
-static void on_change(void *data) { }
-static bool on_format_changed(void *data) { return false; }
-static bool on_ask_recording(void *data) { return false; }
 static void on_map_controller(void *data, enum controller_type type, enum controller_jack jack,
                               enum controller_type first, enum controller_type second) { }
 
@@ -383,11 +378,6 @@ static void on_set_phosphor(void *data, bool enable, int blend)
 static void on_phosphor_detected(void *data, bool enable)
 {
    picture_enable_phosphor(&picture, enable, -1);
-}
-
-static bool on_ask_phosphor(void *data)
-{
-   return picture.phosphor;
 }
 
 /* The frontend loads and saves this memory, so no file is involved */
@@ -426,7 +416,6 @@ static void destroy_console(void)
    cartridge_delete(cart);
    console = NULL;
    cart    = NULL;
-   picture_free(&picture);
    properties_free(&properties);
    properties_set_free(&known_properties);
    settings_free(&settings);
@@ -514,18 +503,9 @@ static bool open_console(void)
    char file[300];
 
    memset(&config, 0, sizeof(config));
-   config.host.message             = on_message;
-   config.host.gauge               = on_gauge;
-   config.host.open_video          = on_change;
-   config.host.format_changed      = on_format_changed;
-   config.host.filter_changed      = on_change;
-   config.host.set_phosphor        = on_set_phosphor;
-   config.host.has_phosphor        = on_ask_phosphor;
-   config.host.phosphor_detected   = on_phosphor_detected;
-   config.host.map_controller      = on_map_controller;
-   config.host.controllers_changed = on_change;
-   config.host.mode_changed        = on_change;
-   config.host.is_recording        = on_ask_recording;
+   config.host.set_phosphor            = on_set_phosphor;
+   config.host.phosphor_detected       = on_phosphor_detected;
+   config.host.map_controller          = on_map_controller;
    config.host.controllers.picture     = on_ask_picture;
    config.host.controllers.file_exists = on_ask_file;
    config.host.controllers.eeprom_lend = on_lend_eeprom;
@@ -566,7 +546,6 @@ static bool create_console(void)
    picture_init(&picture);
    palette_init(&palette, &settings);
    console_load_controller_settings(&settings);
-   logger_set_parameters(LOGGER_INFO, false);
 
    settings_set(&settings, "format", display_format_name(setting_console));
    if (setting_savekey)
@@ -580,8 +559,7 @@ static bool create_console(void)
    properties_set_init(&known_properties);
    if (!open_cart())
    {
-      picture_free(&picture);
-      properties_free(&properties);
+         properties_free(&properties);
       properties_set_free(&known_properties);
       settings_free(&settings);
       return false;

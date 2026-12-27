@@ -30,17 +30,10 @@
 #define CPU_INLINE static INLINE
 #endif
 
-#ifdef DEBUGGER_SUPPORT
-#define DISASM_CODE  SYSTEM_ACCESS_CODE
-#define DISASM_DATA  SYSTEM_ACCESS_DATA
-#define DISASM_WRITE SYSTEM_ACCESS_WRITE
-#define DISASM_NONE  SYSTEM_ACCESS_NONE
-#else
 #define DISASM_CODE  0
 #define DISASM_DATA  0
 #define DISASM_WRITE 0
 #define DISASM_NONE  0
-#endif
 
 void m6502_init(m6502_t *cpu)
 {
@@ -158,11 +151,6 @@ CPU_INLINE uint8_t cpu_peek(m6502_t *cpu, uint16_t address, system_access_flags_
    result     = system_peek(cpu->system, address, flags);
    cpu->last_peek_address = address;
 
-#ifdef DEBUGGER_SUPPORT
-   if (cpu->peeked)
-      cpu->peeked(cpu->hook_data, address, flags);
-#endif
-
    return result;
 }
 
@@ -178,11 +166,6 @@ CPU_INLINE void cpu_poke(m6502_t *cpu, uint16_t address, uint8_t value,
    ++cpu->icycles;
    system_poke(cpu->system, address, value, flags);
    cpu->last_poke_address = address;
-
-#ifdef DEBUGGER_SUPPORT
-   if (cpu->poked)
-      cpu->poked(cpu->hook_data, address);
-#endif
 }
 
 static void interrupt_handler(m6502_t *cpu)
@@ -271,27 +254,6 @@ CPU_INLINE void execute(m6502_t *cpu, uint64_t cycles, dispatch_result_t *result
       {
          uint16_t operandAddress = 0, intermediateAddress = 0;
          uint8_t operand = 0;
-#ifdef DEBUGGER_SUPPORT
-         uint16_t old_pc;
-
-         if (cpu->before_instruction)
-         {
-            const enum m6502_hook_result hooked =
-               cpu->before_instruction(cpu->hook_data, result, current_cycles);
-
-            if (hooked == M6502_HOOK_RETURN)
-               return;
-            if (hooked == M6502_HOOK_FATAL)
-            {
-               cpu->data_address_for_poke = 0;
-               cpu->icycles               = 0;
-               cpu->execution_status     |= M6502_FATAL_ERROR_BIT;
-               current_cycles             = system->cycles - previous_cycles;
-               continue;
-            }
-         }
-         old_pc = PC;
-#endif
 
          cpu->data_address_for_poke = 0;
 
@@ -318,24 +280,7 @@ CPU_INLINE void execute(m6502_t *cpu, uint64_t cycles, dispatch_result_t *result
          (void)intermediateAddress;
          (void)operand;
 
-#ifdef DEBUGGER_SUPPORT
-         if (!(cpu->execution_status & M6502_FATAL_ERROR_BIT) && cpu->after_instruction
-               && cpu->after_instruction(cpu->hook_data, result, current_cycles, old_pc))
-            return;
-#endif
-
          current_cycles = system->cycles - previous_cycles;
-
-#ifdef DEBUGGER_SUPPORT
-         if (cpu->step_state_by_instruction)
-         {
-            /* Check out M6502_execute for an explanation. */
-            handle_halt(cpu);
-
-            tia_update_emulation(system->tia);
-            m6532_update_emulation(system->riot);
-         }
-#endif
       }
 
       /* See if we need to handle an interrupt */
@@ -402,15 +347,6 @@ bool m6502_execute(m6502_t *cpu, uint64_t cycles, dispatch_result_t *result)
    }
 
    execute(cpu, cycles, result);
-
-#ifdef DEBUGGER_SUPPORT
-   /* Debugger hack: this ensures that stepping a "STA WSYNC" will actually
-      end at the beginning of the next line (otherwise, the next instruction
-      would be stepped in order for the halt to take effect). This would
-      trip up developers. We risk no issues by doing this as long as halt is
-      idempotent. */
-   handle_halt(cpu);
-#endif
 
    /* Make sure that the hardware state matches the current system clock.
       This is necessary to maintain a consistent state for the debugger

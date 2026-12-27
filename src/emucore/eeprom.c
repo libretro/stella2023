@@ -44,26 +44,6 @@ void eeprom_init(eeprom_t *eeprom, uint8_t *data)
    eeprom->data_out = 1;
 }
 
-void eeprom_reset(eeprom_t *eeprom)
-{
-   memset(eeprom->page_used, 0, sizeof(eeprom->page_used));
-}
-
-void eeprom_erase(eeprom_t *eeprom, bool only_used)
-{
-   unsigned page;
-
-   for (page = 0; page < EEPROM_NUM_PAGES; page++)
-      if (!only_used || eeprom->page_used[page])
-      {
-         memset(&eeprom->data[page * EEPROM_PAGE_SIZE], EEPROM_INITIAL_VALUE, EEPROM_PAGE_SIZE);
-         eeprom->changed = true;
-      }
-}
-
-#define USE_PAGE(eeprom) \
-   ((eeprom)->page_used[((eeprom)->address & ADDRESS_MASK) / EEPROM_PAGE_SIZE] = true)
-
 /* SDA falls while the clock is high */
 static void start_condition(eeprom_t *eeprom, uint64_t now)
 {
@@ -93,7 +73,6 @@ static unsigned stop_condition(eeprom_t *eeprom, uint64_t now)
       eeprom->busy_since = now;
 
       /* That can't go past the end of a page */
-      USE_PAGE(eeprom);
       for (i = 3; i < eeprom->packet_size; i++)
       {
          eeprom->data[eeprom->address++ & ADDRESS_MASK] = eeprom->packet[i];
@@ -168,7 +147,6 @@ static unsigned clock_fall(eeprom_t *eeprom)
          }
          eeprom->state = EEPROM_SEND;
          eeprom->shift = (eeprom->data[eeprom->address & ADDRESS_MASK] << 1) | 1;
-         USE_PAGE(eeprom);
          done = EEPROM_HAS_READ;
          /* fall through */
       case EEPROM_SEND:

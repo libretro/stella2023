@@ -71,7 +71,7 @@
       <OmitFramePointers>true</OmitFramePointers>
       <WholeProgramOptimization>false</WholeProgramOptimization>
       <AdditionalIncludeDirectories>..\..\..\libretro-common\include;.\;..\..\emucore;..\..\emucore\tia;..\..\emucore\tia\frame-manager;..\..\common;..\..\common\tv_filters;..\..\os\libretro;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>__LIB_RETRO__;__WIN32__;NDEBUG;SOUND_SUPPORT;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>__WIN32__;NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
       <PrecompiledHeader>
       </PrecompiledHeader>
@@ -106,7 +106,7 @@
       <InlineFunctionExpansion>Default</InlineFunctionExpansion>
       <OmitFramePointers>true</OmitFramePointers>
       <AdditionalIncludeDirectories>..\..\..\libretro-common\include;.\;..\..\emucore;..\..\emucore\tia;..\..\emucore\tia\frame-manager;..\..\common;..\..\common\tv_filters;..\..\os\libretro;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>__LIB_RETRO__;__WIN32__;NDEBUG;SOUND_SUPPORT;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>__WIN32__;NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
       <PrecompiledHeader>
       </PrecompiledHeader>
@@ -133,9 +133,6 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\..\libretro-common\formats\json\rjson.c">
-      <CompileAs>CompileAsC</CompileAs>
-    </ClCompile>
     <ClCompile Include="..\..\..\libretro-common\string\rstrtod.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
@@ -179,9 +176,6 @@
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
     <ClCompile Include="..\..\emucore\plus_rom.c">
-      <CompileAs>CompileAsC</CompileAs>
-    </ClCompile>
-    <ClCompile Include="..\..\common\logger.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
     <ClCompile Include="..\..\emucore\bankswitch.c">
@@ -307,9 +301,6 @@
     <ClCompile Include="..\..\common\tv_filters\ntsc_filter.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
-    <ClCompile Include="..\..\common\json_text.c">
-      <CompileAs>CompileAsC</CompileAs>
-    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\common\version.h" />
@@ -324,11 +315,9 @@
     <ClInclude Include="..\..\emucore\console.h" />
     <ClInclude Include="..\..\emucore\emulation_timing.h" />
     <ClInclude Include="..\..\emucore\cart_create.h" />
-    <ClInclude Include="..\..\common\audio_queue.h" />
     <ClInclude Include="..\..\common\audio_settings.h" />
     <ClInclude Include="..\..\emucore\properties.h" />
     <ClInclude Include="..\..\emucore\settings.h" />
-    <ClInclude Include="..\..\emucore\store.h" />
     <ClInclude Include="..\..\emucore\switches.h" />
     <ClInclude Include="..\..\emucore\machine.h" />
     <ClInclude Include="..\..\emucore\controller.h" />

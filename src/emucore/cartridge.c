@@ -58,41 +58,16 @@ uint8_t cartridge_peek_ram(cartridge_t *cart, uint8_t *dest, uint16_t address)
 
    /* Reading from the write port triggers an unwanted write, but only in
       normal emulation mode */
-#ifdef DEBUGGER_SUPPORT
-   if (!cart->hotspots_locked && !cart->system->autodetect)
-   {
-      /* Recorded here, judged by cartridge_poke_ram() */
-      if (cart->ram_read_count < CARTRIDGE_MAX_RAM_READS)
-         cart->ram_reads[cart->ram_read_count++] = address;
-      *dest = value;
-   }
-#else
    if (!cart->system->autodetect)
       *dest = value;
-#endif
 
    return value;
 }
 
 void cartridge_poke_ram(cartridge_t *cart, uint8_t *dest, uint16_t address, uint8_t value)
 {
-#ifdef DEBUGGER_SUPPORT
-   int i;
-
-   for (i = 0; i < cart->ram_read_count; i++)
-   {
-      if (cart->ram_reads[i] == address)
-      {
-         cart->ram_read_count--;
-         for (; i < cart->ram_read_count; i++)
-            cart->ram_reads[i] = cart->ram_reads[i + 1];
-         break;
-      }
-   }
-#else
    (void)cart;
    (void)address;
-#endif
 
    *dest = value;
 }
@@ -275,7 +250,6 @@ void cartridge_init(cartridge_t *cart, uint32_t seed, const settings_t *settings
    cart->start_bank         = 0;
    cart->wanted_bank        = -1;
    cart->ram_write_access   = 0;
-   cart->ram_read_count     = 0;
    cart->bank_changed       = true;
    cart->hotspots_locked    = false;
    cart->random_hotspots    = settings_developer(settings) &&

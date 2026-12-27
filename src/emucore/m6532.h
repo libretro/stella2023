@@ -36,13 +36,6 @@ RETRO_BEGIN_DECLS
 #define M6532_PA7_BIT   0x40
 
 #define M6532_RAM_SIZE   0x80
-#define M6532_RAM_MASK   (M6532_RAM_SIZE - 1)
-#define M6532_STACK_SIZE M6532_RAM_SIZE
-#define M6532_STACK_MASK M6532_RAM_MASK
-#define M6532_STACK_BIT  0x100
-#define M6532_IO_SIZE    0x20
-#define M6532_IO_MASK    (M6532_IO_SIZE - 1)
-#define M6532_IO_BIT     0x200
 
 typedef struct m6532
 {
@@ -72,23 +65,6 @@ typedef struct m6532
    bool edge_detect_positive;
 
    uint8_t ram[M6532_RAM_SIZE];
-
-#ifdef DEBUGGER_SUPPORT
-   /* How every byte has been used, and how often. Zero page and stack are
-      the same RAM; the first two accesses of a zero page address don't
-      count. */
-   system_access_flags_t ram_access_base[M6532_RAM_SIZE];
-   system_access_flags_t stack_access_base[M6532_STACK_SIZE];
-   system_access_flags_t io_access_base[M6532_IO_SIZE];
-   system_access_counter_t ram_access_counter[M6532_RAM_SIZE * 2];
-   system_access_counter_t stack_access_counter[M6532_STACK_SIZE * 2];
-   system_access_counter_t io_access_counter[M6532_IO_SIZE * 2];
-   uint8_t zp_access_delay[M6532_RAM_SIZE];
-
-   uint16_t tim_read_cycles;
-   bool tim_wrapped_on_read;
-   bool tim_wrapped_on_write;
-#endif
 } m6532_t;
 
 void m6532_init(m6532_t *riot);
@@ -106,19 +82,6 @@ bool m6532_poke(m6532_t *riot, uint16_t address, uint8_t value);
 
 bool m6532_save(const m6532_t *riot, serializer_t *out);
 bool m6532_load(m6532_t *riot, serializer_t *in);
-
-#ifdef DEBUGGER_SUPPORT
-uint8_t m6532_intim(m6532_t *riot);
-uint8_t m6532_timint(m6532_t *riot);
-int32_t m6532_intim_clocks(m6532_t *riot);
-#define m6532_timer_clocks(riot) \
-   ((uint32_t)((riot)->system->cycles - (riot)->set_timer_cycle))
-#define m6532_reset_tim_read_cycles(riot) ((void)((riot)->tim_read_cycles = 0))
-
-system_access_flags_t m6532_get_access_flags(const m6532_t *riot, uint16_t address);
-void m6532_set_access_flags(m6532_t *riot, uint16_t address, system_access_flags_t flags);
-void m6532_increase_access_counter(m6532_t *riot, uint16_t address, bool is_write);
-#endif
 
 RETRO_END_DECLS
 

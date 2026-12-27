@@ -8,7 +8,6 @@ endif
 SOURCES_C := \
 	$(CORE_DIR)/os/libretro/libretro.c \
 	$(CORE_DIR)/common/audio_settings.c \
-	$(CORE_DIR)/common/json_text.c \
 	$(CORE_DIR)/common/mouse_control.c \
 	$(CORE_DIR)/common/palette.c \
 	$(CORE_DIR)/common/phosphor.c \
@@ -18,7 +17,6 @@ SOURCES_C := \
 	$(CORE_DIR)/emucore/m6502.c \
 	$(CORE_DIR)/emucore/m6532.c \
 	$(CORE_DIR)/emucore/md5_text.c \
-	$(CORE_DIR)/common/logger.c \
 	$(CORE_DIR)/emucore/bankswitch.c \
 	$(CORE_DIR)/emucore/cart_4a50.c \
 	$(CORE_DIR)/emucore/cart_ar.c \
@@ -63,5 +61,4 @@ SOURCES_C := \
 	$(CORE_DIR)/emucore/tia/tia_audio.c \
 	$(CORE_DIR)/emucore/tia/tia_input.c \
 	$(LIBRETRO_COMM_DIR)/utils/md5.c \
-	$(LIBRETRO_COMM_DIR)/formats/json/rjson.c \
 	$(LIBRETRO_COMM_DIR)/string/rstrtod.c

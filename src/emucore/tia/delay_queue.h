@@ -75,14 +75,6 @@ bool delay_queue_load(delay_queue_t *queue, serializer_t *in);
  * queued is written. */
 size_t delay_queue_save_room(const delay_queue_t *queue);
 
-void delay_queue_iterator_start(delay_queue_iterator_t *it, const delay_queue_t *queue);
-bool delay_queue_iterator_next(delay_queue_iterator_t *it);
-
-#define delay_queue_iterator_is_valid(it) ((it)->delay_cycle < DELAY_QUEUE_LENGTH)
-#define delay_queue_iterator_entry(it) \
-   (&(it)->queue->members[((it)->queue->index + (it)->delay_cycle) % DELAY_QUEUE_LENGTH] \
-      .entries[(it)->index])
-
 RETRO_END_DECLS
 
 #endif

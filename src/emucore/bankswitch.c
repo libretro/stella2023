@@ -94,9 +94,6 @@ static const bankswitch_extension_t extensions[] = {
    { "a26",   BS_AUTO },
    { "bin",   BS_AUTO },
    { "rom",   BS_AUTO },
-#ifdef ZIP_SUPPORT
-   { "zip",   BS_AUTO },
-#endif
    { "cu",    BS_AUTO },
    /* The schemes; those that UnoCart and HarmonyCart know have the same
       name there */
@@ -199,11 +196,6 @@ enum bankswitch_type bankswitch_from_name(const char *name)
          return (enum bankswitch_type)i;
 
    return BS_AUTO;
-}
-
-const char *bankswitch_rom_extension(const char *path)
-{
-   return find_extension(path) ? strrchr(path, '.') + 1 : NULL;
 }
 
 enum bankswitch_type bankswitch_from_extension(const char *path)

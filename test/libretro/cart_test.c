@@ -31,7 +31,7 @@
        libretro-common/utils/md5.c \
        src/emucore/plus_rom.c src/emucore/serializer.c \
        src/emucore/bankswitch.c src/emucore/settings.c \
-       src/common/audio_settings.c src/common/logger.c \
+       src/common/audio_settings.c \
        libretro-common/string/rstrtod.c libretro-common/string/stdstring.c \
        libretro-common/compat/compat_strl.c \
        libretro-common/encodings/encoding_utf.c -o cart_test && ./cart_test
@@ -67,6 +67,9 @@ static m6532_t riot;
 static tia_t tia;
 static uint8_t last_poke;   /* that the TIA got */
 static uint8_t image[512 * 1024];
+
+/* What the core would write into the log */
+void logger_log(const char *message, enum logger_level level) { (void)message; (void)level; }
 
 static void check(int ok, const char *name, const char *what)
 {
@@ -706,7 +709,6 @@ int main(void)
 {
    size_t i;
 
-   logger_set_parameters(LOGGER_ERROR, false);
    if (!settings_init(&settings))
       return 1;
    settings_set(&settings, "plr.ramrandom", "0");

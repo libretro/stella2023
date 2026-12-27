@@ -37,10 +37,6 @@ RETRO_BEGIN_DECLS
 
 enum bankswitch_type rom_detect_bankswitch(const uint8_t *image, size_t size);
 
-/* How much of the file to read if it is a movie, which is streamed while it
-   plays; 0 for anything else */
-size_t rom_detect_streamed(const char *path);
-
 /* The controller in 'port'. A known 'type' is kept, or with 'always'
    compared with the detected one, which is returned then. 'is_quad_tari'
    asks for one behind a QuadTari */

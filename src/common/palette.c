@@ -273,11 +273,6 @@ enum palette_type palette_type_from_name(const palette_t *palette, const char *n
    return PALETTE_STANDARD;
 }
 
-const char *palette_type_name(enum palette_type type)
-{
-   return names[type];
-}
-
 void palette_get(const palette_t *palette, enum palette_type type,
       enum console_timing timing, uint32_t colors[256])
 {

@@ -34,14 +34,6 @@ RETRO_BEGIN_DECLS
   Thanks to David Welch for the original Thumbulator.
 */
 
-#ifdef RETRON77
-#define UNSAFE_OPTIMIZATIONS
-#endif
-
-#ifdef DEBUGGER_SUPPORT
-#define THUMB_CYCLE_COUNT
-#endif
-
 #ifdef THUMB_CYCLE_COUNT
 #define TIMER_0           /* enable timer 0 support (e.g. for measuring cycle count) */
 #endif
@@ -216,10 +208,7 @@ thumb_chip_props_t thumbulator_set_chip_type(thumbulator_t *t, int type);
 void thumbulator_set_console_timing(thumbulator_t *t, unsigned timing);
 
 #define thumbulator_enable_cycle_count(t, enable) ((void)((t)->count_cycles = (enable)))
-#define thumbulator_cycles(t)             ((t)->total_cycles)
 #define thumbulator_set_mam_mode(t, mode) ((void)((t)->mamcr = (uint8_t)(mode)))
-#define thumbulator_lock_mam_mode(t, lock) ((void)((t)->lock_mamcr = (lock)))
-#define thumbulator_mam_mode(t)           ((enum thumb_mam)(t)->mamcr)
 
 #ifdef THUMB_CYCLE_COUNT
 #define thumbulator_set_cycle_factor(t, factor) ((void)((t)->arm_cycles_factor = (factor)))
@@ -230,7 +219,6 @@ void thumbulator_set_console_timing(thumbulator_t *t, unsigned timing);
 #endif
 
 #ifndef UNSAFE_OPTIMIZATIONS
-#define thumbulator_trap_fatal_errors(t, enable) ((void)((t)->trap_on_fatal = (enable)))
 #endif
 
 RETRO_END_DECLS

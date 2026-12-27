@@ -34,10 +34,6 @@ RETRO_BEGIN_DECLS
     aavv        RAM at aa is vv, set anew for every frame
     aaavvc      ROM at aaa, and at c more addresses, is vv (from the Cheetah)
     [b]baaavvc  the same for bank bb
-
-  Those of all ROMs are kept in one text file, with a line for each ROM:
-
-    "<MD5>" "<name>:<code>:<1 if enabled>,<...>"
 */
 
 enum cheat_type
@@ -60,37 +56,21 @@ typedef struct cheat
    uint8_t saved[16];         /* what was in the ROM */
 } cheat_t;
 
-typedef struct cheat_game
-{
-   char *md5;
-   char *cheats;              /* in the same memory */
-} cheat_game_t;
-
 typedef struct cheats
 {
    console_t *console;        /* lent; NULL if there is none */
    cheat_t *cheats;
    size_t count;
    size_t capacity;
-
-   cheat_game_t *games;       /* by their MD5 */
-   size_t num_games;
-   size_t games_capacity;
-   bool is_changed;
 } cheats_t;
 
 /* All zero has none. */
 void cheats_free(cheats_t *cheats);
 
-/* The file with those of all ROMs. It is only written if there is a change. */
-void cheats_read_file(cheats_t *cheats, const char *path);
-void cheats_write_file(const cheats_t *cheats, const char *path);
-
-/* There is another console, with the cheats for its ROM. 'more' are further ones,
-   as in the file. */
-void cheats_open(cheats_t *cheats, console_t *console, const char *md5, const char *more);
-/* Keep the cheats, for the file as well, and forget the console. */
-void cheats_close(cheats_t *cheats, const char *md5);
+/* There is another console, which has no cheats yet. */
+void cheats_open(cheats_t *cheats, console_t *console);
+/* Forget the cheats and the console. */
+void cheats_close(cheats_t *cheats);
 
 bool cheat_is_valid(const char *code);
 /* An older one with the same name or code is replaced, and so is the one at

@@ -246,11 +246,6 @@ typedef struct tia_ball
    bool use_inverted_phase_clock;
 } tia_ball_t;
 
-#define TIA_SIZE      0x40
-#define TIA_MASK      (TIA_SIZE - 1)
-#define TIA_READ_SIZE 0x10
-#define TIA_READ_MASK (TIA_READ_SIZE - 1)
-
 typedef struct tia
 {
    /* The system the chip is installed in, with its CPU and cycle counter. */
@@ -341,26 +336,10 @@ typedef struct tia
    /* The frame being drawn. When it is complete, the CPU stops before anything
       of the next one is drawn. */
    uint8_t back_buffer[TIA_FRAME_BUFFER_SIZE];
-#ifndef __LIB_RETRO__
-   /* The last complete one, and the one shown, which another thread may read
-      while more of them are made; these two are swapped. */
-   uint8_t *front_buffer;
-   uint8_t *frame_buffer;
-   uint8_t buffers[2][TIA_FRAME_BUFFER_SIZE];
-#endif
-
-#ifdef DEBUGGER_SUPPORT
-   /* How every register has been used, and how often it was written and
-      read; the first accesses of a register don't count. */
-   system_access_flags_t access_base[TIA_SIZE];
-   system_access_counter_t access_counter[TIA_SIZE + TIA_READ_SIZE];
-   uint8_t access_delay[TIA_SIZE];
-#endif
 } tia_t;
 
 /* Set the chip up in its reset state, for a system that has its host. */
 void tia_init(tia_t *tia, system_t *system);
-void tia_free(tia_t *tia);
 
 /**
   Back to the reset state. With 'randomize', and if the settings ask for it,
@@ -381,10 +360,6 @@ void tia_poke(tia_t *tia, uint16_t address, uint8_t value);
 bool tia_save(const tia_t *tia, serializer_t *out);
 bool tia_load(tia_t *tia, serializer_t *in);
 
-/* The three frame buffers, which are not part of the state proper. */
-bool tia_save_display(const tia_t *tia, serializer_t *out);
-bool tia_load_display(tia_t *tia, serializer_t *in);
-
 /* Catch up with the CPU. */
 void tia_update_emulation(tia_t *tia);
 
@@ -396,7 +371,6 @@ void tia_flush_line_cache(tia_t *tia);
 
 /* Hand the last complete frame over to tia_frame_buffer(). */
 void tia_render_to_frame_buffer(tia_t *tia);
-void tia_clear_frame_buffer(tia_t *tia);
 
 /* Read paddle input 0 to 3 again; 0 and 1 are pins nine and five of the left
    controller. */
@@ -409,30 +383,9 @@ bool tia_enable_color_loss(tia_t *tia, bool enabled);
 
 void tia_enable_auto_phosphor(tia_t *tia, bool enabled, bool auto_on);
 
-/* Returns whether the beam is in the visible part of the frame. */
-bool tia_electron_beam_pos(const tia_t *tia, uint32_t *x, uint32_t *y);
-
-/**
-  Switch objects (enum tia_bit) or their collisions off and on: mode 0 off,
-  1 on, 2 toggle, anything else leaves them as they are. Return whether the
-  bits are on afterwards.
-*/
-bool tia_toggle_bit(tia_t *tia, uint8_t bits, uint8_t mode);
-bool tia_toggle_bits(tia_t *tia, bool toggle);
-bool tia_toggle_collision(tia_t *tia, uint8_t bits, uint8_t mode);
-bool tia_toggle_collisions(tia_t *tia, bool toggle);
-
 /* Draw every object in a colour of its own. */
 bool tia_enable_fixed_colors(tia_t *tia, bool enable);
 void tia_set_fixed_color_palette(tia_t *tia, const char *letters);
-
-/* Mode 0 off, 1 on, anything else only returns the current setting. */
-bool tia_drive_unused_pins_random(tia_t *tia, uint8_t mode);
-
-/* Mode 0 off, 1 on, 2 toggle, 3 only returns the current setting. */
-bool tia_toggle_jitter(tia_t *tia, uint8_t mode);
-void tia_set_jitter_sensitivity(tia_t *tia, int32_t sensitivity);
-void tia_set_jitter_recovery_factor(tia_t *tia, int32_t factor);
 
 /* What the settings say about the chip and the TV. A reset does this as well. */
 void tia_apply_settings(tia_t *tia);
@@ -457,19 +410,10 @@ uint8_t tia_coll_cxm1fb(const tia_t *tia);
 uint8_t tia_coll_cxppmm(const tia_t *tia);
 uint8_t tia_coll_cxblpf(const tia_t *tia);
 
-/* Flip the latch of two objects, each given by its TIA_COLLISION_ mask. */
-#define tia_toggle_coll(tia, a, b) ((void)((tia)->collision_mask ^= ((a) & (b))))
-
-/* Where an object is on the line, for the debugger. */
+/* Where an object is on the line. */
 uint8_t tia_player_position(const tia_t *tia, const tia_player_t *player);
-void tia_player_set_position(tia_t *tia, tia_player_t *player, uint8_t position);
 uint8_t tia_missile_position(const tia_t *tia, const tia_missile_t *missile);
-void tia_missile_set_position(tia_t *tia, tia_missile_t *missile, uint8_t position);
 uint8_t tia_ball_position(const tia_t *tia, const tia_ball_t *ball);
-void tia_ball_set_position(tia_t *tia, tia_ball_t *ball, uint8_t position);
-
-void tia_player_set_grp_old(tia_t *tia, tia_player_t *player, uint8_t pattern);
-void tia_ball_set_enabl_old(tia_t *tia, tia_ball_t *ball, bool enabled);
 
 /* CPU cycles since the paddle capacitors were last dumped to ground. */
 #define tia_dump_ports_cycles(tia) ((int64_t)((tia)->system->cycles - (tia)->dump_ports_cycles))
@@ -477,35 +421,20 @@ void tia_ball_set_enabl_old(tia_t *tia, tia_ball_t *ball, bool enabled);
 #define tia_new_frame_pending(tia)      ((tia)->frames_since_last_render > 0)
 #define tia_clear_pending_frame(tia)    ((void)((tia)->frames_since_last_render = 0))
 
-/* The frame being drawn, and the one for the screen. */
-#define tia_output_buffer(tia) ((tia)->back_buffer)
-#ifdef __LIB_RETRO__
+/* The frame for the screen */
 #define tia_frame_buffer(tia)  ((tia)->back_buffer)
-#else
-#define tia_frame_buffer(tia)  ((tia)->frame_buffer)
-#endif
 
 #define tia_width(tia)        ((uint32_t)TIA_H_PIXEL)
 #define tia_height(tia)       ((tia)->frame_manager->height)
-#define tia_vcenter(tia)      ((tia)->frame_manager->vcenter)
-#define tia_min_vcenter(tia)  frame_manager_min_vcenter((tia)->frame_manager)
-#define tia_max_vcenter(tia)  ((tia)->frame_manager->max_vcenter)
 #define tia_start_line(tia)   ((tia)->frame_manager->y_start)
 #define tia_set_vcenter(tia, vcenter) frame_manager_set_vcenter((tia)->frame_manager, vcenter)
 #define tia_set_layout(tia, layout)   frame_manager_set_layout((tia)->frame_manager, layout)
-#define tia_frame_layout(tia) ((enum frame_layout)(tia)->frame_manager->layout)
 #define tia_set_adjust_vsize(tia, adjust) \
    frame_manager_set_vsize_adjust((tia)->frame_manager, adjust)
-#define tia_adjust_vsize(tia) ((tia)->frame_manager->vsize_adjust)
 
 #define tia_clocks_this_line(tia) ((uint32_t)((tia)->hctr - (tia)->hctr_delta))
 #define tia_scanlines(tia)        ((uint32_t)frame_manager_scanlines((tia)->frame_manager))
 #define tia_scanlines_last_frame(tia) ((tia)->frame_manager->current_frame_final_lines)
-#define tia_cycles(tia)           ((tia)->system->cycles)
-#define tia_frame_count(tia)      ((tia)->frame_manager->total_frames)
-#define tia_frame_cycles(tia) \
-   ((uint32_t)((tia)->system->cycles - (tia)->cycles_at_frame_start))
-#define tia_is_rendering(tia)     ((tia)->frame_manager->is_rendering)
 #define tia_using_fixed_colors(tia) ((tia)->color_hblank != 0x00)
 
 /* What was last written to a register. */
@@ -514,36 +443,14 @@ void tia_ball_set_enabl_old(tia_t *tia, tia_ball_t *ball, bool enabled);
 /* The pixel the beam is at, 0 during the horizontal blank. */
 uint8_t tia_position(const tia_t *tia);
 
-#define tia_frame_buffer_scanlines_last_frame(tia) ((tia)->frame_buffer_scanlines)
-#define tia_frames_since_last_render(tia) ((tia)->frames_since_last_render)
-#define tia_frame_wsync_cycles(tia) ((uint32_t)(tia)->frame_wsync_cycles)
-#define tia_color_loss_enabled(tia) ((tia)->color_loss_enabled)
-#define tia_toggle_fixed_colors(tia) \
-   tia_enable_fixed_colors(tia, !tia_using_fixed_colors(tia))
-
-/* The queue of delayed writes, for the debugger. */
-#define tia_delay_queue(tia) ((const delay_queue_t*)&(tia)->delay_queue)
-
 #define tia_set_audio_stereo(tia, stereo) ((void)((tia)->audio.is_stereo = (stereo)))
-/* States taken from now on carry the sound of the frame, for rewinding. */
-#ifdef GUI_SUPPORT
-#define tia_set_audio_rewind_mode(tia, enable) ((void)((tia)->audio.rewind_mode = (enable)))
-#else
-#define tia_set_audio_rewind_mode(tia, enable) ((void)0)
-#endif
 
-/* The samples of the frame, if no queue takes them: lent until the next one. */
+/* The samples of the frame, lent until the next one */
 int16_t *tia_take_audio_frame(tia_t *tia, uint32_t *frames);
 
 /* The part of the state that says where in the frame the chip is. */
 #define tia_save_vsync(tia, out) frame_manager_save_vsync((tia)->frame_manager, out)
 #define tia_load_vsync(tia, in)  frame_manager_load_vsync((tia)->frame_manager, in)
-
-#ifdef DEBUGGER_SUPPORT
-system_access_flags_t tia_get_access_flags(const tia_t *tia, uint16_t address);
-void tia_set_access_flags(tia_t *tia, uint16_t address, system_access_flags_t flags);
-void tia_increase_access_counter(tia_t *tia, uint16_t address, bool is_write);
-#endif
 
 /* Room a state of the chip takes at most. */
 #define tia_save_room(tia) delay_queue_save_room(&(tia)->delay_queue)

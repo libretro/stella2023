@@ -208,7 +208,6 @@ extern controller_settings_t controller_settings;
 #define CONTROLLER_MIN_MOUSE_SENSE      1
 #define CONTROLLER_MAX_MOUSE_SENSE      20
 
-#define PADDLES_ANALOG_MIN_VALUE        (-32768)
 #define PADDLES_ANALOG_MAX_VALUE        32767
 #define PADDLES_ANALOG_RANGE            65536
 #define PADDLES_MIN_ANALOG_SENSE        0
@@ -260,9 +259,6 @@ void controller_delete(controller_t *controller);
    '*column' is the one that the cartridge reads */
 void controller_link_compumate(controller_t *left, controller_t *right,
                                const uint8_t *column);
-/* Its name and port, and whatever else there is to say */
-void controller_describe(const controller_t *controller, bool is_swapped, char *text,
-                         size_t size);
 /* QuadTari: one of the two that are plugged into it */
 controller_t *controller_attached(controller_t *controller, unsigned which);
 

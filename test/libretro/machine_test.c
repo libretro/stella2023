@@ -29,7 +29,7 @@
        src/emucore/tia/tia_input.c src/emucore/tia/delay_queue.c \
        src/emucore/tia/draw_counter_decodes.c \
        src/emucore/tia/frame-manager/frame_manager.c \
-       src/emucore/settings.c src/common/audio_settings.c src/common/logger.c \
+       src/emucore/settings.c src/common/audio_settings.c \
        libretro-common/string/stdstring.c libretro-common/string/rstrtod.c \
        libretro-common/compat/compat_strl.c \
        libretro-common/encodings/encoding_utf.c -lm -o machine_test \
@@ -39,6 +39,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "logger.h"
 #include "machine.h"
 
 static int failures;
@@ -47,6 +48,9 @@ static events_t events;
 static uint8_t rom[4096];
 static system_device_t cart;
 static settings_t settings;
+
+/* What the core would write into the log */
+void logger_log(const char *message, enum logger_level level) { (void)message; (void)level; }
 
 static void check(bool ok, const char *what)
 {

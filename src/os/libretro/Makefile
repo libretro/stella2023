@@ -582,103 +582,68 @@ endif
 
 ifeq ($(STATIC_LINKING), 1)
    # A frontend that links the core statically brings its own copy
-   CPPFLAGS += $(foreach f,_rjsonwriter_add_escaped rjson_check_context rjson_decode_string \
-      rjson_free rjson_get_context_count rjson_get_context_depth \
-      rjson_get_context_type rjson_get_double rjson_get_error rjson_get_int \
-      rjson_get_source_column rjson_get_source_context_buf \
-      rjson_get_source_context_len rjson_get_source_line rjson_get_string \
-      rjson_escape_string_into rjson_get_lent_string \
-      rjson_next rjson_open_buffer rjson_open_lent rjson_open_string \
-      rjson_open_user rjson_parse rjson_parse_quick rjson_read_span \
-      rjson_read_span_validated rjson_set_error rjson_set_max_depth \
-      rjson_set_options rjson_string_equal rjsonwriter_add_double \
-      rjsonwriter_add_spaces rjsonwriter_add_string \
-      rjsonwriter_add_string_len rjsonwriter_add_tabs \
-      rjsonwriter_count_memory_buffer rjsonwriter_erase_memory_buffer \
-      rjsonwriter_flush rjsonwriter_free rjsonwriter_get_error \
-      rjsonwriter_get_memory_buffer rjsonwriter_lend rjsonwriter_open_lent \
-      rjsonwriter_open_memory rjsonwriter_open_user rjsonwriter_raw \
-      rjsonwriter_raw_string_len rjsonwriter_rawf rjsonwriter_set_options \
-      rjsonwriter_take_memory_buffer rstrtod rstrtod_len rstrtof rstrtof_len \
-      json_equal json_find json_get_bool json_get_int json_get_string json_read \
-      json_walk_next json_walk_start json_write_bool json_write_close \
-      json_write_finish json_write_int json_write_name json_write_null \
-      json_write_open json_write_start json_write_string json_write_value \
-      MD5_Final MD5_Init MD5_Update md5_text serializer_data serializer_free \
-      serializer_get_bool serializer_get_byte serializer_get_byte_array \
-      serializer_get_double serializer_get_int serializer_get_int_array \
-      serializer_get_long serializer_get_short serializer_get_short_array \
-      serializer_get_string serializer_init serializer_init_read \
-      serializer_init_write serializer_is_open serializer_ok serializer_open \
-      serializer_peek_byte serializer_put_bool serializer_put_byte \
-      serializer_put_byte_array serializer_put_double serializer_put_int \
-      serializer_put_int_array serializer_put_long serializer_put_short \
-      serializer_put_short_array serializer_put_string serializer_reserve \
-      serializer_rewind serializer_set_position serializer_size \
-      analog_connection_load analog_connection_save analog_readout_init \
-      analog_readout_inpt analog_readout_load analog_readout_reset \
-      analog_readout_save analog_readout_update analog_readout_vblank \
-      delay_queue_iterator_next delay_queue_iterator_start delay_queue_load \
-      delay_queue_push delay_queue_reset delay_queue_save \
-      delay_queue_save_room draw_counter_decodes \
-      frame_manager_detected_layout frame_manager_init frame_manager_load \
-      frame_manager_load_vsync frame_manager_next_line frame_manager_reset \
-      frame_manager_save frame_manager_save_vsync \
+   CPPFLAGS += $(foreach f,rstrtod rstrtod_len rstrtof rstrtof_len MD5_Final MD5_Init MD5_Update \
+      md5_text serializer_data serializer_free serializer_get_bool \
+      serializer_get_byte serializer_get_byte_array serializer_get_double \
+      serializer_get_int serializer_get_int_array serializer_get_long \
+      serializer_get_short serializer_get_short_array serializer_get_string \
+      serializer_init serializer_init_read serializer_init_write \
+      serializer_is_open serializer_ok serializer_open serializer_peek_byte \
+      serializer_put_bool serializer_put_byte serializer_put_byte_array \
+      serializer_put_double serializer_put_int serializer_put_int_array \
+      serializer_put_long serializer_put_short serializer_put_short_array \
+      serializer_put_string serializer_reserve serializer_rewind \
+      serializer_set_position serializer_size analog_connection_load \
+      analog_connection_save analog_readout_init analog_readout_inpt \
+      analog_readout_load analog_readout_reset analog_readout_save \
+      analog_readout_update analog_readout_vblank delay_queue_load \
+      delay_queue_push delay_queue_reset delay_queue_save delay_queue_save_room \
+      draw_counter_decodes frame_manager_detected_layout frame_manager_init \
+      frame_manager_load frame_manager_load_vsync frame_manager_next_line \
+      frame_manager_reset frame_manager_save frame_manager_save_vsync \
       frame_manager_set_jitter_sensitivity frame_manager_set_layout \
       frame_manager_set_vblank frame_manager_set_vcenter \
-      frame_manager_set_vsize_adjust frame_manager_set_vsync \
-      latched_input_inpt latched_input_vblank tia_audio_channel_phase0 \
-      tia_audio_free tia_audio_init tia_audio_load tia_audio_phase1 \
-      tia_audio_reset tia_audio_save tia_audio_set_queue \
-      tia_ball_position tia_ball_set_enabl_old tia_ball_set_position \
-      tia_clear_frame_buffer tia_clear_frame_manager tia_coll_cxblpf \
-      tia_coll_cxm0fb tia_coll_cxm0p tia_coll_cxm1fb tia_coll_cxm1p \
-      tia_coll_cxp0fb tia_coll_cxp1fb tia_coll_cxppmm \
-      tia_drive_unused_pins_random tia_electron_beam_pos \
-      tia_enable_auto_phosphor tia_enable_color_loss tia_enable_fixed_colors \
-      tia_flush_line_cache tia_free tia_init tia_load tia_load_display \
-      tia_missile_position tia_missile_set_position tia_on_halt tia_peek \
-      tia_player_position tia_player_set_grp_old tia_player_set_position \
-      tia_poke tia_position tia_render_to_frame_buffer tia_reset tia_save \
-      tia_save_display tia_set_bk_color_delay tia_set_bl_inverted_phase_clock \
+      frame_manager_set_vsize_adjust frame_manager_set_vsync latched_input_inpt \
+      latched_input_vblank tia_audio_channel_phase0 tia_audio_init \
+      tia_audio_load tia_audio_phase1 tia_audio_reset tia_audio_save \
+      tia_ball_position tia_clear_frame_manager tia_coll_cxblpf tia_coll_cxm0fb \
+      tia_coll_cxm0p tia_coll_cxm1fb tia_coll_cxm1p tia_coll_cxp0fb \
+      tia_coll_cxp1fb tia_coll_cxppmm tia_enable_auto_phosphor \
+      tia_enable_color_loss tia_enable_fixed_colors tia_flush_line_cache \
+      tia_init tia_load tia_missile_position tia_on_halt tia_peek \
+      tia_player_position tia_poke tia_position tia_render_to_frame_buffer \
+      tia_reset tia_save tia_set_bk_color_delay tia_set_bl_inverted_phase_clock \
       tia_set_bl_swap_delay tia_set_fixed_color_palette tia_set_frame_manager \
-      tia_set_jitter_recovery_factor tia_set_jitter_sensitivity \
       tia_set_ms_inverted_phase_clock tia_set_pf_bits_delay \
       tia_set_pf_color_delay tia_set_pf_score_glitch \
-      tia_set_pl_inverted_phase_clock tia_set_pl_swap_delay \
-      tia_take_audio_frame tia_toggle_bit tia_toggle_bits tia_toggle_collision \
-      tia_toggle_collisions tia_toggle_jitter tia_update_analog_readout \
-      tia_update_emulation \
-      m6502_execute m6502_init m6502_load m6502_ps m6502_raise_fatal \
-      m6502_reset m6502_save m6502_set_ps m6532_init m6532_load m6532_peek \
-      m6532_poke m6532_reset m6532_save m6532_update m6532_update_emulation \
-      system_clear_dirty_pages system_console_changed system_init \
-      system_initialize system_install_riot system_install_tia \
-      system_is_page_dirty system_load system_peek system_poke system_reset \
-      system_save \
-      thumbulator_free thumbulator_new thumbulator_run \
-      thumbulator_set_chip_type thumbulator_set_console_timing \
-      plus_rom_free plus_rom_init plus_rom_initialize plus_rom_is_probable \
-      plus_rom_load plus_rom_peek_hotspot plus_rom_poke_hotspot plus_rom_reset plus_rom_save \
-      bankswitch_from_extension bankswitch_from_name bankswitch_list bankswitch_rom_extension \
-      controller_list controller_type_from_prop libretro_logger logger_log \
-      logger_set_parameters rom_detect_bankswitch rom_detect_controller rom_detect_streamed \
-      cart_enhanced_ops cart_enhanced_type cart_fa2_flash \
-      cart_wd_segments cartridge_create_access_arrays \
-      cartridge_init cartridge_initialize_ram \
+      tia_set_pl_inverted_phase_clock tia_set_pl_swap_delay tia_take_audio_frame \
+      tia_update_analog_readout tia_update_emulation m6502_execute m6502_init \
+      m6502_load m6502_ps m6502_raise_fatal m6502_reset m6502_save m6502_set_ps \
+      m6532_init m6532_load m6532_peek m6532_poke m6532_reset m6532_save \
+      m6532_update m6532_update_emulation system_clear_dirty_pages \
+      system_console_changed system_init system_initialize system_install_riot \
+      system_install_tia system_load system_peek system_poke system_reset \
+      system_save thumbulator_free thumbulator_new thumbulator_run \
+      thumbulator_set_chip_type thumbulator_set_console_timing plus_rom_free \
+      plus_rom_init plus_rom_initialize plus_rom_is_probable plus_rom_load \
+      plus_rom_peek_hotspot plus_rom_poke_hotspot plus_rom_reset plus_rom_save \
+      bankswitch_from_extension bankswitch_from_name bankswitch_list \
+      controller_list controller_type_from_prop logger_log \
+      rom_detect_bankswitch rom_detect_controller \
+      cart_enhanced_ops cart_enhanced_type cart_fa2_flash cart_wd_segments \
+      cartridge_create_access_arrays cartridge_init cartridge_initialize_ram \
       cartridge_initialize_start_bank cartridge_peek_ram cartridge_poke_ram \
       cart_4a50_map cart_4a50_ops cart_ar_ops cart_cm_ops cart_cty_ops \
       cart_e7_bank_ram cart_e7_ops cart_mvc_ops cart_mvc_set_path \
-      cartridge_claim_pages cartridge_clock_rates cartridge_delete \
-      cartridge_new cartridge_ops_for cartridge_page_init \
-      cart_arm_bank cart_arm_bank_count cart_arm_call \
-      cart_arm_console_changed cart_arm_free cart_arm_get_bank \
+      cartridge_claim_pages cartridge_clock_rates cartridge_delete cartridge_new \
+      cartridge_ops_for cartridge_page_init cart_arm_bank cart_arm_bank_count \
+      cart_arm_call cart_arm_console_changed cart_arm_free cart_arm_get_bank \
       cart_arm_image cart_arm_initial_state cart_arm_install cart_arm_load \
       cart_arm_load_carried cart_arm_mix cart_arm_patch cart_arm_ram \
       cart_arm_reset cart_arm_save cart_arm_save_carried cart_arm_set_image \
       cart_arm_start cart_arm_update_music cart_bus_ops cart_bus_waveform \
-      cart_cdf_ops cart_cdf_waveform cart_dpcp_ops \
-      amiga_mouse_ops atari_mouse_ops atarivox_ops booster_grip_ops compumate_ops \
+      cart_cdf_ops cart_cdf_waveform cart_dpcp_ops amiga_mouse_ops \
+      atari_mouse_ops atarivox_ops booster_grip_ops compumate_ops \
       controller_analog_dead_zone controller_attached controller_auto_fire \
       controller_delete controller_digital_dead_zone controller_link_compumate \
       controller_load controller_load_motion controller_load_pins controller_new \
@@ -686,66 +651,41 @@ ifeq ($(STATIC_LINKING), 1)
       controller_save_pins controller_set_analog controller_set_analog_dead_zone \
       controller_set_auto_fire controller_set_auto_fire_rate \
       controller_set_digital_dead_zone controller_set_mouse_sensitivity \
-      controller_settings controller_write_port driving_ops driving_set_sensitivity \
-      eeprom_erase eeprom_init eeprom_load eeprom_reset eeprom_save eeprom_update \
-      genesis_ops joy_2b_plus_ops joystick_ops keyboard_ops \
+      controller_settings controller_write_port driving_ops \
+      driving_set_sensitivity eeprom_init eeprom_load eeprom_save \
+      eeprom_update genesis_ops joy_2b_plus_ops joystick_ops keyboard_ops \
       kidvid_ops lightgun_ops mindlink_ops paddles_ops paddles_set_center \
       paddles_set_dejitter_base paddles_set_dejitter_diff \
       paddles_set_digital_sensitivity paddles_set_linearity paddles_set_range \
-      paddles_set_sensitivity pointing_set_sensitivity quadtari_ops savekey_close \
-      savekey_erase_current savekey_is_page_used savekey_ops trak_ball_ops \
-      machine_delete machine_load machine_new machine_plug machine_run \
-      machine_run_scanline machine_save switches_init switches_update \
-      tia_bind_controllers \
-      audio_settings_buffer_size audio_settings_dpc_pitch \
+      paddles_set_sensitivity pointing_set_sensitivity quadtari_ops \
+      savekey_close savekey_ops trak_ball_ops machine_delete machine_load \
+      machine_new machine_plug machine_run machine_save switches_init \
+      switches_update tia_bind_controllers audio_settings_buffer_size \
       audio_settings_fragment_size audio_settings_headroom audio_settings_init \
-      audio_settings_normalize audio_settings_preset \
-      audio_settings_resampling_quality audio_settings_sample_rate \
-      audio_settings_set audio_settings_set_preset audio_settings_volume \
-      def_props def_props_count properties_clear properties_copy \
-      properties_equal properties_free properties_init properties_read \
-      properties_reset properties_set properties_set_default_blend \
-      properties_set_find properties_set_free properties_set_init \
-      properties_set_insert properties_write property_default \
-      property_from_name property_name settings_free settings_get \
-      settings_get_bool settings_get_double settings_get_int settings_init \
-      settings_load settings_mode_get settings_mode_get_bool \
-      settings_mode_get_int settings_put settings_save settings_set \
-      settings_set_int cart_create console_apply_options \
-      console_change_aspect_ratio console_change_auto_fire \
-      console_change_auto_fire_rate console_change_collision \
-      console_change_color_loss console_change_developer \
-      console_change_fixed_colors console_change_format \
-      console_change_interpolation console_change_jitter \
-      console_change_jitter_recovery console_change_jitter_sense \
-      console_change_left_controller console_change_object \
-      console_change_paddle_center_x console_change_paddle_center_y \
-      console_change_paddle_range console_change_phosphor \
-      console_change_phosphor_blend console_change_phosphor_mode \
-      console_change_right_controller console_change_speed \
-      console_change_swap_paddles console_change_swap_ports \
-      console_change_turbo console_change_vcenter console_change_vsize \
-      console_check_7800 console_close_controllers console_delete \
-      console_format_text console_frame_rate console_fry console_new \
-      console_open_audio console_properties_changed console_refresh_rate \
-      console_set_controllers console_set_format console_set_picture \
-      controller_close display_format_name emulation_timing_init \
-      emulation_timing_update settings_mode_set settings_set_double \
-      tia_apply_settings mouse_control_change mouse_control_init \
-      palette_get palette_init palette_load_user palette_type_from_name \
-      palette_type_name phosphor_blend_row picture_enable_filter \
-      picture_enable_phosphor picture_free picture_init picture_render \
-      picture_set_palette ntsc_filter_enable_threads ntsc_filter_free \
-      ntsc_filter_init ntsc_filter_load_custom ntsc_filter_render \
-      ntsc_filter_set_palette ntsc_filter_set_preset ntsc_preset_name \
-      ntsc_setups machine_load_state machine_save_state \
-      console_load_controller_settings console_open_cart \
-      console_set_phosphor,\
+      audio_settings_sample_rate def_props def_props_count properties_clear \
+      properties_copy properties_equal properties_free properties_init \
+      properties_set properties_set_default_blend properties_set_find \
+      properties_set_free properties_set_init properties_set_insert \
+      settings_free settings_get settings_get_bool settings_get_double \
+      settings_get_int settings_init settings_mode_get settings_mode_get_bool \
+      settings_mode_get_int settings_set settings_set_int cart_create \
+      console_apply_options console_close_controllers console_delete \
+      console_format_text console_new console_open_audio \
+      console_properties_changed console_refresh_rate console_set_controllers \
+      console_set_picture controller_close display_format_name \
+      emulation_timing_init emulation_timing_update tia_apply_settings \
+      mouse_control_change mouse_control_init palette_get palette_init \
+      palette_load_user palette_type_from_name phosphor_blend_row \
+      picture_enable_filter picture_enable_phosphor picture_init picture_render \
+      picture_set_palette ntsc_filter_init ntsc_filter_render \
+      ntsc_filter_set_palette ntsc_filter_set_preset ntsc_setups \
+      machine_load_state machine_save_state console_load_controller_settings \
+      console_open_cart console_set_phosphor,\
       -D$(f)=$(TARGET_NAME)_$(f))
 endif
 
 CFLAGS += $(CODE_DEFINES) $(WARNINGS_DEFINES) $(fpic)
-CFLAGS += -D__LIB_RETRO__ -DSOUND_SUPPORT -MMD
+CFLAGS += -MMD
 CFLAGS += -DHAVE_STDINT_H
 
 ifeq (,$(findstring msvc,$(platform)))

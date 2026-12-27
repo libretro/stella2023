@@ -43,9 +43,6 @@ RETRO_BEGIN_DECLS
 #define CARTRIDGE_ROM_OFFSET   0x1000
 #define CARTRIDGE_ROM_MASK     0x0fff
 
-/* More reads than one instruction can make */
-#define CARTRIDGE_MAX_RAM_READS 8
-
 struct cartridge;
 
 /* For those that show several banks at a time, or some of RAM */
@@ -122,8 +119,6 @@ typedef struct cartridge
 
    /* Of the current instruction, 0 for none */
    uint16_t ram_write_access;
-   uint16_t ram_reads[CARTRIDGE_MAX_RAM_READS];
-   uint8_t ram_read_count;
 
    /* What a read from the write port of RAM gets */
    uint8_t write_port_values[256];

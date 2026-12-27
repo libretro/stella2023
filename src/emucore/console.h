@@ -23,7 +23,6 @@
 #include <boolean.h>
 #include <retro_common_api.h>
 
-#include "audio_queue.h"
 #include "audio_settings.h"
 #include "cart_create.h"
 #include "cartridge.h"
@@ -54,45 +53,20 @@ enum display_format
    DISPLAY_NUM_FORMATS
 };
 
-/* What is around the console. All of these are needed unless it is said that
-   they may be NULL. */
+/* What is around the console. All of these are needed. */
 typedef struct console_host
 {
    void *data;
 
-   void (*message)(void *data, const char *text);
-   void (*gauge)(void *data, const char *what, const char *value_text,
-                 int value, int min, int max);
-
-   /* Show the picture anew, whose size, format or timing has changed */
-   void (*open_video)(void *data);
-   /* The format has changed. If the picture is on the screen, show it anew and
-      return true. */
-   bool (*format_changed)(void *data);
-   /* The settings for the look of the picture have changed */
-   void (*filter_changed)(void *data);
-   /* 'blend' is in percent, or -1 for no change of it */
+   /* 'blend' is in percent */
    void (*set_phosphor)(void *data, bool enable, int blend);
-   bool (*has_phosphor)(void *data);
    /* The picture has begun or stopped to flicker */
    void (*phosphor_detected)(void *data, bool enable);
-
-   /* Play from this queue, and no longer from any other one; NULL is silence.
-      Can be NULL itself if the samples are taken from the TIA. */
-   void (*open_audio)(void *data, audio_queue_t *queue, const emulation_timing_t *timing);
 
    /* Define what the keys and joysticks do for a controller that will be in
       this jack. The other two are those on a QuadTari. */
    void (*map_controller)(void *data, enum controller_type type, enum controller_jack jack,
                           enum controller_type first, enum controller_type second);
-   /* There are new controllers, and the old ones are gone */
-   void (*controllers_changed)(void *data);
-
-   /* The other set of settings (developer or player) is in use now */
-   void (*mode_changed)(void *data);
-   /* Whether states are recorded, so that they can be played backwards */
-   bool (*is_recording)(void *data);
-
    controller_host_t controllers;
 } console_host_t;
 
@@ -115,7 +89,6 @@ typedef struct console
    console_config_t config;
    machine_t *machine;
    controller_t *controllers[2];      /* left and right */
-   audio_queue_t *audio_queue;
    emulation_timing_t timing;
 
    /* What was chosen, and what that is (never DISPLAY_FORMAT_AUTO) */
@@ -151,13 +124,9 @@ void console_set_controllers(console_t *console);
 /* Write what they keep in files, and give them back. */
 void console_close_controllers(console_t *console);
 
-/* The switch for that is where the settings say. */
-bool console_check_7800(console_t *console);
-
 const char *display_format_name(enum display_format format);
 /* With a star behind it if it was detected. Lent until the next call. */
 const char *console_format_text(console_t *console);
-void console_set_format(console_t *console, enum display_format format, bool force);
 /* Layout, size and position of the picture, by format, settings and properties */
 void console_set_picture(console_t *console);
 /* How it afterglows, by settings and properties */
@@ -166,49 +135,8 @@ void console_set_phosphor(console_t *console);
 /* Begin to play with the current settings. */
 void console_open_audio(console_t *console);
 
-/* The frame rate for the lines of the last frame, and the nominal one */
-float console_frame_rate(const console_t *console);
+/* The nominal frame rate */
 int console_refresh_rate(const console_t *console);
-
-/* Mangle RAM and TIA, as a bad contact at the power switch does. */
-void console_fry(console_t *console);
-
-/**
-  What the player can change. 'direction' is 1 or -1 for the next or the
-  previous value, and what is just on or off is switched by either of them.
-  With 0 nothing is changed. All of them tell about the current value.
-*/
-void console_change_format(console_t *console, int direction);
-void console_change_left_controller(console_t *console, int direction);
-void console_change_right_controller(console_t *console, int direction);
-void console_change_swap_ports(console_t *console, int direction);
-void console_change_swap_paddles(console_t *console, int direction);
-void console_change_paddle_center_x(console_t *console, int direction);
-void console_change_paddle_center_y(console_t *console, int direction);
-void console_change_paddle_range(console_t *console, int direction);
-void console_change_auto_fire(console_t *console, int direction);
-void console_change_auto_fire_rate(console_t *console, int direction);
-
-void console_change_interpolation(console_t *console, int direction);
-void console_change_aspect_ratio(console_t *console, int direction);
-void console_change_vcenter(console_t *console, int direction);
-void console_change_vsize(console_t *console, int direction);
-void console_change_phosphor(console_t *console, int direction);
-void console_change_phosphor_mode(console_t *console, int direction);
-void console_change_phosphor_blend(console_t *console, int direction);
-void console_change_turbo(console_t *console, int direction);
-void console_change_speed(console_t *console, int direction);
-
-void console_change_developer(console_t *console, int direction);
-void console_change_color_loss(console_t *console, int direction);
-void console_change_fixed_colors(console_t *console, int direction);
-void console_change_jitter(console_t *console, int direction);
-void console_change_jitter_sense(console_t *console, int direction);
-void console_change_jitter_recovery(console_t *console, int direction);
-
-/* One of enum tia_bit, or all of them for 0 */
-void console_change_object(console_t *console, unsigned bit, int direction);
-void console_change_collision(console_t *console, unsigned bit, int direction);
 
 RETRO_END_DECLS
 

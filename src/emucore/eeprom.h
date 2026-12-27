@@ -34,7 +34,6 @@ RETRO_BEGIN_DECLS
 
 #define EEPROM_SIZE          (32 * 1024)
 #define EEPROM_PAGE_SIZE     64
-#define EEPROM_NUM_PAGES     (EEPROM_SIZE / EEPROM_PAGE_SIZE)
 #define EEPROM_INITIAL_VALUE 0xff
 
 #define EEPROM_PACKET_SIZE   70
@@ -75,11 +74,9 @@ typedef struct eeprom
    bool scl;
    bool busy;
    bool changed;          /* since it was set up */
-   bool page_used[EEPROM_NUM_PAGES];   /* since the last reset */
 } eeprom_t;
 
 void eeprom_init(eeprom_t *eeprom, uint8_t *data);
-void eeprom_reset(eeprom_t *eeprom);
 
 #define eeprom_read_sda(eeprom) ((eeprom)->data_in && (eeprom)->data_out)
 /* Both pins change at once, but come one after the other in any order. So it
@@ -92,9 +89,6 @@ void eeprom_reset(eeprom_t *eeprom);
    ((eeprom)->scl = (value), (eeprom)->scl_set = (now), \
     (eeprom)->sda_set == (now) ? eeprom_update(eeprom, now) : 0)
 unsigned eeprom_update(eeprom_t *eeprom, uint64_t now);
-
-/* Everything, or the pages that were used since the last reset */
-void eeprom_erase(eeprom_t *eeprom, bool only_used);
 
 /* The state with a transfer that is going on, but not the contents */
 void eeprom_save(const eeprom_t *eeprom, serializer_t *out);

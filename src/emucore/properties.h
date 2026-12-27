@@ -24,8 +24,6 @@
 
 #include <retro_common_api.h>
 
-#include "store.h"
-
 RETRO_BEGIN_DECLS
 
 /* In the order of def_props.c, which refers to them by number. */
@@ -85,32 +83,16 @@ bool properties_equal(const properties_t *a, const properties_t *b);
 #define properties_get(properties, prop) ((properties)->value[prop])
 /* 'value' is copied. */
 void properties_set(properties_t *properties, enum property prop, const char *value);
-void properties_reset(properties_t *properties, enum property prop);
-
-const char *property_name(enum property prop);
-const char *property_default(enum property prop);
-/* PROP_COUNT if there is no such property. */
-enum property property_from_name(const char *name);
 
 /* What a ROM without a phosphor blend of its own gets. Has to be set before
    any properties are in use. */
 void properties_set_default_blend(const char *blend);
 
 /**
-  Read the first entry of a properties file, up to the empty name behind it,
-  and move 'text' there. False if there wasn't anything.
-*/
-bool properties_read(properties_t *properties, const char **text, const char *end);
-/* The entry for such a file, to be freed; NULL if all is at the defaults. */
-char *properties_write(const properties_t *properties);
-
-/**
-  All ROMs: those of the store, those only known for the moment, and the
-  built-in ones, in this order.
+  All ROMs: those only known for the moment, and then the built-in ones.
 */
 typedef struct properties_set
 {
-   const store_t *store;
    properties_t *temporary;
    size_t count;
    size_t capacity;
@@ -122,12 +104,8 @@ void properties_set_free(properties_set_t *set);
 /* The defaults if the ROM isn't known, which returns false. */
 bool properties_set_find(const properties_set_t *set, const char *md5,
                          properties_t *properties, bool only_built_in);
-/* Replaces what there was for this ROM; 'save' is for the store. */
-void properties_set_insert(properties_set_t *set, const properties_t *properties, bool save);
-#ifndef __LIB_RETRO__
-/* List the built-in ROMs on the standard output. */
-void properties_set_print(void);
-#endif
+/* Replaces what there was for this ROM. */
+void properties_set_insert(properties_set_t *set, const properties_t *properties);
 
 /* An entry is the MD5, and then for each property that isn't at its default
    a letter ('a' for the first one) with the value behind it. Each of these

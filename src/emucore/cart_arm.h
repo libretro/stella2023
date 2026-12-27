@@ -65,14 +65,6 @@ typedef struct cart_arm
    uint8_t waveform_sizes[3];
    bool inc_cycles;            /* the ARM takes time of the 6507 */
 
-#ifdef DEBUGGER_SUPPORT
-   /* Of the last run of the ARM, and the one before */
-   thumb_stats_t stats;
-   thumb_stats_t prev_stats;
-   uint32_t cycles;
-   uint32_t prev_cycles;
-#endif
-
    union
    {
       uint16_t half_words[CART_ARM_RAM_SIZE / 2];

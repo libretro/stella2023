@@ -24,7 +24,7 @@
        -Isrc/common \
        -Ilibretro-common/include test/libretro/plus_rom_test.c \
        src/emucore/plus_rom.c src/emucore/serializer.c src/emucore/settings.c \
-       src/common/audio_settings.c src/common/logger.c libretro-common/string/rstrtod.c \
+       src/common/audio_settings.c libretro-common/string/rstrtod.c \
        libretro-common/net/net_http.c libretro-common/net/net_compat.c \
        libretro-common/net/net_socket.c libretro-common/encodings/encoding_base64.c \
        libretro-common/encodings/encoding_utf.c libretro-common/compat/compat_strl.c \
@@ -43,6 +43,7 @@
 
 #include <retro_timers.h>
 
+#include "logger.h"
 #include "plus_rom.h"
 
 #define IMAGE_SIZE 4096
@@ -51,6 +52,9 @@ static int failures;
 static bool locked;
 static int messages;
 static char last_message[128];
+
+/* What the core would write into the log */
+void logger_log(const char *message, enum logger_level level) { (void)message; (void)level; }
 
 static void check(int ok, const char *what)
 {

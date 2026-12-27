@@ -38,9 +38,6 @@
 #define property_is(console, prop, text) (!strcmp(property_of(console, prop), text))
 #define property_int(console, prop) ((int)strtol(property_of(console, prop), NULL, 10))
 
-#define set_flag(console, key, on) \
-   settings_set(settings_of(console), key, (on) ? "1" : "0")
-
 typedef struct format_info
 {
    const char *name;
@@ -57,44 +54,6 @@ static const format_info_t formats[DISPLAY_NUM_FORMATS] = {
    { "PAL60",   CONSOLE_PAL,   true  },
    { "SECAM60", CONSOLE_SECAM, true  }
 };
-
-/* ---------------------------------------------------------------------- */
-/* Messages                                                               */
-/* ---------------------------------------------------------------------- */
-
-static void say(const console_t *console, const char *text)
-{
-   console->config.host.message(console->config.host.data, text);
-}
-
-static void say_switch(const console_t *console, const char *what, bool on)
-{
-   char text[80];
-
-   sprintf(text, "%.60s %s", what, on ? "enabled" : "disabled");
-   say(console, text);
-}
-
-static void show_gauge(const console_t *console, const char *what, const char *text,
-                       int value, int min, int max)
-{
-   console->config.host.gauge(console->config.host.data, what, text, value, min, max);
-}
-
-/* With a sign, or something as wide for 0 */
-static void show_offset(const console_t *console, const char *what, int value, int scale,
-                        const char *unit, int min, int max)
-{
-   char text[32];
-
-   sprintf(text, "%s%d%.4s", value > 0 ? "+" : value ? "" : " ", value * scale, unit);
-   show_gauge(console, what, text, value, min, max);
-}
-
-static void open_video(console_t *console)
-{
-   console->config.host.open_video(console->config.host.data);
-}
 
 /* ---------------------------------------------------------------------- */
 /* Format of the display                                                  */
@@ -213,7 +172,7 @@ static enum display_format detect_format(console_t *console, bool reset)
 
    /* The progress bars of the Supercharger take over 250 frames. It asks for
       this when it is reset. */
-   settings_put(settings, "fastscbios", "1");
+   settings_set(settings, "fastscbios", "1");
 
    frame_manager_init(&detector, FRAME_MANAGER_DETECTOR);
    tia_set_frame_manager(&machine->tia, &detector, true);
@@ -232,7 +191,7 @@ static enum display_format detect_format(console_t *console, bool reset)
    run_frames(console, 40);
 
    tia_set_frame_manager(&machine->tia, &machine->frame_manager, false);
-   settings_put(settings, "fastscbios", fast_bios ? "1" : "0");
+   settings_set(settings, "fastscbios", fast_bios ? "1" : "0");
 
    switch (frame_manager_detected_layout(&detector,
             settings_get_bool(settings, "detectpal60"),
@@ -251,32 +210,11 @@ static enum display_format detect_format(console_t *console, bool reset)
    }
 }
 
-/* The same in the middle of a game, which doesn't notice */
-static enum display_format detect_format_again(console_t *console)
-{
-   serializer_t state;
-   enum display_format format;
-
-   serializer_init(&state);
-   machine_save(console->machine, &state);
-   format = detect_format(console, false);
-   machine_load(console->machine, &state);
-   serializer_free(&state);
-
-   return format;
-}
-
 const char *console_format_text(console_t *console)
 {
    sprintf(console->format_text, "%.10s%s", formats[console->format].name,
          console->format_detected ? "*" : "");
    return console->format_text;
-}
-
-float console_frame_rate(const console_t *console)
-{
-   return (console->machine->system.timing == CONSOLE_NTSC ? 262.0f * 60.0f : 312.0f * 50.0f) /
-      tia_frame_buffer_scanlines_last_frame(tia_of(console));
 }
 
 int console_refresh_rate(const console_t *console)
@@ -297,67 +235,6 @@ void console_set_picture(console_t *console)
    console->timing.is_50hz = !is_60;
    console->timing.console = console->machine->system.timing;
    emulation_timing_update(&console->timing);
-}
-
-void console_set_format(console_t *console, enum display_format format, bool force)
-{
-   char text[48];
-   bool detected = false;
-
-   if (!force && console->chosen_format == format)
-      return;
-
-   console->chosen_format = format;
-   if (format != DISPLAY_FORMAT_AUTO)
-      console->format = format;
-   else
-   {
-      if (!force && console->format_detected)
-         return;
-
-      console->format = format_from_file_name(console->config.rom_name);
-      if (console->format == DISPLAY_FORMAT_AUTO)
-      {
-         console->format = detect_format_again(console);
-         detected        = true;
-      }
-   }
-   console->format_detected        = detected;
-   console->machine->system.timing = formats[console->format].timing;
-   properties_set(console->config.properties, PROP_DISPLAY_FORMAT, formats[format].name);
-
-   console_set_picture(console);
-   if (console->config.host.format_changed(console->config.host.data))
-   {
-      console_open_audio(console);
-      tia_enable_color_loss(tia_of(console),
-            settings_mode_get_bool(settings_of(console), "colorloss"));
-
-      if (detected)
-         sprintf(text, "Auto-detect mode: %.10s", formats[console->format].name);
-      else
-         sprintf(text, "%.10s mode", formats[console->format].name);
-      say(console, text);
-   }
-   else if (detected)
-      console_open_audio(console);
-
-   system_console_changed(&console->machine->system, console->machine->system.timing);
-}
-
-void console_change_format(console_t *console, int direction)
-{
-   if (direction)
-      console_set_format(console, (enum display_format)
-            ((console->chosen_format + DISPLAY_NUM_FORMATS + direction) % DISPLAY_NUM_FORMATS),
-            true);
-   else
-   {
-      char text[48];
-
-      sprintf(text, "%.15s mode", console_format_text(console));
-      say(console, text);
-   }
 }
 
 /* ---------------------------------------------------------------------- */
@@ -453,13 +330,13 @@ static controller_t *make_controller(const console_t *console, enum controller_t
 }
 
 /* Instead of those that are plugged in; false if one of them is missing. */
-static bool plug(console_t *console, controller_t *left, controller_t *right)
+static void plug(console_t *console, controller_t *left, controller_t *right)
 {
    if (!left || !right)
    {
       controller_delete(left);
       controller_delete(right);
-      return false;
+      return;
    }
 
    machine_plug(console->machine, left, right);
@@ -467,7 +344,6 @@ static bool plug(console_t *console, controller_t *left, controller_t *right)
    controller_delete(console->controllers[1]);
    console->controllers[0] = left;
    console->controllers[1] = right;
-   return true;
 }
 
 void console_close_controllers(console_t *console)
@@ -478,7 +354,7 @@ void console_close_controllers(console_t *console)
 
 /* The keyboard of the CompuMate is both of the controllers, and its cartridge
    says which column of it is read. */
-static bool plug_compumate(console_t *console)
+static void plug_compumate(console_t *console)
 {
    controller_config_t config;
    controller_t *left;
@@ -496,10 +372,10 @@ static bool plug_compumate(console_t *console)
       map_controller(console, CONTROLLER_COMPUMATE, CONTROLLER_JACK_LEFT,
             CONTROLLER_UNKNOWN, CONTROLLER_UNKNOWN);
    }
-   return plug(console, left, right);
+   plug(console, left, right);
 }
 
-static bool plug_controllers(console_t *console)
+static void plug_controllers(console_t *console)
 {
    char text[200];
    controller_t *left;
@@ -518,7 +394,10 @@ static bool plug_controllers(console_t *console)
 
    left  = make_controller(console, types[0], CONTROLLER_JACK_LEFT);
    right = make_controller(console, types[1], CONTROLLER_JACK_RIGHT);
-   return swapped ? plug(console, right, left) : plug(console, left, right);
+   if (swapped)
+      plug(console, right, left);
+   else
+      plug(console, left, right);
 }
 
 void console_set_controllers(console_t *console)
@@ -526,245 +405,19 @@ void console_set_controllers(console_t *console)
    /* The new ones may need the EEPROM file or the serial port of the old ones */
    console_close_controllers(console);
 
-   if (console->config.cart->image_type == BS_CM ? plug_compumate(console) :
-         plug_controllers(console))
-      console->config.host.controllers_changed(console->config.host.data);
-}
-
-static void change_controller(console_t *console, int jack, enum property prop, int direction)
-{
-   char text[80];
-   int type = controller_type_from_prop(property_of(console, prop));
-
-   if (type == CONTROLLER_UNKNOWN)
-   {
-      /* It is on the other side if the ports are swapped */
-      const bool swapped = property_is(console, PROP_CONSOLE_SWAP_PORTS, "YES");
-
-      type = console->controllers[swapped ? 1 - jack : jack]->type;
-   }
-   if (direction)
-   {
-      type += direction;
-      if (type < 1)
-         type = CONTROLLER_LAST - 1;
-      else if (type >= CONTROLLER_LAST)
-         type = 1;
-      properties_set(console->config.properties, prop, controller_list[type].prop_name);
-      console_set_controllers(console);
-   }
-
-   sprintf(text, "%s controller %.50s", jack ? "Right" : "Left", controller_list[type].name);
-   say(console, text);
-}
-
-void console_change_left_controller(console_t *console, int direction)
-{
-   change_controller(console, 0, PROP_CONTROLLER_LEFT, direction);
-}
-
-void console_change_right_controller(console_t *console, int direction)
-{
-   change_controller(console, 1, PROP_CONTROLLER_RIGHT, direction);
-}
-
-static void change_swap(console_t *console, enum property prop, const char *what, int direction)
-{
-   bool swapped = property_is(console, prop, "YES");
-
-   if (direction)
-   {
-      swapped = !swapped;
-      properties_set(console->config.properties, prop, swapped ? "YES" : "NO");
-      console_set_controllers(console);
-   }
-   say_switch(console, what, swapped);
-}
-
-void console_change_swap_ports(console_t *console, int direction)
-{
-   change_swap(console, PROP_CONSOLE_SWAP_PORTS, "Swap ports", direction);
-}
-
-void console_change_swap_paddles(console_t *console, int direction)
-{
-   change_swap(console, PROP_CONTROLLER_SWAP_PADDLES, "Swap paddles", direction);
-}
-
-static void change_paddle_center(console_t *console, int axis, enum property prop,
-                                 const char *what, int direction)
-{
-   char text[SETTINGS_NUMBER_SIZE];
-   int center = property_int(console, prop) + direction;
-
-   center = CLAMP(center, PADDLES_MIN_ANALOG_CENTER, PADDLES_MAX_ANALOG_CENTER);
-   sprintf(text, "%d", center);
-   properties_set(console->config.properties, prop, text);
-   paddles_set_center(axis, center);
-
-   show_offset(console, what, center, 5, "px",
-         PADDLES_MIN_ANALOG_CENTER, PADDLES_MAX_ANALOG_CENTER);
-}
-
-void console_change_paddle_center_x(console_t *console, int direction)
-{
-   change_paddle_center(console, 0, PROP_CONTROLLER_PADDLES_X_CENTER,
-         "Paddles x-center ", direction);
-}
-
-void console_change_paddle_center_y(console_t *console, int direction)
-{
-   change_paddle_center(console, 1, PROP_CONTROLLER_PADDLES_Y_CENTER,
-         "Paddles y-center ", direction);
-}
-
-void console_change_paddle_range(console_t *console, int direction)
-{
-   char mode[16];
-   char text[48];
-   int range = PADDLES_MAX_MOUSE_RANGE;
-
-   /* What the axes are for, and then the range if it isn't the usual one */
-   strcpy(mode, "AUTO");
-   sscanf(property_of(console, PROP_CONTROLLER_MOUSE_AXIS), "%15s %d", mode, &range);
-
-   range += direction;
-   range  = CLAMP(range, PADDLES_MIN_MOUSE_RANGE, PADDLES_MAX_MOUSE_RANGE);
-   if (range != PADDLES_MAX_MOUSE_RANGE)
-      sprintf(text, "%s %d", mode, range);
+   if (console->config.cart->image_type == BS_CM)
+      plug_compumate(console);
    else
-      strcpy(text, mode);
-   properties_set(console->config.properties, PROP_CONTROLLER_MOUSE_AXIS, text);
-   paddles_set_range(range);
-
-   sprintf(text, "%d%%", range);
-   show_gauge(console, "Mouse axes range", text, range, 0, 100);
-}
-
-void console_change_auto_fire(console_t *console, int direction)
-{
-   bool enabled = settings_get_bool(settings_of(console), "autofire");
-
-   if (direction)
-   {
-      enabled = !enabled;
-      set_flag(console, "autofire", enabled);
-      controller_set_auto_fire(enabled);
-   }
-   say_switch(console, "Autofire", enabled);
-}
-
-void console_change_auto_fire_rate(console_t *console, int direction)
-{
-   char text[SETTINGS_NUMBER_SIZE + 4];
-   /* Half of the frames that there are in a second */
-   const int max = tia_scanlines_last_frame(tia_of(console)) <= 287 ? 30 : 25;
-   int rate      = settings_get_int(settings_of(console), "autofirerate");
-
-   if (direction)
-   {
-      rate = CLAMP(rate + direction, 0, max);
-      settings_set_int(settings_of(console), "autofirerate", rate);
-      controller_set_auto_fire_rate(rate, true);
-      if (rate)
-      {
-         set_flag(console, "autofire", true);
-         controller_set_auto_fire(true);
-      }
-   }
-
-   if (rate)
-      sprintf(text, "%d Hz", rate);
-   else
-      strcpy(text, "Off");
-   show_gauge(console, "Autofire rate", text, rate, 0, max);
+      plug_controllers(console);
 }
 
 /* ---------------------------------------------------------------------- */
 /* Picture                                                                */
 /* ---------------------------------------------------------------------- */
 
-void console_change_interpolation(console_t *console, int direction)
-{
-   bool enabled = settings_get_bool(settings_of(console), "tia.inter");
-
-   if (!strcmp(settings_get(settings_of(console), "video"), "software"))
-   {
-      say(console, "Interpolation not available for Software renderer");
-      return;
-   }
-
-   if (direction)
-   {
-      enabled = !enabled;
-      set_flag(console, "tia.inter", enabled);
-      console->config.host.filter_changed(console->config.host.data);
-   }
-   say_switch(console, "Interpolation", enabled);
-}
-
-void console_change_aspect_ratio(console_t *console, int direction)
-{
-   bool enabled = settings_get_bool(settings_of(console), "tia.correct_aspect");
-
-   if (direction)
-   {
-      enabled = !enabled;
-      set_flag(console, "tia.correct_aspect", enabled);
-      open_video(console);
-   }
-   say_switch(console, "Correct aspect ratio", enabled);
-}
-
-void console_change_vcenter(console_t *console, int direction)
-{
-   char text[SETTINGS_NUMBER_SIZE];
-   tia_t *tia    = tia_of(console);
-   const int min = tia_min_vcenter(tia);
-   const int max = tia_max_vcenter(tia);
-   int vcenter   = tia_vcenter(tia) + direction;
-
-   vcenter = CLAMP(vcenter, min, max);
-   sprintf(text, "%d", vcenter);
-   properties_set(console->config.properties, PROP_DISPLAY_VCENTER, text);
-   if (vcenter != tia_vcenter(tia))
-      tia_set_vcenter(tia, vcenter);
-
-   show_offset(console, "V-Center", vcenter, 1, "px", min, max);
-}
-
-void console_change_vsize(console_t *console, int direction)
-{
-   tia_t *tia = tia_of(console);
-   int adjust = tia_adjust_vsize(tia) + direction;
-
-   adjust = CLAMP(adjust, -5, 5);
-   if (adjust != tia_adjust_vsize(tia))
-   {
-      tia_set_adjust_vsize(tia, adjust);
-      settings_set_int(settings_of(console), "tia.vsizeadjust", adjust);
-      open_video(console);
-   }
-   show_offset(console, "V-Size", adjust, 1, "%", -5, 5);
-}
-
 static void set_phosphor(const console_t *console, bool enable, int blend)
 {
    console->config.host.set_phosphor(console->config.host.data, enable, blend);
-}
-
-void console_change_phosphor(console_t *console, int direction)
-{
-   bool enabled = console->config.host.has_phosphor(console->config.host.data);
-
-   if (direction)
-   {
-      enabled = !enabled;
-      properties_set(console->config.properties, PROP_DISPLAY_PHOSPHOR, enabled ? "YES" : "NO");
-      set_phosphor(console, enabled, -1);
-      tia_enable_auto_phosphor(tia_of(console), false, false);
-   }
-   say_switch(console, "Phosphor effect", enabled);
 }
 
 static const char *const phosphor_modes[4] = { "byrom", "always", "autoon", "auto" };
@@ -794,53 +447,9 @@ void console_set_phosphor(console_t *console)
    tia_enable_auto_phosphor(tia_of(console), automatic, mode == 2);
 }
 
-void console_change_phosphor_mode(console_t *console, int direction)
-{
-   static const char *const messages[4] = {
-      "Phosphor mode by ROM", "Phosphor mode always on", "Phosphor mode auto-enabled",
-      "Phosphor mode auto-enabled/disabled"
-   };
-   int mode = get_phosphor_mode(console);
-
-   if (direction)
-   {
-      mode = (mode + 4 + direction) & 3;
-      settings_set(settings_of(console), "tv.phosphor", phosphor_modes[mode]);
-      console_set_phosphor(console);
-   }
-   say(console, messages[mode]);
-}
-
-void console_change_phosphor_blend(console_t *console, int direction)
-{
-   char text[SETTINGS_NUMBER_SIZE];
-   int blend = property_int(console, PROP_DISPLAY_PP_BLEND);
-
-   if (direction)
-   {
-      blend = CLAMP(blend + direction * 2, 0, 100);
-      set_phosphor(console, true, blend);
-      sprintf(text, "%d", blend);
-      properties_set(console->config.properties, PROP_DISPLAY_PP_BLEND, text);
-   }
-
-   if (blend)
-      sprintf(text, "%d%%", blend);
-   else
-      strcpy(text, "Off");
-   show_gauge(console, "Phosphor blend", text, blend, 0, 100);
-}
-
 /* ---------------------------------------------------------------------- */
 /* Sound and speed                                                        */
 /* ---------------------------------------------------------------------- */
-
-#ifndef __LIB_RETRO__
-static int16_t *next_fragment(void *queue, int16_t *fragment)
-{
-   return audio_queue_enqueue((audio_queue_t*)queue, fragment);
-}
-#endif
 
 void console_open_audio(console_t *console)
 {
@@ -857,277 +466,7 @@ void console_open_audio(console_t *console)
       settings_get_double(settings_of(console), "speed");
    emulation_timing_update(timing);
 
-#ifdef __LIB_RETRO__
    tia_set_audio_stereo(tia_of(console), stereo);
-#else
-   {
-      audio_queue_t *old   = console->audio_queue;
-      audio_queue_t *queue = audio_queue_new(timing->audio_fragment_size,
-            timing->audio_queue_capacity, stereo);
-
-      if (!queue)
-      {
-         logger_error("no memory for the sound");
-         return;
-      }
-
-      console->audio_queue = queue;
-      tia_audio_set_queue(&tia_of(console)->audio, next_fragment, queue,
-            audio_queue_enqueue(queue, NULL), queue->fragment_size, queue->is_stereo);
-      tia_set_audio_rewind_mode(tia_of(console),
-            console->config.host.is_recording(console->config.host.data));
-
-      console->config.host.open_audio(console->config.host.data, queue, timing);
-      audio_queue_free(old);
-   }
-#endif
-}
-
-void console_change_turbo(console_t *console, int direction)
-{
-   bool enabled = settings_get_bool(settings_of(console), "turbo");
-
-   if (direction)
-   {
-      enabled = !enabled;
-      set_flag(console, "turbo", enabled);
-      console_open_audio(console);
-      /* There is no waiting for the screen then */
-      open_video(console);
-   }
-   say_switch(console, "Turbo mode", enabled);
-}
-
-/* The speed goes in steps of a factor or a part: 1/10, 1/9 .. 1/2, 1, 2 .. 10,
-   and a tenth of that in between. These are hundredths, 0 being the normal one. */
-#define SPEED_MAX  900
-#define SPEED_STEP 10
-
-static int speed_to_steps(double speed)
-{
-   double steps;
-
-   speed = fabs(speed);
-   if (speed < 0.1)
-      return -SPEED_MAX;
-   steps = 100 * (speed >= 1 ? speed - 1 : 1 - 1 / speed);
-   steps = steps < 0 ? -floor(0.5 - steps) : floor(steps + 0.5);
-   return steps > SPEED_MAX ? SPEED_MAX : steps < -SPEED_MAX ? -SPEED_MAX : (int)steps;
-}
-
-static double steps_to_speed(int steps)
-{
-   return steps < 0 ? 1 / (1 - steps / 100.0) : 1 + steps / 100.0;
-}
-
-void console_change_speed(console_t *console, int direction)
-{
-   char text[SETTINGS_NUMBER_SIZE];
-   settings_t *settings = settings_of(console);
-   int steps            = speed_to_steps(settings_get_double(settings, "speed"));
-
-   if (direction)
-   {
-      const bool turbo = settings_get_bool(settings, "turbo");
-
-      steps = CLAMP(steps + direction * SPEED_STEP, -SPEED_MAX, SPEED_MAX);
-      settings_set_double(settings, "speed", steps_to_speed(steps));
-      if (turbo)
-         set_flag(console, "turbo", false);
-
-      console_open_audio(console);
-      if (turbo)
-         open_video(console);
-   }
-
-   sprintf(text, "%3.0f%%", steps_to_speed(steps) * 100);
-   show_gauge(console, "Emulation speed", text, steps, -SPEED_MAX, SPEED_MAX);
-}
-
-/* ---------------------------------------------------------------------- */
-/* For developers                                                         */
-/* ---------------------------------------------------------------------- */
-
-/* Let the settings of the developer or the player take effect. */
-static void apply_mode(console_t *console)
-{
-   const settings_t *settings = settings_of(console);
-   const bool developer       = settings_developer(settings);
-   tia_t *tia                 = tia_of(console);
-   m6502_t *cpu               = &console->machine->cpu;
-
-   console->config.cart->random_hotspots =
-      developer && settings_get_bool(settings, "dev.hsrandom");
-   cpu->read_from_write_port_break = developer && settings_get_bool(settings, "dev.rwportbreak");
-   cpu->write_to_read_port_break   = developer && settings_get_bool(settings, "dev.wrportbreak");
-
-   tia_apply_settings(tia);
-   tia_set_jitter_sensitivity(tia, tia->jitter_sensitivity);
-   tia_set_jitter_recovery_factor(tia, tia->jitter_recovery);
-   if (tia_using_fixed_colors(tia) != settings_mode_get_bool(settings, "debugcolors"))
-      tia_toggle_fixed_colors(tia);
-}
-
-void console_change_developer(console_t *console, int direction)
-{
-   bool developer = settings_developer(settings_of(console));
-
-   if (direction)
-   {
-      developer = !developer;
-      set_flag(console, "dev.settings", developer);
-      apply_mode(console);
-      console->config.host.mode_changed(console->config.host.data);
-   }
-   say(console, developer ? "Developer settings enabled" : "Player settings enabled");
-}
-
-bool console_check_7800(console_t *console)
-{
-   return console->machine->switches.is_7800 = settings_is_7800(settings_of(console));
-}
-
-void console_fry(console_t *console)
-{
-   int i;
-   system_t *system = &console->machine->system;
-
-   /* Original frying research and code by Fred Quimby.
-      These variations have been tried on this code:
-      - Both OR and Exclusive OR instead of AND. This generally crashes the game
-        without ever giving us realistic "fried" effects.
-      - Loop only over the RIOT RAM. This still gave us frying-like effects, but
-        it seemed harder to duplicate most effects. I have no idea why, but
-        munging the TIA regs seems to have some effect (I'd think it wouldn't).
-
-      Fred says he also tried mangling the PC and registers, but usually it'd just
-      crash the game (e.g. black screen, no way out of it).
-
-      It's definitely easier to get some effects (e.g. 255 lives in Battlezone)
-      with this code than it is on a real console. My guess is that most "good"
-      frying effects come from a RIOT location getting cleared to 0. Fred's
-      code is more likely to accomplish this than frying a real console is...
-
-      Until someone comes up with a more accurate way to emulate frying, I'm
-      leaving this as Fred posted it.   -- B. */
-   for (i = 0; i < 0x100; i += rng_next(system->rng) % 4)
-   {
-      const uint8_t value = system_peek(system, (uint16_t)i, SYSTEM_ACCESS_NONE);
-
-      system_poke(system, (uint16_t)i, value & (uint8_t)rng_next(system->rng),
-            SYSTEM_ACCESS_NONE);
-   }
-}
-
-void console_change_color_loss(console_t *console, int direction)
-{
-   tia_t *tia   = tia_of(console);
-   bool enabled = tia_color_loss_enabled(tia);
-
-   if (direction)
-   {
-      enabled = !enabled;
-      if (!tia_enable_color_loss(tia, enabled))
-      {
-         say(console, "PAL color-loss not available in non PAL modes");
-         return;
-      }
-      settings_mode_set(settings_of(console), "colorloss", enabled ? "1" : "0");
-   }
-   say_switch(console, "PAL color-loss", enabled);
-}
-
-void console_change_fixed_colors(console_t *console, int direction)
-{
-   say_switch(console, "Fixed debug colors", direction ?
-         tia_toggle_fixed_colors(tia_of(console)) : tia_using_fixed_colors(tia_of(console)));
-}
-
-void console_change_jitter(console_t *console, int direction)
-{
-   const bool enabled = tia_toggle_jitter(tia_of(console), direction ? 2 : 3);
-
-   settings_mode_set(settings_of(console), "tv.jitter", enabled ? "1" : "0");
-   say_switch(console, "TV scanline jitter", enabled);
-}
-
-/* Below 'min' it is switched off, and it is switched on before anything else. */
-static void change_jitter_value(console_t *console, const char *key, const char *what,
-                                void (*set)(tia_t *tia, int32_t value),
-                                int min, int max, int direction)
-{
-   tia_t *tia           = tia_of(console);
-   settings_t *settings = settings_of(console);
-   int value            = settings_mode_get_int(settings, key);
-   const bool active    = tia_toggle_jitter(tia, 3);
-   const bool enabled   = direction ? value + direction > 0 : active;
-
-   if (active)
-      value += direction;
-   value = CLAMP(value, min, max);
-
-   settings_mode_set(settings, "tv.jitter", enabled ? "1" : "0");
-   tia_toggle_jitter(tia, enabled ? 1 : 0);
-   if (enabled)
-   {
-      char text[SETTINGS_NUMBER_SIZE];
-
-      set(tia, value);
-      sprintf(text, "%d", value);
-      settings_mode_set(settings, key, text);
-      show_gauge(console, what, text, value, 0, max);
-   }
-   else
-      say_switch(console, "TV scanline jitter", false);
-}
-
-void console_change_jitter_sense(console_t *console, int direction)
-{
-   change_jitter_value(console, "tv.jitter_sense", "TV jitter sensitivity",
-         tia_set_jitter_sensitivity, JITTER_MIN_SENSITIVITY, JITTER_MAX_SENSITIVITY, direction);
-}
-
-void console_change_jitter_recovery(console_t *console, int direction)
-{
-   change_jitter_value(console, "tv.jitter_recovery", "TV jitter roll",
-         tia_set_jitter_recovery_factor, JITTER_MIN_RECOVERY, JITTER_MAX_RECOVERY, direction);
-}
-
-static const char *object_name(unsigned bit)
-{
-   switch (bit)
-   {
-      case P0Bit: return "P0";
-      case P1Bit: return "P1";
-      case M0Bit: return "M0";
-      case M1Bit: return "M1";
-      case BLBit: return "BL";
-      default:    return "PF";
-   }
-}
-
-void console_change_object(console_t *console, unsigned bit, int direction)
-{
-   if (bit)
-      say_switch(console, object_name(bit),
-            tia_toggle_bit(tia_of(console), (uint8_t)bit, direction ? 2 : 3));
-   else
-      say_switch(console, "TIA bits", tia_toggle_bits(tia_of(console), direction != 0));
-}
-
-void console_change_collision(console_t *console, unsigned bit, int direction)
-{
-   if (bit)
-   {
-      char text[16];
-
-      sprintf(text, "%s collision", object_name(bit));
-      say_switch(console, text,
-            tia_toggle_collision(tia_of(console), (uint8_t)bit, direction ? 2 : 3));
-   }
-   else
-      say_switch(console, "TIA collisions",
-            tia_toggle_collisions(tia_of(console), direction != 0));
 }
 
 /* ---------------------------------------------------------------------- */
@@ -1211,7 +550,7 @@ cartridge_t *console_open_cart(cart_source_t *source, const char *name,
       {
          properties_set(properties, PROP_CART_MD5, source->md5);
          properties_set(properties, PROP_CART_NAME, of_all);
-         properties_set_insert(known, properties, false);
+         properties_set_insert(known, properties);
       }
    }
    console_apply_options(properties, source->settings, false);
@@ -1309,14 +648,6 @@ void console_delete(console_t *console)
    if (!console)
       return;
 
-#ifndef __LIB_RETRO__
-   /* What plays the sound has to let go of the queue */
-   if (console->audio_queue)
-   {
-      console->config.host.open_audio(console->config.host.data, NULL, NULL);
-      audio_queue_free(console->audio_queue);
-   }
-#endif
    controller_delete(console->controllers[0]);
    controller_delete(console->controllers[1]);
    machine_delete(console->machine);

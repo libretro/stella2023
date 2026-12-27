@@ -74,22 +74,11 @@ static void free_savekey(controller_t *controller)
       controller->host.serial_close(savekey->port);
 }
 
-void savekey_erase_current(controller_t *controller)
-{
-   eeprom_erase(&((savekey_t*)controller)->eeprom, true);
-}
-
-bool savekey_is_page_used(const controller_t *controller, unsigned page)
-{
-   return page < EEPROM_NUM_PAGES && ((const savekey_t*)controller)->eeprom.page_used[page];
-}
-
 static void reset(controller_t *controller)
 {
    savekey_t *savekey = (savekey_t*)controller;
 
    savekey->last_bit = 0;
-   eeprom_reset(&savekey->eeprom);
 }
 
 /* The time of an access matters, so that these can't wait for the end of the
@@ -168,7 +157,7 @@ static bool load(controller_t *controller, serializer_t *in)
          unsigned page;
          uint8_t skipped[EEPROM_PAGE_SIZE];
 
-         for (page = 0; page < EEPROM_NUM_PAGES; page++)
+         for (page = 0; page < EEPROM_SIZE / EEPROM_PAGE_SIZE; page++)
             serializer_get_byte_array(in, skipped, sizeof(skipped));
       }
    }

@@ -45,50 +45,27 @@ typedef struct tia_audio_channel
    bool pulse_counter_hold;
 } tia_audio_channel_t;
 
-/* Takes a fragment that is full, and answers the one to fill next. */
-typedef int16_t *(*tia_audio_next_fragment_t)(void *data, int16_t *fragment);
-
 typedef struct tia_audio
 {
-   /* Where the samples go: fragments of a queue, or 'frame' */
-   int16_t *fragment;
-   tia_audio_next_fragment_t next_fragment;
-   void *next_fragment_data;
-
-   /* The samples since the last state, for replaying them with a rewind */
-   uint8_t *rewind_samples;
-   size_t rewind_count;
-   size_t rewind_capacity;
-
-   uint32_t fragment_size;  /* in samples, or in pairs if it holds pairs */
-   uint32_t sample_index;
+   uint32_t sample_index;   /* how many pairs there are in the frame */
 
    int16_t mixing_table_sum[0x1e + 1];
    int16_t mixing_table_individual[0x0f + 1];
 
-   /* Without a queue, the samples of one frame are kept here as pairs */
+   /* The samples of one frame, as pairs */
    int16_t frame[2 * TIA_AUDIO_FRAME_SAMPLES];
 
    tia_audio_channel_t channel0;
    tia_audio_channel_t channel1;
 
    uint8_t counter;
-   bool is_stereo;      /* each channel has its own side              */
-   bool has_queue;      /* mono fragments hold single samples then    */
-   bool rewind_state;   /* states carry 'rewind_samples'              */
-   bool rewind_mode;    /* and they are collected                     */
+   bool is_stereo;      /* each channel has its own side */
 } tia_audio_t;
 
 void tia_audio_init(tia_audio_t *audio);
-void tia_audio_free(tia_audio_t *audio);
 void tia_audio_reset(tia_audio_t *audio);
 
-/* Samples go to the fragments of a queue from now on, 'fragment' being the
- * first one. */
-void tia_audio_set_queue(tia_audio_t *audio, tia_audio_next_fragment_t next,
-      void *data, int16_t *fragment, uint32_t fragment_size, bool stereo);
-
-bool tia_audio_save(tia_audio_t *audio, serializer_t *out);
+bool tia_audio_save(const tia_audio_t *audio, serializer_t *out);
 bool tia_audio_load(tia_audio_t *audio, serializer_t *in);
 
 void tia_audio_channel_phase0(tia_audio_channel_t *channel);

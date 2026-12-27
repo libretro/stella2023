@@ -37,39 +37,6 @@
 
 static char default_blend[8] = "0";
 
-static const char *const names[PROP_COUNT] = {
-   "Cart.MD5",
-   "Cart.Manufacturer",
-   "Cart.ModelNo",
-   "Cart.Name",
-   "Cart.Note",
-   "Cart.Rarity",
-   "Cart.Sound",
-   "Cart.StartBank",
-   "Cart.Type",
-   "Cart.Highscore",
-   "Cart.Url",
-   "Console.LeftDiff",
-   "Console.RightDiff",
-   "Console.TVType",
-   "Console.SwapPorts",
-   "Controller.Left",
-   "Controller.Left1",
-   "Controller.Left2",
-   "Controller.Right",
-   "Controller.Right1",
-   "Controller.Right2",
-   "Controller.SwapPaddles",
-   "Controller.PaddlesXCenter",
-   "Controller.PaddlesYCenter",
-   "Controller.MouseAxis",
-   "Display.Format",
-   "Display.VCenter",
-   "Display.Phosphor",
-   "Display.PPBlend",
-   "Bezel.Name"
-};
-
 static const char *const defaults[PROP_COUNT] = {
    "",            /* Cart.MD5 */
    "",            /* Cart.Manufacturer */
@@ -102,26 +69,6 @@ static const char *const defaults[PROP_COUNT] = {
    default_blend, /* Display.PPBlend */
    ""             /* Bezel.Name */
 };
-
-const char *property_name(enum property prop)
-{
-   return names[prop];
-}
-
-const char *property_default(enum property prop)
-{
-   return defaults[prop];
-}
-
-enum property property_from_name(const char *name)
-{
-   int i;
-
-   for (i = 0; i < PROP_COUNT; i++)
-      if (!strcmp(names[i], name))
-         break;
-   return (enum property)i;
-}
 
 void properties_set_default_blend(const char *blend)
 {
@@ -255,102 +202,6 @@ void properties_set(properties_t *properties, enum property prop, const char *va
    }
 }
 
-void properties_reset(properties_t *properties, enum property prop)
-{
-   put(properties, prop, defaults[prop], false);
-}
-
-/* The next text in quotes, without its escapes, to 'out', which has room for
-   what is left of 'text'. False if there is none, or no end to it. */
-static bool read_quoted(char *out, const char **text, const char *end)
-{
-   const char *in = *text;
-
-   while (in < end && *in != '"')
-      in++;
-   if (in < end)
-      in++;
-
-   for (; in < end; in++)
-   {
-      if (*in == '\\' && in + 1 < end && (in[1] == '"' || in[1] == '\\'))
-         in++;
-      else if (*in == '"')
-         break;
-      else if (*in == '\r')
-         continue;
-      *out++ = *in;
-   }
-   *out  = '\0';
-   *text = in < end ? in + 1 : end;
-   return in < end;
-}
-
-bool properties_read(properties_t *properties, const char **text, const char *end)
-{
-   bool any     = false;
-   char *buffer = (char*)malloc((size_t)(end - *text) + 1);
-
-   properties_clear(properties);
-   if (!buffer)
-      return false;
-
-   while (read_quoted(buffer, text, end) && buffer[0])
-   {
-      const enum property prop = property_from_name(buffer);
-
-      if (!read_quoted(buffer, text, end))
-         break;
-      any = true;
-      if (prop != PROP_COUNT)
-         properties_set(properties, prop, buffer);
-   }
-
-   free(buffer);
-   return any;
-}
-
-static char *write_quoted(char *out, const char *text)
-{
-   *out++ = '"';
-   for (; *text; text++)
-   {
-      if (*text == '\\' || *text == '"')
-         *out++ = '\\';
-      *out++ = *text;
-   }
-   *out++ = '"';
-   return out;
-}
-
-char *properties_write(const properties_t *properties)
-{
-   int i;
-   char *text;
-   char *out;
-   size_t size = 0;
-
-   for (i = 0; i < PROP_COUNT; i++)
-      if (strcmp(properties->value[i], defaults[i]))
-         size += strlen(names[i]) + strlen(properties->value[i]) * 2 + 6;
-
-   if (!size || !(text = (char*)malloc(size + 5)))
-      return NULL;
-
-   out = text;
-   for (i = 0; i < PROP_COUNT; i++)
-   {
-      if (!strcmp(properties->value[i], defaults[i]))
-         continue;
-      out    = write_quoted(out, names[i]);
-      *out++ = ' ';
-      out    = write_quoted(out, properties->value[i]);
-      *out++ = '\n';
-   }
-   strcpy(out, "\"\"\n\n");
-   return text;
-}
-
 /* The built-in values outlive everything, so they are lent. */
 static void set_built_in(properties_t *properties, const char *entry)
 {
@@ -422,11 +273,9 @@ bool properties_set_find(const properties_set_t *set, const char *md5,
 
    if (!only_built_in)
    {
-      const properties_t *temporary;
+      const properties_t *temporary = find_temporary(set, md5);
 
-      if (set->store && set->store->load_properties(set->store->data, md5, properties))
-         return true;
-      if ((temporary = find_temporary(set, md5)))
+      if (temporary)
       {
          properties_copy(properties, temporary);
          return true;
@@ -451,7 +300,7 @@ bool properties_set_find(const properties_set_t *set, const char *md5,
    return false;
 }
 
-void properties_set_insert(properties_set_t *set, const properties_t *properties, bool save)
+void properties_set_insert(properties_set_t *set, const properties_t *properties)
 {
    bool known;
    properties_t old;
@@ -466,8 +315,6 @@ void properties_set_insert(properties_set_t *set, const properties_t *properties
    known = properties_set_find(set, md5, &old, false) && properties_equal(&old, properties);
    if (!known && properties_set_find(set, md5, &old, true) && properties_equal(&old, properties))
    {
-      if (set->store)
-         set->store->remove_properties(set->store->data, md5);
       if ((temporary = find_temporary(set, md5)))
       {
          properties_free(temporary);
@@ -478,13 +325,6 @@ void properties_set_insert(properties_set_t *set, const properties_t *properties
    properties_free(&old);
    if (known)
       return;
-
-   if (save)
-   {
-      if (set->store)
-         set->store->save_properties(set->store->data, properties);
-      return;
-   }
 
    temporary = find_temporary(set, md5);
    if (!temporary)
@@ -506,35 +346,3 @@ void properties_set_insert(properties_set_t *set, const properties_t *properties
    properties_copy(temporary, properties);
 }
 
-#ifndef __LIB_RETRO__
-void properties_set_print(void)
-{
-   /* The name comes right behind the MD5 */
-   static const enum property first[4] = {
-      PROP_CART_MD5, PROP_CART_NAME, PROP_CART_MANUFACTURER, PROP_CART_MODEL_NO
-   };
-   int i;
-   unsigned entry;
-   properties_t properties;
-
-   for (i = 0; i < PROP_COUNT; i++)
-   {
-      const char *c = names[i < 4 ? (int)first[i] : i];
-
-      for (; *c; c++)
-         putchar(*c == '.' ? '_' : *c);
-      putchar(i < PROP_COUNT - 1 ? '|' : '\n');
-   }
-
-   properties_init(&properties);
-   for (entry = 0; entry < def_props_count; entry++)
-   {
-      set_built_in(&properties, def_props[entry]);
-      for (i = 0; i < PROP_COUNT; i++)
-         printf("%s%c", properties_get(&properties, i < 4 ? (int)first[i] : i),
-               i < PROP_COUNT - 1 ? '|' : '\n');
-   }
-   properties_free(&properties);
-   fflush(stdout);
-}
-#endif

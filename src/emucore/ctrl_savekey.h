@@ -51,9 +51,6 @@ typedef struct savekey
 
 /* Writes the EEPROM to its file, which also happens by itself in the end */
 void savekey_close(controller_t *controller);
-/* Those pages that were used since the last reset */
-void savekey_erase_current(controller_t *controller);
-bool savekey_is_page_used(const controller_t *controller, unsigned page);
 
 RETRO_END_DECLS
 

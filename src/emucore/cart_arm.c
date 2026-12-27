@@ -152,12 +152,6 @@ void cart_arm_call(cart_arm_t *cart, uint8_t function)
    {
       if (cart->inc_cycles)
          system->cycles += cycles;
-#ifdef DEBUGGER_SUPPORT
-      cart->prev_stats  = cart->stats;
-      cart->stats       = cart->thumb->stats;
-      cart->prev_cycles = cart->cycles;
-      cart->cycles      = thumbulator_cycles(cart->thumb);
-#endif
    }
    else if (!system->autodetect)
       m6502_raise_fatal(system->cpu, thumbulator_message(cart->thumb));
@@ -264,12 +258,6 @@ const uint8_t *cart_arm_ram(const cartridge_t *base, size_t *size)
 
 bool cart_arm_save(const cart_arm_t *cart, serializer_t *out)
 {
-#ifdef DEBUGGER_SUPPORT
-   serializer_put_int(out, cart->prev_cycles);
-   serializer_put_int(out, cart->prev_stats.instructions);
-   serializer_put_int(out, cart->cycles);
-   serializer_put_int(out, cart->stats.instructions);
-#endif
    if (plus_rom_is_valid(&cart->base.plus_rom) && !plus_rom_save(&cart->base.plus_rom, out))
       return false;
 
@@ -278,12 +266,6 @@ bool cart_arm_save(const cart_arm_t *cart, serializer_t *out)
 
 bool cart_arm_load(cart_arm_t *cart, serializer_t *in)
 {
-#ifdef DEBUGGER_SUPPORT
-   cart->prev_cycles             = serializer_get_int(in);
-   cart->prev_stats.instructions = serializer_get_int(in);
-   cart->cycles                  = serializer_get_int(in);
-   cart->stats.instructions      = serializer_get_int(in);
-#endif
    if (plus_rom_is_valid(&cart->base.plus_rom) && !plus_rom_load(&cart->base.plus_rom, in))
       return false;
 

@@ -65,13 +65,9 @@ typedef struct cart_bus
 
 extern const cartridge_ops_t cart_bus_ops;
 
-/* What the debugger shows */
-#define cart_bus_pointer(cart, stream) \
-   cart_arm_get32(&(cart)->arm.ram.bytes[(cart)->pointers + (stream) * 4])
+/* How far a stream goes with each read */
 #define cart_bus_increment(cart, stream) \
    cart_arm_get32(&(cart)->arm.ram.bytes[(cart)->increments + (stream) * 4])
-#define cart_bus_map(cart, address) \
-   cart_arm_get32(&(cart)->arm.ram.bytes[(cart)->maps + (address) * 4])
 #define cart_bus_sample(cart) \
    cart_arm_get32(&(cart)->arm.ram.bytes[(cart)->waveforms])
 uint32_t cart_bus_waveform(const cart_bus_t *cart, unsigned voice);

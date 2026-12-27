@@ -19,16 +19,7 @@
 
 #include "frame-manager/frame_manager.h"
 
-#define TIA_FRAME_BUFFER_WIDTH  160u
 #define TIA_FRAME_BUFFER_HEIGHT 320u
-#define TIA_VIEWABLE_WIDTH      320u
-#define TIA_VIEWABLE_HEIGHT     240u
-
-/* Limit the vertical centre to reasonable values. */
-#define TIA_MIN_VCENTER FRAME_MANAGER_MIN_VCENTER
-#define TIA_MAX_VCENTER FRAME_MANAGER_MAX_VCENTER
-
-#define TIA_INITIAL_GARBAGE_FRAMES FRAME_MANAGER_INITIAL_GARBAGE_FRAMES
 
 #define TIA_H_PIXEL        160
 #define TIA_FRAME_BUFFER_SIZE   (TIA_H_PIXEL * TIA_FRAME_BUFFER_HEIGHT)

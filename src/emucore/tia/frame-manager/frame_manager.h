@@ -55,17 +55,10 @@ enum frame_manager_kind
 
 #define FRAME_MANAGER_BASE_HEIGHT_NTSC 228  /* 217..239 */
 #define FRAME_MANAGER_BASE_HEIGHT_PAL  274  /* 260..288 */
-#define FRAME_MANAGER_MAX_HEIGHT       288  /* base height PAL + 5% */
 
 /* Jitter sensitivity to unstable video signals, and the roll speed */
 #define JITTER_MIN_SENSITIVITY 1
 #define JITTER_MAX_SENSITIVITY 10
-#define JITTER_PLR_SENSITIVITY 3
-#define JITTER_DEV_SENSITIVITY 8
-#define JITTER_MIN_RECOVERY    1
-#define JITTER_MAX_RECOVERY    20
-#define JITTER_PLR_RECOVERY    10
-#define JITTER_DEV_RECOVERY    2
 
 #define FRAME_MANAGER_NUM_HUES 16
 #define FRAME_MANAGER_NUM_LUMS 8
@@ -176,13 +169,6 @@ enum frame_layout frame_manager_detected_layout(const frame_manager_t *fm,
 /* Did the number of scanlines switch between even and odd? */
 #define frame_manager_scanline_parity_changed(fm) \
    ((((fm)->previous_frame_final_lines ^ (fm)->current_frame_final_lines) & 1) != 0)
-
-/* Is VSYNC according to spec? */
-#define frame_manager_vsync_correct(fm) \
-   (!(fm)->jitter_enabled || (fm)->jitter_vsync_correct)
-
-#define frame_manager_min_vcenter(fm) \
-   ((fm)->kind == FRAME_MANAGER_DISPLAY ? FRAME_MANAGER_MIN_VCENTER : 0)
 
 /* Jitter is only simulated for the frame that is shown */
 #define frame_manager_enable_jitter(fm, enabled) \

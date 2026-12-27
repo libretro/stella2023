@@ -48,9 +48,6 @@ enum bankswitch_type
    BS_NUM_MULTI = BS_128IN1 - BS_2IN1 + 1
 };
 
-/* A size that doesn't limit anything */
-#define BANKSWITCH_ANY_SIZE 0
-
 typedef struct bankswitch_info
 {
    const char *name;
@@ -63,10 +60,6 @@ extern const bankswitch_info_t bankswitch_list[BS_NUM_SCHEMES];
 
 /* The scheme with this name, in any case, or BS_AUTO */
 enum bankswitch_type bankswitch_from_name(const char *name);
-
-/* The extension of a ROM file name, inside 'path', or NULL if 'path' doesn't
-   end in one */
-const char *bankswitch_rom_extension(const char *path);
 
 /* The scheme the extension of a file name stands for, BS_AUTO if it tells
    nothing */

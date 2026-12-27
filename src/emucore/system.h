@@ -206,20 +206,8 @@ void system_poke(system_t *system, uint16_t address, uint8_t value,
    (&(system)->page_access_table[system_page_of(address)])
 #define system_set_dirty_page(system, address) \
    ((void)((system)->page_is_dirty_table[system_page_of(address)] = true))
-#define system_lock_data_bus(system)   ((void)((system)->data_bus_locked = true))
-#define system_unlock_data_bus(system) ((void)((system)->data_bus_locked = false))
 
-bool system_is_page_dirty(const system_t *system, uint16_t start_address,
-                          uint16_t end_address);
 void system_clear_dirty_pages(system_t *system);
-
-#ifdef DEBUGGER_SUPPORT
-system_access_flags_t system_get_access_flags(const system_t *system, uint16_t address);
-void system_set_access_flags(const system_t *system, uint16_t address,
-                             system_access_flags_t flags);
-void system_increase_access_counter(const system_t *system, uint16_t address,
-                                    bool is_write);
-#endif
 
 bool system_save(system_t *system, serializer_t *out);
 bool system_load(system_t *system, serializer_t *in);

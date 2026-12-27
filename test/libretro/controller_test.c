@@ -29,7 +29,7 @@
        src/emucore/ctrl_paddles.c src/emucore/ctrl_pointing.c \
        src/emucore/ctrl_quadtari.c src/emucore/ctrl_savekey.c \
        src/emucore/eeprom.c src/emucore/serializer.c \
-       src/emucore/tia/tia_input.c src/common/logger.c \
+       src/emucore/tia/tia_input.c \
        libretro-common/string/stdstring.c libretro-common/compat/compat_strl.c \
        libretro-common/encodings/encoding_utf.c -lm -o controller_test \
        && ./controller_test
@@ -65,6 +65,9 @@ static uint32_t song_left;
 static unsigned songs_played;
 static switches_t switches;
 static int analog_changes;
+
+/* What the core would write into the log */
+void logger_log(const char *message, enum logger_level level) { (void)message; (void)level; }
 
 static void check(bool ok, const char *what)
 {
@@ -398,8 +401,6 @@ static void test_savekey(void)
    check(eeprom_get(controller, 0x113e) == 1 && eeprom_get(controller, 0x113f) == 2,
          "what was written can be read");
    check(eeprom_get(controller, 0x1140) == 0xff, "a write ends with the page");
-   check(savekey_is_page_used(controller, 0x113e / EEPROM_PAGE_SIZE)
-         && !savekey_is_page_used(controller, 0), "the pages that were used");
 
    /* In the middle of a transfer */
    i2c_start(controller);
@@ -426,13 +427,6 @@ static void test_savekey(void)
    check(eeprom_get(controller, 0x113f) == 2, "the file is read");
    controller_delete(controller);
    check(files_written == 1, "and not written without a change");
-
-   controller = plug(CONTROLLER_SAVE_KEY, CONTROLLER_JACK_LEFT);
-   eeprom_get(controller, 0x113f);
-   savekey_erase_current(controller);
-   check(eeprom_get(controller, 0x113f) == 0xff, "used pages can be erased");
-   controller_delete(controller);
-   check(files_written == 2, "which is a change");
 }
 
 static void test_atarivox(void)
@@ -601,7 +595,6 @@ static void test_states(void)
 
 int main(void)
 {
-   logger_set_parameters(LOGGER_ERROR, false);
 
    sys.rng                          = &rng;
    sys.tia                          = &tia;
