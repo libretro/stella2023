@@ -1,6 +1,5 @@
 DEBUG := 0
 SILENT := 0
-HAVE_STRINGS_H = 1
 
 LTO ?=
 SPACE :=
@@ -36,12 +35,6 @@ else ifneq (,$(findstring rpi,$(platform)))
    override platform += unix
 endif
 
-ifneq ($(platform), osx)
-   ifeq ($(findstring Haiku,$(shell uname -a)),)
-      PTHREAD_FLAGS = -lpthread
-   endif
-endif
-
 TARGET_NAME = stella2023
 
 ifeq (,$(findstring msvc,$(platform)))
@@ -59,7 +52,7 @@ GET_STATIC_ARG=$(if $(filter $(shell $(CC) -print-file-name=$1.a),$1.a),,-static
 # Unix
 ifneq (,$(findstring unix,$(platform)))
    CFLAGS += $(LTO)
-   LDFLAGS += $(LTO) $(PTHREAD_FLAGS) $(call GET_STATIC_ARG,libgcc)
+   LDFLAGS += $(LTO) $(call GET_STATIC_ARG,libgcc)
    TARGET := $(TARGET_NAME)_libretro.so
    fpic := -fPIC
    ifneq ($(findstring SunOS,$(shell uname -a)),)
@@ -80,7 +73,7 @@ ifneq (,$(findstring unix,$(platform)))
 # OS X
 else ifeq ($(platform), osx)
    CFLAGS += $(LTO)
-   LDFLAGS += $(LTO) $(PTHREAD_FLAGS)
+   LDFLAGS += $(LTO)
    TARGET := $(TARGET_NAME)_libretro.dylib
    fpic := -fPIC
    SHARED := -dynamiclib
@@ -90,7 +83,7 @@ else ifeq ($(platform), osx)
       arch = ppc
    endif
    ifeq ($(arch),ppc)
-      CFLAGS += -DBLARGG_BIG_ENDIAN=1 -D__ppc__
+      CFLAGS += -D__ppc__
    endif
    OSXVER = $(shell sw_vers -productVersion | cut -d. -f 2)
    OSX_GT_MOJAVE = $(shell (( $(OSXVER) >= 14)) && echo "YES")
@@ -113,7 +106,7 @@ else ifeq ($(platform), osx)
 # iOS
 else ifneq (,$(findstring ios,$(platform)))
    CFLAGS += $(LTO)
-   LDFLAGS += $(LTO) $(PTHREAD_FLAGS)
+   LDFLAGS += $(LTO)
    TARGET := $(TARGET_NAME)_libretro_ios.dylib
    fpic := -fPIC
    SHARED := -dynamiclib
@@ -137,8 +130,8 @@ else ifneq (,$(findstring ios,$(platform)))
 
 # tvOS
 else ifeq ($(platform), tvos-arm64)
-   CFLAGS += $(LTO) $(PTHREAD_FLAGS)
-   LDFLAGS += $(LTO) $(PTHREAD_FLAGS)
+   CFLAGS += $(LTO)
+   LDFLAGS += $(LTO)
    TARGET := $(TARGET_NAME)_libretro_tvos.dylib
    fpic := -fPIC
    SHARED := -dynamiclib
@@ -180,10 +173,6 @@ else ifeq ($(platform), classic_armv7_a7)
                -fno-unwind-tables -fno-asynchronous-unwind-tables -fno-unroll-loops \
                -fmerge-all-constants -fno-math-errno \
               -marm -mtune=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard
-   HAVE_NEON = 1
-   ARCH = arm
-   BUILTIN_GPU = neon
-   USE_DYNAREC = 1
    ifeq ($(shell echo `$(CC) -dumpversion` "< 4.9" | bc -l), 1)
       CFLAGS += -march=armv7-a
    else
@@ -219,8 +208,8 @@ else ifeq ($(platform), qnx)
 
 # Vita
 else ifeq ($(platform), vita)
-   CFLAGS += $(LTO) $(PTHREAD_FLAGS)
-   LDFLAGS += $(LTO) $(PTHREAD_FLAGS)
+   CFLAGS += $(LTO)
+   LDFLAGS += $(LTO)
    TARGET := $(TARGET_NAME)_libretro_$(platform).so
    fpic := -fPIC
    CC = arm-vita-eabi-gcc$(EXE_EXT)
@@ -231,9 +220,8 @@ else ifeq ($(platform), vita)
 # PS3
 else ifneq (,$(filter $(platform), ps3 sncps3 psl1ght))
    TARGET := $(TARGET_NAME)_libretro_$(platform).a
-   CFLAGS += -DBLARGG_BIG_ENDIAN=1 -D__ppc__
+   CFLAGS += -D__ppc__
    STATIC_LINKING = 1
-   HAVE_STRINGS_H = 0
 
    # sncps3
    ifneq (,$(findstring sncps3,$(platform)))
@@ -255,14 +243,12 @@ else ifeq ($(platform), ctr)
    TARGET := $(TARGET_NAME)_libretro_$(platform).a
    CC = $(DEVKITARM)/bin/arm-none-eabi-gcc$(EXE_EXT)
    AR = $(DEVKITARM)/bin/arm-none-eabi-ar$(EXE_EXT)
-   ENDIANNESS_DEFINES := -DLSB_FIRST
    CFLAGS += -DARM11 -D_3DS
    CFLAGS += -march=armv6k -mtune=mpcore -mfloat-abi=hard
    CFLAGS += -mword-relocations
    CFLAGS += -fomit-frame-pointer -fstrict-aliasing -ffast-math
    CFLAGS += -U__INT32_TYPE__ -U __UINT32_TYPE__ -D__INT32_TYPE__=int
    STATIC_LINKING = 1
-   LOAD_FROM_MEMORY = 0
 
 # Xbox 360
 else ifeq ($(platform), xenon)
@@ -272,7 +258,7 @@ else ifeq ($(platform), xenon)
    CC = xenon-gcc$(EXE_EXT)
    AR = xenon-ar$(EXE_EXT)
    CFLAGS += -D__LIBXENON__ -m32 -D__ppc__
-   LIBS := $(PTHREAD_FLAGS)
+   LIBS :=
    STATIC_LINKING = 1
 
 # Nintendo Game Cube / Wii / WiiU
@@ -280,7 +266,7 @@ else ifneq (,$(filter $(platform), ngc wii wiiu))
    TARGET := $(TARGET_NAME)_libretro_$(platform).a
    CC = $(DEVKITPPC)/bin/powerpc-eabi-gcc$(EXE_EXT)
    AR = $(DEVKITPPC)/bin/powerpc-eabi-ar$(EXE_EXT)
-   CFLAGS += -mcpu=750 -meabi -mhard-float -DBLARGG_BIG_ENDIAN=1 -D__ppc__ -D__BIG_ENDIAN__ -DMSB_FIRST
+   CFLAGS += -mcpu=750 -meabi -mhard-float -D__ppc__
    STATIC_LINKING = 1
 
    # Nintendo WiiU
@@ -298,8 +284,6 @@ else ifneq (,$(filter $(platform), ngc wii wiiu))
 else ifeq ($(platform), emscripten)
    TARGET := $(TARGET_NAME)_libretro_$(platform).bc
    STATIC_LINKING = 1
-   CFLAGS += $(PTHREAD_FLAGS)
-   LDFLAGS += $(PTHREAD_FLAGS)
 
 # Genode
 else ifeq ($(platform), genode)
@@ -325,10 +309,8 @@ else ifeq ($(platform), xbox1_msvc2003)
 
    export INCLUDE := $(XDK)/xbox/include
    export LIB := $(XDK)/xbox/lib
-   PSS_STYLE :=2
    CFLAGS += -D_XBOX -D_XBOX1
    STATIC_LINKING=1
-   HAS_GCC := 0
 
 # Windows MSVC 2010 Xbox 360
 else ifeq ($(platform), xbox360_msvc2010)
@@ -340,10 +322,8 @@ else ifeq ($(platform), xbox360_msvc2010)
 
    export INCLUDE := $(XEDK)/include/xbox
    export LIB := $(XEDK)/lib/xbox
-   PSS_STYLE :=2
    CFLAGS += -D_XBOX -D_XBOX360
    STATIC_LINKING=1
-   HAS_GCC := 0
 
 # Windows MSVC 2017 all architectures
 else ifneq (,$(findstring windows_msvc2017,$(platform)))
@@ -432,7 +412,6 @@ else ifneq (,$(findstring windows_msvc2017,$(platform)))
    export INCLUDE := $(INCLUDE);$(WindowsSDKSharedIncludeDir);$(WindowsSDKUCRTIncludeDir);$(WindowsSDKUMIncludeDir)
    export LIB := $(LIB);$(WindowsSDKUCRTLibDir);$(WindowsSDKUMLibDir)
    TARGET := $(TARGET_NAME)_libretro.dll
-   PSS_STYLE :=2
    LDFLAGS += -DLL
 
 # Windows MSVC 2010 x64
@@ -455,7 +434,6 @@ else ifeq ($(platform), windows_msvc2010_x64)
    export INCLUDE := $(INCLUDE)
    export LIB := $(LIB);$(WindowsSdkDir)
    TARGET := $(TARGET_NAME)_libretro.dll
-   PSS_STYLE :=2
    LDFLAGS += -DLL
    LIBS :=
 
@@ -479,7 +457,6 @@ else ifeq ($(platform), windows_msvc2010_x86)
    export INCLUDE := $(INCLUDE)
    export LIB := $(LIB);$(WindowsSdkDir)
    TARGET := $(TARGET_NAME)_libretro.dll
-   PSS_STYLE :=2
    LDFLAGS += -DLL
    LIBS :=
 
@@ -499,7 +476,6 @@ else ifeq ($(platform), windows_msvc2003_x86)
    export INCLUDE := $(INCLUDE);$(INETSDK)/Include;src/drivers/libretro/msvc/msvc-2005
    export LIB := $(LIB);$(WindowsSdkDir);$(INETSDK)/Lib
    TARGET := $(TARGET_NAME)_libretro.dll
-   PSS_STYLE :=2
    LDFLAGS += -DLL
    CFLAGS += -D_CRT_SECURE_NO_DEPRECATE
 
@@ -519,7 +495,6 @@ else ifeq ($(platform), windows_msvc2005_x86)
    export INCLUDE := $(INCLUDE);$(INETSDK)/Include;libretro-common/include/compat/msvc
    export LIB := $(LIB);$(WindowsSdkDir);$(INETSDK)/Lib
    TARGET := $(TARGET_NAME)_libretro.dll
-   PSS_STYLE :=2
    LDFLAGS += -DLL
    CFLAGS += -D_CRT_SECURE_NO_DEPRECATE
 
@@ -571,13 +546,10 @@ OBJECTS := $(SOURCES_C:.c=.o)
 
 ifeq ($(platform), sncps3)
    WARNINGS_DEFINES =
-   CODE_DEFINES =
 else ifneq (,$(findstring msvc,$(platform)))
    WARNINGS_DEFINES =
-   CODE_DEFINES =
 else
    WARNINGS_DEFINES = -Wall -W -Wno-unused-parameter
-   CODE_DEFINES =
 endif
 
 ifeq ($(STATIC_LINKING), 1)
@@ -680,15 +652,10 @@ ifeq ($(STATIC_LINKING), 1)
       -D$(f)=$(TARGET_NAME)_$(f))
 endif
 
-CFLAGS += $(CODE_DEFINES) $(WARNINGS_DEFINES) $(fpic)
-CFLAGS += -MMD
-CFLAGS += -DHAVE_STDINT_H
+CFLAGS += $(WARNINGS_DEFINES) $(fpic)
 
 ifeq (,$(findstring msvc,$(platform)))
-   ifeq ($(HAVE_STRINGS_H), 1)
-      CFLAGS += -DHAVE_STRINGS_H
-   endif
-   CFLAGS += -pedantic
+   CFLAGS += -MMD -pedantic
 endif
 
 OBJOUT  = -o
@@ -710,7 +677,7 @@ endif
 INCFLAGS += $(INCFLAGS_PLATFORM)
 
 ifeq ($(platform), theos_ios)
-   COMMON_FLAGS := -DIOS -DARM $(COMMON_DEFINES) $(INCFLAGS) -I$(THEOS_INCLUDE_PATH) -Wno-error
+   COMMON_FLAGS := -DIOS -DARM $(INCFLAGS) -I$(THEOS_INCLUDE_PATH) -Wno-error
    $(LIBRARY_NAME)_CFLAGS += $(CFLAGS) $(COMMON_FLAGS)
    ${LIBRARY_NAME}_FILES = $(SOURCES_C)
    include $(THEOS_MAKE_PATH)/library.mk

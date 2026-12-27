@@ -4,7 +4,7 @@ CORE_DIR := $(LOCAL_PATH)/../../..
 
 include $(CORE_DIR)/os/libretro/Makefile.common
 
-COREFLAGS := -DANDROID -DHAVE_STRINGS_H $(INCFLAGS)
+COREFLAGS := -DANDROID $(INCFLAGS)
 
 GIT_VERSION := " $(shell git rev-parse --short HEAD || echo unknown)"
 ifneq ($(GIT_VERSION)," unknown")

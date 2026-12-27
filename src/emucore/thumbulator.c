@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <retro_endianness.h>
 #include <retro_inline.h>
 #include <retro_miscellaneous.h>
 
@@ -180,11 +181,12 @@ static void inc_icycles(thumbulator_t *t, uint32_t m);
 #endif
 static bool search_pattern(thumbulator_t *t, uint32_t pattern, uint32_t repeats);
 
-#ifdef __BIG_ENDIAN__
-  #define CONV_DATA(d)   ((((d) & 0xFFFF)>>8) | (((d) & 0xffff)<<8)) & 0xffff
-  #define CONV_RAMROM(d) (((d)>>8) | ((d)<<8)) & 0xffff
+/* The image and RAM are little endian */
+#ifdef MSB_FIRST
+  #define CONV_DATA(d)   SWAP16((uint16_t)(d))
+  #define CONV_RAMROM(d) SWAP16(d)
 #else
-  #define CONV_DATA(d)   ((d) & 0xFFFF)
+  #define CONV_DATA(d)   ((uint16_t)(d))
   #define CONV_RAMROM(d) (d)
 #endif
 
