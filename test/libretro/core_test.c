@@ -82,6 +82,8 @@ static unsigned key_down[2];                 /* on the keyboard */
 static unsigned trigger_on;                  /* the port of a light gun and 1 */
 static unsigned options_version;             /* that the frontend knows */
 static char options_text[8192];              /* "key; default|value\n" and so on */
+static char hidden[1024];                    /* " key" and so on */
+static retro_core_options_update_display_callback_t show_options;
 static const char *opt_phosphor;
 static const char *opt_filter;
 static const char *opt_stereo;
@@ -170,6 +172,18 @@ static bool RETRO_CALLCONV environment(unsigned cmd, void *data)
       case RETRO_ENVIRONMENT_SET_VARIABLES:
          take_variables((const struct retro_variable*)data);
          return true;
+      case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_UPDATE_DISPLAY_CALLBACK:
+         show_options = ((const struct retro_core_options_update_display_callback*)data)->callback;
+         return true;
+      case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY:
+         {
+            const struct retro_core_option_display *display =
+               (const struct retro_core_option_display*)data;
+
+            if (!display->visible && strlen(hidden) + strlen(display->key) + 2 < sizeof(hidden))
+               strcat(strcat(hidden, " "), display->key + strlen("stella_"));
+            return true;
+         }
       case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2:
          take_options((const struct retro_core_options_v2*)data);
          return true;
@@ -1427,6 +1441,50 @@ static void run_option_list_test(void)
    check(!strcmp(old, options_text), "and those of a new one");
 }
 
+/* What does nothing for a ROM with this signature is hidden */
+static int hides(const unsigned char *signature, size_t size, const char *expected)
+{
+   memset(rom, 0, sizeof(rom));
+   rom_pc = 0;
+   op_frame();
+   op3(0x4c, 0xf000);
+   finish_program();
+   memcpy(rom + 0xe00, signature, size);
+   load();
+   hidden[0] = '\0';
+   show_options();
+   core.unload_game();
+   return !strcmp(hidden, expected);
+}
+
+static void run_hidden_options_test(void)
+{
+#define ALL_INPUTS " paddle_joypad_sensitivity paddle_analog_sensitivity paddle_analog_deadzone" \
+   " paddle_analog_absolute paddle_mouse_sensitivity"
+   static const unsigned char joystick[] = { 0x24, 0x0c, 0x10 };
+   static const unsigned char gun[]      = { 0xea, 0xea, 0xea, 0x24, 0x0d, 0x10 };
+
+   hidden[0] = '\0';
+   show_options();
+   check(!hidden[0], "without content all options are shown");
+   check(hides(joystick, sizeof(joystick),
+            ALL_INPUTS " lightgun_crosshair phosphor_blend pal_aspect"), "a joystick");
+   check(hides(gun, sizeof(gun), ALL_INPUTS " phosphor_blend pal_aspect"), "a light gun");
+   opt_console = "pal";
+   check(hides(gun, sizeof(gun), ALL_INPUTS " phosphor_blend ntsc_aspect"), "PAL");
+   opt_console = "auto";
+
+   load();
+   check(!show_options(), "nothing changes by itself");
+   opt_phosphor = "on";
+   check(show_options(), "the blend is shown with phosphor");
+   check(!show_options(), "and then it is");
+   opt_phosphor = "off";
+   check(show_options(), "and hidden without");
+   opt_phosphor = NULL;
+   core.unload_game();
+}
+
 /* The pictures of 200 frames, with one after each that is undone */
 static unsigned long flicker_pictures(const char *mode, const char *later, int run_ahead)
 {
@@ -1918,6 +1976,7 @@ int main(int argc, char **argv)
    run_lightgun_test();
    run_flicker_tests();
    run_option_list_test();
+   run_hidden_options_test();
    run_keypad_tests();
    run_compumate_tests();
    run_cart_ram_tests();

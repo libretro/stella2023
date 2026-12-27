@@ -95,6 +95,7 @@ static uint32_t audio_frames;
 /* The options, as they are if the frontend has none */
 static enum display_format setting_console;
 static bool setting_savekey;
+static bool option_shown[9];   /* those that can be hidden */
 static char setting_palette[16] = "standard";
 static enum ntsc_preset setting_filter;
 static int setting_ntsc_aspect, setting_pal_aspect;
@@ -1172,6 +1173,90 @@ static void update_geometry(void)
 }
 
 /* Without a console, they are only read. */
+enum
+{
+   USES_PADDLES  = 1,
+   USES_WHEEL    = 2,
+   USES_MOUSE    = 4,      /* or a trackball */
+   USES_LIGHTGUN = 8
+};
+
+static int get_used_devices(void)
+{
+   int i;
+   int devices = 0;
+
+   for (i = 0; i < 2; i++)
+   {
+      const controller_t *controller = controller_attached(console->controllers[i], 0);
+      const enum controller_type type =
+         controller ? controller->type : console->controllers[i]->type;
+
+      if (type == CONTROLLER_PADDLES)
+         devices |= USES_PADDLES;
+      else if (type == CONTROLLER_DRIVING)
+         devices |= USES_WHEEL;
+      else if (type == CONTROLLER_LIGHTGUN)
+         devices |= USES_LIGHTGUN;
+      else if (has_mouse(type))
+         devices |= USES_MOUSE;
+   }
+   return devices;
+}
+
+static bool uses_phosphor_blend(void)
+{
+   const char *mode = get_option("stella_phosphor");
+
+   if (mode && strcmp(mode, "auto") != 0)
+      return strcmp(mode, "off") != 0;
+   return !strcmp(properties_get(&properties, PROP_DISPLAY_PHOSPHOR), "YES")
+       && atoi(properties_get(&properties, PROP_DISPLAY_PP_BLEND)) < 0;
+}
+
+static bool show_option(const char *key, bool visible, bool *was_visible)
+{
+   struct retro_core_option_display display;
+   const bool changed = visible != *was_visible;
+
+   display.key     = key;
+   display.visible = visible;
+   *was_visible    = visible;
+   environ_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY, &display);
+   return changed;
+}
+
+/* Hides the options that do nothing for what is running. The frontend calls this as
+   well, when an option has another value. Returns whether anything has changed. */
+static bool RETRO_CALLCONV show_options(void)
+{
+   static const struct
+   {
+      const char *key;
+      int devices;
+   } options[] = {
+      { "stella_paddle_joypad_sensitivity", USES_PADDLES | USES_MOUSE },
+      { "stella_paddle_analog_sensitivity", USES_PADDLES | USES_MOUSE },
+      { "stella_paddle_analog_deadzone",    USES_PADDLES | USES_MOUSE | USES_WHEEL },
+      { "stella_paddle_analog_absolute",    USES_PADDLES },
+      { "stella_paddle_mouse_sensitivity",  USES_PADDLES | USES_WHEEL },
+      { "stella_lightgun_crosshair",        USES_LIGHTGUN }
+   };
+   size_t i;
+   bool changed      = false;
+   const int devices = console ? get_used_devices() : ~0;
+
+   for (i = 0; i < sizeof(options) / sizeof(options[0]); i++)
+      changed |= show_option(options[i].key, (options[i].devices & devices) != 0,
+            &option_shown[i]);
+
+   changed |= show_option("stella_phosphor_blend", !console || uses_phosphor_blend(),
+         &option_shown[i++]);
+   changed |= show_option("stella_ntsc_aspect", !console || is_60hz(), &option_shown[i++]);
+   changed |= show_option("stella_pal_aspect", !console || !is_60hz(), &option_shown[i]);
+   return changed;
+}
+
 static void update_options(void)
 {
    static const char *const formats[] = {
@@ -1246,6 +1331,7 @@ static void update_options(void)
       crop_top  = setting_crop_voverscan;
       if (geometry)
          update_geometry();
+      show_options();
    }
 }
 
@@ -1453,6 +1539,7 @@ void retro_set_controller_port_device(unsigned port, unsigned device) { }
 
 void retro_set_environment(retro_environment_t cb)
 {
+   static struct retro_core_options_update_display_callback display_callback = { show_options };
    /* The content is needed again after each restart */
    static const struct retro_system_content_info_override overrides[] = {
       { ROM_EXTENSIONS, false, true },
@@ -1461,6 +1548,8 @@ void retro_set_environment(retro_environment_t cb)
 
    environ_cb = cb;
    core_options_set(cb);
+   memset(option_shown, 1, sizeof(option_shown));
+   environ_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_UPDATE_DISPLAY_CALLBACK, &display_callback);
    environ_cb(RETRO_ENVIRONMENT_SET_CONTENT_INFO_OVERRIDE, (void*)overrides);
 }
 
