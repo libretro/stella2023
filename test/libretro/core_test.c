@@ -77,6 +77,8 @@ static int option_analog;
 static int input_override;                   /* left is held, whatever the frame */
 static int ahead_override;                   /* ... in the frames that are undone */
 static unsigned pressed;                     /* a bit for each button of the first pad */
+static unsigned pressed_on[4];                /* the same for each pad */
+static unsigned key_down[2];                 /* on the keyboard */
 static const char *opt_phosphor;
 static const char *opt_filter;
 static const char *opt_stereo;
@@ -214,6 +216,10 @@ static int16_t RETRO_CALLCONV input_state(unsigned port, unsigned device,
    int left = (input_frame / 8) & 1;
 
    (void)index;
+   if (device == RETRO_DEVICE_KEYBOARD)
+      return id && (id == key_down[0] || id == key_down[1]);
+   if (port < 4 && pressed_on[port] && device == RETRO_DEVICE_JOYPAD && id < 16)
+      return (pressed_on[port] >> id) & 1;
    if (pressed && !port && device == RETRO_DEVICE_JOYPAD && id < 16)
       return (pressed >> id) & 1;
    if (!input_signature || port)
@@ -1277,6 +1283,240 @@ static void run_switch_tests(void)
    core.unload_game();
 }
 
+/* The RAM of the console after a few frames */
+static const unsigned char *seen(void)
+{
+   run_frames(4);
+   return (const unsigned char*)core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+}
+
+static void op_wait(unsigned lines)
+{
+   while (lines--)
+      op2(0x85, 0x02);
+}
+
+/* Four joysticks, two on each port */
+static void run_quadtari_tests(void)
+{
+   /* bit INPT4; bpl, bit INPT5; bpl */
+   static const unsigned char signature[] = "QUADTARI\x24\x0c\x10\x24\x0d\x10";
+   static const unsigned directions[4]    = {
+      RETRO_DEVICE_ID_JOYPAD_UP,   RETRO_DEVICE_ID_JOYPAD_DOWN,
+      RETRO_DEVICE_ID_JOYPAD_LEFT, RETRO_DEVICE_ID_JOYPAD_RIGHT
+   };
+   unsigned pad, i, second;
+
+   memset(rom, 0xea, sizeof(rom));
+   rom_pc = 0;
+   op_frame();
+   for (second = 0; second < 2; second++)
+   {
+      op2(0xa9, second ? 0x80 : 0x00);
+      op2(0x85, 0x01);                     /* VBLANK     */
+      op_wait(4);
+      op3(0xad, SWCHA);
+      op2(0x85, 0x82 + second * 3);
+      op2(0xa5, 0x0c);                     /* lda INPT4  */
+      op2(0x85, 0x83 + second * 3);
+      op2(0xa5, 0x0d);                     /* lda INPT5  */
+      op2(0x85, 0x84 + second * 3);
+   }
+   op2(0xa9, 0x00);
+   op2(0x85, 0x01);
+   op3(0x4c, 0xf000);
+   finish_program();
+   memcpy(rom + 0xe00, signature, sizeof(signature) - 1);
+   load();
+
+   for (pad = 0; pad < 4; pad++)
+   {
+      const unsigned right = pad & 1;      /* 1 and 3 are on the right port */
+      const unsigned place = (pad >> 1) * 3;
+
+      for (i = 0; i < 4; i++)
+      {
+         const unsigned char *ram;
+         const unsigned bit = (right ? 0x01 : 0x10) << i;
+
+         pressed_on[pad] = 1u << directions[i];
+         ram             = seen();
+         check(ram[0x02 + place] == (0xff ^ bit) && ram[0x05 - place] == 0xff,
+               "a direction on one of four pads");
+      }
+      pressed_on[pad] = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+      for (i = 0; i < 4; i++)
+         check((seen()[0x03 + (i >> 1) * 3 + (i & 1)] >> 7) == (i != pad),
+               "the button of one of four pads");
+      pressed_on[pad] = 0;
+   }
+   core.unload_game();
+}
+
+/* The keys that are down, a bit for each from 1 to # */
+static unsigned keypad(int right)
+{
+   const unsigned char *ram = seen() + 0x02 + (right ? 3 : 0);
+   unsigned row, column;
+   unsigned keys = 0;
+
+   for (row = 0; row < 4; row++)
+      for (column = 0; column < 3; column++)
+         if (!(ram[row * 6 + column] & 0x80))
+            keys |= 1u << (row * 3 + column);
+   return keys;
+}
+
+static void run_keypad_tests(void)
+{
+   static const unsigned char signature[] =
+      "\x24\x0c\x10\x24\x08\x30\x24\x09\x30\x24\x0d\x10\x24\x0a\x30\x24\x0b\x30";
+   static const unsigned inputs[6] = { 0x08, 0x09, 0x0c, 0x0a, 0x0b, 0x0d };
+   static const unsigned keys[2][12] = {
+      { '1', '2', '3', 'q', 'w', 'e', 'a', 's', 'd', 'z', 'x', 'c' },
+      { '8', '9', '0', 'i', 'o', 'p', 'k', 'l', ';', ',', '.', '/' }
+   };
+   static const struct
+   {
+      unsigned buttons, key;
+   } pads[] = {
+      { 1u << RETRO_DEVICE_ID_JOYPAD_UP,    1 },
+      { 1u << RETRO_DEVICE_ID_JOYPAD_LEFT,  3 },
+      { 1u << RETRO_DEVICE_ID_JOYPAD_B,     4 },
+      { 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT, 5 },
+      { 1u << RETRO_DEVICE_ID_JOYPAD_DOWN,  7 },
+      { 1u << RETRO_DEVICE_ID_JOYPAD_Y,     9 },
+      { 1u << RETRO_DEVICE_ID_JOYPAD_A,    10 },
+      { 1u << RETRO_DEVICE_ID_JOYPAD_X,    11 },
+      { (1u << RETRO_DEVICE_ID_JOYPAD_DOWN) | (1u << RETRO_DEVICE_ID_JOYPAD_RIGHT), 8 }
+   };
+   unsigned row, i;
+   int right;
+
+   memset(rom, 0xea, sizeof(rom));
+   rom_pc = 0;
+   op_frame();
+   op2(0xa9, 0xff);
+   op3(0x8d, SWACNT);
+   for (row = 0; row < 4; row++)
+   {
+      op2(0xa9, 0xff ^ (0x11 << row));
+      op3(0x8d, SWCHA);
+      op_wait(8);
+      for (i = 0; i < 6; i++)
+      {
+         op2(0xa5, inputs[i]);
+         op2(0x85, 0x82 + row * 6 + i);
+      }
+   }
+   op3(0x4c, 0xf000);
+   finish_program();
+   memcpy(rom + 0xe00, signature, sizeof(signature) - 1);
+   load();
+
+   for (right = 0; right < 2; right++)
+   {
+      for (i = 0; i < 12; i++)
+      {
+         key_down[0] = keys[right][i];
+         check(keypad(right) == 1u << i && !keypad(!right), "a key of a keypad");
+      }
+      /* A frontend can have a key on the pad as well */
+      pressed_on[right] = 1u << RETRO_DEVICE_ID_JOYPAD_Y;
+      key_down[0]       = keys[right][6];
+      check(keypad(right) == 1u << 6, "only the key that is typed");
+      key_down[0] = 0;
+
+      for (i = 0; i < sizeof(pads) / sizeof(pads[0]); i++)
+      {
+         pressed_on[right] = pads[i].buttons;
+         check(keypad(right) == 1u << pads[i].key && !keypad(!right), "a keypad on a pad");
+      }
+      pressed_on[right] = 0;
+      check(!keypad(right), "no key of a keypad");
+   }
+   core.unload_game();
+}
+
+/* The keyboard of the CompuMate has ten columns, and is on both ports */
+static void run_compumate_tests(void)
+{
+   static const struct
+   {
+      unsigned key, column, pin, shifted;
+   } keys[] = {
+      { RETROK_1,            8, 0, 0 }, { RETROK_0,           5, 0, 0 },
+      { RETROK_q,            8, 1, 0 }, { RETROK_p,           5, 1, 0 },
+      { RETROK_a,            8, 2, 0 }, { RETROK_z,           8, 3, 0 },
+      { RETROK_RETURN,       5, 2, 0 }, { RETROK_SPACE,       5, 3, 0 },
+      { RETROK_COMMA,        2, 3, 0 }, { RETROK_PERIOD,      6, 3, 0 },
+      { RETROK_EQUALS,       7, 0, 1 }, { RETROK_MINUS,       3, 0, 1 },
+      { RETROK_SLASH,        9, 0, 1 }, { RETROK_QUOTE,       5, 0, 1 },
+      { RETROK_LEFTBRACKET,  2, 0, 1 }, { RETROK_RIGHTBRACKET, 6, 0, 1 }
+   };
+   unsigned column, i, pin, shift;
+
+   memset(rom, 0xea, sizeof(rom));
+   rom_pc = 0;
+   op_frame();
+   op2(0xa9, 0xf0);
+   op3(0x8d, SWACNT);
+   for (column = 0; column < 10; column++)
+   {
+      op2(0xa9, column ? 0x50 : 0x30);
+      op3(0x8d, SWCHA);
+      op_wait(8);
+      op2(0xa5, 0x0c);                     /* lda INPT4 */
+      op2(0x85, 0x82 + column * 4);
+      op3(0xad, SWCHA);
+      op2(0x85, 0x83 + column * 4);
+      op2(0xa5, 0x0d);                     /* lda INPT5 */
+      op2(0x85, 0x84 + column * 4);
+      op2(0xa5, 0x0b);                     /* lda INPT3 */
+      op2(0x85, 0x85 + column * 4);
+   }
+   op3(0x4c, 0xf000);
+   rom_size = 4 * ROM_SIZE;
+   finish_program();
+   for (i = 1; i < 4; i++)
+      memcpy(rom + i * ROM_SIZE, rom, ROM_SIZE);
+   rom_name = "core_test.cm";
+   load();
+
+   for (i = 0; i < sizeof(keys) / sizeof(keys[0]); i++)
+      for (shift = 0; shift < 2; shift++)
+      {
+         const unsigned char *ram;
+
+         /* With Shift, two keys are other characters */
+         if (shift && keys[i].shifted)
+            continue;
+         key_down[0] = keys[i].key;
+         key_down[1] = shift ? RETROK_LSHIFT : 0;
+         ram         = seen() + 0x02;
+         for (column = 0; column < 10; column++)
+         {
+            const unsigned char *at = ram + column * 4;
+            unsigned down = 0;
+
+            down |= (at[0] & 0x80) ? 0 : 1;
+            down |= (at[1] & 0x04) ? 0 : 2;
+            down |= (at[2] & 0x80) ? 0 : 4;
+            down |= (at[1] & 0x08) ? 0 : 8;
+            pin   = column == keys[i].column ? 1u << keys[i].pin : 0;
+            check(down == pin, "a key of the CompuMate");
+            check((at[3] >> 7) == (shift || (keys[i].shifted && pin)), "its Shift");
+         }
+      }
+   key_down[0] = RETROK_EQUALS;
+   key_down[1] = RETROK_RSHIFT;
+   check(!(seen()[0x02 + 8 * 4] & 0x80), "Shift and = is +");
+   key_down[0] = key_down[1] = 0;
+   core.unload_game();
+   rom_size = ROM_SIZE;
+   rom_name = "core_test.a26";
+}
+
 /* Has the flash of an FA2 do 'operation' and waits for it */
 static void flash(unsigned operation)
 {
@@ -1438,6 +1678,9 @@ int main(int argc, char **argv)
    run_video_tests();
    run_option_tests();
    run_switch_tests();
+   run_quadtari_tests();
+   run_keypad_tests();
+   run_compumate_tests();
    run_cart_ram_tests();
    run_geometry_tests();
    run_playback_tests();

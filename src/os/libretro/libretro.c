@@ -115,6 +115,7 @@ enum { BY_ROM = 0, ALWAYS_OFF, ALWAYS_ON };
 static int crosshair[2];
 /* Where the mouse and the sticks have turned the paddles to */
 static int32_t paddle_axis[4];
+static bool is_typing;     /* on a keyboard that a controller has, in this frame */
 
 /* ---------------------------------------------------------------------- */
 /* Log                                                                    */
@@ -677,22 +678,20 @@ static int32_t get_stick_x(unsigned pad)
    paddle; those of a paddle are for A, and B is behind it */
 typedef struct side_events
 {
-   enum event_type up, down, left, right, fire, fire5, fire9;
+   enum event_type up, fire, fire5, fire9;
    enum event_type wheel, wheel_ccw, wheel_cw, wheel_fire;
    enum event_type paddle_axis[2], paddle_increase[2], paddle_decrease[2], paddle_fire[2];
 } side_events_t;
 
 static const side_events_t sides[2] = {
-   { EVENT_LeftJoystickUp, EVENT_LeftJoystickDown,
-     EVENT_LeftJoystickLeft, EVENT_LeftJoystickRight, EVENT_LeftJoystickFire,
+   { EVENT_LeftJoystickUp, EVENT_LeftJoystickFire,
      EVENT_LeftJoystickFire5, EVENT_LeftJoystickFire9,
      EVENT_LeftDrivingAnalog, EVENT_LeftDrivingCCW, EVENT_LeftDrivingCW, EVENT_LeftDrivingFire,
      { EVENT_LeftPaddleAAnalog, EVENT_LeftPaddleBAnalog },
      { EVENT_LeftPaddleAIncrease, EVENT_LeftPaddleBIncrease },
      { EVENT_LeftPaddleADecrease, EVENT_LeftPaddleBDecrease },
      { EVENT_LeftPaddleAFire, EVENT_LeftPaddleBFire } },
-   { EVENT_RightJoystickUp, EVENT_RightJoystickDown,
-     EVENT_RightJoystickLeft, EVENT_RightJoystickRight, EVENT_RightJoystickFire,
+   { EVENT_RightJoystickUp, EVENT_RightJoystickFire,
      EVENT_RightJoystickFire5, EVENT_RightJoystickFire9,
      EVENT_RightDrivingAnalog, EVENT_RightDrivingCCW, EVENT_RightDrivingCW, EVENT_RightDrivingFire,
      { EVENT_RightPaddleAAnalog, EVENT_RightPaddleBAnalog },
@@ -701,17 +700,17 @@ static const side_events_t sides[2] = {
      { EVENT_RightPaddleAFire, EVENT_RightPaddleBFire } }
 };
 
-static void update_joystick(const side_events_t *side, int buttons)
+/* 'up' is followed by the events of down, left and right */
+static void update_directions(enum event_type up, int buttons)
 {
    /* No joystick can be moved in opposite directions */
    const bool down  = (buttons & JOYPAD(DOWN)) != 0;
    const bool right = (buttons & JOYPAD(RIGHT)) != 0;
 
-   set_event(side->left, !right && (buttons & JOYPAD(LEFT)));
-   set_event(side->right, right);
-   set_event(side->up, !down && (buttons & JOYPAD(UP)));
-   set_event(side->down, down);
-   set_button(side->fire, B);
+   set_event(up, !down && (buttons & JOYPAD(UP)));
+   set_event((enum event_type)(up + 1), down);
+   set_event((enum event_type)(up + 2), !right && (buttons & JOYPAD(LEFT)));
+   set_event((enum event_type)(up + 3), right);
 }
 
 static void update_wheel(const side_events_t *side, unsigned pad, int buttons)
@@ -789,14 +788,135 @@ static void update_mouse_or_ball(unsigned pad, int buttons)
    set_event(EVENT_MouseButtonRightValue, get_mouse(pad, RIGHT) || (buttons & JOYPAD(A)));
 }
 
+static bool is_key(unsigned key)
+{
+   return input_state_cb(0, RETRO_DEVICE_KEYBOARD, 0, key) != 0;
+}
+
+/* The keys 1 to 9, *, 0 and # of a keyboard controller, or of the tapes of a Kid Vid. The
+   pad has them as well, unless somebody types: a frontend may have some keys on it. */
+static void update_keypad(int which, int buttons)
+{
+   static const uint16_t keys[2][12] = {
+      { RETROK_1, RETROK_2, RETROK_3, RETROK_q, RETROK_w, RETROK_e,
+        RETROK_a, RETROK_s, RETROK_d, RETROK_z, RETROK_x, RETROK_c },
+      { RETROK_8, RETROK_9, RETROK_0, RETROK_i, RETROK_o, RETROK_p,
+        RETROK_k, RETROK_l, RETROK_SEMICOLON, RETROK_COMMA, RETROK_PERIOD, RETROK_SLASH }
+   };
+   int i;
+   int pressed     = 0;
+   const int first = which ? EVENT_RightKeyboard1 : EVENT_LeftKeyboard1;
+
+   for (i = 0; i < 12; i++)
+      if (is_key(keys[which][i]))
+         pressed |= 1 << i;
+
+   if (pressed)
+      is_typing = true;
+   else
+   {
+      /* The directions are the keys around the 5 */
+      const int x = (buttons & JOYPAD(LEFT)) ? 0 : (buttons & JOYPAD(RIGHT)) ? 2 : 1;
+      const int y = (buttons & JOYPAD(UP)) ? 0 : (buttons & JOYPAD(DOWN)) ? 2 : 1;
+
+      if (x != 1 || y != 1)
+         pressed |= 1 << (y * 3 + x);
+      if (buttons & JOYPAD(B))
+         pressed |= 1 << 4;
+      if (buttons & JOYPAD(Y))
+         pressed |= 1 << 9;
+      if (buttons & JOYPAD(A))
+         pressed |= 1 << 10;
+      if (buttons & JOYPAD(X))
+         pressed |= 1 << 11;
+   }
+
+   for (i = 0; i < 12; i++)
+      set_event((enum event_type)(first + i), (pressed >> i) & 1);
+}
+
+/* The keyboard of the CompuMate, on both sides. It has other places for some characters,
+   which are where they are on a PC. */
+static void update_compumate(void)
+{
+   static const struct
+   {
+      uint16_t key, event, shifted;
+   } keys[] = {
+      { RETROK_LCTRL,        EVENT_CompuMateFunc,         EVENT_CompuMateFunc },
+      { RETROK_RCTRL,        EVENT_CompuMateFunc,         EVENT_CompuMateFunc },
+      { RETROK_LSHIFT,       EVENT_CompuMateShift,        EVENT_CompuMateShift },
+      { RETROK_RSHIFT,       EVENT_CompuMateShift,        EVENT_CompuMateShift },
+      { RETROK_COMMA,        EVENT_CompuMateComma,        EVENT_CompuMateComma },
+      { RETROK_PERIOD,       EVENT_CompuMatePeriod,       EVENT_CompuMatePeriod },
+      { RETROK_RETURN,       EVENT_CompuMateEnter,        EVENT_CompuMateEnter },
+      { RETROK_KP_ENTER,     EVENT_CompuMateEnter,        EVENT_CompuMateEnter },
+      { RETROK_SPACE,        EVENT_CompuMateSpace,        EVENT_CompuMateSpace },
+      { RETROK_LEFTBRACKET,  EVENT_CompuMateLeftBracket,  EVENT_CompuMateLeftBracket },
+      { RETROK_RIGHTBRACKET, EVENT_CompuMateRightBracket, EVENT_CompuMateRightBracket },
+      { RETROK_MINUS,        EVENT_CompuMateMinus,        EVENT_CompuMateMinus },
+      { RETROK_QUOTE,        EVENT_CompuMateQuote,        EVENT_CompuMateQuote },
+      { RETROK_BACKSPACE,    EVENT_CompuMateBackspace,    EVENT_CompuMateBackspace },
+      { RETROK_EQUALS,       EVENT_CompuMateEquals,       EVENT_CompuMatePlus },
+      { RETROK_SLASH,        EVENT_CompuMateSlash,        EVENT_CompuMateQuestion }
+   };
+   unsigned i;
+   const bool shift = is_key(RETROK_LSHIFT) || is_key(RETROK_RSHIFT);
+
+   for (i = EVENT_CompuMateFunc; i <= EVENT_CompuMateSlash; i++)
+      set_event((enum event_type)i, 0);
+
+   for (i = 0; i < 10 + 26 + sizeof(keys) / sizeof(keys[0]); i++)
+   {
+      const unsigned key = i < 10 ? RETROK_0 + i : i < 36 ? RETROK_a + i - 10 : keys[i - 36].key;
+
+      if (is_key(key))
+      {
+         set_event((enum event_type)(i < 10 ? EVENT_CompuMate0 + i :
+                  i < 36 ? EVENT_CompuMateA + i - 10 :
+                  shift ? keys[i - 36].shifted : keys[i - 36].event), 1);
+         is_typing = true;
+      }
+   }
+}
+
+/* The second controller of a QuadTari, which has the events of a joystick */
+static void update_second(int which, unsigned *pad)
+{
+   int buttons;
+   controller_t *second = controller_attached(console->controllers[which], 1);
+
+   if (!second)
+      return;
+
+   buttons = get_buttons((*pad)++);
+   if (second->type == CONTROLLER_PADDLES)
+   {
+      /* Only their buttons can be read */
+      set_button(which ? EVENT_QTPaddle4AFire : EVENT_QTPaddle3AFire, B);
+      buttons = get_buttons((*pad)++);
+      set_button(which ? EVENT_QTPaddle4BFire : EVENT_QTPaddle3BFire, B);
+      return;
+   }
+   update_directions(which ? EVENT_QTJoystickFourUp : EVENT_QTJoystickThreeUp, buttons);
+   set_button(which ? EVENT_QTJoystickFourFire : EVENT_QTJoystickThreeFire, B);
+}
+
+static bool has_mouse(enum controller_type type)
+{
+   return type == CONTROLLER_AMIGA_MOUSE || type == CONTROLLER_ATARI_MOUSE
+       || type == CONTROLLER_TRAK_BALL   || type == CONTROLLER_MINDLINK;
+}
+
 /* Returns the buttons of the first pad */
 static int update_side(int which, unsigned *pad)
 {
    const side_events_t *side = &sides[which];
    const int first           = get_buttons(*pad);
    const int buttons         = first;
+   controller_t *attached    = controller_attached(console->controllers[which], 0);
 
-   switch (console->controllers[which]->type)
+   switch (attached ? attached->type : console->controllers[which]->type)
    {
       case CONTROLLER_JOY_2B_PLUS:
       case CONTROLLER_BOOSTER_GRIP:
@@ -806,7 +926,8 @@ static int update_side(int which, unsigned *pad)
          set_button(side->fire5, A);
          /* fall through */
       case CONTROLLER_JOYSTICK:
-         update_joystick(side, buttons);
+         update_directions(side->up, buttons);
+         set_button(side->fire, B);
          break;
 
       case CONTROLLER_DRIVING:
@@ -827,8 +948,20 @@ static int update_side(int which, unsigned *pad)
       case CONTROLLER_AMIGA_MOUSE:
       case CONTROLLER_ATARI_MOUSE:
       case CONTROLLER_TRAK_BALL:
-         if (which == 0)
+      case CONTROLLER_MINDLINK:
+         /* There is one mouse, for the first of them */
+         if (which == 0 || !has_mouse(console->controllers[0]->type))
             update_mouse_or_ball(*pad, buttons);
+         break;
+
+      case CONTROLLER_KEYBOARD:
+      case CONTROLLER_KID_VID:
+         update_keypad(which, buttons);
+         break;
+
+      case CONTROLLER_COMPUMATE:
+         if (which == 0)
+            update_compumate();
          break;
 
       default:
@@ -857,8 +990,15 @@ static void update_input(void)
    input_poll_cb();
 
    crosshair[0] = crosshair[1] = 0;
-   buttons = update_side(0, &pad);
+   is_typing = false;
+   buttons   = update_side(0, &pad);
    update_side(1, &pad);
+   update_second(0, &pad);
+   update_second(1, &pad);
+
+   /* Those that a frontend has on the same keys aren't meant then */
+   if (is_typing)
+      buttons = 0;
 
    update_switch(buttons, JOYPAD(L), EVENT_ConsoleLeftDiffA, JOYPAD(L2), EVENT_ConsoleLeftDiffB);
    update_switch(buttons, JOYPAD(R), EVENT_ConsoleRightDiffA, JOYPAD(R2), EVENT_ConsoleRightDiffB);
@@ -1327,6 +1467,8 @@ bool retro_load_game(const struct retro_game_info *info)
    { _user, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT,   RETRO_DEVICE_ID_ANALOG_X, "Axis" } \
 
 #define RETRO_DESCRIPTOR_EXTRA_BLOCK(_user) \
+   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_UP,     "Up" }, \
+   { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_DOWN,   "Down" }, \
    { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT,   "Left" }, \
    { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT,  "Right" }, \
    { _user, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_B,      "Fire" }, \
