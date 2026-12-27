@@ -68,35 +68,12 @@ void tia_audio_reset(tia_audio_t *audio);
 bool tia_audio_save(const tia_audio_t *audio, serializer_t *out);
 bool tia_audio_load(tia_audio_t *audio, serializer_t *in);
 
-void tia_audio_channel_phase0(tia_audio_channel_t *channel);
-void tia_audio_phase1(tia_audio_t *audio);
+/* Goes on by so many color clocks. There are two samples in the 228 of a line. */
+void tia_audio_run(tia_audio_t *audio, uint32_t clocks);
 
 #define tia_audio_channel_audc(channel, value) ((void)((channel)->audc = (value) & 0x0f))
 #define tia_audio_channel_audv(channel, value) ((void)((channel)->audv = (value) & 0x0f))
 #define tia_audio_channel_audf(channel, value) ((void)((channel)->audf = (value) & 0x1f))
-
-/* One color clock; there are two samples in the 228 of a scanline. 'counter' is
-   the one of 'audio', or a copy of it that goes back there at the end. */
-#define tia_audio_tick(audio, counter) \
-   do \
-   { \
-      switch (counter) \
-      { \
-         case 9: \
-         case 81: \
-            tia_audio_channel_phase0(&(audio)->channel0); \
-            tia_audio_channel_phase0(&(audio)->channel1); \
-            break; \
-         case 37: \
-         case 149: \
-            tia_audio_phase1(audio); \
-            break; \
-         default: \
-            break; \
-      } \
-      if (++(counter) == 228) \
-         (counter) = 0; \
-   } while (0)
 
 RETRO_END_DECLS
 

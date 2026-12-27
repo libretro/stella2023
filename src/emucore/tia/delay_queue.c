@@ -26,7 +26,8 @@ void delay_queue_reset(delay_queue_t *queue)
    for (i = 0; i < DELAY_QUEUE_LENGTH; ++i)
       queue->members[i].size = 0;
 
-   queue->index = 0;
+   queue->index   = 0;
+   queue->pending = 0;
    memset(queue->indices, 0xFF, sizeof(queue->indices));
 }
 
@@ -52,7 +53,8 @@ void delay_queue_push(delay_queue_t *queue, uint8_t address, uint8_t value, uint
       {
          for (++i; i < member->size; ++i)
             member->entries[i - 1] = member->entries[i];
-         --member->size;
+         if (--member->size == 0)
+            queue->pending &= ~(1 << current);
       }
    }
 
@@ -65,6 +67,7 @@ void delay_queue_push(delay_queue_t *queue, uint8_t address, uint8_t value, uint
    member->entries[member->size++].value = value;
 
    queue->indices[address] = current;
+   queue->pending         |= 1 << current;
 }
 
 bool delay_queue_save(const delay_queue_t *queue, serializer_t *out)
@@ -100,6 +103,8 @@ bool delay_queue_load(delay_queue_t *queue, serializer_t *in)
    if (serializer_get_int(in) != DELAY_QUEUE_LENGTH)
       return false;
 
+   queue->pending = 0;
+
    for (i = 0; i < DELAY_QUEUE_LENGTH; ++i)
    {
       delay_queue_member_t *member = &queue->members[i];
@@ -116,6 +121,8 @@ bool delay_queue_load(delay_queue_t *queue, serializer_t *in)
          member->entries[j].address = serializer_get_byte(in);
          member->entries[j].value   = serializer_get_byte(in);
       }
+      if (member->size)
+         queue->pending |= 1 << i;
    }
 
    queue->index = serializer_get_byte(in) % DELAY_QUEUE_LENGTH;

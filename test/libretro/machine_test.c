@@ -315,6 +315,94 @@ static void test_reset(void)
    stop(machine, controllers);
 }
 
+/* Writes to the TIA at any time, with loops and waits for the end of the line */
+static size_t random_program(uint8_t *program, size_t size, uint32_t seed)
+{
+   rng_t random;
+   size_t at = 0;
+
+   rng_seed(&random, seed);
+   while (at + 20 < size)
+   {
+      const unsigned kind = (rng_next(&random) >> 8) % 16;
+      const uint8_t value = (uint8_t)(rng_next(&random) >> 8);
+      const uint8_t where = (uint8_t)((rng_next(&random) >> 8) % 0x2d);
+
+      if (kind < 8)
+      {
+         program[at++] = 0xa9;            /* LDA #value */
+         program[at++] = value;
+         program[at++] = 0x85;            /* STA where, but WSYNC only below */
+         program[at++] = where == 0x02 ? 0x1b : where;
+      }
+      else if (kind < 12)
+      {
+         program[at++] = 0x85;            /* STA WSYNC */
+         program[at++] = 0x02;
+      }
+      else if (kind < 14)
+      {
+         program[at++] = 0xa2;            /* LDX #, DEX, BNE */
+         program[at++] = (uint8_t)(1 + value % 24);
+         program[at++] = 0xca;
+         program[at++] = 0xd0;
+         program[at++] = 0xfd;
+      }
+      else
+      {
+         program[at++] = 0xa5;            /* LDA of a collision, STA to RAM */
+         program[at++] = where & 0x07;
+         program[at++] = 0x85;
+         program[at++] = 0x80 | (value & 0x3f);
+      }
+   }
+   program[at++] = 0x4c;
+   program[at++] = 0x00;
+   program[at++] = 0xf0;
+   return at;
+}
+
+/* What the TIA does in one go is the same as clock by clock */
+static void test_lines(void)
+{
+   static uint8_t program[1024];
+   static uint8_t states[2][16384];
+   static uint8_t pictures[2][TIA_FRAME_BUFFER_SIZE];
+   uint32_t seed;
+   int wrong = 0;
+
+   for (seed = 1; seed <= 200; seed++)
+   {
+      int way;
+      size_t sizes[2];
+      const size_t size = random_program(program, sizeof(program), seed);
+
+      for (way = 0; way < 2; way++)
+      {
+         serializer_t state;
+         controller_t *controllers[2];
+         machine_t *machine = start(program, size, controllers, CONTROLLER_JOYSTICK);
+         const uint64_t end = machine->system.cycles + 60000;
+
+         while (machine->system.cycles < end)
+            if (way)
+               m6502_execute_lines(&machine->cpu, end - machine->system.cycles);
+            else
+               m6502_execute(&machine->cpu, 1);
+
+         machine->cpu.execution_status = 0;
+         serializer_init_write(&state, states[way], sizeof(states[way]));
+         check(machine_save(machine, &state), "a state");
+         sizes[way] = serializer_size(&state);
+         memcpy(pictures[way], machine->tia.back_buffer, sizeof(pictures[way]));
+         stop(machine, controllers);
+      }
+      wrong += sizes[0] != sizes[1] || memcmp(states[0], states[1], sizes[0]) != 0
+            || memcmp(pictures[0], pictures[1], sizeof(pictures[0])) != 0;
+   }
+   check(!wrong, "a line at once is the same as clock by clock");
+}
+
 int main(void)
 {
    if (!settings_init(&settings))
@@ -326,6 +414,7 @@ int main(void)
    test_analog();
    test_state();
    test_reset();
+   test_lines();
    settings_free(&settings);
 
    if (!failures)

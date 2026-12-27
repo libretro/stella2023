@@ -39,6 +39,9 @@ typedef struct m6502
 {
    system_t *system;
 
+   /* When the TIA has to catch up, even if nobody asks it for anything */
+   uint64_t line_end;
+
    uint32_t number_of_distinct_accesses;
    uint16_t pc;
    uint16_t last_address;
@@ -73,6 +76,9 @@ void m6502_reset(m6502_t *cpu);
 /* Have m6502_execute return after the current instruction. */
 #define m6502_stop(cpu) ((void)((cpu)->execution_status |= M6502_STOP_EXECUTION_BIT))
 
+/* Have it ask the TIA again when the line ends. */
+#define m6502_look_up(cpu) ((void)((cpu)->line_end = 0))
+
 /**
   For the devices: the program did something there is no way to go on from.
   The CPU stops after the current instruction, and 'message' is logged.
@@ -85,6 +91,10 @@ void m6502_raise_fatal(m6502_t *cpu, const char *message);
   on after an error.
 */
 bool m6502_execute(m6502_t *cpu, uint64_t cycles);
+/* The same, but they also catch up at the end of each line. So this stops with the
+   instruction that completes a frame, and not with the next one that has to do with
+   the TIA. */
+bool m6502_execute_lines(m6502_t *cpu, uint64_t cycles);
 
 /* The status register as the program sees it. */
 uint8_t m6502_ps(const m6502_t *cpu);

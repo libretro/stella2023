@@ -615,7 +615,7 @@ static void run_frame(void)
    while (!tia_new_frame_pending(tia) && machine->system.cycles < end)
    {
       if (!cpu_jammed)
-         cpu_jammed = !m6502_execute(&machine->cpu, 1);
+         cpu_jammed = !m6502_execute_lines(&machine->cpu, end - machine->system.cycles);
       else
       {
          /* An invalid instruction stops the CPU for good, but nothing else */

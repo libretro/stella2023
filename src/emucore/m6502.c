@@ -148,15 +148,12 @@ void m6502_raise_fatal(m6502_t *cpu, const char *message)
    cpu->execution_status |= M6502_FATAL_ERROR_BIT;
 }
 
-CPU_INLINE void execute(m6502_t *cpu, uint64_t cycles)
+static void execute(m6502_t *cpu)
 {
    const system_t *system = cpu->system;
-   const uint64_t end     = system->cycles + cycles;
 
-   cpu->execution_status = 0;
-
-   /* Loop until execution is stopped or a fatal error occurs */
-   while (!cpu->execution_status && system->cycles < end)
+   /* Loop until the line ends, execution is stopped or a fatal error occurs */
+   while (!cpu->execution_status && system->cycles < cpu->line_end)
    {
       uint16_t operandAddress = 0, intermediateAddress = 0;
       uint8_t operand = 0;
@@ -201,12 +198,43 @@ CPU_INLINE void execute(m6502_t *cpu, uint64_t cycles)
 
 bool m6502_execute(m6502_t *cpu, uint64_t cycles)
 {
-   execute(cpu, cycles);
+   system_t *system   = cpu->system;
+   const uint64_t end = system->cycles + cycles;
 
-   /* Make sure that the hardware state matches the current system clock, and
-      that audio samples are generated for the whole timeslice. */
-   tia_update_emulation(cpu->system->tia);
-   m6532_update_emulation(cpu->system->riot);
+   cpu->execution_status = 0;
+
+   /* The TIA may shorten the line, which doesn't matter here */
+   while (!cpu->execution_status && system->cycles < end)
+   {
+      cpu->line_end = end;
+      execute(cpu);
+   }
+
+   tia_update_emulation(system->tia);
+   m6532_update_emulation(system->riot);
+
+   return !(cpu->execution_status & M6502_FATAL_ERROR_BIT);
+}
+
+bool m6502_execute_lines(m6502_t *cpu, uint64_t cycles)
+{
+   system_t *system   = cpu->system;
+   const uint64_t end = system->cycles + cycles;
+
+   cpu->execution_status = 0;
+
+   while (!cpu->execution_status && system->cycles < end)
+   {
+      cpu->line_end = system->cycles + tia_cycles_of_line(system->tia);
+      if (cpu->line_end > end)
+         cpu->line_end = end;
+
+      execute(cpu);
+
+      /* A frame can only end where a line does */
+      tia_update_emulation(system->tia);
+      m6532_update_emulation(system->riot);
+   }
 
    return !(cpu->execution_status & M6502_FATAL_ERROR_BIT);
 }

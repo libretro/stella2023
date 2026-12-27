@@ -360,6 +360,12 @@ void tia_poke(tia_t *tia, uint16_t address, uint8_t value);
 bool tia_save(const tia_t *tia, serializer_t *out);
 bool tia_load(tia_t *tia, serializer_t *in);
 
+/* CPU cycles until the line ends, at least one. Nothing happens before that by
+   itself. */
+#define tia_cycles_of_line(tia) \
+   ((uint32_t)(TIA_H_CLOCKS - (tia)->hctr - (tia)->sub_clock + TIA_CYCLE_CLOCKS - 1) \
+      / TIA_CYCLE_CLOCKS)
+
 /* Catch up with the CPU. */
 void tia_update_emulation(tia_t *tia);
 

@@ -53,15 +53,8 @@ typedef struct delay_queue
    delay_queue_member_t members[DELAY_QUEUE_LENGTH];
    uint8_t indices[0xFF];  /* the member each register is queued in, or 0xFF */
    uint8_t index;          /* the member of the current color clock          */
+   uint16_t pending;       /* a bit for each member that has something       */
 } delay_queue_t;
-
-/* Goes through what is queued, in the order it takes effect. */
-typedef struct delay_queue_iterator
-{
-   const delay_queue_t *queue;
-   uint8_t delay_cycle;
-   uint8_t index;
-} delay_queue_iterator_t;
 
 void delay_queue_reset(delay_queue_t *queue);
 

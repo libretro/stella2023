@@ -582,8 +582,8 @@ endif
 
 ifeq ($(STATIC_LINKING), 1)
    # A frontend that links the core statically brings its own copy
-   CPPFLAGS += $(foreach f,cheats_clear cheats_free cheats_set cheats_set_console \
-      cheats_update rstrtod rstrtod_len rstrtof rstrtof_len MD5_Final MD5_Init MD5_Update \
+   CPPFLAGS += $(foreach f,cheats_clear cheats_free cheats_set cheats_set_console cheats_update \
+      rstrtod rstrtod_len rstrtof rstrtof_len MD5_Final MD5_Init MD5_Update \
       md5_text serializer_data serializer_free serializer_get_bool \
       serializer_get_byte serializer_get_byte_array serializer_get_double \
       serializer_get_int serializer_get_int_array serializer_get_long \
@@ -605,11 +605,10 @@ ifeq ($(STATIC_LINKING), 1)
       frame_manager_set_jitter_sensitivity frame_manager_set_layout \
       frame_manager_set_vblank frame_manager_set_vcenter \
       frame_manager_set_vsize_adjust frame_manager_set_vsync latched_input_inpt \
-      latched_input_vblank tia_audio_channel_phase0 tia_audio_init \
-      tia_audio_load tia_audio_phase1 tia_audio_reset tia_audio_save \
-      tia_ball_position tia_clear_frame_manager tia_coll_cxblpf tia_coll_cxm0fb \
-      tia_coll_cxm0p tia_coll_cxm1fb tia_coll_cxm1p tia_coll_cxp0fb \
-      tia_coll_cxp1fb tia_coll_cxppmm tia_enable_auto_phosphor \
+      latched_input_vblank tia_audio_init tia_audio_load tia_audio_reset \
+      tia_audio_save tia_ball_position tia_clear_frame_manager tia_coll_cxblpf \
+      tia_coll_cxm0fb tia_coll_cxm0p tia_coll_cxm1fb tia_coll_cxm1p \
+      tia_coll_cxp0fb tia_coll_cxp1fb tia_coll_cxppmm tia_enable_auto_phosphor \
       tia_enable_color_loss tia_enable_fixed_colors tia_flush_line_cache \
       tia_init tia_load tia_missile_position tia_on_halt tia_peek \
       tia_player_position tia_poke tia_position tia_render_to_frame_buffer \
@@ -677,7 +676,8 @@ ifeq ($(STATIC_LINKING), 1)
       picture_set_palette ntsc_filter_init ntsc_filter_render \
       ntsc_filter_set_palette ntsc_filter_set_preset ntsc_setups \
       machine_load_state machine_save_state console_load_controller_settings \
-      console_open_cart console_set_phosphor console_set_sound,\
+      console_open_cart console_set_phosphor console_set_sound \
+      m6502_execute_lines tia_audio_run,\
       -D$(f)=$(TARGET_NAME)_$(f))
 endif
 

@@ -1857,60 +1857,60 @@ static void tick_hblank(tia_t *tia)
       playfield_tick(&tia->playfield, tia->hctr - TIA_H_BLANK_CLOCKS - tia->hctr_delta);
 }
 
+TIA_INLINE uint8_t pixel_color(const tia_t *tia)
+{
+   switch (tia->priority)
+   {
+      case TIA_PRIORITY_PFP:    /* CTRLPF D2=1, D1=ignored */
+         /* Playfield has priority, so ScoreBit isn't used. Priority from
+            highest to lowest: PF/BL => P0/M0 => P1/M1 => BK */
+         if (is_on(&tia->playfield))   return playfield_color(&tia->playfield);
+         if (is_on(&tia->ball))        return tia->ball.color;
+         if (is_on(&tia->player0))     return copy_color(&tia->player0);
+         if (is_on(&tia->missile0))    return copy_color(&tia->missile0);
+         if (is_on(&tia->player1))     return copy_color(&tia->player1);
+         if (is_on(&tia->missile1))    return copy_color(&tia->missile1);
+         break;
+
+      case TIA_PRIORITY_SCORE:  /* CTRLPF D2=0, D1=1 */
+         /* Formally we have (priority from highest to lowest)
+            PF/P0/M0 => P1/M1 => BL => BK
+            for the first half and
+            P0/M0 => PF/P1/M1 => BL => BK
+            for the second half. However, the first ordering is
+            equivalent to the second (PF has the same color as P0/M0),
+            so we can just write */
+         if (is_on(&tia->player0))     return copy_color(&tia->player0);
+         if (is_on(&tia->missile0))    return copy_color(&tia->missile0);
+         if (is_on(&tia->playfield))   return playfield_color(&tia->playfield);
+         if (is_on(&tia->player1))     return copy_color(&tia->player1);
+         if (is_on(&tia->missile1))    return copy_color(&tia->missile1);
+         if (is_on(&tia->ball))        return tia->ball.color;
+         break;
+
+      default:                  /* CTRLPF D2=0, D1=0 */
+         /* Priority from highest to lowest:
+            P0/M0 => P1/M1 => PF/BL => BK */
+         if (is_on(&tia->player0))     return copy_color(&tia->player0);
+         if (is_on(&tia->missile0))    return copy_color(&tia->missile0);
+         if (is_on(&tia->player1))     return copy_color(&tia->player1);
+         if (is_on(&tia->missile1))    return copy_color(&tia->missile1);
+         if (is_on(&tia->playfield))   return playfield_color(&tia->playfield);
+         if (is_on(&tia->ball))        return tia->ball.color;
+         break;
+   }
+
+   return tia->background.color;
+}
+
 TIA_INLINE void render_pixel(tia_t *tia, uint32_t x, uint32_t y)
 {
-   uint8_t color = 0;
+   uint8_t color;
 
    if (x >= TIA_H_PIXEL)
       return;
 
-   if (!tia->frame_manager->vblank)
-   {
-      switch (tia->priority)
-      {
-         case TIA_PRIORITY_PFP:    /* CTRLPF D2=1, D1=ignored */
-            /* Playfield has priority, so ScoreBit isn't used. Priority from
-               highest to lowest: PF/BL => P0/M0 => P1/M1 => BK */
-            if (is_on(&tia->playfield))      color = playfield_color(&tia->playfield);
-            else if (is_on(&tia->ball))      color = tia->ball.color;
-            else if (is_on(&tia->player0))   color = copy_color(&tia->player0);
-            else if (is_on(&tia->missile0))  color = copy_color(&tia->missile0);
-            else if (is_on(&tia->player1))   color = copy_color(&tia->player1);
-            else if (is_on(&tia->missile1))  color = copy_color(&tia->missile1);
-            else                             color = tia->background.color;
-            break;
-
-         case TIA_PRIORITY_SCORE:  /* CTRLPF D2=0, D1=1 */
-            /* Formally we have (priority from highest to lowest)
-               PF/P0/M0 => P1/M1 => BL => BK
-               for the first half and
-               P0/M0 => PF/P1/M1 => BL => BK
-               for the second half. However, the first ordering is
-               equivalent to the second (PF has the same color as P0/M0),
-               so we can just write */
-            if (is_on(&tia->player0))        color = copy_color(&tia->player0);
-            else if (is_on(&tia->missile0))  color = copy_color(&tia->missile0);
-            else if (is_on(&tia->playfield)) color = playfield_color(&tia->playfield);
-            else if (is_on(&tia->player1))   color = copy_color(&tia->player1);
-            else if (is_on(&tia->missile1))  color = copy_color(&tia->missile1);
-            else if (is_on(&tia->ball))      color = tia->ball.color;
-            else                             color = tia->background.color;
-            break;
-
-         default:                  /* CTRLPF D2=0, D1=0 */
-            /* Priority from highest to lowest:
-               P0/M0 => P1/M1 => PF/BL => BK */
-            if (is_on(&tia->player0))        color = copy_color(&tia->player0);
-            else if (is_on(&tia->missile0))  color = copy_color(&tia->missile0);
-            else if (is_on(&tia->player1))   color = copy_color(&tia->player1);
-            else if (is_on(&tia->missile1))  color = copy_color(&tia->missile1);
-            else if (is_on(&tia->playfield)) color = playfield_color(&tia->playfield);
-            else if (is_on(&tia->ball))      color = tia->ball.color;
-            else                             color = tia->background.color;
-            break;
-      }
-   }
-
+   color = tia->frame_manager->vblank ? 0 : pixel_color(tia);
    tia->back_buffer[y * TIA_H_PIXEL + x] = color;
    if (tia->is_layout_detector)
       frame_manager_pixel_color(tia->frame_manager, color);
@@ -2091,6 +2091,8 @@ static void apply_rsync(tia_t *tia)
       memset(tia->back_buffer + tia->frame_manager->y * TIA_H_PIXEL + x, 0, TIA_H_PIXEL - x);
 
    tia->hctr = TIA_H_CLOCKS - 3;
+   /* The end of the line comes earlier than the CPU knows */
+   m6502_look_up(tia->system->cpu);
 }
 
 static void delayed_write(tia_t *tia, uint8_t address, uint8_t value)
@@ -2220,63 +2222,287 @@ static void delayed_write(tia_t *tia, uint8_t address, uint8_t value)
 }
 
 /* Run the chip for a number of colour clocks. */
-static void cycle(tia_t *tia, uint32_t color_clocks)
+/* After how many clocks a player or missile starts to be drawn: that is where its
+   counter gets to one of these, see draw_counter_decodes. */
+TIA_INLINE uint32_t clocks_to_start(uint8_t decodes_offset, uint32_t counter)
+{
+   static const uint8_t copies[8][2] = {
+      { 156, 156 }, { 12, 156 }, { 28, 156 }, { 12, 28 },
+      { 60, 156 },  { 156, 156 }, { 28, 60 }, { 156, 156 }
+   };
+   const uint32_t a = copies[decodes_offset][0];
+   const uint32_t b = copies[decodes_offset][1];
+
+   if (counter <= a)
+      return a - counter;
+   if (counter <= b)
+      return b - counter;
+   return (counter <= 156 ? 156 : a + TIA_H_PIXEL) - counter;
+}
+
+#define advance_counter(object, clocks) \
+   ((void)((object)->counter = (uint8_t)((object)->counter + (clocks) >= TIA_H_PIXEL \
+      ? (object)->counter + (clocks) - TIA_H_PIXEL : (object)->counter + (clocks))))
+
+/* An object that neither is drawn nor begins to be in the next clocks does the same
+   on all of them. 'start' is after how many it begins. */
+#define is_idle(object, start) \
+   (!(object)->is_rendering && (start) != 0 && \
+    !((object)->use_inverted_phase_clock && (object)->inverted_phase_clock))
+
+/* Draws up to 'clocks' pixels at once, and answers how many. 0 if the next one
+   needs tick_hframe(). */
+static uint32_t run_hframe(tia_t *tia, uint32_t clocks)
 {
    uint32_t i;
-   /* Nothing below looks at these two, or at the time */
-   unsigned index        = tia->delay_queue.index;
-   uint8_t audio_counter = tia->audio.counter;
+   uint32_t start;
+   uint32_t others;
+   frame_manager_t *fm   = tia->frame_manager;
+   tia_playfield_t *pf   = &tia->playfield;
+   uint32_t x            = tia->hctr - TIA_H_BLANK_CLOCKS - tia->hctr_delta;
+   uint32_t collisions   = 0;
+   unsigned active       = 0;
+   const bool is_blanked = fm->vblank;
+   uint8_t *out          = fm->is_rendering ? tia->back_buffer + fm->y * TIA_H_PIXEL + x : NULL;
 
-   for (i = 0; i < color_clocks; ++i)
+   if (x >= TIA_H_PIXEL || tia->is_layout_detector)
+      return 0;
+   if (clocks > TIA_H_PIXEL - x)
+      clocks = TIA_H_PIXEL - x;
+
+#define look_at_object(object, bit, clocks_left) \
+   start = clocks_left; \
+   if (!is_idle(object, start)) \
+      active |= bit; \
+   else if (clocks > start) \
+      clocks = start;
+
+   look_at_object(&tia->player0, P0Bit,
+         clocks_to_start(tia->player0.decodes_offset, tia->player0.counter))
+   look_at_object(&tia->player1, P1Bit,
+         clocks_to_start(tia->player1.decodes_offset, tia->player1.counter))
+   look_at_object(&tia->missile0, M0Bit, tia->missile0.resmp ? TIA_H_PIXEL :
+         clocks_to_start(tia->missile0.decodes_offset, tia->missile0.counter))
+   look_at_object(&tia->missile1, M1Bit, tia->missile1.resmp ? TIA_H_PIXEL :
+         clocks_to_start(tia->missile1.decodes_offset, tia->missile1.counter))
+   look_at_object(&tia->ball, BLBit, clocks_to_start(0, tia->ball.counter))
+#undef look_at_object
+
+   others = ~(uint32_t)0;
+   if (!(active & P0Bit))
    {
-      delay_queue_member_t *due = &tia->delay_queue.members[index];
-
-      /* The writes that take effect on this clock. */
-      if (due->size)
-      {
-         uint8_t j;
-
-         for (j = 0; j < due->size; ++j)
-         {
-            delayed_write(tia, due->entries[j].address, due->entries[j].value);
-            tia->delay_queue.indices[due->entries[j].address] = 0xFF;
-         }
-         due->size = 0;
-      }
-      index = (index + 1) % DELAY_QUEUE_LENGTH;
-
-      tia->collision_update_required  = tia->collision_update_scheduled;
-      tia->collision_update_scheduled = false;
-
-      if (tia->lines_since_change < 2)
-      {
-         tick_movement(tia);
-
-         if (tia->hstate == TIA_HSTATE_BLANK)
-            tick_hblank(tia);
-         else
-            tick_hframe(tia);
-
-         if (tia->collision_update_required && !tia->frame_manager->vblank)
-            tia->collision_mask |= (
-               tia->player0.collision &
-               tia->player1.collision &
-               tia->missile0.collision &
-               tia->missile1.collision &
-               tia->ball.collision &
-               tia->playfield.collision
-            );
-      }
-
-      if (++tia->hctr >= TIA_H_CLOCKS)
-         next_line(tia);
-
-      tia_audio_tick(&tia->audio, audio_counter);
+      others &= tia->player0.collision = tia->player0.collision_mask_disabled;
+      advance_counter(&tia->player0, clocks);
+   }
+   if (!(active & P1Bit))
+   {
+      others &= tia->player1.collision = tia->player1.collision_mask_disabled;
+      advance_counter(&tia->player1, clocks);
+   }
+   if (!(active & M0Bit))
+   {
+      others &= tia->missile0.collision = tia->missile0.collision_mask_disabled;
+      tia->missile0.is_visible = false;
+      advance_counter(&tia->missile0, clocks);
+   }
+   if (!(active & M1Bit))
+   {
+      others &= tia->missile1.collision = tia->missile1.collision_mask_disabled;
+      tia->missile1.is_visible = false;
+      advance_counter(&tia->missile1, clocks);
+   }
+   if (!(active & BLBit))
+   {
+      others &= tia->ball.collision = tia->ball.collision_mask_disabled;
+      tia->ball.signal_active = false;
+      advance_counter(&tia->ball, clocks);
    }
 
-   tia->delay_queue.index  = (uint8_t)index;
-   tia->audio.counter      = audio_counter;
-   tia->timestamp         += color_clocks;
+   if (!active)
+   {
+      /* Only the playfield, four pixels at a time. It changes its color in the
+         center, and maybe one clock before. */
+      for (i = 0; i < clocks;)
+      {
+         uint32_t end = (x | 3) + 1;
+
+         if (x < TIA_H_PIXEL / 2 - 1 && end > TIA_H_PIXEL / 2 - 1)
+            end = TIA_H_PIXEL / 2 - 1;
+         if (end - x > clocks - i)
+            end = x + clocks - i;
+
+         playfield_tick(pf, x);
+         collisions |= others & pf->collision;
+         if (out)
+         {
+            memset(out, is_blanked ? 0 : is_on(pf) ? playfield_color(pf) :
+                  tia->background.color, end - x);
+            out += end - x;
+         }
+         i    += end - x;
+         x     = end;
+         pf->x = end - 1;
+      }
+   }
+   else
+      for (i = 0; i < clocks; i++, x++)
+      {
+         uint32_t collision = others;
+
+         playfield_tick(pf, x);
+         if (active & M0Bit)
+         {
+            missile_tick(&tia->missile0, (uint8_t)(tia->hctr + i), true);
+            collision &= tia->missile0.collision;
+         }
+         if (active & M1Bit)
+         {
+            missile_tick(&tia->missile1, (uint8_t)(tia->hctr + i), true);
+            collision &= tia->missile1.collision;
+         }
+         if (active & P0Bit)
+         {
+            player_tick(&tia->player0);
+            collision &= tia->player0.collision;
+         }
+         if (active & P1Bit)
+         {
+            player_tick(&tia->player1);
+            collision &= tia->player1.collision;
+         }
+         if (active & BLBit)
+         {
+            ball_tick(&tia->ball, true);
+            collision &= tia->ball.collision;
+         }
+         collisions |= collision & pf->collision;
+         if (out)
+            *out++ = is_blanked ? 0 : pixel_color(tia);
+      }
+
+   if (!is_blanked)
+      tia->collision_mask |= collisions;
+   tia->collision_update_required = true;
+   return clocks;
+}
+
+/* Does as many clocks at once as there are without a special one, but not more than
+   'clocks', and answers how many. */
+static uint32_t run_clocks(tia_t *tia, uint32_t clocks)
+{
+   uint32_t left;
+   const uint32_t hctr    = tia->hctr;
+   const unsigned index   = tia->delay_queue.index;
+   const unsigned pending = tia->delay_queue.pending;
+
+   if (tia->collision_update_scheduled)
+      return 0;
+   if (clocks > TIA_H_CLOCKS - hctr)
+      clocks = TIA_H_CLOCKS - hctr;
+
+   if (pending)
+   {
+      /* Up to the next write that takes effect */
+      const unsigned from_now = (pending >> index) | (pending << (DELAY_QUEUE_LENGTH - index));
+
+      for (left = 0; left < clocks && !(from_now & (1U << left)); left++);
+      clocks = left;
+   }
+
+   if (tia->lines_since_change >= 2)
+   {
+      if (clocks)
+         tia->collision_update_required = false;
+      return clocks;
+   }
+
+   if (tia->movement_in_progress)
+   {
+      /* The movement clock runs at a quarter of the color clock */
+      left = (4 - (hctr & 0x03)) & 0x03;
+      if (clocks > left)
+         clocks = left;
+   }
+   if (!clocks)
+      return 0;
+   if (tia->hstate == TIA_HSTATE_FRAME)
+      return run_hframe(tia, clocks);
+
+   /* See tick_hblank() */
+   if (hctr == 0 || hctr == TIA_H_BLANK_CLOCKS - 1 || hctr == TIA_H_BLANK_CLOCKS + 7
+         || (tia->extended_hblank && hctr > TIA_H_BLANK_CLOCKS - 1))
+      return 0;
+   left = (hctr < TIA_H_BLANK_CLOCKS - 1 ? TIA_H_BLANK_CLOCKS - 1 :
+         hctr < TIA_H_BLANK_CLOCKS + 7 ? TIA_H_BLANK_CLOCKS + 7 : TIA_H_CLOCKS) - hctr;
+   tia->collision_update_required = false;
+   return clocks < left ? clocks : left;
+}
+
+/* One clock, with all that can happen on it */
+static void tick(tia_t *tia)
+{
+   delay_queue_t *queue = &tia->delay_queue;
+
+   /* The writes that take effect on this clock. */
+   if (queue->pending & (1 << queue->index))
+   {
+      uint8_t j;
+      delay_queue_member_t *due = &queue->members[queue->index];
+
+      for (j = 0; j < due->size; ++j)
+      {
+         delayed_write(tia, due->entries[j].address, due->entries[j].value);
+         queue->indices[due->entries[j].address] = 0xFF;
+      }
+      due->size       = 0;
+      queue->pending &= ~(1 << queue->index);
+   }
+
+   tia->collision_update_required  = tia->collision_update_scheduled;
+   tia->collision_update_scheduled = false;
+
+   if (tia->lines_since_change < 2)
+   {
+      tick_movement(tia);
+
+      if (tia->hstate == TIA_HSTATE_BLANK)
+         tick_hblank(tia);
+      else
+         tick_hframe(tia);
+
+      if (tia->collision_update_required && !tia->frame_manager->vblank)
+         tia->collision_mask |= (
+            tia->player0.collision &
+            tia->player1.collision &
+            tia->missile0.collision &
+            tia->missile1.collision &
+            tia->ball.collision &
+            tia->playfield.collision
+         );
+   }
+}
+
+static void cycle(tia_t *tia, uint32_t color_clocks)
+{
+   tia_audio_run(&tia->audio, color_clocks);
+   tia->timestamp += color_clocks;
+
+   while (color_clocks)
+   {
+      uint32_t clocks = run_clocks(tia, color_clocks);
+
+      if (!clocks)
+      {
+         tick(tia);
+         clocks = 1;
+      }
+
+      color_clocks          -= clocks;
+      tia->delay_queue.index = (uint8_t)((tia->delay_queue.index + clocks) % DELAY_QUEUE_LENGTH);
+      tia->hctr             += (uint8_t)clocks;
+      if (tia->hctr >= TIA_H_CLOCKS)
+         next_line(tia);
+   }
 }
 
 void tia_update_emulation(tia_t *tia)

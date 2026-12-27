@@ -35,7 +35,7 @@ static void channel_reset(tia_audio_channel_t *channel)
    memset(channel, 0, sizeof(*channel));
 }
 
-void tia_audio_channel_phase0(tia_audio_channel_t *channel)
+static void channel_phase0(tia_audio_channel_t *channel)
 {
    if (channel->clock_enable)
    {
@@ -182,7 +182,7 @@ void tia_audio_reset(tia_audio_t *audio)
    channel_reset(&audio->channel1);
 }
 
-void tia_audio_phase1(tia_audio_t *audio)
+static void add_sample(tia_audio_t *audio)
 {
    int16_t *pair;
    const uint8_t sample0 = channel_phase1(&audio->channel0);
@@ -203,6 +203,38 @@ void tia_audio_phase1(tia_audio_t *audio)
       pair[0] = pair[1] = audio->mixing_table_sum[sample0 + sample1];
 }
 
+void tia_audio_run(tia_audio_t *audio, uint32_t clocks)
+{
+   /* Where in the line something happens, on the clock with this number */
+   uint32_t counter = audio->counter;
+
+   while (clocks)
+   {
+      const uint32_t next = counter <= 9 ? 9 : counter <= 37 ? 37 : counter <= 81 ? 81 :
+         counter <= 149 ? 149 : 227;
+      const uint32_t left = next - counter;
+
+      if (clocks <= left)
+      {
+         counter += clocks;
+         break;
+      }
+      clocks  -= left + 1;
+      counter  = next + 1;
+
+      if (next == 9 || next == 81)
+      {
+         channel_phase0(&audio->channel0);
+         channel_phase0(&audio->channel1);
+      }
+      else if (next != 227)
+         add_sample(audio);
+      else
+         counter = 0;
+   }
+   audio->counter = (uint8_t)counter;
+}
+
 bool tia_audio_save(const tia_audio_t *audio, serializer_t *out)
 {
    serializer_put_byte(out, audio->counter);
@@ -215,7 +247,7 @@ bool tia_audio_save(const tia_audio_t *audio, serializer_t *out)
 
 bool tia_audio_load(tia_audio_t *audio, serializer_t *in)
 {
-   audio->counter = serializer_get_byte(in);
+   audio->counter = serializer_get_byte(in) % 228;
 
    channel_load(&audio->channel0, in);
    channel_load(&audio->channel1, in);
