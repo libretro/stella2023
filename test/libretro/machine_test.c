@@ -403,6 +403,45 @@ static void test_lines(void)
    check(!wrong, "a line at once is the same as clock by clock");
 }
 
+/* A damaged state may do anything, but only within the machine */
+static void test_damaged_states(void)
+{
+   static uint8_t program[1024];
+   static uint8_t good[16384];
+   static uint8_t bad[16384];
+   rng_t random;
+   int i;
+   serializer_t state;
+   controller_t *controllers[2];
+   size_t size        = random_program(program, sizeof(program), 1);
+   machine_t *machine = start(program, size, controllers, CONTROLLER_JOYSTICK);
+
+   m6502_execute_lines(&machine->cpu, 60000);
+   serializer_init_write(&state, good, sizeof(good));
+   check(machine_save(machine, &state), "a state to damage");
+   size = serializer_size(&state);
+
+   rng_seed(&random, 1);
+   for (i = 0; i < 500; i++)
+   {
+      int left = 1 + (rng_next(&random) >> 8) % (i & 1 ? 3 : 30);
+
+      memcpy(bad, good, size);
+      for (; left; left--)
+      {
+         const size_t at = (rng_next(&random) >> 4) % size;
+         bad[at]         = (uint8_t)(rng_next(&random) >> 8);
+      }
+      serializer_init_read(&state, bad, size);
+      if (machine_load(machine, &state))
+         m6502_execute_lines(&machine->cpu, 30000);
+   }
+
+   serializer_init_read(&state, good, size);
+   check(machine_load(machine, &state), "the good one still loads");
+   stop(machine, controllers);
+}
+
 int main(void)
 {
    if (!settings_init(&settings))
@@ -415,6 +454,7 @@ int main(void)
    test_state();
    test_reset();
    test_lines();
+   test_damaged_states();
    settings_free(&settings);
 
    if (!failures)

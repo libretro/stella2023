@@ -147,18 +147,18 @@ static void channel_save(const tia_audio_channel_t *channel, serializer_t *out)
 
 static void channel_load(tia_audio_channel_t *channel, serializer_t *in)
 {
-   channel->audc = serializer_get_byte(in);
-   channel->audv = serializer_get_byte(in);
-   channel->audf = serializer_get_byte(in);
+   channel->audc = serializer_get_byte(in) & 0x0f;
+   channel->audv = serializer_get_byte(in) & 0x0f;
+   channel->audf = serializer_get_byte(in) & 0x1f;
 
    channel->clock_enable       = serializer_get_bool(in);
    channel->noise_feedback     = serializer_get_bool(in);
    channel->noise_counter_bit4 = serializer_get_bool(in);
    channel->pulse_counter_hold = serializer_get_bool(in);
 
-   channel->div_counter   = serializer_get_byte(in);
-   channel->pulse_counter = serializer_get_byte(in);
-   channel->noise_counter = serializer_get_byte(in);
+   channel->div_counter   = serializer_get_byte(in) & 0x1f;
+   channel->pulse_counter = serializer_get_byte(in) & 0x0f;
+   channel->noise_counter = serializer_get_byte(in) & 0x1f;
 }
 
 void tia_audio_init(tia_audio_t *audio)

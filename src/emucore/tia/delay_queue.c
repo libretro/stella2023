@@ -120,6 +120,11 @@ bool delay_queue_load(delay_queue_t *queue, serializer_t *in)
       {
          member->entries[j].address = serializer_get_byte(in);
          member->entries[j].value   = serializer_get_byte(in);
+         if (member->entries[j].address >= sizeof(queue->indices))
+         {
+            delay_queue_reset(queue);
+            return false;
+         }
       }
       if (member->size)
          queue->pending |= 1 << i;

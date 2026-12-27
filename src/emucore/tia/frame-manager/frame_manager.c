@@ -626,6 +626,14 @@ bool frame_manager_save(const frame_manager_t *fm, serializer_t *out)
    return serializer_ok(out);
 }
 
+/* A number that some more can be added to */
+static int32_t load_small(serializer_t *in)
+{
+   const int32_t value = (int32_t)serializer_get_int(in);
+
+   return value > 0x1fffffff ? 0x1fffffff : value < -0x1fffffff ? -0x1fffffff : value;
+}
+
 bool frame_manager_load(frame_manager_t *fm, serializer_t *in)
 {
    if (fm->kind != FRAME_MANAGER_DISPLAY)
@@ -640,13 +648,13 @@ bool frame_manager_load(frame_manager_t *fm, serializer_t *in)
    fm->total_frames               = serializer_get_int(in);
    fm->layout                     = serializer_get_int(in);
 
-   fm->jitter_sensitivity             = (int32_t)serializer_get_int(in);
-   fm->jitter_recovery                = (int32_t)serializer_get_int(in);
-   fm->jitter_y_start                 = (int32_t)serializer_get_int(in);
-   fm->jitter_last_frame_scanlines    = (int32_t)serializer_get_int(in);
-   fm->jitter_last_frame_vsync_cycles = (int32_t)serializer_get_int(in);
-   fm->jitter_unstable_count          = (int32_t)serializer_get_int(in);
-   fm->jitter                         = (int32_t)serializer_get_int(in);
+   fm->jitter_sensitivity             = load_small(in);
+   fm->jitter_recovery                = load_small(in);
+   fm->jitter_y_start                 = load_small(in);
+   fm->jitter_last_frame_scanlines    = load_small(in);
+   fm->jitter_last_frame_vsync_cycles = load_small(in);
+   fm->jitter_unstable_count          = load_small(in);
+   fm->jitter                         = load_small(in);
 
    fm->state         = serializer_get_int(in);
    fm->line_in_state = serializer_get_int(in);
@@ -663,6 +671,23 @@ bool frame_manager_load(frame_manager_t *fm, serializer_t *in)
    fm->vsize_adjust = (int32_t)serializer_get_int(in);
 
    fm->jitter_enabled = serializer_get_bool(in);
+
+   /* Lines of a damaged state could be outside of the picture */
+   if (fm->layout != FRAME_LAYOUT_PAL)
+      fm->layout = FRAME_LAYOUT_NTSC;
+   if (fm->state > STATE_FRAME)
+      fm->state = STATE_WAIT_FOR_VSYNC_START;
+   if (fm->frame_lines > FRAME_SIZE_PAL)
+      fm->frame_lines = FRAME_SIZE_PAL;
+   if (fm->height > fm->frame_lines)
+      fm->height = fm->frame_lines;
+   if (fm->y > fm->height)
+      fm->y = fm->height;
+   fm->is_rendering = fm->state == STATE_FRAME;
+   if (fm->is_rendering && fm->y > fm->line_in_state)
+      fm->y = fm->line_in_state;
+   if (fm->is_rendering && fm->y && fm->y >= fm->height)
+      fm->y = fm->height ? fm->height - 1 : 0;
 
    return serializer_ok(in);
 }

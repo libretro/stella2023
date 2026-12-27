@@ -67,6 +67,12 @@
 
 static const uint8_t object_widths[4] = { 1, 2, 4, 8 };
 
+static uint8_t load_width(serializer_t *in)
+{
+   const uint8_t width = serializer_get_byte(in);
+   return width >= 8 ? 8 : width >= 4 ? 4 : width >= 2 ? 2 : 1;
+}
+
 /* Odd colours are what a PAL television shows without colour. */
 #define apply_color_loss_to(tia, value) \
    ((tia)->color_loss_active ? ((value) |= 0x01) : ((value) &= 0xfe))
@@ -144,6 +150,10 @@ static void background_load(const tia_t *tia, tia_background_t *bk, serializer_t
 /* ---------------------------------------------------------------------- */
 /* Playfield                                                              */
 /* ---------------------------------------------------------------------- */
+
+/* They never change */
+#define skip_collision_masks(in) \
+   ((void)serializer_get_int(in), (void)serializer_get_int(in))
 
 #define playfield_update_pattern(pf) \
    ((void)((pf)->effective_pattern = (pf)->is_suppressed ? 0 : (pf)->pattern))
@@ -410,8 +420,7 @@ static void playfield_save(const tia_playfield_t *pf, serializer_t *out)
 static void playfield_load(const tia_t *tia, tia_playfield_t *pf, serializer_t *in)
 {
    pf->collision               = serializer_get_int(in);
-   pf->collision_mask_disabled = serializer_get_int(in);
-   pf->collision_mask_enabled  = serializer_get_int(in);
+   skip_collision_masks(in);
 
    pf->is_suppressed = serializer_get_bool(in);
 
@@ -746,8 +755,7 @@ static void missile_save(const tia_missile_t *ms, serializer_t *out)
 static void missile_load(const tia_t *tia, tia_missile_t *ms, serializer_t *in)
 {
    ms->collision               = serializer_get_int(in);
-   ms->collision_mask_disabled = serializer_get_int(in);
-   ms->collision_mask_enabled  = serializer_get_int(in);
+   skip_collision_masks(in);
 
    ms->is_enabled    = serializer_get_bool(in);
    ms->is_suppressed = serializer_get_bool(in);
@@ -755,9 +763,9 @@ static void missile_load(const tia_t *tia, tia_missile_t *ms, serializer_t *in)
    ms->resmp         = serializer_get_byte(in);
 
    ms->hmm_clocks      = serializer_get_byte(in);
-   ms->counter         = serializer_get_byte(in);
+   ms->counter         = serializer_get_byte(in) % TIA_H_PIXEL;
    ms->is_moving       = serializer_get_bool(in);
-   ms->width           = serializer_get_byte(in);
+   ms->width           = load_width(in);
    ms->effective_width = serializer_get_byte(in);
 
    ms->is_visible     = serializer_get_bool(in);
@@ -1032,8 +1040,7 @@ static void ball_save(const tia_ball_t *bl, serializer_t *out)
 static void ball_load(const tia_t *tia, tia_ball_t *bl, serializer_t *in)
 {
    bl->collision               = serializer_get_int(in);
-   bl->collision_mask_disabled = serializer_get_int(in);
-   bl->collision_mask_enabled  = serializer_get_int(in);
+   skip_collision_masks(in);
 
    bl->color         = serializer_get_byte(in);
    bl->object_color  = serializer_get_byte(in);
@@ -1048,9 +1055,9 @@ static void ball_load(const tia_t *tia, tia_ball_t *bl, serializer_t *in)
    bl->signal_active  = serializer_get_bool(in);
 
    bl->hmm_clocks         = serializer_get_byte(in);
-   bl->counter            = serializer_get_byte(in);
+   bl->counter            = serializer_get_byte(in) % TIA_H_PIXEL;
    bl->is_moving          = serializer_get_bool(in);
-   bl->width              = serializer_get_byte(in);
+   bl->width              = load_width(in);
    bl->effective_width    = serializer_get_byte(in);
    bl->last_movement_tick = serializer_get_byte(in);
 
@@ -1456,8 +1463,7 @@ static void player_save(const tia_player_t *pl, serializer_t *out)
 static void player_load(const tia_t *tia, tia_player_t *pl, serializer_t *in)
 {
    pl->collision               = serializer_get_int(in);
-   pl->collision_mask_disabled = serializer_get_int(in);
-   pl->collision_mask_enabled  = serializer_get_int(in);
+   skip_collision_masks(in);
 
    pl->color         = serializer_get_byte(in);
    pl->object_color  = serializer_get_byte(in);
@@ -1467,7 +1473,7 @@ static void player_load(const tia_t *tia, tia_player_t *pl, serializer_t *in)
    pl->is_suppressed = serializer_get_bool(in);
 
    pl->hmm_clocks = serializer_get_byte(in);
-   pl->counter    = serializer_get_byte(in);
+   pl->counter    = serializer_get_byte(in) % TIA_H_PIXEL;
    pl->is_moving  = serializer_get_bool(in);
 
    pl->is_rendering              = serializer_get_bool(in);
@@ -1478,6 +1484,13 @@ static void player_load(const tia_t *tia, tia_player_t *pl, serializer_t *in)
    pl->divider_pending           = serializer_get_byte(in);
    pl->sample_counter            = serializer_get_byte(in);
    pl->divider_change_counter    = (int8_t)serializer_get_byte(in);
+   if (pl->divider_pending != 2 && pl->divider_pending != 4
+         && (pl->divider_pending || pl->divider_change_counter >= 0))
+      pl->divider_pending = 1;
+   if (pl->divider != 2 && pl->divider != 4)
+      pl->divider = 1;
+   if (pl->sample_counter > 8)
+      pl->sample_counter = 8;
 
    pl->decodes_offset = serializer_get_byte(in) & 0x07;
    pl->decodes        = draw_counter_decodes[pl->decodes_offset];
@@ -2220,23 +2233,35 @@ static void delayed_write(tia_t *tia, uint8_t address, uint8_t value)
 /* Stretches of a line                                                    */
 /* ---------------------------------------------------------------------- */
 
-/* After how many clocks a player or missile starts to be drawn: that is where its
-   counter gets to one of these, see draw_counter_decodes. */
-TIA_INLINE uint32_t clocks_to_start(uint8_t decodes_offset, uint32_t counter)
-{
-   static const uint8_t copies[8][2] = {
-      { 156, 156 }, { 12, 156 }, { 28, 156 }, { 12, 28 },
-      { 60, 156 },  { 156, 156 }, { 28, 60 }, { 156, 156 }
-   };
-   const uint32_t a = copies[decodes_offset][0];
-   const uint32_t b = copies[decodes_offset][1];
+/* A table with an entry for each of the 160 values of a counter */
+#define COUNTERS4(entry, a, b, n)  entry(a, b, n), entry(a, b, (n) + 1), \
+                                   entry(a, b, (n) + 2), entry(a, b, (n) + 3)
+#define COUNTERS16(entry, a, b, n) COUNTERS4(entry, a, b, n), COUNTERS4(entry, a, b, (n) + 4), \
+                                   COUNTERS4(entry, a, b, (n) + 8), \
+                                   COUNTERS4(entry, a, b, (n) + 12)
+#define COUNTERS160(entry, a, b)   COUNTERS16(entry, a, b, 0),   COUNTERS16(entry, a, b, 16), \
+                                   COUNTERS16(entry, a, b, 32),  COUNTERS16(entry, a, b, 48), \
+                                   COUNTERS16(entry, a, b, 64),  COUNTERS16(entry, a, b, 80), \
+                                   COUNTERS16(entry, a, b, 96),  COUNTERS16(entry, a, b, 112), \
+                                   COUNTERS16(entry, a, b, 128), COUNTERS16(entry, a, b, 144)
 
-   if (counter <= a)
-      return a - counter;
-   if (counter <= b)
-      return b - counter;
-   return (counter <= 156 ? 156 : a + TIA_H_PIXEL) - counter;
-}
+/* After how many clocks a player or missile starts to be drawn: that is where its
+   counter gets to 'a', 'b' or 156, see draw_counter_decodes. */
+#define CLOCKS_TO_START(a, b, n) \
+   ((n) <= (a) ? (a) - (n) : (n) <= (b) ? (b) - (n) : (n) <= 156 ? 156 - (n) : \
+    (a) + TIA_H_PIXEL - (n))
+
+static const uint8_t start_clocks[8][TIA_H_PIXEL] = {
+   { COUNTERS160(CLOCKS_TO_START, 156, 156) },
+   { COUNTERS160(CLOCKS_TO_START, 12, 156) },
+   { COUNTERS160(CLOCKS_TO_START, 28, 156) },
+   { COUNTERS160(CLOCKS_TO_START, 12, 28) },
+   { COUNTERS160(CLOCKS_TO_START, 60, 156) },
+   { COUNTERS160(CLOCKS_TO_START, 156, 156) },
+   { COUNTERS160(CLOCKS_TO_START, 28, 60) },
+   { COUNTERS160(CLOCKS_TO_START, 156, 156) }
+};
+#define clocks_to_start(decodes_offset, counter) ((uint32_t)start_clocks[decodes_offset][counter])
 
 TIA_INLINE uint8_t counter_after(uint32_t counter, uint32_t clocks)
 {
@@ -2335,6 +2360,8 @@ static bool player_run(tia_player_t *pl, uint8_t *pixels, uint32_t clocks, uint8
          left = 1; \
       else if (left > (uint32_t)((object)->width - (object)->render_counter)) \
          left = (uint32_t)((object)->width - (object)->render_counter); \
+      if (left > 8)  /* never, but the compiler can't tell */ \
+         left = 8; \
       is_visible = true; \
       if ((object)->is_enabled) \
       { \
@@ -3557,7 +3584,7 @@ bool tia_load(tia_t *tia, serializer_t *in)
    tia->hstate = serializer_get_int(in) == TIA_HSTATE_FRAME ? TIA_HSTATE_FRAME
                                                            : TIA_HSTATE_BLANK;
 
-   tia->hctr                 = (uint8_t)serializer_get_int(in);
+   tia->hctr                 = (uint8_t)(serializer_get_int(in) % TIA_H_CLOCKS);
    tia->hctr_delta           = (int32_t)serializer_get_int(in);
    tia->x_at_rendering_start = (uint8_t)serializer_get_int(in);
 
@@ -3572,9 +3599,14 @@ bool tia_load(tia_t *tia, serializer_t *in)
    tia->lines_since_change = serializer_get_int(in);
 
    tia->priority = (uint8_t)serializer_get_int(in);
+   if (tia->priority > TIA_PRIORITY_NORMAL)
+      tia->priority = TIA_PRIORITY_NORMAL;
 
    tia->sub_clock  = serializer_get_byte(in);
    tia->last_cycle = serializer_get_long(in);
+   /* It is never behind for longer than a line, and never ahead */
+   if (tia->system->cycles - tia->last_cycle > 2 * TIA_H_CYCLES)
+      tia->last_cycle = tia->system->cycles;
 
    tia->sprite_enabled_bits     = serializer_get_byte(in);
    tia->collisions_enabled_bits = serializer_get_byte(in);
@@ -3587,6 +3619,10 @@ bool tia_load(tia_t *tia, serializer_t *in)
 
    tia->frame_buffer_scanlines = serializer_get_int(in);
    tia->front_buffer_scanlines = serializer_get_int(in);
+   if (tia->frame_buffer_scanlines > TIA_FRAME_BUFFER_HEIGHT)
+      tia->frame_buffer_scanlines = TIA_FRAME_BUFFER_HEIGHT;
+   if (tia->front_buffer_scanlines > TIA_FRAME_BUFFER_HEIGHT)
+      tia->front_buffer_scanlines = TIA_FRAME_BUFFER_HEIGHT;
 
    tia->pf_bits_delay  = serializer_get_byte(in);
    tia->pf_color_delay = serializer_get_byte(in);
