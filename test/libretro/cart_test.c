@@ -52,7 +52,6 @@
 #include "m6532.h"
 #include "tia/tia.h"
 
-#define FILM_NAME "cart_test.mvc"
 
 static int failures;
 static system_t sys;
@@ -578,19 +577,14 @@ static void play(cart_mvc_t *cart, unsigned held, int num_fields)
 static void test_film(void)
 {
    int i;
-   FILE *film;
    cart_mvc_t *cart;
-   cartridge_t *base = insert(BS_MVC, 8192);
+   cartridge_t *base;
 
-   cart = (cart_mvc_t*)base;
-   film = fopen(FILM_NAME, "wb");
-   if (!film)
-      return;
    for (i = 0; i < 8; i++)
    {
-      static uint8_t field[CART_MVC_FIELD_SIZE];
+      uint8_t *field = image + i * CART_MVC_FIELD_SIZE;
 
-      memset(field, i + 1, sizeof(field));
+      memset(field, i + 1, CART_MVC_FIELD_SIZE);
       memcpy(field, "MVC", 4);
       field[4]  = 0x80;
       field[8]  = (uint8_t)i;
@@ -598,12 +592,10 @@ static void test_film(void)
       field[10] = 37;
       field[11] = 30;
       field[12] = 192;
-      fwrite(field, 1, sizeof(field), film);
    }
-   fclose(film);
 
-   cart_mvc_set_path(cart, FILM_NAME);
-   bus.reset(base);
+   base = insert(BS_MVC, 8 * CART_MVC_FIELD_SIZE);
+   cart = (cart_mvc_t*)base;
    for (i = 0; i < 1000002; i++)
       cpu_read(0x1880);
    play(cart, 0, 4);
@@ -621,7 +613,6 @@ static void test_film(void)
    check(cart->mode == 1, "MVC", "down goes on to the brightness");
 
    cartridge_delete(base);
-   remove(FILM_NAME);
 }
 
 static void test_hotspots(void)

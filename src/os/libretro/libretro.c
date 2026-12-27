@@ -31,9 +31,10 @@
 #include "mouse_control.h"
 #include "palette.h"
 #include "picture.h"
+#include "rom_detect.h"
 #include "version.h"
 
-#define ROM_EXTENSIONS   "a26|bin"
+#define ROM_EXTENSIONS   "a26|bin|mvc"
 #define ROM_MAX_SIZE     (512 * 1024)
 #define CLAMP(value, min, max) \
    ((value) < (min) ? (min) : (value) > (max) ? (max) : (value))
@@ -1422,7 +1423,8 @@ static bool set_rom(const struct retro_game_info *info)
       memcpy(rom_copy, info->data, rom_size);
       rom_image = rom_copy;
    }
-   md5_text(rom_image, rom_size, rom_md5);
+   /* The start is enough to tell films apart, which can be very long */
+   md5_text(rom_image, rom_size < ROM_MAX_SIZE ? rom_size : ROM_MAX_SIZE, rom_md5);
    return true;
 }
 
@@ -1485,7 +1487,9 @@ bool retro_load_game(const struct retro_game_info *info)
 #undef RETRO_DESCRIPTOR_BLOCK
 #undef RETRO_DESCRIPTOR_EXTRA_BLOCK
 
-   if (!info || !info->data || !info->size || info->size > ROM_MAX_SIZE)
+   if (!info || !info->data || !info->size)
+      return false;
+   if (info->size > ROM_MAX_SIZE && !rom_is_film((const uint8_t*)info->data, info->size))
       return false;
 
    environ_cb(RETRO_ENVIRONMENT_SET_CONTROLLER_INFO, (void*)controller_info);

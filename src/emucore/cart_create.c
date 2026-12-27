@@ -21,7 +21,6 @@
 
 #include "bankswitch.h"
 #include "cart_create.h"
-#include "cart_mvc.h"
 #include "logger.h"
 #include "md5_text.h"
 #include "rom_detect.h"
@@ -161,8 +160,7 @@ cartridge_t *cart_create(cart_source_t *source)
    }
    cartridge_init(cart, seed_from_md5(source->md5), source->settings,
          source->message, source->data);
-   if (!cart->ops->setup(cart, image, size) ||
-         (game == BS_MVC && !cart_mvc_set_path((cart_mvc_t*)cart, source->path)))
+   if (!cart->ops->setup(cart, image, size))
    {
       cartridge_delete(cart);
       strcpy(source->error, "Out of memory");

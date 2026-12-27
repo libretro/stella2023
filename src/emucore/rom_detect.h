@@ -37,6 +37,9 @@ RETRO_BEGIN_DECLS
 
 enum bankswitch_type rom_detect_bankswitch(const uint8_t *image, size_t size);
 
+/* Whether this is a film for the MovieCart, which can be of any size */
+bool rom_is_film(const uint8_t *image, size_t size);
+
 /* The controller in 'port'. A known 'type' is kept, or with 'always'
    compared with the detected one, which is returned then. 'is_quad_tari'
    asks for one behind a QuadTari */

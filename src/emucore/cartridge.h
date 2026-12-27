@@ -54,9 +54,9 @@ typedef struct cartridge_ops
    size_t struct_size;
 
    /* From a zeroed structure whose cartridge is initialised. False if there is
-      no memory. The image is copied. */
+      no memory. The image is copied, but that of a MovieCart has to stay. */
    bool (*setup)(struct cartridge *cart, const uint8_t *image, size_t size);
-   void (*free)(struct cartridge *cart);
+   void (*free)(struct cartridge *cart);                      /* may be NULL */
 
    void (*install)(struct cartridge *cart);
    void (*reset)(struct cartridge *cart);

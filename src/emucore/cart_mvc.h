@@ -29,7 +29,7 @@
 /*
   MovieCart by Rob Bairos: 1K of memory that is repeated in all of the 4K, and
   filled with the pictures and the sound of a film while the program in it
-  plays them. The film is read from its file, a field of 4K at a time.
+  plays them. The film is the image, with a field in every 4K.
 */
 
 RETRO_BEGIN_DECLS
@@ -46,9 +46,8 @@ typedef struct cart_mvc
 {
    cartridge_t base;
 
-   char *path;
-   serializer_t file;
-   size_t file_size;
+   const uint8_t *film;             /* the image, which is lent */
+   size_t film_size;
 
    const uint8_t *volume_scale;
    const uint8_t *graph_override;   /* what is drawn over the picture, or NULL */
@@ -99,9 +98,6 @@ typedef struct cart_mvc
 } cart_mvc_t;
 
 extern const cartridge_ops_t cart_mvc_ops;
-
-/* The file it is played from. False if there is no memory */
-bool cart_mvc_set_path(cart_mvc_t *cart, const char *path);
 
 RETRO_END_DECLS
 

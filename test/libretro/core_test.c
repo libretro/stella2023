@@ -1531,6 +1531,66 @@ static void flash(unsigned operation)
    branch(0xd0, loop);
 }
 
+/* A film for the MovieCart is played from the content, and can be longer than any ROM */
+static void run_film_tests(void)
+{
+   static unsigned char state[65536];
+   const size_t size    = (size_t)200 * 4096;
+   unsigned char *film  = (unsigned char*)malloc(size);
+   unsigned long before = 0;
+   unsigned long after;
+   struct retro_game_info info;
+   unsigned i, j;
+   int changes = 0;
+
+   if (!film)
+      return;
+   for (i = 0; i < 200; i++)
+   {
+      unsigned char *field = film + i * 4096;
+
+      /* The sound, the graphics and the colors depend on the field */
+      for (j = 0; j < 4096; j++)
+         field[j] = (unsigned char)(i * 7 + j / 5);
+      memcpy(field, "MVC\0\x80\0\0\0\0\x03\x25\x1e\xc0", 13);
+      field[8] = (unsigned char)(i % 60);
+   }
+   memset(&info, 0, sizeof(info));
+   info.path = "core_test.bin";
+   info.data = film;
+   info.size = size;
+
+   opt_phosphor = "off";   /* the glow isn't in the state */
+   check(core.load_game(&info), "a film of 800K loads");
+   run_frames(80);
+   for (i = 0; i < 20; i++)
+   {
+      video_sum = 0;
+      run_frames(1);
+      changes += video_sum != before;
+      before   = video_sum;
+   }
+   check(changes == 20, "every picture of a film is another one");
+
+   check(core.serialize(state, core.serialize_size()), "a state in a film");
+   video_sum = 0;
+   run_frames(10);
+   before = video_sum;
+   run_frames(40);
+   check(core.unserialize(state, core.serialize_size()), "back to it");
+   video_sum = 0;
+   run_frames(10);
+   after = video_sum;
+   check(before == after, "the film goes on where it was");
+   run_frames(200);
+   core.unload_game();
+
+   film[0] = 0;
+   check(!core.load_game(&info), "something else of that size doesn't");
+   free(film);
+   opt_phosphor = NULL;
+}
+
 /* What a cartridge keeps without power is save RAM, and a part of the states */
 static void run_cart_ram_tests(void)
 {
@@ -1682,6 +1742,7 @@ int main(int argc, char **argv)
    run_keypad_tests();
    run_compumate_tests();
    run_cart_ram_tests();
+   run_film_tests();
    run_geometry_tests();
    run_playback_tests();
    run_cheat_tests();

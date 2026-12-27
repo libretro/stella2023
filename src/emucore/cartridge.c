@@ -127,7 +127,8 @@ void cartridge_delete(cartridge_t *cart)
    if (!cart)
       return;
 
-   cart->ops->free(cart);
+   if (cart->ops->free)
+      cart->ops->free(cart);
    plus_rom_free(&cart->plus_rom);
    free(cart);
 }

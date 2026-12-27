@@ -15,7 +15,6 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //==========================================================================*/
 
-#include <stdlib.h>
 #include <string.h>
 
 #include "cart_mvc.h"
@@ -398,12 +397,11 @@ static void blank_partial_line(cart_mvc_t *cart, bool top)
 
 static bool load_field(cart_mvc_t *cart, uint32_t number, bool index)
 {
-   if (!serializer_is_open(&cart->file)
-         || number >= cart->file_size / CART_MVC_FIELD_SIZE)
+   if (number >= cart->film_size / CART_MVC_FIELD_SIZE)
       return false;
 
-   serializer_set_position(&cart->file, (size_t)number * CART_MVC_FIELD_SIZE);
-   serializer_get_byte_array(&cart->file, cart->fields[index ? 0 : 1], CART_MVC_FIELD_SIZE);
+   memcpy(cart->fields[index ? 0 : 1], cart->film + (size_t)number * CART_MVC_FIELD_SIZE,
+         CART_MVC_FIELD_SIZE);
    return true;
 }
 
@@ -763,7 +761,7 @@ static bool process(cart_mvc_t *cart, uint16_t address)
    switch (cart->title_state)
    {
       case TITLE_DISPLAY:
-         if (cart->file_size > 0 && ++cart->title_cycles == TITLE_CYCLES)
+         if (cart->film_size > 0 && ++cart->title_cycles == TITLE_CYCLES)
          {
             /* The program goes on once SEC has become CLC */
             write_rom(cart, at_title_loop, 0x18);
@@ -785,36 +783,17 @@ static bool process(cart_mvc_t *cart, uint16_t address)
    return (address & (1 << 12)) != 0;
 }
 
-bool cart_mvc_set_path(cart_mvc_t *cart, const char *path)
-{
-   const size_t size = strlen(path) + 1;
-
-   free(cart->path);
-   if ((cart->path = (char*)malloc(size)))
-      memcpy(cart->path, path, size);
-
-   return cart->path != NULL;
-}
-
 static bool setup(cartridge_t *base, const uint8_t *image, size_t size)
 {
    cart_mvc_t *cart = (cart_mvc_t*)base;
 
-   (void)image;
-   (void)size;
+   cart->film         = image;
+   cart->film_size    = size;
    cart->odd          = true;
    cart->state        = 3;
    cart->speed        = 1;
    cart->volume_scale = scales[DEFAULT_LEVEL];
    return true;
-}
-
-static void cart_free(cartridge_t *base)
-{
-   cart_mvc_t *cart = (cart_mvc_t*)base;
-
-   serializer_free(&cart->file);
-   free(cart->path);
 }
 
 static void reset(cartridge_t *base)
@@ -849,10 +828,7 @@ static void reset(cartridge_t *base)
    memset(&cart->inputs, 0, sizeof(cart->inputs));
    memset(&cart->last_inputs, 0, sizeof(cart->last_inputs));
 
-   serializer_free(&cart->file);
-   cart->file_size = cart->path && serializer_open(&cart->file, cart->path, SERIALIZER_READ_ONLY)
-                   ? serializer_size(&cart->file) : 0;
-   if (cart->file_size)
+   if (cart->film_size)
       start_field(cart, true);
 }
 
@@ -1086,7 +1062,7 @@ static bool load(cartridge_t *base, serializer_t *in)
 }
 
 const cartridge_ops_t cart_mvc_ops = {
-   "CartridgeMVC", sizeof(cart_mvc_t), setup, cart_free, install, reset, console_changed,
+   "CartridgeMVC", sizeof(cart_mvc_t), setup, NULL, install, reset, console_changed,
    peek, poke, save, load, bank_count, bank, get_bank, patch, image_of, NULL, NULL, NULL,
    NULL
 };

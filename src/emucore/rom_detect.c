@@ -503,12 +503,12 @@ static bool is_probably_mdm(const uint8_t *image, size_t size)
    return search_for_bytes(image, MIN(size, 8 * 1024), mdmc, 4, 1);
 }
 
-static bool is_probably_mvc(const uint8_t *image, size_t size)
+bool rom_is_film(const uint8_t *image, size_t size)
 {
    /* MVC version 0 */
-   static const uint8_t sig[] = { 'M', 'V', 'C', 0 };
+   static const uint8_t sig[4] = { 'M', 'V', 'C', 0 };
 
-   return search_for_bytes(image, MIN(size, sizeof(sig) + 1), sig, sizeof(sig), 1);
+   return size >= sizeof(sig) && !memcmp(image, sig, sizeof(sig));
 }
 
 static bool is_probably_tvboy(const uint8_t *image, size_t size)
@@ -576,6 +576,9 @@ static bool uses_f8_hotspot(const uint8_t *image, size_t size)
 static enum bankswitch_type detect_bankswitch(const uint8_t *image, size_t size)
 {
    enum bankswitch_type type = BS_AUTO;
+
+   if (rom_is_film(image, size))
+      return BS_MVC;
 
    if ((size % 8448) == 0 || size == 6 * 1024)
    {
@@ -791,8 +794,6 @@ static enum bankswitch_type detect_bankswitch(const uint8_t *image, size_t size)
       type = BS_3EP;
    else if (is_probably_mdm(image, size))
       type = BS_MDM;
-   else if (is_probably_mvc(image, size))
-      type = BS_MVC;
 
    return type == BS_AUTO ? BS_4K : type;  /* the most common one */
 }
