@@ -206,34 +206,34 @@ static void add_sample(tia_audio_t *audio)
 
 void tia_audio_catch_up(tia_audio_t *audio)
 {
-   uint32_t clocks = audio->clocks_behind;
-   /* Where in the line something happens, on the clock with this number */
+   /* What comes next, after the clock with this number of the line */
+   static const uint8_t ends[5] = { 9, 37, 81, 149, 227 };
+   uint32_t clocks  = audio->clocks_behind;
    uint32_t counter = audio->counter;
+   unsigned next    = (counter > 9) + (counter > 37) + (counter > 81) + (counter > 149);
 
-   while (clocks)
+   while (clocks > ends[next] - counter)
    {
-      const uint32_t next = counter <= 9 ? 9 : counter <= 37 ? 37 : counter <= 81 ? 81 :
-         counter <= 149 ? 149 : 227;
-      const uint32_t left = next - counter;
+      clocks -= ends[next] - counter + 1;
+      counter = ends[next] + 1u;
 
-      if (clocks <= left)
+      switch (next++)
       {
-         counter += clocks;
-         break;
+         case 0:
+         case 2:
+            channel_phase0(&audio->channel0);
+            channel_phase0(&audio->channel1);
+            break;
+         case 4:
+            counter = 0;
+            next    = 0;
+            break;
+         default:
+            add_sample(audio);
+            break;
       }
-      clocks  -= left + 1;
-      counter  = next + 1;
-
-      if (next == 9 || next == 81)
-      {
-         channel_phase0(&audio->channel0);
-         channel_phase0(&audio->channel1);
-      }
-      else if (next != 227)
-         add_sample(audio);
-      else
-         counter = 0;
    }
+   counter += clocks;
    audio->counter       = (uint8_t)counter;
    audio->clocks_behind = 0;
 }

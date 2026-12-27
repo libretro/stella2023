@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <compat/intrinsics.h>
 #include <retro_inline.h>
 #include <string/stdstring.h>
 
@@ -2269,6 +2270,37 @@ TIA_INLINE uint8_t counter_after(uint32_t counter, uint32_t clocks)
    return (uint8_t)(counter >= TIA_H_PIXEL ? counter - TIA_H_PIXEL : counter);
 }
 
+/* A table with an entry for each number up to 63, or 255 */
+#define ENTRIES4(entry, n)  entry(n), entry((n) + 1), entry((n) + 2), entry((n) + 3)
+#define ENTRIES16(entry, n) ENTRIES4(entry, n), ENTRIES4(entry, (n) + 4), \
+                            ENTRIES4(entry, (n) + 8), ENTRIES4(entry, (n) + 12)
+#define ENTRIES64(entry)    ENTRIES64_FROM(entry, 0)
+#define ENTRIES64_FROM(entry, n) ENTRIES16(entry, n), ENTRIES16(entry, (n) + 16), \
+                            ENTRIES16(entry, (n) + 32), ENTRIES16(entry, (n) + 48)
+#define ENTRIES256(entry)   ENTRIES64_FROM(entry, 0),   ENTRIES64_FROM(entry, 64), \
+                            ENTRIES64_FROM(entry, 128), ENTRIES64_FROM(entry, 192)
+
+/* Eight pixels, with the lowest bit for the first one */
+#define PIXEL_OF(n, i) ((n) & (1 << (i)) ? 0xff : 0)
+#define PIXELS_OF(n) \
+   { PIXEL_OF(n, 0), PIXEL_OF(n, 1), PIXEL_OF(n, 2), PIXEL_OF(n, 3), \
+     PIXEL_OF(n, 4), PIXEL_OF(n, 5), PIXEL_OF(n, 6), PIXEL_OF(n, 7) }
+static const uint8_t pixels_of[256][8] = { ENTRIES256(PIXELS_OF) };
+
+/* Sets 'bit' in those of the next eight pixels that are in 'pattern' */
+TIA_INLINE void mark(uint8_t *pixels, uint32_t pattern, uint8_t bit)
+{
+   uint32_t some[2];
+   uint32_t both[2];
+   const uint32_t bits = bit * (uint32_t)0x01010101;
+
+   memcpy(some, pixels, sizeof(some));
+   memcpy(both, pixels_of[pattern], sizeof(both));
+   some[0] |= both[0] & bits;
+   some[1] |= both[1] & bits;
+   memcpy(pixels, some, sizeof(some));
+}
+
 /* The functions below do what the ticks do for many clocks of the visible line. They set the bit of their object in the pixels it is seen in,
    and answer whether there are any. */
 
@@ -2307,19 +2339,14 @@ static bool player_run(tia_player_t *pl, uint8_t *pixels, uint32_t clocks, uint8
          }
          else
          {
-            uint32_t j;
-            const uint32_t pattern = (uint32_t)pl->pattern >> pl->sample_counter;
+            uint32_t pattern = (uint32_t)pl->pattern >> pl->sample_counter;
 
             if (left > 8U - pl->sample_counter)
                left = 8U - pl->sample_counter;
-            if (pattern & ((1U << left) - 1))
-            {
-               is_seen = true;
-               for (j = 0; j < left; j++)
-                  if (pattern & (1U << j))
-                     pixels[i + j] |= bit;
-            }
-            is_lit              = (pattern & (1U << (left - 1))) != 0;
+            pattern            &= (1U << left) - 1;
+            is_seen            |= pattern != 0;
+            is_lit              = (pattern >> (left - 1)) != 0;
+            mark(pixels + i, pattern, bit);
             pl->sample_counter += (uint8_t)left;
             if (pl->sample_counter > 7)
                pl->is_rendering = false;
@@ -2360,15 +2387,11 @@ static bool player_run(tia_player_t *pl, uint8_t *pixels, uint32_t clocks, uint8
          left = 1; \
       else if (left > (uint32_t)((object)->width - (object)->render_counter)) \
          left = (uint32_t)((object)->width - (object)->render_counter); \
-      if (left > 8)  /* never, but the compiler can't tell */ \
-         left = 8; \
       is_visible = true; \
       if ((object)->is_enabled) \
       { \
-         uint32_t j; \
          is_seen_now = true; \
-         for (j = 0; j < left; j++) \
-            pixels[i + j] |= bit; \
+         mark(pixels + i, (1U << left) - 1, bit); \
       } \
    } \
    (object)->render_counter += (int8_t)left; \
@@ -2464,13 +2487,6 @@ static bool ball_run(tia_ball_t *bl, uint8_t *pixels, uint32_t clocks, uint8_t b
    return is_seen;
 }
 #undef run_bar
-
-/* A table with an entry for each set of objects that a pixel can be in */
-#define ENTRIES4(entry, n)  entry(n), entry((n) + 1), entry((n) + 2), entry((n) + 3)
-#define ENTRIES16(entry, n) ENTRIES4(entry, n), ENTRIES4(entry, (n) + 4), \
-                            ENTRIES4(entry, (n) + 8), ENTRIES4(entry, (n) + 12)
-#define ENTRIES64(entry)    ENTRIES16(entry, 0), ENTRIES16(entry, 16), \
-                            ENTRIES16(entry, 32), ENTRIES16(entry, 48)
 
 /* The object that is seen, for each priority as in pixel_color() */
 #define FIRST_PFP(n) \
@@ -2731,8 +2747,9 @@ static uint32_t run_clocks(tia_t *tia, uint32_t clocks)
       /* Up to the next write that takes effect */
       const unsigned from_now = (pending >> index) | (pending << (DELAY_QUEUE_LENGTH - index));
 
-      for (left = 0; left < clocks && !(from_now & (1U << left)); left++);
-      clocks = left;
+      left = (uint32_t)compat_ctz(from_now);
+      if (clocks > left)
+         clocks = left;
    }
 
    if (tia->lines_since_change >= 2)
