@@ -94,6 +94,7 @@ static bool setup(cartridge_t *base, const uint8_t *image, size_t size)
    cart->size = size < MIN_SIZE ? MIN_SIZE : size > MAX_SIZE ? MAX_SIZE
               : size / CART_E7_BANK_SIZE * CART_E7_BANK_SIZE;
    cart->ram_bank = bank_count(base) - 1;
+   base->segment_size = CART_E7_BANK_SIZE;
    cart->image    = (uint8_t*)calloc(cart->size, 1);
    if (!cart->image)
       return false;

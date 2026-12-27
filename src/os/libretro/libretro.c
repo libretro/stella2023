@@ -23,6 +23,7 @@
 
 #include <libretro.h>
 
+#include "cheats.h"
 #include "console.h"
 #include "eeprom.h"
 #include "logger.h"
@@ -61,6 +62,7 @@ static properties_set_t known_properties;
 static events_t events;
 static rng_t rng;
 static mouse_control_t mouse;
+static cheats_t cheats;
 static bool cpu_jammed;
 /* What the ROM asks for */
 static char rom_sound[16];
@@ -411,6 +413,7 @@ static void destroy_console(void)
    if (!cart)
       return;
 
+   cheats_set_console(&cheats, NULL);
    console_delete(console);
    cartridge_delete(cart);
    console = NULL;
@@ -586,6 +589,7 @@ static bool create_console(void)
    /* The first frame writes this back, it must not carry over from other
       content */
    memset(system_ram, 0, sizeof(system_ram));
+   cheats_set_console(&cheats, console);
    return true;
 }
 
@@ -601,6 +605,7 @@ static void run_frame(void)
    /* What the frontend has changed */
    m6532_update_emulation(&machine->riot);
    memcpy(machine->riot.ram, system_ram, sizeof(system_ram));
+   cheats_update(&cheats);
 
    controller_update(console->controllers[0]);
    controller_update(console->controllers[1]);
@@ -1422,6 +1427,7 @@ void retro_run(void)
 void retro_unload_game(void)
 {
    destroy_console();
+   cheats_free(&cheats);
    free_rom();
    free(own_pixels);
    own_pixels = NULL;
@@ -1432,5 +1438,12 @@ void retro_deinit(void)
    retro_unload_game();
 }
 
-void retro_cheat_reset(void) { }
-void retro_cheat_set(unsigned index, bool enabled, const char *code) { }
+void retro_cheat_reset(void)
+{
+   cheats_clear(&cheats);
+}
+
+void retro_cheat_set(unsigned index, bool enabled, const char *code)
+{
+   cheats_set(&cheats, index, enabled ? code : NULL);
+}

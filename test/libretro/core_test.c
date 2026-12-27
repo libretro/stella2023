@@ -51,6 +51,8 @@ typedef struct
    size_t (*serialize_size)(void);
    bool (*serialize)(void*, size_t);
    bool (*unserialize)(const void*, size_t);
+   void (*cheat_reset)(void);
+   void (*cheat_set)(unsigned, bool, const char*);
 } core_t;
 
 static core_t core;
@@ -1136,6 +1138,65 @@ static void run_option_tests(void)
    core.reset();
 }
 
+/* The way the frontend does it: all are reset, and those that are on are set */
+static void run_cheat_tests(void)
+{
+   const unsigned char *ram;
+   unsigned char *state;
+   size_t size;
+   unsigned long plain;
+   char code[16];
+
+   opt_right    = "auto";
+   opt_phosphor = "off";   /* a picture that is undone would glow after */
+   build_rom(0x0123, 0x5a, 0, 0);
+   load();
+   ram = (const unsigned char*)core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+   run_frames(20);
+   core.cheat_set(0, true, "f0a5+f1:5A");
+   core.run();
+   check(ram[0x70] == 0xa5 && ram[0x71] == 0x5a, "cheats change the RAM");
+   size  = core.serialize_size();
+   state = (unsigned char*)malloc(size);
+   core.serialize(state, size);
+   core.cheat_reset();
+   core.cheat_set(0, true, "f177");
+   core.run();
+   check(ram[0x70] == 0xa5 && ram[0x71] == 0x77, "and are replaced");
+   core.unserialize(state, size);
+   core.run();
+   check(ram[0x71] == 0x77, "a state doesn't take them back");
+   core.cheat_set(0, false, "f177");
+   core.unserialize(state, size);
+   core.run();
+   check(ram[0x71] == 0x5a, "but they can be turned off");
+   core.cheat_set(1, true, "nonsense");
+   core.cheat_set(2, true, NULL);
+   core.run();
+
+   /* The background is $85 instead of what is there */
+   sprintf(code, "%03xa90", (rom_pc - 7) & 0xfff);
+   core.cheat_reset();
+   core.serialize(state, size);
+   video_sum = 0;
+   run_frames(10);
+   plain = video_sum;
+   core.cheat_set(0, true, code);
+   core.unserialize(state, size);
+   video_sum = 0;
+   run_frames(10);
+   check(video_sum != plain, "cheats change the ROM");
+   core.cheat_reset();
+   core.unserialize(state, size);
+   video_sum = 0;
+   run_frames(10);
+   check(video_sum == plain, "and it is as before without them");
+   free(state);
+   core.unload_game();
+   core.cheat_set(0, true, "f0a5");
+   core.cheat_reset();
+}
+
 static void *symbol(void *lib, const char *name)
 {
    void *sym;
@@ -1196,6 +1257,8 @@ int main(int argc, char **argv)
    LOAD(serialize_size);
    LOAD(serialize);
    LOAD(unserialize);
+   LOAD(cheat_reset);
+   LOAD(cheat_set);
 
    remove(STALE_FILE);
    core.set_environment(environment);
@@ -1212,6 +1275,7 @@ int main(int argc, char **argv)
    run_video_tests();
    run_option_tests();
    run_playback_tests();
+   run_cheat_tests();
    core.deinit();
 
    printf("%d failure(s)\n", failures);

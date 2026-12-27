@@ -582,7 +582,8 @@ endif
 
 ifeq ($(STATIC_LINKING), 1)
    # A frontend that links the core statically brings its own copy
-   CPPFLAGS += $(foreach f,rstrtod rstrtod_len rstrtof rstrtof_len MD5_Final MD5_Init MD5_Update \
+   CPPFLAGS += $(foreach f,cheats_clear cheats_free cheats_set cheats_set_console \
+      cheats_update rstrtod rstrtod_len rstrtof rstrtof_len MD5_Final MD5_Init MD5_Update \
       md5_text serializer_data serializer_free serializer_get_bool \
       serializer_get_byte serializer_get_byte_array serializer_get_double \
       serializer_get_int serializer_get_int_array serializer_get_long \

@@ -20,8 +20,8 @@
   Build and run, from the top of the tree:
 
     cc -std=c89 -D_GNU_SOURCE -Isrc/emucore -Isrc/emucore/tia -Isrc/common \
-       -Isrc/cheat -Ilibretro-common/include test/libretro/cheats_test.c \
-       src/cheat/cheats.c src/emucore/cart*.c src/emucore/plus_rom.c \
+       -Ilibretro-common/include test/libretro/cheats_test.c \
+       src/common/cheats.c src/emucore/cart*.c src/emucore/plus_rom.c \
        src/emucore/controller_type.c src/emucore/bankswitch.c \
        src/emucore/rom_detect.c src/emucore/md5_text.c \
        src/emucore/thumbulator.c src/emucore/properties.c \
@@ -55,7 +55,8 @@ static settings_t settings;
 static properties_t properties;
 static rng_t rng;
 static events_t events;
-static uint8_t image[8192];
+static uint8_t image[512 * 1024];
+static uint8_t before[512 * 1024];
 static console_t console;
 
 /* What the core would write into the log */
@@ -75,31 +76,31 @@ static void on_message(void *data, const char *text)
    (void)text;
 }
 
-/* One with two banks, which are filled with 0x11 and 0x22 */
-static bool make_console(void)
+/* The program starts at $F000 */
+static bool make_console(const char *type, size_t size)
 {
    cart_source_t source;
    system_host_t host;
    controller_config_t joystick;
    int i;
 
-   memset(image, 0x11, 4096);
-   memset(image + 4096, 0x22, 4096);
+   memset(&console, 0, sizeof(console));
    memset(&source, 0, sizeof(source));
    source.image    = image;
-   source.size     = sizeof(image);
+   source.size     = size;
    source.path     = "game.bin";
-   source.type     = "F8";
+   source.type     = type;
    source.settings = &settings;
    source.message  = on_message;
    strcpy(source.md5, MD5);
 
    memset(&host, 0, sizeof(host));
-   host.settings            = &settings;
-   console.config.settings  = &settings;
+   host.settings             = &settings;
+   console.config.settings   = &settings;
    console.config.properties = &properties;
-   if (!(console.config.cart = cart_create(&source))
-         || !(console.machine = machine_new(&rng, &console.config.cart->device, &host)))
+   if (!(console.config.cart = cart_create(&source)))
+      return false;
+   if (!(console.machine = machine_new(&rng, &console.config.cart->device, &host)))
       return false;
 
    memset(&joystick, 0, sizeof(joystick));
@@ -117,6 +118,14 @@ static bool make_console(void)
    system_initialize(&console.machine->system);
    system_reset(&console.machine->system, false);
    return true;
+}
+
+static void free_console(void)
+{
+   controller_delete(console.controllers[0]);
+   controller_delete(console.controllers[1]);
+   machine_delete(console.machine);
+   cartridge_delete(console.config.cart);
 }
 
 static uint8_t peek(uint16_t bank, uint16_t address)
@@ -141,57 +150,158 @@ static void set_ram(uint16_t address, uint8_t value)
    system_poke(&console.machine->system, address, value);
 }
 
-static void check_cheats(void)
+static void check_codes(void)
 {
-   cartridge_t *cart = console.config.cart;
+   static const char *const good[] = { "8012", "80:12", "fffEE0", "1123456", "01123456", "", "+ ,;" };
+   static const char *const bad[]  = { "1", "12345", "80g2", "123456789", "8012+x" };
    cheats_t cheats;
+   size_t i;
 
    memset(&cheats, 0, sizeof(cheats));
-   check(cheat_is_valid("8012") && cheat_is_valid("fffEE0") && cheat_is_valid("1123456")
-         && cheat_is_valid("01123456") && !cheat_is_valid("") && !cheat_is_valid("12345")
-         && !cheat_is_valid("80g2") && !cheat_is_valid("123456789"), "valid codes");
+   for (i = 0; i < sizeof(good) / sizeof(good[0]); i++)
+      check(cheats_set(&cheats, 0, good[i]) && cheats.count == (i < 5), good[i]);
+   for (i = 0; i < sizeof(bad) / sizeof(bad[0]); i++)
+      check(!cheats_set(&cheats, 0, bad[i]), bad[i]);
+   check(cheats.count == 1, "the good ones of several still count");
+   cheats_free(&cheats);
+}
 
+/* F8, with a bank of 0x11 and one of 0x22 */
+static void check_cheats(void)
+{
+   cartridge_t *cart;
+   cheats_t cheats;
+
+   memset(image, 0x11, 4096);
+   memset(image + 4096, 0x22, 4096);
+   if (!make_console("F8", 8192))
+   {
+      check(false, "a console");
+      return;
+   }
+   cart = console.config.cart;
+   memset(&cheats, 0, sizeof(cheats));
+
+   /* As the frontend does it when the content isn't there yet */
    cart->ops->bank(cart, 1, 0);
-   cheats_open(&cheats, &console);
-   check(cheats_add(&cheats, "one", "8033", true, -1)
-         && cheats_add(&cheats, "two", "123440", false, -1)
-         && cheats_add(&cheats, "", "1123551", true, -1)
-         && cheats_add(&cheats, "", "8144", true, -1), "some are added");
-   check(cheats.count == 4 && !strcmp(cheats.cheats[2].name, "1123551")
-         && !strcmp(cheats.cheats[2].code, "01123551"), "one without a name has its code");
+   check(cheats_set(&cheats, 3, "8033") && cheats_set(&cheats, 5, "1123551+8144"), "some are set");
+   cheats_set_console(&cheats, &console);
    set_ram(0x80, 0);
    set_ram(0x81, 0);
    cheats_update(&cheats);
    check(ram(0x80) == 0x33 && ram(0x81) == 0x44, "RAM");
-
    check(peek(1, 0xf123) == 0x55 && peek(1, 0xf124) == 0x55 && peek(1, 0xf125) == 0x22
          && peek(0, 0xf123) == 0x11 && cart->ops->get_bank(cart, 0xf000) == 1, "ROM of a bank");
+
    cart->ops->bank(cart, 0, 0);
-   cheats_enable(&cheats, 2, false);
+   cheats_set(&cheats, 5, NULL);
    check(peek(1, 0xf123) == 0x22 && peek(1, 0xf124) == 0x22 && peek(0, 0xf123) == 0x11
          && cart->ops->get_bank(cart, 0xf000) == 0, "which gets back what it had");
-   cheats_enable(&cheats, 1, true);
-   check(peek(0, 0xf123) == 0x44 && peek(0, 0xf124) == 0x11, "ROM");
-
-   /* What an older one has done is undone. */
-   check(cheats_add(&cheats, "two", "124660", true, -1) && cheats.count == 4
-         && !strcmp(cheats.cheats[3].name, "two") && peek(0, 0xf123) == 0x11
-         && peek(0, 0xf124) == 0x66, "the same name");
-   check(cheats_add(&cheats, "three", "8055", true, 0) && cheats.count == 4
-         && !strcmp(cheats.cheats[0].name, "three"), "another one in this place");
-   cheats_update(&cheats);
-   check(ram(0x80) == 0x55, "with its value");
-   check(!cheats_add(&cheats, "bad", "1", true, -1) && cheats.count == 4, "a wrong code");
-   cheats_remove(&cheats, 3);
-   check(cheats.count == 3 && peek(0, 0xf124) == 0x11, "one is removed");
-   cheats_use_once(&cheats, "8277");
    set_ram(0x80, 0);
-   check(ram(0x82) == 0x77 && cheats.count == 3, "one that is used once");
-
-   cheats_close(&cheats);
+   set_ram(0x81, 0);
    cheats_update(&cheats);
-   check(!cheats.count && !ram(0x80), "they are gone");
+   check(ram(0x80) == 0x33 && !ram(0x81), "the other one is still there");
+
+   /* Without a bank it is the first one of the program, whatever is there now */
+   cart->ops->bank(cart, 1 - cart->start_bank, 0);
+   cheats_set(&cheats, 0, "123440");
+   check(peek(cart->start_bank, 0xf123) == 0x44
+         && peek(1 - cart->start_bank, 0xf123) != 0x44, "ROM without a bank");
+   cart->ops->bank(cart, cart->start_bank, 0);
+   cheats_set(&cheats, 0, NULL);
+   check(peek(0, 0xf123) == 0x11 && peek(1, 0xf123) == 0x22, "and back");
+
+   /* Two for the same address, of which the older one goes first */
+   cheats_set(&cheats, 0, "0123660");
+   cheats_set(&cheats, 1, "0123770");
+   check(peek(0, 0xf123) == 0x77, "the last one wins");
+   cheats_set(&cheats, 0, NULL);
+   check(peek(0, 0xf123) == 0x77, "and stays");
+   cheats_set(&cheats, 1, NULL);
+   check(peek(0, 0xf123) == 0x11, "then nothing is left");
+
+   check(!cheats_set(&cheats, 1, "2123770"), "there is no such bank");
+   check(cheats_set(&cheats, 1, "0fff771") && peek(0, 0xffff) == 0x77 && peek(0, 0xf000) == 0x77,
+         "from the end of a bank to its start");
+   cheats_clear(&cheats);
+   set_ram(0x80, 0);
+   cheats_update(&cheats);
+   check(!cheats.count && !ram(0x80) && peek(0, 0xffff) == 0x11, "they are gone");
+
+   cheats_set(&cheats, 0, "0123660");
+   free_console();
+   cheats_set_console(&cheats, NULL);
+   check(make_console("F8", 8192), "another console");
+   cheats_set_console(&cheats, &console);
+   check(peek(0, 0xf123) == 0x66, "has the same cheats");
+   free_console();
    cheats_free(&cheats);
+}
+
+/* A code changes the one byte it names, and nothing else, in all schemes */
+static void check_schemes(void)
+{
+   static const struct { const char *type; size_t size; unsigned bank_size; } schemes[] = {
+      { "4K",   4096,  4096 }, { "2K",   2048,  2048 }, { "F6",   16384, 4096 },
+      { "F4SC", 32768, 4096 }, { "E0",   8192,  1024 }, { "E7",   16384, 2048 },
+      { "3F",   8192,  2048 }, { "3E",   8192,  2048 }, { "3E+",  16384, 1024 },
+      { "TVBOY", 524288, 4096 }, { "UA",  8192,  4096 }, { "FE",   8192,  4096 },
+      { "MDM",  65536, 4096 }, { "CM",   16384, 4096 }, { "CTY",  32768, 4096 },
+      { "0840", 8192,  4096 }, { "SB",   131072, 4096 }, { "X07",  65536, 4096 },
+      { "FA",   12288, 4096 }, { "CV",   2048,  4096 }, { "DPC",  10240, 4096 }
+   };
+   size_t i;
+
+   for (i = 0; i < sizeof(image); i++)
+      image[i] = (uint8_t)(i * 7 + (i >> 8) * 13);
+
+   for (i = 0; i < sizeof(schemes) / sizeof(schemes[0]); i++)
+   {
+      unsigned bank;
+      cheats_t cheats;
+      cartridge_t *cart;
+      unsigned wrong = 0;
+
+      if (!make_console(schemes[i].type, schemes[i].size))
+      {
+         check(false, schemes[i].type);
+         continue;
+      }
+      cart = console.config.cart;
+      memset(&cheats, 0, sizeof(cheats));
+      cheats_set_console(&cheats, &console);
+
+      for (bank = 0; bank < cart->ops->bank_count(cart); bank++)
+      {
+         int k;
+         char code[16];
+         size_t size;
+         size_t at;
+         uint16_t banks[4];
+         const uint8_t *rom = cart->ops->image(cart, &size);
+         const size_t place = (size_t)bank * schemes[i].bank_size
+            + 0xb45 % schemes[i].bank_size;
+
+         memcpy(before, rom, size);
+         for (k = 0; k < 4; k++)
+            banks[k] = cart->ops->get_bank(cart, (uint16_t)(0xf000 + k * 1024));
+         sprintf(code, "%02xb45%02x0", bank, before[place] ^ 0xff);
+         wrong += !cheats_set(&cheats, 0, code);
+         for (at = 0; at < size; at++)
+            wrong += rom[at] != (at == place ? before[at] ^ 0xff : before[at]);
+         for (k = 0; k < 4; k++)
+            wrong += banks[k] != cart->ops->get_bank(cart, (uint16_t)(0xf000 + k * 1024));
+         cheats_set(&cheats, 0, NULL);
+         wrong += memcmp(rom, before, size) != 0;
+         for (k = 0; k < 4; k++)
+            wrong += banks[k] != cart->ops->get_bank(cart, (uint16_t)(0xf000 + k * 1024));
+      }
+      if (wrong)
+         printf("  %u wrong\n", wrong);
+      check(!wrong, schemes[i].type);
+      cheats_free(&cheats);
+      free_console();
+   }
 }
 
 int main(void)
@@ -200,15 +310,9 @@ int main(void)
    properties_init(&properties);
    settings_set(&settings, "plr.ramrandom", "0");
    settings_set(&settings, "plr.bankrandom", "0");
-   check(make_console(), "a console");
-   if (!failures)
-   {
-      check_cheats();
-      controller_delete(console.controllers[0]);
-      controller_delete(console.controllers[1]);
-      machine_delete(console.machine);
-      cartridge_delete(console.config.cart);
-   }
+   check_codes();
+   check_cheats();
+   check_schemes();
    properties_free(&properties);
    settings_free(&settings);
    printf("%d failures\n", failures);

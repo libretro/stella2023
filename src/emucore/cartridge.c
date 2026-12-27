@@ -193,6 +193,7 @@ void cartridge_init(cartridge_t *cart, uint32_t seed, const settings_t *settings
    cart->settings           = settings;
    cart->start_bank         = 0;
    cart->wanted_bank        = -1;
+   cart->segment_size       = CARTRIDGE_ROM_OFFSET;
    cart->hotspots_locked    = false;
    cart->random_hotspots    = settings_developer(settings) &&
       settings_get_bool(settings, "dev.hsrandom");

@@ -1632,6 +1632,10 @@ static void enhanced_install(cartridge_t *base)
       cart->type->ops->install(cart);
    else
       install(cart);
+
+   /* A bank of the WD is an order of all segments */
+   if (cart->type->ops != &ops_wd)
+      base->segment_size = cart->bank_size;
 }
 
 static void enhanced_reset(cartridge_t *base)
@@ -1682,7 +1686,15 @@ static uint16_t bank_at(const cart_enhanced_t *cart, uint16_t address)
 
 static bool enhanced_bank(cartridge_t *base, uint16_t which, uint16_t segment)
 {
-   return select_bank((cart_enhanced_t*)base, which, segment);
+   cart_enhanced_t *cart = (cart_enhanced_t*)base;
+   const bool latch      = cart->latch;
+   bool done;
+
+   /* A lock on banking is for the program */
+   cart->latch = false;
+   done        = select_bank(cart, which, segment);
+   cart->latch = latch;
+   return done;
 }
 
 static uint16_t enhanced_get_bank(const cartridge_t *base, uint16_t address)

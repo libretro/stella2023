@@ -34,26 +34,23 @@ RETRO_BEGIN_DECLS
     aavv        RAM at aa is vv, set anew for every frame
     aaavvc      ROM at aaa, and at c more addresses, is vv (from the Cheetah)
     [b]baaavvc  the same for bank bb
+
+  Without a bank, it is the one that the program starts in. Colons don't count,
+  and a cheat may have several codes, with a plus, a comma, a semicolon or a space
+  between them.
 */
-
-enum cheat_type
-{
-   CHEAT_RAM,
-   CHEAT_ROM,
-   CHEAT_BANK_ROM
-};
-
 typedef struct cheat
 {
-   char *name;
-   char code[9];
-   uint8_t type;
-   uint8_t value;
-   uint8_t count;
-   uint8_t bank;
+   unsigned index;            /* that of the frontend */
+   int bank;                  /* or -1 if the code has none */
    uint16_t address;
-   bool is_enabled;
-   uint8_t saved[16];         /* what was in the ROM */
+   uint8_t value;
+   uint8_t count;             /* of addresses, 0 for RAM */
+
+   /* What is in the ROM now, and what was there */
+   bool is_applied;
+   uint16_t patched_bank;
+   uint8_t saved[16];
 } cheat_t;
 
 typedef struct cheats
@@ -67,21 +64,16 @@ typedef struct cheats
 /* All zero has none. */
 void cheats_free(cheats_t *cheats);
 
-/* There is another console, which has no cheats yet. */
-void cheats_open(cheats_t *cheats, console_t *console);
-/* Forget the cheats and the console. */
-void cheats_close(cheats_t *cheats);
+/* There is another console, with a ROM without any changes. NULL if there is no
+   console any more. The cheats stay. */
+void cheats_set_console(cheats_t *cheats, console_t *console);
 
-bool cheat_is_valid(const char *code);
-/* An older one with the same name or code is replaced, and so is the one at
-   'index' if that isn't -1. False if it can't be used. */
-bool cheats_add(cheats_t *cheats, const char *name, const char *code, bool enable, int index);
-void cheats_remove(cheats_t *cheats, size_t index);
-void cheats_enable(cheats_t *cheats, size_t index, bool enable);
-/* Use it just once. */
-void cheats_use_once(cheats_t *cheats, const char *code);
+/* Replaces what this index had. NULL is no cheat. False if there is a code that
+   can't be used; the others still are. */
+bool cheats_set(cheats_t *cheats, unsigned index, const char *codes);
+void cheats_clear(cheats_t *cheats);
 
-/* To be called for every frame */
+/* To be called before every frame */
 void cheats_update(const cheats_t *cheats);
 
 RETRO_END_DECLS

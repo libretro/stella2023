@@ -277,6 +277,9 @@
     <ClCompile Include="..\..\emucore\cart_create.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
+    <ClCompile Include="..\..\common\cheats.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
     <ClCompile Include="..\..\common\mouse_control.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
@@ -301,6 +304,7 @@
     <ClInclude Include="..\..\emucore\md5_text.h" />
     <ClInclude Include="..\..\emucore\rng.h" />
     <ClInclude Include="..\..\emucore\serializer.h" />
+    <ClInclude Include="..\..\common\cheats.h" />
     <ClInclude Include="..\..\common\mouse_control.h" />
     <ClInclude Include="..\..\common\palette.h" />
     <ClInclude Include="..\..\common\phosphor.h" />

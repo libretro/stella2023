@@ -94,6 +94,7 @@ typedef struct cartridge
    enum bankswitch_type scheme;
    enum bankswitch_type image_type;   /* of the whole file, if that has several games */
    uint16_t start_bank;
+   uint16_t segment_size;     /* what a bank shows, of the window of 4K */
    int wanted_bank;           /* to start with, by its ROM properties, or -1 */
 
    /* What a read from the write port of RAM gets */

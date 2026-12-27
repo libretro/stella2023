@@ -7,6 +7,7 @@ endif
 
 SOURCES_C := \
 	$(CORE_DIR)/os/libretro/libretro.c \
+	$(CORE_DIR)/common/cheats.c \
 	$(CORE_DIR)/common/mouse_control.c \
 	$(CORE_DIR)/common/palette.c \
 	$(CORE_DIR)/common/phosphor.c \
