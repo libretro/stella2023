@@ -94,6 +94,10 @@ static void thumb_trace(thumbulator_t *t, const char *format, ...)
    size_t length;
    va_list args;
 
+   /* A program that goes on after an error may well have thousands of them */
+   if (t->status_length >= sizeof(t->status_msg) - 1)
+      return;
+
    va_start(args, format);
    vsprintf(text, format, args);
    va_end(args);
@@ -151,20 +155,19 @@ static int fatal_error2(thumbulator_t *t, const char *opcode, uint32_t v1, uint3
 
 static void update_timer(thumbulator_t *t, uint32_t cycles);
 THUMB_INLINE uint32_t fetch16(thumbulator_t *t, uint32_t addr);
-static void write16(thumbulator_t *t, uint32_t addr, uint32_t data);
-static void write32(thumbulator_t *t, uint32_t addr, uint32_t data);
+static void write16_checked(thumbulator_t *t, uint32_t addr, uint32_t data);
+static void write32_checked(thumbulator_t *t, uint32_t addr, uint32_t data);
 #ifndef UNSAFE_OPTIMIZATIONS
 THUMB_INLINE bool is_invalid_rom(thumbulator_t *t, uint32_t addr);
 THUMB_INLINE bool is_invalid_ram(thumbulator_t *t, uint32_t addr);
 THUMB_INLINE bool is_protected_ram(thumbulator_t *t, uint32_t addr);
 #endif
-static uint32_t read16(thumbulator_t *t, uint32_t addr);
-static uint32_t read32(thumbulator_t *t, uint32_t addr);
+static uint32_t read16_checked(thumbulator_t *t, uint32_t addr);
+static uint32_t read32_checked(thumbulator_t *t, uint32_t addr);
 #ifndef UNSAFE_OPTIMIZATIONS
 THUMB_INLINE uint32_t read_register(thumbulator_t *t, uint32_t reg);
 THUMB_INLINE void write_register(thumbulator_t *t, uint32_t reg, uint32_t data, bool isFlowBreak);
 #endif
-static void do_cvflag(thumbulator_t *t, uint32_t a, uint32_t b, uint32_t c);
 static int thumb_reset(thumbulator_t *t);
 #ifdef THUMB_CYCLE_COUNT
 static bool is_mam_buffered(thumbulator_t *t, uint32_t addr, uint8_t accessType);
@@ -366,7 +369,7 @@ THUMB_INLINE uint32_t fetch16(thumbulator_t *t, uint32_t addr)
 #endif
 }
 
-static void write16(thumbulator_t *t, uint32_t addr, uint32_t data)
+static void write16_checked(thumbulator_t *t, uint32_t addr, uint32_t data)
 {
 #ifndef UNSAFE_OPTIMIZATIONS
   if(addr & 1)
@@ -407,7 +410,7 @@ static void write16(thumbulator_t *t, uint32_t addr, uint32_t data)
 #endif
 }
 
-static void write32(thumbulator_t *t, uint32_t addr, uint32_t data)
+static void write32_checked(thumbulator_t *t, uint32_t addr, uint32_t data)
 {
 #ifndef UNSAFE_OPTIMIZATIONS
   if(addr & 3)
@@ -544,8 +547,8 @@ static void write32(thumbulator_t *t, uint32_t addr, uint32_t data)
 #else
     default:
 #endif
-      write16(t, addr+0, (data >>  0) & 0xFFFF);
-      write16(t, addr+2, (data >> 16) & 0xFFFF);
+      write16_checked(t, addr+0, (data >>  0) & 0xFFFF);
+      write16_checked(t, addr+2, (data >> 16) & 0xFFFF);
       return;
   }
 #ifndef UNSAFE_OPTIMIZATIONS
@@ -556,27 +559,13 @@ static void write32(thumbulator_t *t, uint32_t addr, uint32_t data)
 #ifndef UNSAFE_OPTIMIZATIONS
 THUMB_INLINE bool is_invalid_rom(thumbulator_t *t, uint32_t addr)
 {
-  const uint32_t romStart = t->configuration == THUMB_CONFIGURE_DPCPLUS ? 0xc00 : 0x750; /* was 0x800 */
-
-  return addr < romStart || addr >= t->rom_size; /* CDFJ+ allows ROM sizes larger than 32 KB */
+  return addr < t->rom_start || addr >= t->rom_size; /* CDFJ+ allows ROM sizes larger than 32 KB */
 }
 
 THUMB_INLINE bool is_invalid_ram(thumbulator_t *t, uint32_t addr)
 {
   /* Note: addr is already checked for RAM (0x4xxxxxxx) */
-  switch(t->rom_size) /* CDFJ+ allows more than 8 KB RAM depending on ROM sizes */
-  {
-    case (64 * 1024):
-    case (128 * 1024):
-      return addr > 0x40003fff; /* 16 KB */
-
-    case (256 * 1024):
-    case (512 * 1024):
-      return addr > 0x40007fff; /* 32 KB */
-
-    default: /* assuming 32 KB */
-      return addr > 0x40001fff; /* 8 KB */
-  }
+  return addr - 0x40000000 >= t->ram_size; /* CDFJ+ has more of it, depending on ROM sizes */
 }
 
 THUMB_INLINE bool is_protected_ram(thumbulator_t *t, uint32_t addr)
@@ -613,7 +602,7 @@ THUMB_INLINE bool is_protected_ram(thumbulator_t *t, uint32_t addr)
 }
 #endif
 
-static uint32_t read16(thumbulator_t *t, uint32_t addr)
+static uint32_t read16_checked(thumbulator_t *t, uint32_t addr)
 {
   uint32_t data = 0;
 #ifndef UNSAFE_OPTIMIZATIONS
@@ -665,7 +654,7 @@ static uint32_t read16(thumbulator_t *t, uint32_t addr)
 #endif
 }
 
-static uint32_t read32(thumbulator_t *t, uint32_t addr)
+static uint32_t read32_checked(thumbulator_t *t, uint32_t addr)
 {
   uint32_t data = 0;
 
@@ -681,8 +670,8 @@ static uint32_t read32(thumbulator_t *t, uint32_t addr)
       if(is_invalid_rom(t, addr))
         fatal_error(t, "read32", addr, "abort - out of range");
 #endif
-      data = read16(t, addr+0);
-      data |= read16(t, addr+2) << 16;
+      data = read16_checked(t, addr+0);
+      data |= read16_checked(t, addr+2) << 16;
       DO_DBUG((t, "read32(%08x)=%08x\n", (unsigned)(addr), (unsigned)(data)));
       return data;
 
@@ -691,8 +680,8 @@ static uint32_t read32(thumbulator_t *t, uint32_t addr)
       if(is_invalid_ram(t, addr))
         fatal_error(t, "read32", addr, "abort - out of range");
 #endif
-      data = read16(t, addr+0);
-      data |= read16(t, addr+2) << 16;
+      data = read16_checked(t, addr+0);
+      data |= read16_checked(t, addr+2) << 16;
       DO_DBUG((t, "read32(%08x)=%08x\n", (unsigned)(addr), (unsigned)(data)));
       return data;
 
@@ -817,24 +806,18 @@ THUMB_INLINE void write_register(thumbulator_t *t, uint32_t reg, uint32_t data, 
   #define write_register(t, reg, data, is_flow_break) (t)->reg_norm[reg]=(data)
 #endif
 
-static void do_cvflag(thumbulator_t *t, uint32_t a, uint32_t b, uint32_t c)
+/* The flags of a + b + c, with a carry 'c' of 0 or 1 */
+THUMB_INLINE void do_cvflag(thumbulator_t *t, uint32_t a, uint32_t b, uint32_t c)
 {
-  uint32_t rc = (a & 0x7FFFFFFF) + (b & 0x7FFFFFFF) + c; /* carry in */
-  uint32_t rd;
+  const uint32_t rc = a + b + c;
 
-  rc >>= 31; /* carry in in lsbit */
-  a >>= 31;
-  b >>= 31;
-  rd = (rc & 1) + (a & 1) + (b & 1); /* carry out */
-  rd >>= 1; /* carry out in lsbit */
-
-  t->v_flag = (rc ^ rd) & 1; /* if carry in != carry out then signed overflow */
-
-  rc += a + b;             /* carry out */
-  t->c_flag = rc & 2;
+  t->v_flag = ((a ^ rc) & (b ^ rc)) >> 31;
+  t->c_flag = ((a & b) | ((a | b) & ~rc)) >> 31;
 }
 
-static uint8_t decode_instruction_word(thumbulator_t *t, uint16_t inst, uint32_t pc) {
+/* 'target' is where a branch goes to */
+static uint8_t decode_instruction_word(uint16_t inst, uint32_t pc, uint32_t *target)
+{
   /* ADC add with carry */
   if((inst & 0xFFC0) == 0x4140) return OP_ADC;
 
@@ -879,7 +862,7 @@ static uint8_t decode_instruction_word(thumbulator_t *t, uint16_t inst, uint32_t
     rb <<= 1;
     rb += pc;
     rb += 2;
-    t->decoded_param[pc / 2] = rb + 4;
+    *target = rb + 4;
 
     switch(op)
     {
@@ -940,7 +923,7 @@ static uint8_t decode_instruction_word(thumbulator_t *t, uint16_t inst, uint32_t
     rb <<= 1;
     rb += pc;
     rb += 2;
-    t->decoded_param[pc / 2] = rb + 4;
+    *target = rb + 4;
 
     return OP_B2;
   }
@@ -1134,9 +1117,72 @@ static uint8_t decode_instruction_word(thumbulator_t *t, uint16_t inst, uint32_t
   return OP_INVALID;
 }
 
+/* The memory that a program works with. All else, and all that is wrong, is left to
+   the functions above. */
+#if defined(THUMB_STATS) || defined(THUMB_DBUG)
+#define is_plain(address, start, size, align) false
+#else
+#define is_plain(address, start, size, align) \
+  ((address) - (start) < (size) - (start) && !((address) & (align)))
+#endif
+
+THUMB_INLINE uint32_t read16(thumbulator_t *t, uint32_t addr)
+{
+  const uint32_t at = addr - 0x40000000;
+
+  if(is_plain(at, 0, t->ram_size, 1))
+    return CONV_RAMROM(t->ram[at >> 1]);
+  if(is_plain(addr, t->rom_start, t->rom_size, 1))
+    return CONV_RAMROM(t->rom[addr >> 1]);
+  return read16_checked(t, addr);
+}
+
+THUMB_INLINE uint32_t read32(thumbulator_t *t, uint32_t addr)
+{
+  const uint32_t at = addr - 0x40000000;
+
+  if(is_plain(at, 0, t->ram_size, 3))
+  {
+    const uint16_t *data = t->ram + (at >> 1);
+    return (uint32_t)(CONV_RAMROM(data[0])) | (uint32_t)(CONV_RAMROM(data[1])) << 16;
+  }
+  if(is_plain(addr, t->rom_start, t->rom_size, 3))
+  {
+    const uint16_t *data = t->rom + (addr >> 1);
+    return (uint32_t)(CONV_RAMROM(data[0])) | (uint32_t)(CONV_RAMROM(data[1])) << 16;
+  }
+  return read32_checked(t, addr);
+}
+
+THUMB_INLINE void write16(thumbulator_t *t, uint32_t addr, uint32_t data)
+{
+  const uint32_t at = addr - 0x40000000;
+
+  if(is_plain(at, t->ram_start, t->ram_size, 1))
+    t->ram[at >> 1] = (uint16_t)(CONV_DATA(data));
+  else
+    write16_checked(t, addr, data);
+}
+
+THUMB_INLINE void write32(thumbulator_t *t, uint32_t addr, uint32_t data)
+{
+  const uint32_t at = addr - 0x40000000;
+
+  if(is_plain(at, t->ram_start, t->ram_size, 3))
+  {
+    t->ram[at >> 1]       = (uint16_t)(CONV_DATA(data));
+    t->ram[(at >> 1) + 1] = (uint16_t)(CONV_DATA(data >> 16));
+  }
+  else
+    write32_checked(t, addr, data);
+}
+#undef is_plain
+
 THUMB_INLINE int thumb_execute(thumbulator_t *t)  /* NOLINT (readability-function-size) */
 {
   uint32_t sp, inst, ra, rb, rc, rm, rd, rn, rs;  /* NOLINT */
+  uint32_t own_target;
+  const uint32_t *target;
   uint8_t decodedOp;
   bool first;
 
@@ -1148,7 +1194,32 @@ THUMB_INLINE int thumb_execute(thumbulator_t *t)  /* NOLINT (readability-functio
 
   const uint32_t instructionPtr = pc - 2;
   const uint32_t instructionPtr2 = instructionPtr >> 1;
-  inst = fetch16(t, instructionPtr);
+
+  target = &t->decoded_param[instructionPtr2];
+
+#if !defined(UNSAFE_OPTIMIZATIONS) && !defined(THUMB_CYCLE_COUNT) && !defined(THUMB_DBUG)
+  if(instructionPtr - 0x50 < t->rom_size - 0x50)
+  {
+    inst      = CONV_RAMROM(t->rom[instructionPtr2]);
+    decodedOp = t->decoded_rom[instructionPtr2];
+  }
+  else
+#endif
+  {
+    inst = fetch16(t, instructionPtr);
+#ifndef UNSAFE_OPTIMIZATIONS
+    if((instructionPtr & 0xF0000000) == 0 && instructionPtr < t->rom_size)
+      decodedOp = t->decoded_rom[instructionPtr2];
+    else
+    {
+      /* A program in RAM */
+      target    = &own_target;
+      decodedOp = decode_instruction_word((uint16_t)inst, instructionPtr, &own_target);
+    }
+#else
+    decodedOp = t->decoded_rom[(instructionPtr & ROMADDMASK) >> 1];
+#endif
+  }
 
   pc += 2;
 #ifndef UNSAFE_OPTIMIZATIONS
@@ -1158,18 +1229,6 @@ THUMB_INLINE int thumb_execute(thumbulator_t *t)  /* NOLINT (readability-functio
 #endif
   DO_DISS((t, "%08x: %04x ", (unsigned)((pc-5)), (unsigned)(inst)));
 
-#ifndef UNSAFE_OPTIMIZATIONS
-  ++t->stats.instructions;
-#endif
-
-#ifndef UNSAFE_OPTIMIZATIONS
-  if ((instructionPtr & 0xF0000000) == 0 && instructionPtr < t->rom_size)
-    decodedOp = t->decoded_rom[instructionPtr2];
-  else
-    decodedOp = decode_instruction_word(t, inst, instructionPtr);
-#else
-  decodedOp = t->decoded_rom[(instructionPtr & ROMADDMASK) >> 1];
-#endif
 
 #ifdef COUNT_OPS
   ++t->op_count[(int)(decodedOp)];
@@ -1397,70 +1456,70 @@ THUMB_INLINE int thumb_execute(thumbulator_t *t)  /* NOLINT (readability-functio
     case OP_BEQ: {
       THUMB_STAT(t->stats.branches)
       if(!t->zn_flags)
-        write_register(t, 15, t->decoded_param[instructionPtr2], true);
+        write_register(t, 15, *target, true);
       return 0;
     }
 
     case OP_BNE: {
       THUMB_STAT(t->stats.branches)
       if(t->zn_flags)
-        write_register(t, 15, t->decoded_param[instructionPtr2], true);
+        write_register(t, 15, *target, true);
       return 0;
     }
 
     case OP_BCS: {
       THUMB_STAT(t->stats.branches)
       if(t->c_flag)
-        write_register(t, 15, t->decoded_param[instructionPtr2], true);
+        write_register(t, 15, *target, true);
       return 0;
     }
 
     case OP_BCC: {
       THUMB_STAT(t->stats.branches)
       if(!t->c_flag)
-        write_register(t, 15, t->decoded_param[instructionPtr2], true);
+        write_register(t, 15, *target, true);
       return 0;
     }
 
     case OP_BMI: {
       THUMB_STAT(t->stats.branches)
       if(t->zn_flags & 0x80000000)
-        write_register(t, 15, t->decoded_param[instructionPtr2], true);
+        write_register(t, 15, *target, true);
       return 0;
     }
 
     case OP_BPL: {
       THUMB_STAT(t->stats.branches)
       if(!(t->zn_flags & 0x80000000))
-        write_register(t, 15, t->decoded_param[instructionPtr2], true);
+        write_register(t, 15, *target, true);
       return 0;
     }
 
     case OP_BVS: {
       THUMB_STAT(t->stats.branches)
       if(t->v_flag)
-        write_register(t, 15, t->decoded_param[instructionPtr2], true);
+        write_register(t, 15, *target, true);
       return 0;
     }
 
     case OP_BVC: {
       THUMB_STAT(t->stats.branches)
       if(!t->v_flag)
-        write_register(t, 15, t->decoded_param[instructionPtr2], true);
+        write_register(t, 15, *target, true);
       return 0;
     }
 
     case OP_BHI: {
       THUMB_STAT(t->stats.branches)
       if(t->c_flag && t->zn_flags)
-        write_register(t, 15, t->decoded_param[instructionPtr2], true);
+        write_register(t, 15, *target, true);
       return 0;
     }
 
     case OP_BLS: {
       THUMB_STAT(t->stats.branches)
       if(!t->zn_flags || !t->c_flag)
-        write_register(t, 15, t->decoded_param[instructionPtr2], true);
+        write_register(t, 15, *target, true);
       return 0;
     }
 
@@ -1468,7 +1527,7 @@ THUMB_INLINE int thumb_execute(thumbulator_t *t)  /* NOLINT (readability-functio
       THUMB_STAT(t->stats.branches)
       if(((t->zn_flags & 0x80000000) && t->v_flag) ||
          ((!(t->zn_flags & 0x80000000)) && !t->v_flag))
-        write_register(t, 15, t->decoded_param[instructionPtr2], true);
+        write_register(t, 15, *target, true);
       return 0;
     }
 
@@ -1476,7 +1535,7 @@ THUMB_INLINE int thumb_execute(thumbulator_t *t)  /* NOLINT (readability-functio
       THUMB_STAT(t->stats.branches)
       if((!(t->zn_flags & 0x80000000) && t->v_flag) ||
          (((t->zn_flags & 0x80000000)) && !t->v_flag))
-        write_register(t, 15, t->decoded_param[instructionPtr2], true);
+        write_register(t, 15, *target, true);
       return 0;
     }
 
@@ -1486,7 +1545,7 @@ THUMB_INLINE int thumb_execute(thumbulator_t *t)  /* NOLINT (readability-functio
       {
         if(((t->zn_flags & 0x80000000) && t->v_flag) ||
            ((!(t->zn_flags & 0x80000000)) && !t->v_flag))
-          write_register(t, 15, t->decoded_param[instructionPtr2], true);      }
+          write_register(t, 15, *target, true);      }
       return 0;
     }
 
@@ -1495,14 +1554,14 @@ THUMB_INLINE int thumb_execute(thumbulator_t *t)  /* NOLINT (readability-functio
       if(!t->zn_flags ||
          (!(t->zn_flags & 0x80000000) && t->v_flag) ||
          (((t->zn_flags & 0x80000000)) && !t->v_flag))
-        write_register(t, 15, t->decoded_param[instructionPtr2], true);
+        write_register(t, 15, *target, true);
       return 0;
     }
 
     /* B(2) unconditional branch */
     case OP_B2: {
       THUMB_STAT(t->stats.branches)
-      write_register(t, 15, t->decoded_param[instructionPtr2], true);
+      write_register(t, 15, *target, true);
       return 0;
     }
 
@@ -2919,7 +2978,6 @@ static int thumb_reset(thumbulator_t *t)
 
   /* fxq: don't care about below so much (maybe to guess timing???) */
 #ifndef UNSAFE_OPTIMIZATIONS
-  t->stats.instructions = 0;
   t->status_length = 0;
   t->status_msg[0] = '\0';
 #endif
@@ -3319,6 +3377,22 @@ thumbulator_t *thumbulator_new(const uint16_t *rom, uint16_t *ram, uint32_t rom_
       return NULL;
    }
 
+   switch (configure_for)
+   {
+      case THUMB_CONFIGURE_DPCPLUS:
+         t->ram_start = 0xc00;
+         break;
+      case THUMB_CONFIGURE_BUS:
+         t->ram_start = 0x6d8;
+         break;
+      default:
+         t->ram_start = 0x800;
+         break;
+   }
+   t->rom_start = configure_for == THUMB_CONFIGURE_DPCPLUS ? 0xc00 : 0x750;
+   t->ram_size  = rom_size == 0x10000 || rom_size == 0x20000 ? 0x4000 :
+         rom_size == 0x40000 || rom_size == 0x80000 ? 0x8000 : 0x2000;
+
    t->rom           = rom;
    t->ram           = ram;
    t->rom_size      = rom_size;
@@ -3339,7 +3413,8 @@ thumbulator_t *thumbulator_new(const uint16_t *rom, uint16_t *ram, uint32_t rom_
 #endif
 
    for (i = 0; i < rom_size / 2; ++i)
-      t->decoded_rom[i] = decode_instruction_word(t, CONV_RAMROM(rom[i]), i * 2);
+      t->decoded_rom[i] = decode_instruction_word(CONV_RAMROM(rom[i]), i * 2,
+            &t->decoded_param[i]);
 
    thumbulator_set_console_timing(t, 0);
 #ifndef UNSAFE_OPTIMIZATIONS
@@ -3364,6 +3439,8 @@ void thumbulator_free(thumbulator_t *t)
 
 bool thumbulator_run(thumbulator_t *t, uint32_t *cycles, bool irq_driven_audio)
 {
+   uint32_t left = 500000;
+
    update_timer(t, *cycles);
 
 #ifndef UNSAFE_OPTIMIZATIONS
@@ -3379,7 +3456,7 @@ bool thumbulator_run(thumbulator_t *t, uint32_t *cycles, bool irq_driven_audio)
          break;
 #ifndef UNSAFE_OPTIMIZATIONS
       /* way more than would otherwise be possible */
-      if (t->stats.instructions > 500000)
+      if (!left--)
          thumb_abort(t, "instructions > 500000");
 #endif
    }

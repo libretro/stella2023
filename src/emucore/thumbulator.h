@@ -76,18 +76,17 @@ typedef struct thumb_chip_props
    uint32_t flash_banks;
 } thumb_chip_props_t;
 
+#ifdef THUMB_STATS
 typedef struct thumb_stats
 {
-   uint32_t instructions;
-#ifdef THUMB_STATS
    uint32_t reads, writes;
    uint32_t nCylces, sCylces, iCylces;
    uint32_t branches, taken;
    uint32_t mamPrefetchHits, mamPrefetchMisses;
    uint32_t mamBranchHits, mamBranchMisses;
    uint32_t mamDataHits, mamDataMisses;
-#endif
 } thumb_stats_t;
+#endif
 
 /* A call of the program into the cartridge: function 0 to 3 or 255. */
 typedef uint32_t (*thumb_callback_t)(void *data, uint8_t function, uint32_t value1,
@@ -116,6 +115,11 @@ typedef struct thumbulator
    void *callback_data;
 
    uint32_t rom_size;
+   /* Where the program may read the ROM from, and which part of the RAM there is
+      and it may write to without a look at what the driver has there. */
+   uint32_t rom_start;
+   uint32_t ram_size;
+   uint32_t ram_start;
    uint32_t c_base;
    uint32_t c_start;
    uint32_t c_stack;
@@ -155,7 +159,9 @@ typedef struct thumbulator
    uint32_t op_count[128];
 #endif
 
+#ifdef THUMB_STATS
    thumb_stats_t stats;
+#endif
 
    int chip_type;            /* enum thumb_chip */
    unsigned console_timing;  /* 0 NTSC, 1 PAL, 2 SECAM */
