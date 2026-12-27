@@ -88,6 +88,16 @@ typedef struct thumb_stats
 } thumb_stats_t;
 #endif
 
+/* An instruction of the ROM, taken apart */
+typedef struct thumb_code
+{
+   uint8_t op;           /* enum thumb_op */
+   uint8_t rd;
+   uint8_t rn;
+   uint8_t rm;           /* or how many registers there are in a list */
+   uint32_t imm;         /* also the address of data, or what PC is set to */
+} thumb_code_t;
+
 /* A call of the program into the cartridge: function 0 to 3 or 255. */
 typedef uint32_t (*thumb_callback_t)(void *data, uint8_t function, uint32_t value1,
                                      uint32_t value2);
@@ -106,10 +116,8 @@ typedef struct thumbulator
 
    const uint16_t *rom;
    uint16_t *ram;
-   /* The instruction each word of the ROM decodes to, and for some of them
-      an operand worked out in advance. */
-   uint8_t *decoded_rom;
-   uint32_t *decoded_param;
+   /* Each word of the ROM as an instruction, and one that is none after them */
+   thumb_code_t *code;
 
    thumb_callback_t callback;
    void *callback_data;

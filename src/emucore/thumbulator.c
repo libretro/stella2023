@@ -57,7 +57,8 @@ enum thumb_op
    OP_POP, OP_PUSH, OP_REV, OP_REV16, OP_REVSH, OP_ROR, OP_SBC, OP_SETEND,
    OP_STMIA, OP_STR1, OP_STR2, OP_STR3, OP_STRB1, OP_STRB2, OP_STRH1,
    OP_STRH2, OP_SUB1, OP_SUB2, OP_SUB3, OP_SUB4, OP_SWI, OP_SXTB, OP_SXTH,
-   OP_TST, OP_UXTB, OP_UXTH, OP_NUMOPS
+   OP_TST, OP_UXTB, OP_UXTH, OP_NUMOPS,
+   OP_LEAVE    /* not where a program may be */
 };
 
 #ifdef THUMB_CYCLE_COUNT
@@ -1181,8 +1182,7 @@ THUMB_INLINE void write32(thumbulator_t *t, uint32_t addr, uint32_t data)
 THUMB_INLINE int thumb_execute(thumbulator_t *t)  /* NOLINT (readability-function-size) */
 {
   uint32_t sp, inst, ra, rb, rc, rm, rd, rn, rs;  /* NOLINT */
-  uint32_t own_target;
-  const uint32_t *target;
+  uint32_t target = 0;
   uint8_t decodedOp;
   bool first;
 
@@ -1193,32 +1193,21 @@ THUMB_INLINE int thumb_execute(thumbulator_t *t)  /* NOLINT (readability-functio
 #endif
 
   const uint32_t instructionPtr = pc - 2;
-  const uint32_t instructionPtr2 = instructionPtr >> 1;
-
-  target = &t->decoded_param[instructionPtr2];
 
 #if !defined(UNSAFE_OPTIMIZATIONS) && !defined(THUMB_CYCLE_COUNT) && !defined(THUMB_DBUG)
   if(instructionPtr - 0x50 < t->rom_size - 0x50)
   {
-    inst      = CONV_RAMROM(t->rom[instructionPtr2]);
-    decodedOp = t->decoded_rom[instructionPtr2];
+    const thumb_code_t *code = &t->code[instructionPtr >> 1];
+
+    inst      = CONV_RAMROM(t->rom[instructionPtr >> 1]);
+    decodedOp = code->op;
+    target    = code->imm;
   }
   else
 #endif
   {
-    inst = fetch16(t, instructionPtr);
-#ifndef UNSAFE_OPTIMIZATIONS
-    if((instructionPtr & 0xF0000000) == 0 && instructionPtr < t->rom_size)
-      decodedOp = t->decoded_rom[instructionPtr2];
-    else
-    {
-      /* A program in RAM */
-      target    = &own_target;
-      decodedOp = decode_instruction_word((uint16_t)inst, instructionPtr, &own_target);
-    }
-#else
-    decodedOp = t->decoded_rom[(instructionPtr & ROMADDMASK) >> 1];
-#endif
+    inst      = fetch16(t, instructionPtr);
+    decodedOp = decode_instruction_word((uint16_t)inst, instructionPtr, &target);
   }
 
   pc += 2;
@@ -1456,70 +1445,70 @@ THUMB_INLINE int thumb_execute(thumbulator_t *t)  /* NOLINT (readability-functio
     case OP_BEQ: {
       THUMB_STAT(t->stats.branches)
       if(!t->zn_flags)
-        write_register(t, 15, *target, true);
+        write_register(t, 15, target, true);
       return 0;
     }
 
     case OP_BNE: {
       THUMB_STAT(t->stats.branches)
       if(t->zn_flags)
-        write_register(t, 15, *target, true);
+        write_register(t, 15, target, true);
       return 0;
     }
 
     case OP_BCS: {
       THUMB_STAT(t->stats.branches)
       if(t->c_flag)
-        write_register(t, 15, *target, true);
+        write_register(t, 15, target, true);
       return 0;
     }
 
     case OP_BCC: {
       THUMB_STAT(t->stats.branches)
       if(!t->c_flag)
-        write_register(t, 15, *target, true);
+        write_register(t, 15, target, true);
       return 0;
     }
 
     case OP_BMI: {
       THUMB_STAT(t->stats.branches)
       if(t->zn_flags & 0x80000000)
-        write_register(t, 15, *target, true);
+        write_register(t, 15, target, true);
       return 0;
     }
 
     case OP_BPL: {
       THUMB_STAT(t->stats.branches)
       if(!(t->zn_flags & 0x80000000))
-        write_register(t, 15, *target, true);
+        write_register(t, 15, target, true);
       return 0;
     }
 
     case OP_BVS: {
       THUMB_STAT(t->stats.branches)
       if(t->v_flag)
-        write_register(t, 15, *target, true);
+        write_register(t, 15, target, true);
       return 0;
     }
 
     case OP_BVC: {
       THUMB_STAT(t->stats.branches)
       if(!t->v_flag)
-        write_register(t, 15, *target, true);
+        write_register(t, 15, target, true);
       return 0;
     }
 
     case OP_BHI: {
       THUMB_STAT(t->stats.branches)
       if(t->c_flag && t->zn_flags)
-        write_register(t, 15, *target, true);
+        write_register(t, 15, target, true);
       return 0;
     }
 
     case OP_BLS: {
       THUMB_STAT(t->stats.branches)
       if(!t->zn_flags || !t->c_flag)
-        write_register(t, 15, *target, true);
+        write_register(t, 15, target, true);
       return 0;
     }
 
@@ -1527,7 +1516,7 @@ THUMB_INLINE int thumb_execute(thumbulator_t *t)  /* NOLINT (readability-functio
       THUMB_STAT(t->stats.branches)
       if(((t->zn_flags & 0x80000000) && t->v_flag) ||
          ((!(t->zn_flags & 0x80000000)) && !t->v_flag))
-        write_register(t, 15, *target, true);
+        write_register(t, 15, target, true);
       return 0;
     }
 
@@ -1535,7 +1524,7 @@ THUMB_INLINE int thumb_execute(thumbulator_t *t)  /* NOLINT (readability-functio
       THUMB_STAT(t->stats.branches)
       if((!(t->zn_flags & 0x80000000) && t->v_flag) ||
          (((t->zn_flags & 0x80000000)) && !t->v_flag))
-        write_register(t, 15, *target, true);
+        write_register(t, 15, target, true);
       return 0;
     }
 
@@ -1545,7 +1534,7 @@ THUMB_INLINE int thumb_execute(thumbulator_t *t)  /* NOLINT (readability-functio
       {
         if(((t->zn_flags & 0x80000000) && t->v_flag) ||
            ((!(t->zn_flags & 0x80000000)) && !t->v_flag))
-          write_register(t, 15, *target, true);      }
+          write_register(t, 15, target, true);      }
       return 0;
     }
 
@@ -1554,14 +1543,14 @@ THUMB_INLINE int thumb_execute(thumbulator_t *t)  /* NOLINT (readability-functio
       if(!t->zn_flags ||
          (!(t->zn_flags & 0x80000000) && t->v_flag) ||
          (((t->zn_flags & 0x80000000)) && !t->v_flag))
-        write_register(t, 15, *target, true);
+        write_register(t, 15, target, true);
       return 0;
     }
 
     /* B(2) unconditional branch */
     case OP_B2: {
       THUMB_STAT(t->stats.branches)
-      write_register(t, 15, *target, true);
+      write_register(t, 15, target, true);
       return 0;
     }
 
@@ -2960,6 +2949,675 @@ THUMB_INLINE int thumb_execute(thumbulator_t *t)  /* NOLINT (readability-functio
   return 1;
 }
 
+/* Take an instruction at 'address' of the ROM apart */
+static void decode(thumb_code_t *code, uint16_t inst, uint32_t address)
+{
+  uint32_t list;
+  uint32_t target = 0;
+
+  code->op  = decode_instruction_word(inst, address, &target);
+  code->rd  = inst & 7;
+  code->rn  = (inst >> 3) & 7;
+  code->rm  = (inst >> 6) & 7;
+  code->imm = 0;
+
+  switch(code->op)
+  {
+    case OP_ADD1:
+    case OP_SUB1:
+      code->imm = code->rm;
+      break;
+
+    case OP_ADD2:
+    case OP_SUB2:
+    case OP_MOV1:
+    case OP_CMP1:
+      code->rd  = (inst >> 8) & 7;
+      code->imm = inst & 0xFF;
+      break;
+
+    case OP_ADD5: /* relative to PC, and so always the same */
+    case OP_LDR3:
+      code->rd  = (inst >> 8) & 7;
+      code->imm = ((address + 4) & ~(uint32_t)3) + ((inst & 0xFF) << 2);
+      break;
+
+    case OP_ADD6:
+    case OP_LDR4:
+    case OP_STR3:
+      code->rd  = (inst >> 8) & 7;
+      code->imm = (inst & 0xFF) << 2;
+      break;
+
+    case OP_ADD7:
+    case OP_SUB4:
+      code->imm = (inst & 0x7F) << 2;
+      break;
+
+    case OP_ADD4:
+    case OP_CMP3:
+    case OP_MOV3:
+    case OP_BX:
+    case OP_BLX2:
+      code->rd |= (inst >> 4) & 8;
+      code->rn  = (inst >> 3) & 15;
+      break;
+
+    case OP_ASR1:
+    case OP_LSL1:
+    case OP_LSR1:
+    case OP_LDRB1:
+    case OP_STRB1:
+      code->imm = (inst >> 6) & 0x1F;
+      break;
+
+    case OP_LDRH1:
+    case OP_STRH1:
+      code->imm = ((inst >> 6) & 0x1F) << 1;
+      break;
+
+    case OP_LDR1:
+    case OP_STR1:
+      code->imm = ((inst >> 6) & 0x1F) << 2;
+      break;
+
+    case OP_BL:
+      code->imm = inst & 0x7FF;
+      if(code->imm & 0x400)
+        code->imm |= ~(uint32_t)0x7FF;
+      code->imm = (code->imm << 12) + address + 4;
+      break;
+
+    case OP_BLX_THUMB:
+      code->imm = ((inst & 0x7FF) << 1) + 2;
+      break;
+
+    case OP_LDMIA:
+    case OP_STMIA:
+    case OP_POP:
+    case OP_PUSH:
+      code->rn  = (inst >> 8) & 7;
+      code->imm = inst & (code->op == OP_POP || code->op == OP_PUSH ? 0x1FF : 0xFF);
+      code->rm  = 0;
+      for(list = code->imm; list; list >>= 1)
+        code->rm += list & 1;
+      break;
+
+    default:
+      code->imm = target;
+      break;
+  }
+}
+
+#if !defined(UNSAFE_OPTIMIZATIONS) && !defined(THUMB_CYCLE_COUNT) && !defined(THUMB_DBUG) && \
+    !defined(THUMB_DISS) && !defined(THUMB_STATS) && !defined(COUNT_OPS)
+/* Run the program until it returns. As long as it runs from ROM and works with its
+   memory, PC and the flags stay out of 't'. All else is left to thumb_execute(), which
+   does the instruction from the start. */
+static void run_program(thumbulator_t *t)
+{
+  uint32_t c  = 0;
+  uint32_t v  = 0;
+  uint32_t zn = 0;
+  uint32_t ra, rb, rc;
+  uint32_t next;
+  const thumb_code_t *code;
+  uint32_t *r                     = t->reg_norm;
+  uint16_t *ram                   = t->ram;
+  const uint16_t *rom             = t->rom;
+  const thumb_code_t *const start = t->code;
+  const uint32_t rom_start        = t->rom_start;
+  const uint32_t rom_size         = t->rom_size;
+  const uint32_t ram_start        = t->ram_start;
+  const uint32_t ram_size         = t->ram_size;
+  /* way more than would otherwise be possible */
+  uint32_t left                   = 500002;
+
+/* What PC reads as */
+#define PC          ((uint32_t)(code - start) * 2 + 4)
+/* 'v' has the flag in its highest bit, and 'c' is 0 or 1 */
+#define FLAGS_ADD(a, b) \
+  zn = rc; \
+  c  = rc < (a); \
+  v  = ((a) ^ rc) & ((b) ^ rc)
+#define FLAGS_SUB(a, b) \
+  zn = rc; \
+  c  = (a) >= (b); \
+  v  = ((a) ^ (b)) & ((a) ^ rc)
+#define GO_TO(value) \
+  { \
+    next = (value) & ~(uint32_t)1; \
+    if(next - 2 >= rom_size) \
+      goto outside; \
+    code = start + ((next - 2) >> 1); \
+    continue; \
+  }
+#define GO_IF(condition) \
+  if(condition) \
+    GO_TO(code->imm) \
+  break
+
+/* For so many bytes from 'address', which leave the sum below 4 GB */
+#define RAM_OFFSET(address) ((address) - 0x40000000)
+#define LOAD16(address) \
+  if(RAM_OFFSET(address) < ram_size && !((address) & 1)) \
+    rc = CONV_RAMROM(ram[RAM_OFFSET(address) >> 1]); \
+  else if((address) - rom_start < rom_size - rom_start && !((address) & 1)) \
+    rc = CONV_RAMROM(rom[(address) >> 1]); \
+  else \
+    goto unusual
+#define WORD_AT(data) \
+  ((uint32_t)(CONV_RAMROM((data)[0])) | (uint32_t)(CONV_RAMROM((data)[1])) << 16)
+#define LOAD32(address) \
+  if(RAM_OFFSET(address) < ram_size && !((address) & 3)) \
+    r[code->rd] = WORD_AT(ram + (RAM_OFFSET(address) >> 1)); \
+  else if((address) - rom_start < rom_size - rom_start && !((address) & 3)) \
+    r[code->rd] = WORD_AT(rom + ((address) >> 1)); \
+  else \
+    goto unusual
+#define IS_WRITABLE(address, align) \
+  (RAM_OFFSET(address) - ram_start < ram_size - ram_start && !((address) & (align)))
+#define PUT_WORD(data, value) \
+  (data)[0] = (uint16_t)(CONV_DATA(value)); \
+  (data)[1] = (uint16_t)(CONV_DATA((value) >> 16))
+#define STORE32(address) \
+  if(!IS_WRITABLE(address, 3)) \
+    goto unusual; \
+  PUT_WORD(ram + (RAM_OFFSET(address) >> 1), r[code->rd])
+#define STORE16(address) \
+  if(!IS_WRITABLE(address, 1)) \
+    goto unusual; \
+  ram[RAM_OFFSET(address) >> 1] = (uint16_t)(CONV_DATA(r[code->rd]))
+#define STORE8(address) \
+  { \
+    uint32_t at = RAM_OFFSET(address) >> 1; \
+    if(!IS_WRITABLE(address, 0)) \
+      goto unusual; \
+    rc      = CONV_RAMROM(ram[at]); \
+    rc      = (address) & 1 ? (rc & 0x00FF) | (r[code->rd] & 0xFF) << 8 \
+                            : (rc & 0xFF00) | (r[code->rd] & 0xFF); \
+    ram[at] = (uint16_t)(CONV_DATA(rc)); \
+  }
+
+  next = r[15];
+  goto outside;
+
+  for(;;)
+  {
+    if(!--left)
+    {
+      next = PC - 2;
+      goto endless;
+    }
+
+    switch(code->op)
+    {
+      /* Sums */
+      case OP_ADC:
+        ra          = r[code->rd];
+        rb          = r[code->rn];
+        rc          = ra + rb + c;
+        zn          = rc;
+        c           = ((ra & rb) | ((ra | rb) & ~rc)) >> 31;
+        v           = (ra ^ rc) & (rb ^ rc);
+        r[code->rd] = rc;
+        break;
+      case OP_SBC:
+        ra          = r[code->rd];
+        rb          = ~r[code->rn];
+        rc          = ra + rb + c;
+        zn          = rc;
+        c           = ((ra & rb) | ((ra | rb) & ~rc)) >> 31;
+        v           = (ra ^ rc) & (rb ^ rc);
+        r[code->rd] = rc;
+        break;
+      case OP_ADD1:
+        ra = r[code->rn];
+        rc = ra + code->imm;
+        FLAGS_ADD(ra, code->imm);
+        r[code->rd] = rc;
+        break;
+      case OP_ADD2:
+        ra = r[code->rd];
+        rc = ra + code->imm;
+        FLAGS_ADD(ra, code->imm);
+        r[code->rd] = rc;
+        break;
+      case OP_ADD3:
+        ra = r[code->rn];
+        rb = r[code->rm];
+        rc = ra + rb;
+        FLAGS_ADD(ra, rb);
+        r[code->rd] = rc;
+        break;
+      case OP_ADD4:
+        r[15] = PC;
+        rc    = r[code->rd] + r[code->rn];
+        if(code->rd == 15)
+        {
+          if(!(rc & 1))
+            goto unusual;
+          GO_TO(rc + 2)
+        }
+        r[code->rd] = rc;
+        break;
+      case OP_ADD5:
+        r[code->rd] = code->imm;
+        break;
+      case OP_ADD6:
+        r[code->rd] = r[13] + code->imm;
+        break;
+      case OP_ADD7:
+        r[13] += code->imm;
+        break;
+      case OP_SUB1:
+        ra = r[code->rn];
+        rc = ra - code->imm;
+        FLAGS_SUB(ra, code->imm);
+        r[code->rd] = rc;
+        break;
+      case OP_SUB2:
+        ra = r[code->rd];
+        rc = ra - code->imm;
+        FLAGS_SUB(ra, code->imm);
+        r[code->rd] = rc;
+        break;
+      case OP_SUB3:
+        ra = r[code->rn];
+        rb = r[code->rm];
+        rc = ra - rb;
+        FLAGS_SUB(ra, rb);
+        r[code->rd] = rc;
+        break;
+      case OP_SUB4:
+        r[13] -= code->imm;
+        break;
+      case OP_NEG:
+        rb = r[code->rn];
+        rc = 0 - rb;
+        FLAGS_SUB(0, rb);
+        r[code->rd] = rc;
+        break;
+      case OP_MUL:
+        zn = r[code->rd] *= r[code->rn];
+        break;
+
+      /* Comparisons */
+      case OP_CMN:
+        ra = r[code->rd];
+        rb = r[code->rn];
+        rc = ra + rb;
+        FLAGS_ADD(ra, rb);
+        break;
+      case OP_CMP1:
+        ra = r[code->rd];
+        rc = ra - code->imm;
+        FLAGS_SUB(ra, code->imm);
+        break;
+      case OP_CMP3:
+        r[15] = PC;
+        /* fall through */
+      case OP_CMP2:
+        ra = r[code->rd];
+        rb = r[code->rn];
+        rc = ra - rb;
+        FLAGS_SUB(ra, rb);
+        break;
+      case OP_TST:
+        zn = r[code->rd] & r[code->rn];
+        break;
+
+      /* Bits */
+      case OP_AND:
+        zn = r[code->rd] &= r[code->rn];
+        break;
+      case OP_BIC:
+        zn = r[code->rd] &= ~r[code->rn];
+        break;
+      case OP_EOR:
+        zn = r[code->rd] ^= r[code->rn];
+        break;
+      case OP_ORR:
+        zn = r[code->rd] |= r[code->rn];
+        break;
+      case OP_MVN:
+        zn = r[code->rd] = ~r[code->rn];
+        break;
+
+      /* Moves */
+      case OP_MOV1:
+        zn = r[code->rd] = code->imm;
+        break;
+      case OP_MOV2:
+        zn = r[code->rd] = r[code->rn];
+        c  = 0;
+        v  = 0;
+        break;
+      case OP_MOV3:
+        r[15] = PC;
+        rc    = r[code->rn];
+        if(code->rd == 15)
+          GO_TO(rc + 2)
+        r[code->rd] = rc;
+        break;
+
+      /* Shifts; a constant 0 is 32 if they go to the right */
+      case OP_LSL1:
+        rc = r[code->rn];
+        if(code->imm)
+        {
+          c    = (rc >> (32 - code->imm)) & 1;
+          rc <<= code->imm;
+        }
+        zn = r[code->rd] = rc;
+        break;
+      case OP_LSR1:
+        rc = r[code->rn];
+        if(code->imm)
+        {
+          c    = (rc >> (code->imm - 1)) & 1;
+          rc >>= code->imm;
+        }
+        else
+        {
+          c  = rc >> 31;
+          rc = 0;
+        }
+        zn = r[code->rd] = rc;
+        break;
+      case OP_ASR1:
+        rc = r[code->rn];
+        ra = 0 - (rc >> 31);
+        if(code->imm)
+        {
+          c  = (rc >> (code->imm - 1)) & 1;
+          rc = (rc >> code->imm) | (ra << (32 - code->imm));
+        }
+        else
+        {
+          c  = ra & 1;
+          rc = ra;
+        }
+        zn = r[code->rd] = rc;
+        break;
+      case OP_LSL2:
+        rc = r[code->rd];
+        rb = r[code->rn] & 0xFF;
+        if(rb)
+        {
+          c  = rb <= 32 ? (rc >> (32 - rb)) & 1 : 0;
+          rc = rb < 32 ? rc << rb : 0;
+        }
+        zn = r[code->rd] = rc;
+        break;
+      case OP_LSR2:
+        rc = r[code->rd];
+        rb = r[code->rn] & 0xFF;
+        if(rb)
+        {
+          c  = rb <= 32 ? (rc >> (rb - 1)) & 1 : 0;
+          rc = rb < 32 ? rc >> rb : 0;
+        }
+        zn = r[code->rd] = rc;
+        break;
+      case OP_ASR2:
+        rc = r[code->rd];
+        rb = r[code->rn] & 0xFF;
+        ra = 0 - (rc >> 31);
+        if(rb >= 32)
+        {
+          c  = ra & 1;
+          rc = ra;
+        }
+        else if(rb)
+        {
+          c  = (rc >> (rb - 1)) & 1;
+          rc = (rc >> rb) | (ra << (32 - rb));
+        }
+        zn = r[code->rd] = rc;
+        break;
+
+      /* Branches */
+      case OP_BEQ: GO_IF(!zn);
+      case OP_BNE: GO_IF(zn);
+      case OP_BCS: GO_IF(c);
+      case OP_BCC: GO_IF(!c);
+      case OP_BMI: GO_IF(zn >> 31);
+      case OP_BPL: GO_IF(!(zn >> 31));
+      case OP_BVS: GO_IF(v >> 31);
+      case OP_BVC: GO_IF(!(v >> 31));
+      case OP_BHI: GO_IF(c && zn);
+      case OP_BLS: GO_IF(!c || !zn);
+      case OP_BGE: GO_IF(!((zn ^ v) >> 31));
+      case OP_BLT: GO_IF((zn ^ v) >> 31);
+      case OP_BGT: GO_IF(zn && !((zn ^ v) >> 31));
+      case OP_BLE: GO_IF(!zn || (zn ^ v) >> 31);
+      case OP_B2:
+        GO_TO(code->imm)
+      case OP_BL:
+        r[14] = code->imm;
+        break;
+      case OP_BLX_THUMB:
+        rb    = r[14] + code->imm;
+        r[14] = (PC - 2) | 1;
+        GO_TO(rb)
+      case OP_BX:
+      case OP_BLX2:
+        r[15] = PC;
+        rc    = r[code->rn] + 2;
+        /* To an ARM routine, or the end */
+        if(!(rc & 1))
+          goto unusual;
+        if(code->op == OP_BLX2)
+          r[14] = (PC - 2) | 1;
+        GO_TO(rc)
+
+      /* Memory */
+      case OP_LDR1:
+        rb = r[code->rn] + code->imm;
+        LOAD32(rb);
+        break;
+      case OP_LDR2:
+        rb = r[code->rn] + r[code->rm];
+        LOAD32(rb);
+        break;
+      case OP_LDR3:
+        LOAD32(code->imm);
+        break;
+      case OP_LDR4:
+        rb = r[13] + code->imm;
+        LOAD32(rb);
+        break;
+      case OP_LDRH1:
+        rb = r[code->rn] + code->imm;
+        LOAD16(rb);
+        r[code->rd] = rc;
+        break;
+      case OP_LDRH2:
+        rb = r[code->rn] + r[code->rm];
+        LOAD16(rb);
+        r[code->rd] = rc;
+        break;
+      case OP_LDRSH:
+        rb = r[code->rn] + r[code->rm];
+        LOAD16(rb);
+        r[code->rd] = rc | (0 - (rc >> 15)) << 16;
+        break;
+      case OP_LDRB1:
+        rb = r[code->rn] + code->imm;
+        ra = rb & ~(uint32_t)1;
+        LOAD16(ra);
+        r[code->rd] = (rc >> ((rb & 1) << 3)) & 0xFF;
+        break;
+      case OP_LDRB2:
+        rb = r[code->rn] + r[code->rm];
+        ra = rb & ~(uint32_t)1;
+        LOAD16(ra);
+        r[code->rd] = (rc >> ((rb & 1) << 3)) & 0xFF;
+        break;
+      case OP_LDRSB:
+        rb = r[code->rn] + r[code->rm];
+        ra = rb & ~(uint32_t)1;
+        LOAD16(ra);
+        rc          = (rc >> ((rb & 1) << 3)) & 0xFF;
+        r[code->rd] = rc | (0 - (rc >> 7)) << 8;
+        break;
+      case OP_STR1:
+        rb = r[code->rn] + code->imm;
+        STORE32(rb);
+        break;
+      case OP_STR2:
+        rb = r[code->rn] + r[code->rm];
+        STORE32(rb);
+        break;
+      case OP_STR3:
+        rb = r[13] + code->imm;
+        STORE32(rb);
+        break;
+      case OP_STRH1:
+        rb = r[code->rn] + code->imm;
+        STORE16(rb);
+        break;
+      case OP_STRH2:
+        rb = r[code->rn] + r[code->rm];
+        STORE16(rb);
+        break;
+      case OP_STRB1:
+        rb = r[code->rn] + code->imm;
+        STORE8(rb);
+        break;
+      case OP_STRB2:
+        rb = r[code->rn] + r[code->rm];
+        STORE8(rb);
+        break;
+
+      /* Lists of registers, if all of them are in the RAM */
+      case OP_LDMIA:
+      case OP_POP:
+      {
+        uint32_t list      = code->imm & 0xFF;
+        const uint8_t base = code->op == OP_POP ? 13 : code->rn;
+        const uint16_t *data;
+
+        rb = r[base];
+        if(RAM_OFFSET(rb) >= ram_size || (rb & 3)
+              || RAM_OFFSET(rb) + code->rm * 4 > ram_size)
+          goto unusual;
+        data = ram + (RAM_OFFSET(rb) >> 1);
+        for(ra = 0; list; list >>= 1, ra++)
+          if(list & 1)
+          {
+            r[ra] = WORD_AT(data);
+            data += 2;
+          }
+        rb += code->rm * 4;
+        if(code->op == OP_POP)
+        {
+          r[13] = rb;
+          if(code->imm & 0x100)
+            GO_TO(WORD_AT(data) + 2)
+        }
+        else if(!(code->imm & (1u << base)))
+          r[base] = rb;
+        break;
+      }
+      case OP_STMIA:
+      case OP_PUSH:
+      {
+        uint16_t *data;
+        uint32_t list      = code->imm & 0xFF;
+        const uint8_t base = code->op == OP_PUSH ? 13 : code->rn;
+
+        rb = r[base];
+        if(code->op == OP_PUSH)
+          rb -= code->rm * 4;
+        if(!IS_WRITABLE(rb, 3) || RAM_OFFSET(rb) + code->rm * 4 > ram_size)
+          goto unusual;
+        data = ram + (RAM_OFFSET(rb) >> 1);
+        for(ra = 0; list; list >>= 1, ra++)
+          if(list & 1)
+          {
+            PUT_WORD(data, r[ra]);
+            data += 2;
+          }
+        if(code->imm & 0x100)
+        {
+          PUT_WORD(data, r[14]);
+        }
+        r[base] = code->op == OP_PUSH ? rb : rb + code->rm * 4;
+        break;
+      }
+
+      default:
+        goto unusual;
+    }
+    code++;
+    continue;
+
+unusual:
+    next = PC - 2;
+    left++;
+outside:
+    r[15]       = next;
+    t->zn_flags = zn;
+    t->c_flag   = c;
+    t->v_flag   = v >> 31;
+    do
+    {
+      if(!--left)
+        goto too_many;
+      if(thumb_execute(t))
+        return;
+      next = r[15] & ~(uint32_t)1;
+    } while(next - 2 >= rom_size);
+
+    code = start + ((next - 2) >> 1);
+    zn   = t->zn_flags;
+    c    = t->c_flag != 0;
+    v    = t->v_flag ? 0x80000000 : 0;
+  }
+
+endless:
+  r[15]       = next;
+  t->zn_flags = zn;
+  t->c_flag   = c;
+  t->v_flag   = v >> 31;
+too_many:
+  thumb_abort(t, "instructions > 500000");
+
+#undef PC
+#undef FLAGS_ADD
+#undef FLAGS_SUB
+#undef GO_TO
+#undef GO_IF
+#undef RAM_OFFSET
+#undef LOAD16
+#undef LOAD32
+#undef WORD_AT
+#undef IS_WRITABLE
+#undef PUT_WORD
+#undef STORE32
+#undef STORE16
+#undef STORE8
+}
+#else
+static void run_program(thumbulator_t *t)
+{
+#ifndef UNSAFE_OPTIMIZATIONS
+  uint32_t left = 500000;
+#endif
+
+  while(!thumb_execute(t))
+  {
+#ifndef UNSAFE_OPTIMIZATIONS
+    /* way more than would otherwise be possible */
+    if(!left--)
+      thumb_abort(t, "instructions > 500000");
+#endif
+  }
+}
+#endif
+
 static int thumb_reset(thumbulator_t *t)
 {
   memset(t->reg_norm, 0, sizeof(t->reg_norm));
@@ -3369,9 +4027,8 @@ thumbulator_t *thumbulator_new(const uint16_t *rom, uint16_t *ram, uint32_t rom_
    if (!t)
       return NULL;
 
-   t->decoded_rom   = (uint8_t*)calloc(rom_size / 2 + 1, sizeof(*t->decoded_rom));
-   t->decoded_param = (uint32_t*)calloc(rom_size / 2 + 1, sizeof(*t->decoded_param));
-   if (!t->decoded_rom || !t->decoded_param)
+   t->code = (thumb_code_t*)calloc(rom_size / 2 + 1, sizeof(*t->code));
+   if (!t->code)
    {
       thumbulator_free(t);
       return NULL;
@@ -3413,8 +4070,10 @@ thumbulator_t *thumbulator_new(const uint16_t *rom, uint16_t *ram, uint32_t rom_
 #endif
 
    for (i = 0; i < rom_size / 2; ++i)
-      t->decoded_rom[i] = decode_instruction_word(CONV_RAMROM(rom[i]), i * 2,
-            &t->decoded_param[i]);
+      decode(&t->code[i], CONV_RAMROM(rom[i]), i * 2);
+   for (i = 0; i < 0x50 / 2; ++i)
+      t->code[i].op = OP_LEAVE;
+   t->code[rom_size / 2].op = OP_LEAVE;
 
    thumbulator_set_console_timing(t, 0);
 #ifndef UNSAFE_OPTIMIZATIONS
@@ -3432,15 +4091,12 @@ void thumbulator_free(thumbulator_t *t)
 {
    if (!t)
       return;
-   free(t->decoded_rom);
-   free(t->decoded_param);
+   free(t->code);
    free(t);
 }
 
 bool thumbulator_run(thumbulator_t *t, uint32_t *cycles, bool irq_driven_audio)
 {
-   uint32_t left = 500000;
-
    update_timer(t, *cycles);
 
 #ifndef UNSAFE_OPTIMIZATIONS
@@ -3450,16 +4106,7 @@ bool thumbulator_run(thumbulator_t *t, uint32_t *cycles, bool irq_driven_audio)
 
    t->irq_driven_audio = irq_driven_audio;
    thumb_reset(t);
-   for (;;)
-   {
-      if (thumb_execute(t))
-         break;
-#ifndef UNSAFE_OPTIMIZATIONS
-      /* way more than would otherwise be possible */
-      if (!left--)
-         thumb_abort(t, "instructions > 500000");
-#endif
-   }
+   run_program(t);
 #ifdef THUMB_CYCLE_COUNT
    t->total_cycles *= t->arm_cycles_factor;
 
