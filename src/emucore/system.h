@@ -70,34 +70,6 @@ typedef struct system_host
 #define SYSTEM_PAGE_MASK    (SYSTEM_PAGE_SIZE - 1)
 #define SYSTEM_NUM_PAGES    (1 << (13 - SYSTEM_PAGE_SHIFT))
 
-/* What an address has been used for; kept for the disassembler. */
-enum system_access_type
-{
-   SYSTEM_ACCESS_NONE        = 0,
-   /* code somewhere in the program references it, i.e. LDA $F372
-      referenced $F372 */
-   SYSTEM_ACCESS_REFERENCED  = 1 << 0,
-   /* addresses that can have a label placed in front of it. A good
-      counterexample would be "FF00: LDA $FE00"; $FF01 would be in the middle
-      of a multi-byte instruction, and therefore cannot be labelled. */
-   SYSTEM_ACCESS_VALID_ENTRY = 1 << 1,
-   SYSTEM_ACCESS_ROW   = 1 << 2,  /* all other addresses */
-   SYSTEM_ACCESS_DATA  = 1 << 3,  /* loaded into registers other than the ones below */
-   SYSTEM_ACCESS_AUD   = 1 << 4,  /* loaded into audio registers */
-   SYSTEM_ACCESS_BCOL  = 1 << 5,  /* loaded into COLUBK */
-   SYSTEM_ACCESS_PCOL  = 1 << 6,  /* loaded into COLUPF */
-   SYSTEM_ACCESS_COL   = 1 << 7,  /* loaded into COLUPx */
-   SYSTEM_ACCESS_PGFX  = 1 << 8,  /* loaded into PFx */
-   SYSTEM_ACCESS_GFX   = 1 << 9,  /* loaded into GRPx */
-   SYSTEM_ACCESS_TCODE = 1 << 10, /* (tentative) disassemble-able code segments */
-   SYSTEM_ACCESS_CODE  = 1 << 11, /* disassemble-able code segments */
-   SYSTEM_ACCESS_HADDR = 1 << 13 | 1 << 14 | 1 << 15, /* highest 3 address bits */
-   SYSTEM_ACCESS_WRITE = 1 << 10  /* address written to */
-};
-
-typedef uint16_t system_access_flags_t;
-typedef uint32_t system_access_counter_t;
-
 /**
   Something on the bus. peek is all a device has to have; the rest may be
   NULL.
@@ -107,8 +79,7 @@ typedef struct system_device
    void *data;
 
    uint8_t (*peek)(void *data, uint16_t address);
-   /* Returns whether the write changed what peek sees. */
-   bool (*poke)(void *data, uint16_t address, uint8_t value);
+   void (*poke)(void *data, uint16_t address, uint8_t value);
 
    void (*install)(void *data, struct system *system);
    void (*reset)(void *data);
@@ -116,16 +87,7 @@ typedef struct system_device
    void (*console_changed)(void *data, unsigned timing);
    bool (*save)(void *data, serializer_t *out);
    bool (*load)(void *data, serializer_t *in);
-
-   /* For the debugger. */
-   system_access_flags_t (*get_access_flags)(void *data, uint16_t address);
-   void (*set_access_flags)(void *data, uint16_t address, system_access_flags_t flags);
-   void (*increase_access_counter)(void *data, uint16_t address, bool is_write);
 } system_device_t;
-
-#define SYSTEM_PAGE_READ      (1 << 0)
-#define SYSTEM_PAGE_WRITE     (1 << 1)
-#define SYSTEM_PAGE_READWRITE (SYSTEM_PAGE_READ | SYSTEM_PAGE_WRITE)
 
 /* How the 64 bytes of a page are reached. */
 typedef struct system_page_access
@@ -134,16 +96,7 @@ typedef struct system_page_access
    uint8_t *direct_peek_base;
    uint8_t *direct_poke_base;
 
-   /* Where the access flags and counters of the page are kept, or NULL if
-      the device keeps them. */
-   system_access_flags_t *rom_access_base;
-   system_access_counter_t *rom_peek_counter;
-   system_access_counter_t *rom_poke_counter;
-
    system_device_t *device;
-
-   /* SYSTEM_PAGE_READ and the like; what the cartridge maps there. */
-   uint8_t type;
 } system_page_access_t;
 
 typedef struct system
@@ -168,14 +121,11 @@ typedef struct system
    system_device_t null_device;
 
    system_page_access_t page_access_table[SYSTEM_NUM_PAGES];
-   bool page_is_dirty_table[SYSTEM_NUM_PAGES];
 
    enum console_timing timing;
 
    /* The last value on the data bus; what undriven bits read as. */
    uint8_t data_bus_state;
-   /* The debugger peeks around without disturbing the bus. */
-   bool data_bus_locked;
    /* Being run only to find out what kind of program this is. */
    bool autodetect;
 } system_t;
@@ -194,9 +144,8 @@ void system_console_changed(system_t *system, enum console_timing timing);
 void system_install_tia(system_t *system, system_device_t *device);
 void system_install_riot(system_t *system, system_device_t *device);
 
-uint8_t system_peek(system_t *system, uint16_t address, system_access_flags_t flags);
-void system_poke(system_t *system, uint16_t address, uint8_t value,
-                 system_access_flags_t flags);
+uint8_t system_peek(system_t *system, uint16_t address);
+void system_poke(system_t *system, uint16_t address, uint8_t value);
 
 #define system_page_of(address) (((address) & SYSTEM_ADDRESS_MASK) >> SYSTEM_PAGE_SHIFT)
 
@@ -204,10 +153,6 @@ void system_poke(system_t *system, uint16_t address, uint8_t value,
    ((void)((system)->page_access_table[system_page_of(address)] = *(access)))
 #define system_get_page_access(system, address) \
    (&(system)->page_access_table[system_page_of(address)])
-#define system_set_dirty_page(system, address) \
-   ((void)((system)->page_is_dirty_table[system_page_of(address)] = true))
-
-void system_clear_dirty_pages(system_t *system);
 
 bool system_save(system_t *system, serializer_t *out);
 bool system_load(system_t *system, serializer_t *in);

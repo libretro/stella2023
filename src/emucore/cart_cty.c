@@ -113,14 +113,11 @@ static bool bank(cartridge_t *base, uint16_t which, uint16_t segment)
    cart->bank_offset = (which & 7) << 12;
 
    /* Every read has to be seen, for the LDA # that reads the music */
-   cartridge_page_init(base, &page, SYSTEM_PAGE_READ);
+   cartridge_page_init(base, &page);
    for (address = 0x1080; address < 0x2000; address += SYSTEM_PAGE_SIZE)
-   {
-      cartridge_page_records(base, &page, cart->bank_offset + (address & CARTRIDGE_ROM_MASK));
       system_set_page_access(base->system, address, &page);
-   }
 
-   return base->bank_changed = true;
+   return true;
 }
 
 static bool setup(cartridge_t *base, const uint8_t *image, size_t size)
@@ -132,7 +129,7 @@ static bool setup(cartridge_t *base, const uint8_t *image, size_t size)
    cart->random_number = RANDOM_SEED;
    /* No tunes if the ROM is an old one */
    cart->image = (uint8_t*)calloc(capacity, 1);
-   if (!cart->image || !cartridge_create_access_arrays(base, CART_CTY_IMAGE_SIZE))
+   if (!cart->image)
       return false;
 
    memcpy(cart->image, image, size < capacity ? size : capacity);
@@ -172,7 +169,7 @@ static void console_changed(cartridge_t *base, unsigned timing)
 
 static void install(cartridge_t *base)
 {
-   cartridge_claim_pages(base, 0x1000, 0x1080, SYSTEM_PAGE_READ);
+   cartridge_claim_pages(base, 0x1000, 0x1080);
    bank(base, base->start_bank, 0);
 }
 
@@ -342,7 +339,7 @@ static uint8_t peek(cartridge_t *base, uint16_t address)
    const uint8_t value   = cart->image[cart->bank_offset + offset];
    const bool immediate  = cart->lda_immediate;
 
-   /* The debugger must not change anything */
+   /* A cheat that looks at the ROM must not change anything */
    if (base->hotspots_locked)
       return value;
 
@@ -384,7 +381,7 @@ static uint8_t peek(cartridge_t *base, uint16_t address)
    return value;
 }
 
-static bool poke(cartridge_t *base, uint16_t address, uint8_t value)
+static void poke(cartridge_t *base, uint16_t address, uint8_t value)
 {
    cart_cty_t *cart      = (cart_cty_t*)base;
    const uint16_t offset = address & CARTRIDGE_ROM_MASK;
@@ -408,7 +405,7 @@ static bool poke(cartridge_t *base, uint16_t address, uint8_t value)
             update_tune(cart);
             break;
          default:
-            cartridge_poke_ram(base, &cart->ram[offset], address, value);
+            cart->ram[offset] = value;
             break;
       }
    }
@@ -416,8 +413,6 @@ static bool poke(cartridge_t *base, uint16_t address, uint8_t value)
       eeprom_status(cart);
    else if (offset >= 0x0ff5 && offset <= 0x0ffb)
       bank(base, offset - 0x0ff4, 0);
-
-   return false;
 }
 
 static uint16_t bank_count(const cartridge_t *base)
@@ -442,7 +437,7 @@ static bool patch(cartridge_t *base, uint16_t address, uint8_t value)
    else
       cart->image[cart->bank_offset + address] = value;
 
-   return base->bank_changed = true;
+   return true;
 }
 
 static const uint8_t *image_of(const cartridge_t *base, size_t *size)
@@ -501,7 +496,6 @@ static void load_carried(cartridge_t *base, serializer_t *in)
 
 const cartridge_ops_t cart_cty_ops = {
    "CartridgeCTY", sizeof(cart_cty_t), setup, cart_free, install, reset, console_changed,
-   peek, poke, save, load, bank_count, bank, get_bank, patch, image_of, NULL, NULL, save_carried,
-   load_carried, set_nvram_file, NULL,
-   NULL
+   peek, poke, save, load, bank_count, bank, get_bank, patch, image_of, save_carried,
+   load_carried, set_nvram_file, NULL
 };

@@ -281,7 +281,7 @@ bool controller_load(controller_t *controller, serializer_t *in);
 void controller_save_motion(const controller_t *controller, serializer_t *out);
 void controller_load_motion(controller_t *controller, serializer_t *in);
 
-/* For the controllers themselves, and for the debugger */
+/* For the controllers themselves */
 void controller_set_analog(controller_t *controller, unsigned pin, analog_connection_t value);
 #define controller_event(controller, type) events_get((controller)->events, type)
 /* What the fire button does while auto fire is on. 'which' is 0, or 1 for the

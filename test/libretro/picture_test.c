@@ -25,7 +25,7 @@
        test/libretro/picture_test.c \
        src/common/picture.c src/common/palette.c src/common/phosphor.c \
        src/common/tv_filters/ntsc_filter.c \
-       src/emucore/settings.c src/common/audio_settings.c \
+       src/emucore/settings.c \
        libretro-common/string/stdstring.c libretro-common/string/rstrtod.c \
        libretro-common/compat/compat_strl.c \
        libretro-common/encodings/encoding_utf.c -lm -o picture_test \

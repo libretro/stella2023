@@ -24,7 +24,7 @@
        -Isrc/common \
        -Ilibretro-common/include test/libretro/plus_rom_test.c \
        src/emucore/plus_rom.c src/emucore/serializer.c src/emucore/settings.c \
-       src/common/audio_settings.c libretro-common/string/rstrtod.c \
+       libretro-common/string/rstrtod.c \
        libretro-common/net/net_http.c libretro-common/net/net_compat.c \
        libretro-common/net/net_socket.c libretro-common/encodings/encoding_base64.c \
        libretro-common/encodings/encoding_utf.c libretro-common/compat/compat_strl.c \

@@ -32,7 +32,6 @@
        src/emucore/tia/tia_audio.c src/emucore/tia/tia_input.c \
        src/emucore/tia/delay_queue.c src/emucore/tia/draw_counter_decodes.c \
        src/emucore/tia/frame-manager/frame_manager.c src/emucore/settings.c \
-       src/common/audio_settings.c \
        libretro-common/features/features_cpu.c libretro-common/utils/md5.c \
        libretro-common/time/rtime.c libretro-common/string/stdstring.c \
        libretro-common/string/rstrtod.c libretro-common/compat/compat_strl.c \
@@ -134,12 +133,12 @@ static uint8_t peek(uint16_t bank, uint16_t address)
 
 static uint8_t ram(uint16_t address)
 {
-   return system_peek(&console.machine->system, address, SYSTEM_ACCESS_NONE);
+   return system_peek(&console.machine->system, address);
 }
 
 static void set_ram(uint16_t address, uint8_t value)
 {
-   system_poke(&console.machine->system, address, value, SYSTEM_ACCESS_NONE);
+   system_poke(&console.machine->system, address, value);
 }
 
 static void check_cheats(void)

@@ -23,11 +23,9 @@
 #include <boolean.h>
 #include <retro_common_api.h>
 
-#include "audio_settings.h"
 #include "cart_create.h"
 #include "cartridge.h"
 #include "controller.h"
-#include "emulation_timing.h"
 #include "events.h"
 #include "machine.h"
 #include "properties.h"
@@ -75,7 +73,6 @@ typedef struct console_config
 {
    console_host_t host;
    settings_t *settings;
-   audio_settings_t *audio_settings;
    properties_t *properties;
    cartridge_t *cart;
    events_t *events;
@@ -89,10 +86,8 @@ typedef struct console
    console_config_t config;
    machine_t *machine;
    controller_t *controllers[2];      /* left and right */
-   emulation_timing_t timing;
 
-   /* What was chosen, and what that is (never DISPLAY_FORMAT_AUTO) */
-   enum display_format chosen_format;
+   /* Never DISPLAY_FORMAT_AUTO */
    enum display_format format;
    bool format_detected;              /* by looking at the picture */
    char format_text[16];
@@ -132,8 +127,8 @@ void console_set_picture(console_t *console);
 /* How it afterglows, by settings and properties */
 void console_set_phosphor(console_t *console);
 
-/* Begin to play with the current settings. */
-void console_open_audio(console_t *console);
+/* Mono or stereo, by settings and properties */
+void console_set_sound(console_t *console);
 
 /* The nominal frame rate */
 int console_refresh_rate(const console_t *console);

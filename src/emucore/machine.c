@@ -51,11 +51,6 @@ void machine_plug(machine_t *machine, controller_t *left, controller_t *right)
    tia_bind_controllers(&machine->tia);
 }
 
-void machine_run(machine_t *machine, dispatch_result_t *result, uint64_t max_cycles)
-{
-   m6502_execute(&machine->cpu, max_cycles, result);
-}
-
 bool machine_save(machine_t *machine, serializer_t *out)
 {
    if (!system_save(&machine->system, out)

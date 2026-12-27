@@ -124,7 +124,7 @@ void cart_arm_reset(cart_arm_t *cart, uint16_t start_bank)
 
 void cart_arm_install(cartridge_t *base)
 {
-   cartridge_claim_pages(base, 0x1000, 0x1000 + ((cart_arm_t*)base)->window, SYSTEM_PAGE_READ);
+   cartridge_claim_pages(base, 0x1000, 0x1000 + ((cart_arm_t*)base)->window);
    cart_arm_bank(base, base->start_bank, 0);
 }
 
@@ -208,17 +208,11 @@ bool cart_arm_bank(cartridge_t *base, uint16_t which, uint16_t segment)
 
    cart->bank_offset = (uint16_t)((which % cart->bank_count) << 12);
 
-   cartridge_page_init(base, &page, SYSTEM_PAGE_READ);
-   cartridge_page_records(base, &page, cart->bank_offset + cart->window);
+   cartridge_page_init(base, &page);
    for (address = 0x1000 + cart->window; address < 0x2000; address += SYSTEM_PAGE_SIZE)
-   {
       system_set_page_access(base->system, address, &page);
-      page.rom_access_base  += SYSTEM_PAGE_SIZE;
-      page.rom_peek_counter += SYSTEM_PAGE_SIZE;
-      page.rom_poke_counter += SYSTEM_PAGE_SIZE;
-   }
 
-   return base->bank_changed = true;
+   return true;
 }
 
 uint16_t cart_arm_get_bank(const cartridge_t *base, uint16_t address)
@@ -237,7 +231,7 @@ bool cart_arm_patch(cartridge_t *base, uint16_t address, uint8_t value)
       return false;
 
    cart->program[cart->bank_offset + address] = value;
-   return base->bank_changed = true;
+   return true;
 }
 
 const uint8_t *cart_arm_image(const cartridge_t *base, size_t *size)
@@ -246,14 +240,6 @@ const uint8_t *cart_arm_image(const cartridge_t *base, size_t *size)
 
    *size = cart->shown_size;
    return cart->shown_image;
-}
-
-const uint8_t *cart_arm_ram(const cartridge_t *base, size_t *size)
-{
-   const cart_arm_t *cart = (const cart_arm_t*)base;
-
-   *size = cart->ram_size;
-   return cart->ram.bytes;
 }
 
 bool cart_arm_save(const cart_arm_t *cart, serializer_t *out)

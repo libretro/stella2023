@@ -56,7 +56,6 @@ static char *rom_path;
 static console_t *console;
 static cartridge_t *cart;
 static settings_t settings;
-static audio_settings_t audio_settings;
 static properties_t properties;
 static properties_set_t known_properties;
 static events_t events;
@@ -278,7 +277,7 @@ static void apply_phosphor(void)
 
 static void apply_stereo(void)
 {
-   settings_set(&settings, SETTING_AUDIO_STEREO, setting_stereo == ALWAYS_ON ? "1" : "0");
+   settings_set(&settings, "audio.stereo", setting_stereo == ALWAYS_ON ? "1" : "0");
    properties_set(&properties, PROP_CART_SOUND,
          setting_stereo == ALWAYS_OFF ? "MONO" : rom_sound);
 }
@@ -511,7 +510,6 @@ static bool open_console(void)
    config.host.controllers.eeprom_lend = on_lend_eeprom;
 
    config.settings       = &settings;
-   config.audio_settings = &audio_settings;
    config.properties     = &properties;
    config.cart           = cart;
    config.events         = &events;
@@ -540,7 +538,6 @@ static bool create_console(void)
 
    if (!settings_init(&settings))
       return false;
-   audio_settings_init(&audio_settings, &settings);
    memset(&events, 0, sizeof(events));
    rng_seed(&rng, 0);
    picture_init(&picture);
@@ -578,7 +575,7 @@ static bool create_console(void)
    apply_paddles();
    if (setting_phosphor == ALWAYS_OFF)
       apply_phosphor();
-   console_open_audio(console);
+   console_set_sound(console);
    tell_about_console();
 
    /* Detecting the format has made some sound already */
@@ -613,7 +610,7 @@ static void run_frame(void)
    while (!tia_new_frame_pending(tia) && machine->system.cycles < end)
    {
       if (!cpu_jammed)
-         cpu_jammed = !m6502_execute(&machine->cpu, 1, NULL);
+         cpu_jammed = !m6502_execute(&machine->cpu, 1);
       else
       {
          /* An invalid instruction stops the CPU for good, but nothing else */
@@ -982,7 +979,7 @@ static void update_options(void)
    if (update_choice("stella_stereo", &setting_stereo, modes, 3) && console)
    {
       apply_stereo();
-      console_open_audio(console);
+      console_set_sound(console);
    }
 
    changed = update_choice("stella_phosphor", &setting_phosphor, modes, 3);

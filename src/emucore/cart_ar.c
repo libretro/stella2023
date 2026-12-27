@@ -146,7 +146,7 @@ static bool configure(cart_ar_t *cart, uint8_t configuration)
    cart->offset[0]     = bank[0] * CART_AR_BANK_SIZE;
    cart->offset[1]     = bank[1] * CART_AR_BANK_SIZE;
 
-   return cart->base.bank_changed = true;
+   return true;
 }
 
 static bool setup(cartridge_t *base, const uint8_t *image, size_t size)
@@ -157,7 +157,7 @@ static bool setup(cartridge_t *base, const uint8_t *image, size_t size)
    cart->size      = size < LOAD_SIZE ? LOAD_SIZE : size;
    cart->num_loads = (uint8_t)(cart->size / LOAD_SIZE);
    cart->loads     = (uint8_t*)calloc(cart->size, 1);
-   if (!cart->loads || !cartridge_create_access_arrays(base, cart->size))
+   if (!cart->loads)
       return false;
 
    memcpy(cart->loads, image, size);
@@ -203,7 +203,7 @@ static void reset(cartridge_t *base)
 
 static void install(cartridge_t *base)
 {
-   cartridge_claim_pages(base, 0x1000, 0x2000, SYSTEM_PAGE_READ);
+   cartridge_claim_pages(base, 0x1000, 0x2000);
    configure((cart_ar_t*)base, 0);
 }
 
@@ -260,11 +260,10 @@ static void load_into_ram(cart_ar_t *cart, uint8_t number)
    }
 
    /* For the BIOS: the configuration, and where to start */
-   system_poke(system, 0xfe, header[0], SYSTEM_ACCESS_NONE);
-   system_poke(system, 0xff, header[1], SYSTEM_ACCESS_NONE);
-   system_poke(system, 0x80, header[2], SYSTEM_ACCESS_NONE);
+   system_poke(system, 0xfe, header[0]);
+   system_poke(system, 0xff, header[1]);
+   system_poke(system, 0x80, header[2]);
 
-   cart->base.bank_changed = true;
    if (success && pages_ok)
    {
       sprintf(text, "Supercharger load #%u done", (unsigned)number);
@@ -272,10 +271,9 @@ static void load_into_ram(cart_ar_t *cart, uint8_t number)
    }
 }
 
-/* What any access does. Whether it wrote to RAM */
-static bool access_byte(cart_ar_t *cart, uint16_t address)
+/* What any access does */
+static void access_byte(cart_ar_t *cart, uint16_t address)
 {
-   bool written          = false;
    const uint32_t now    = cart->base.system->cpu->number_of_distinct_accesses;
 
    /* TODO: handle a wrap around of the counter */
@@ -297,44 +295,32 @@ static bool access_byte(cart_ar_t *cart, uint16_t address)
          && now == cart->distinct_accesses + WRITE_DELAY)
    {
       if (!(address & 0x0800) || cart->offset[1] != CART_AR_RAM_SIZE)
-      {
          MEMORY_AT(cart, address) = cart->data_hold;
-         written                  = true;
-      }
       cart->write_pending = false;
    }
-
-   return written;
 }
 
 static uint8_t peek(cartridge_t *base, uint16_t address)
 {
    cart_ar_t *cart = (cart_ar_t*)base;
 
-   /* The debugger must not change anything */
+   /* A cheat that looks at the ROM must not change anything */
    if (!base->hotspots_locked)
    {
       /* The BIOS asks for a load, whose number is at $80 */
       if ((address & CARTRIDGE_ADDRESS_MASK) == 0x1850 && cart->offset[1] == CART_AR_RAM_SIZE)
-         load_into_ram(cart, system_peek(base->system, 0x0080, SYSTEM_ACCESS_NONE));
-      else if (access_byte(cart, address))
-         system_set_dirty_page(base->system, address);
+         load_into_ram(cart, system_peek(base->system, 0x0080));
+      else
+         access_byte(cart, address);
    }
 
    return MEMORY_AT(cart, address);
 }
 
-static bool poke(cartridge_t *base, uint16_t address, uint8_t value)
+static void poke(cartridge_t *base, uint16_t address, uint8_t value)
 {
    (void)value;
-   return access_byte((cart_ar_t*)base, address);
-}
-
-static system_access_flags_t *access_flags(cartridge_t *base, uint16_t address)
-{
-   const cart_ar_t *cart = (const cart_ar_t*)base;
-
-   return &base->rom_access_base[(address & 0x07ff) + cart->offset[(address & 0x0800) ? 1 : 0]];
+   access_byte((cart_ar_t*)base, address);
 }
 
 static uint16_t bank_count(const cartridge_t *base)
@@ -414,6 +400,5 @@ static bool load(cartridge_t *base, serializer_t *in)
 
 const cartridge_ops_t cart_ar_ops = {
    "CartridgeAR", sizeof(cart_ar_t), setup, cart_free, install, reset, NULL, peek, poke,
-   save, load, bank_count, bank, get_bank, patch, image_of, NULL, access_flags, NULL, NULL, NULL, NULL,
-   NULL
+   save, load, bank_count, bank, get_bank, patch, image_of, NULL, NULL, NULL, NULL
 };

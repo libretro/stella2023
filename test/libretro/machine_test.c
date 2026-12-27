@@ -29,7 +29,7 @@
        src/emucore/tia/tia_input.c src/emucore/tia/delay_queue.c \
        src/emucore/tia/draw_counter_decodes.c \
        src/emucore/tia/frame-manager/frame_manager.c \
-       src/emucore/settings.c src/common/audio_settings.c \
+       src/emucore/settings.c \
        libretro-common/string/stdstring.c libretro-common/string/rstrtod.c \
        libretro-common/compat/compat_strl.c \
        libretro-common/encodings/encoding_utf.c -lm -o machine_test \
@@ -74,7 +74,6 @@ static void cart_install(void *data, system_t *system)
    (void)data;
    memset(&page, 0, sizeof(page));
    page.device = &cart;
-   page.type   = SYSTEM_PAGE_READ;
    for (address = 0x1000; address < 0x2000; address += SYSTEM_PAGE_SIZE)
       system_set_page_access(system, address, &page);
 }
@@ -154,14 +153,15 @@ static const uint8_t read_ports[] = {
 static const uint8_t *run(machine_t *machine)
 {
    m6532_update(&machine->riot);
-   machine_run(machine, NULL, 200);
+   machine_run(machine, 200);
    return machine->riot.ram;
 }
 
 static void test_ports(void)
 {
+   static const uint8_t invalid[] = { 0xea, 0x02 };
    const uint8_t *ram;
-   dispatch_result_t result;
+   uint64_t start_cycles;
    controller_t *controllers[2];
    machine_t *machine;
 
@@ -199,9 +199,12 @@ static void test_ports(void)
    m6532_update(&machine->riot);
    check(machine->riot.interrupt_flag == M6532_PA7_BIT, "unless it is asked for");
 
-   dispatch_result_init(&result);
-   machine_run(machine, &result, 100);
-   check(result.status == DISPATCH_OK && result.cycles >= 100, "a run tells how it ended");
+   start_cycles = machine->system.cycles;
+   check(machine_run(machine, 100) && machine->system.cycles >= start_cycles + 100,
+         "a run takes the cycles it is given");
+   stop(machine, controllers);
+   machine = start(invalid, sizeof(invalid), controllers, CONTROLLER_JOYSTICK);
+   check(!machine_run(machine, 100) && machine->cpu.pc == 0xf002, "an invalid instruction ends it");
    stop(machine, controllers);
 }
 
@@ -225,7 +228,7 @@ static void test_analog(void)
    events_set(&events, EVENT_LeftKeyboard1, 1);
    events_set(&events, EVENT_RightKeyboard1 + 1, 1);
    m6532_update(&machine->riot);
-   machine_run(machine, NULL, 5000);
+   machine_run(machine, 5000);
    ram = machine->riot.ram;
    check(!(ram[0] & 0x80), "1 on the left one");
    check((ram[1] & 0x80) != 0, "but not 2");
@@ -255,7 +258,7 @@ static void test_state(void)
    events_set(&events, EVENT_ConsoleRightDiffA, 0);
    events_set(&events, EVENT_ConsoleRightDiffB, 1);
    run(machine);
-   machine_run(machine, NULL, MACHINE_FRAME_CYCLES);
+   machine_run(machine, MACHINE_FRAME_CYCLES);
    check(!switches_is_set(&machine->switches, SWITCH_RIGHT_A), "something changes");
 
    serializer_init_read(&stream, state[0], size);

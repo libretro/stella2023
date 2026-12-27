@@ -262,9 +262,6 @@
     <ClCompile Include="..\..\emucore\machine.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
-    <ClCompile Include="..\..\common\audio_settings.c">
-      <CompileAs>CompileAsC</CompileAs>
-    </ClCompile>
     <ClCompile Include="..\..\emucore\def_props.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
@@ -275,9 +272,6 @@
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
     <ClCompile Include="..\..\emucore\console.c">
-      <CompileAs>CompileAsC</CompileAs>
-    </ClCompile>
-    <ClCompile Include="..\..\emucore\emulation_timing.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
     <ClCompile Include="..\..\emucore\cart_create.c">
@@ -313,9 +307,7 @@
     <ClInclude Include="..\..\common\picture.h" />
     <ClInclude Include="..\..\common\tv_filters\ntsc_filter.h" />
     <ClInclude Include="..\..\emucore\console.h" />
-    <ClInclude Include="..\..\emucore\emulation_timing.h" />
     <ClInclude Include="..\..\emucore\cart_create.h" />
-    <ClInclude Include="..\..\common\audio_settings.h" />
     <ClInclude Include="..\..\emucore\properties.h" />
     <ClInclude Include="..\..\emucore\settings.h" />
     <ClInclude Include="..\..\emucore\switches.h" />
@@ -347,7 +339,6 @@
     <ClInclude Include="..\..\emucore\system.h" />
     <ClInclude Include="..\..\emucore\m6502.h" />
     <ClInclude Include="..\..\emucore\m6532.h" />
-    <ClInclude Include="..\..\emucore\dispatch_result.h" />
     <ClInclude Include="..\..\emucore\tia\tia.h" />
     <ClInclude Include="..\..\emucore\tia\tia_constants.h" />
     <ClInclude Include="..\..\emucore\tia\delay_queue.h" />

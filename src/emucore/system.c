@@ -33,10 +33,9 @@ static uint8_t tia_device_peek(void *data, uint16_t address)
    return tia_peek((tia_t*)data, address);
 }
 
-static bool tia_device_poke(void *data, uint16_t address, uint8_t value)
+static void tia_device_poke(void *data, uint16_t address, uint8_t value)
 {
    tia_poke((tia_t*)data, address, value);
-   return true;
 }
 
 static uint8_t riot_device_peek(void *data, uint16_t address)
@@ -44,9 +43,9 @@ static uint8_t riot_device_peek(void *data, uint16_t address)
    return m6532_peek((m6532_t*)data, address);
 }
 
-static bool riot_device_poke(void *data, uint16_t address, uint8_t value)
+static void riot_device_poke(void *data, uint16_t address, uint8_t value)
 {
-   return m6532_poke((m6532_t*)data, address, value);
+   m6532_poke((m6532_t*)data, address, value);
 }
 
 void system_init(system_t *system, rng_t *rng, m6502_t *cpu, m6532_t *riot, tia_t *tia,
@@ -78,10 +77,7 @@ void system_init(system_t *system, rng_t *rng, m6502_t *cpu, m6532_t *riot, tia_
 
    /* Nothing is on the bus yet */
    for (page = 0; page < SYSTEM_NUM_PAGES; ++page)
-   {
       system->page_access_table[page].device = &system->null_device;
-      system->page_access_table[page].type   = SYSTEM_PAGE_READ;
-   }
 }
 
 void system_install_tia(system_t *system, system_device_t *device)
@@ -91,7 +87,6 @@ void system_install_tia(system_t *system, system_device_t *device)
 
    memset(&access, 0, sizeof(access));
    access.device = device;
-   access.type   = SYSTEM_PAGE_READWRITE;
 
    /* All mirrors of ($00 - $3F) in the lower 4K of the address space */
    for (address = 0; address < 0x1000; address += SYSTEM_PAGE_SIZE)
@@ -106,7 +101,6 @@ void system_install_riot(system_t *system, system_device_t *device)
 
    memset(&access, 0, sizeof(access));
    access.device = device;
-   access.type   = SYSTEM_PAGE_READWRITE;
 
    /* All mirrors of zero page RAM ($80 - $FF), the stack and the I/O
       registers */
@@ -137,9 +131,6 @@ void system_reset(system_t *system, bool autodetect)
    if (system->cart->reset)
       system->cart->reset(system->cart->data);
    m6502_reset(system->cpu);  /* Must always be reset last */
-
-   /* There are no dirty pages upon startup */
-   system_clear_dirty_pages(system);
 }
 
 void system_console_changed(system_t *system, enum console_timing timing)
@@ -149,23 +140,12 @@ void system_console_changed(system_t *system, enum console_timing timing)
       system->cart->console_changed(system->cart->data, timing);
 }
 
-void system_clear_dirty_pages(system_t *system)
-{
-   memset(system->page_is_dirty_table, 0, sizeof(system->page_is_dirty_table));
-}
-
-#define track_access(access, address, flags, counter, is_write) ((void)(flags))
-
-uint8_t system_peek(system_t *system, uint16_t address, system_access_flags_t flags)
+uint8_t system_peek(system_t *system, uint16_t address)
 {
    const system_page_access_t *access = system_get_page_access(system, address);
-   uint8_t result;
-
-   track_access(access, address, flags, rom_peek_counter, false);
-
    /* See if this page uses direct accessing or not */
-   result = access->direct_peek_base
-      ? *(access->direct_peek_base + (address & SYSTEM_PAGE_MASK))
+   const uint8_t result = access->direct_peek_base
+      ? access->direct_peek_base[address & SYSTEM_PAGE_MASK]
       : access->device->peek(access->device->data, address);
 
    system->data_bus_state = result;
@@ -173,25 +153,15 @@ uint8_t system_peek(system_t *system, uint16_t address, system_access_flags_t fl
    return result;
 }
 
-void system_poke(system_t *system, uint16_t address, uint8_t value,
-                 system_access_flags_t flags)
+void system_poke(system_t *system, uint16_t address, uint8_t value)
 {
-   const uint16_t page                = system_page_of(address);
-   const system_page_access_t *access = &system->page_access_table[page];
-
-   track_access(access, address, flags, rom_poke_counter, true);
+   const system_page_access_t *access = system_get_page_access(system, address);
 
    /* See if this page uses direct accessing or not */
    if (access->direct_poke_base)
-   {
-      /* Since we have direct access to this poke, we can dirty its page */
-      *(access->direct_poke_base + (address & SYSTEM_PAGE_MASK)) = value;
-      system->page_is_dirty_table[page] = true;
-   }
-   else
-      /* The specific device informs us if the poke succeeded */
-      system->page_is_dirty_table[page] = access->device->poke
-         ? access->device->poke(access->device->data, address, value) : false;
+      access->direct_poke_base[address & SYSTEM_PAGE_MASK] = value;
+   else if (access->device->poke)
+      access->device->poke(access->device->data, address, value);
 
    system->data_bus_state = value;
 }

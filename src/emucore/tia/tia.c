@@ -1497,16 +1497,6 @@ static void player_load(const tia_t *tia, tia_player_t *pl, serializer_t *in)
 /* The chip                                                               */
 /* ---------------------------------------------------------------------- */
 
-/* Remember what the byte the CPU just wrote was used for. */
-#define data_used(tia, kind) ((void)0)
-
-#define TIA_DATA_GFX  SYSTEM_ACCESS_GFX
-#define TIA_DATA_PGFX SYSTEM_ACCESS_PGFX
-#define TIA_DATA_COL  SYSTEM_ACCESS_COL
-#define TIA_DATA_PCOL SYSTEM_ACCESS_PCOL
-#define TIA_DATA_BCOL SYSTEM_ACCESS_BCOL
-#define TIA_DATA_AUD  SYSTEM_ACCESS_AUD
-
 uint8_t tia_position(const tia_t *tia)
 {
    const uint8_t real_hctr = (uint8_t)(tia->hctr - tia->hctr_delta);
@@ -2233,20 +2223,27 @@ static void delayed_write(tia_t *tia, uint8_t address, uint8_t value)
 static void cycle(tia_t *tia, uint32_t color_clocks)
 {
    uint32_t i;
+   /* Nothing below looks at these two, or at the time */
+   unsigned index        = tia->delay_queue.index;
+   uint8_t audio_counter = tia->audio.counter;
 
    for (i = 0; i < color_clocks; ++i)
    {
-      uint8_t j;
-      delay_queue_member_t *due = &tia->delay_queue.members[tia->delay_queue.index];
+      delay_queue_member_t *due = &tia->delay_queue.members[index];
 
       /* The writes that take effect on this clock. */
-      for (j = 0; j < due->size; ++j)
+      if (due->size)
       {
-         delayed_write(tia, due->entries[j].address, due->entries[j].value);
-         tia->delay_queue.indices[due->entries[j].address] = 0xFF;
+         uint8_t j;
+
+         for (j = 0; j < due->size; ++j)
+         {
+            delayed_write(tia, due->entries[j].address, due->entries[j].value);
+            tia->delay_queue.indices[due->entries[j].address] = 0xFF;
+         }
+         due->size = 0;
       }
-      due->size = 0;
-      tia->delay_queue.index = (tia->delay_queue.index + 1) % DELAY_QUEUE_LENGTH;
+      index = (index + 1) % DELAY_QUEUE_LENGTH;
 
       tia->collision_update_required  = tia->collision_update_scheduled;
       tia->collision_update_scheduled = false;
@@ -2274,10 +2271,12 @@ static void cycle(tia_t *tia, uint32_t color_clocks)
       if (++tia->hctr >= TIA_H_CLOCKS)
          next_line(tia);
 
-      tia_audio_tick(&tia->audio);
-
-      ++tia->timestamp;
+      tia_audio_tick(&tia->audio, audio_counter);
    }
+
+   tia->delay_queue.index  = (uint8_t)index;
+   tia->audio.counter      = audio_counter;
+   tia->timestamp         += color_clocks;
 }
 
 void tia_update_emulation(tia_t *tia)
@@ -2710,37 +2709,31 @@ void tia_poke(tia_t *tia, uint16_t address, uint8_t value)
       case AUDV0:
          tia_audio_channel_audv(&tia->audio.channel0, value);
          tia->shadow_registers[address] = value;
-         data_used(tia, TIA_DATA_AUD);
          break;
 
       case AUDV1:
          tia_audio_channel_audv(&tia->audio.channel1, value);
          tia->shadow_registers[address] = value;
-         data_used(tia, TIA_DATA_AUD);
          break;
 
       case AUDF0:
          tia_audio_channel_audf(&tia->audio.channel0, value);
          tia->shadow_registers[address] = value;
-         data_used(tia, TIA_DATA_AUD);
          break;
 
       case AUDF1:
          tia_audio_channel_audf(&tia->audio.channel1, value);
          tia->shadow_registers[address] = value;
-         data_used(tia, TIA_DATA_AUD);
          break;
 
       case AUDC0:
          tia_audio_channel_audc(&tia->audio.channel0, value);
          tia->shadow_registers[address] = value;
-         data_used(tia, TIA_DATA_AUD);
          break;
 
       case AUDC1:
          tia_audio_channel_audc(&tia->audio.channel1, value);
          tia->shadow_registers[address] = value;
-         data_used(tia, TIA_DATA_AUD);
          break;
 
       case HMOVE:
@@ -2756,7 +2749,6 @@ void tia_poke(tia_t *tia, uint16_t address, uint8_t value)
             background_set_color(tia, &tia->background, value);
             tia->shadow_registers[address] = value;
          }
-         data_used(tia, TIA_DATA_BCOL);
          break;
 
       case COLUP0:
@@ -2765,7 +2757,6 @@ void tia_poke(tia_t *tia, uint16_t address, uint8_t value)
          missile_set_color(tia, &tia->missile0, value);
          player_set_color(tia, &tia->player0, value);
          tia->shadow_registers[address] = value;
-         data_used(tia, TIA_DATA_COL);
          break;
 
       case COLUP1:
@@ -2774,7 +2765,6 @@ void tia_poke(tia_t *tia, uint16_t address, uint8_t value)
          missile_set_color(tia, &tia->missile1, value);
          player_set_color(tia, &tia->player1, value);
          tia->shadow_registers[address] = value;
-         data_used(tia, TIA_DATA_COL);
          break;
 
       case CTRLPF:
@@ -2797,14 +2787,12 @@ void tia_poke(tia_t *tia, uint16_t address, uint8_t value)
             ball_set_color(tia, &tia->ball, value);
             tia->shadow_registers[address] = value;
          }
-         data_used(tia, TIA_DATA_PCOL);
          break;
 
       case PF0:
       case PF1:
       case PF2:
          delay_queue_push(&tia->delay_queue, (uint8_t)address, value, tia->pf_bits_delay);
-         data_used(tia, TIA_DATA_PGFX);
          break;
 
       case ENAM0:
@@ -2860,14 +2848,12 @@ void tia_poke(tia_t *tia, uint16_t address, uint8_t value)
       case GRP0:
          delay_queue_push(&tia->delay_queue, GRP0, value, DELAY_GRP);
          delay_queue_push(&tia->delay_queue, TIA_SHUFFLE_P1, 0, tia->pl_swap_delay);
-         data_used(tia, TIA_DATA_GFX);
          break;
 
       case GRP1:
          delay_queue_push(&tia->delay_queue, GRP1, value, DELAY_GRP);
          delay_queue_push(&tia->delay_queue, TIA_SHUFFLE_P0, 0, tia->pl_swap_delay);
          delay_queue_push(&tia->delay_queue, TIA_SHUFFLE_BL, 0, DELAY_SHUFFLE_BALL);
-         data_used(tia, TIA_DATA_GFX);
          break;
 
       case RESP0:

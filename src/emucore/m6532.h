@@ -78,7 +78,7 @@ void m6532_update(m6532_t *riot);
 void m6532_update_emulation(m6532_t *riot);
 
 uint8_t m6532_peek(m6532_t *riot, uint16_t address);
-bool m6532_poke(m6532_t *riot, uint16_t address, uint8_t value);
+void m6532_poke(m6532_t *riot, uint16_t address, uint8_t value);
 
 bool m6532_save(const m6532_t *riot, serializer_t *out);
 bool m6532_load(m6532_t *riot, serializer_t *in);

@@ -620,49 +620,46 @@ ifeq ($(STATIC_LINKING), 1)
       tia_update_analog_readout tia_update_emulation m6502_execute m6502_init \
       m6502_load m6502_ps m6502_raise_fatal m6502_reset m6502_save m6502_set_ps \
       m6532_init m6532_load m6532_peek m6532_poke m6532_reset m6532_save \
-      m6532_update m6532_update_emulation system_clear_dirty_pages \
-      system_console_changed system_init system_initialize system_install_riot \
-      system_install_tia system_load system_peek system_poke system_reset \
-      system_save thumbulator_free thumbulator_new thumbulator_run \
-      thumbulator_set_chip_type thumbulator_set_console_timing plus_rom_free \
-      plus_rom_init plus_rom_initialize plus_rom_is_probable plus_rom_load \
+      m6532_update m6532_update_emulation system_console_changed system_init \
+      system_initialize system_install_riot system_install_tia system_load \
+      system_peek system_poke system_reset system_save thumbulator_free \
+      thumbulator_new thumbulator_run thumbulator_set_chip_type \
+      thumbulator_set_console_timing plus_rom_free plus_rom_init \
+      plus_rom_initialize plus_rom_is_probable plus_rom_load \
       plus_rom_peek_hotspot plus_rom_poke_hotspot plus_rom_reset plus_rom_save \
       bankswitch_from_extension bankswitch_from_name bankswitch_list \
-      controller_list controller_type_from_prop logger_log \
-      rom_detect_bankswitch rom_detect_controller \
-      cart_enhanced_ops cart_enhanced_type cart_fa2_flash cart_wd_segments \
-      cartridge_create_access_arrays cartridge_init cartridge_initialize_ram \
-      cartridge_initialize_start_bank cartridge_peek_ram cartridge_poke_ram \
-      cart_4a50_map cart_4a50_ops cart_ar_ops cart_cm_ops cart_cty_ops \
-      cart_e7_bank_ram cart_e7_ops cart_mvc_ops cart_mvc_set_path \
-      cartridge_claim_pages cartridge_clock_rates cartridge_delete cartridge_new \
-      cartridge_ops_for cartridge_page_init cart_arm_bank cart_arm_bank_count \
-      cart_arm_call cart_arm_console_changed cart_arm_free cart_arm_get_bank \
-      cart_arm_image cart_arm_initial_state cart_arm_install cart_arm_load \
-      cart_arm_load_carried cart_arm_mix cart_arm_patch cart_arm_ram \
-      cart_arm_reset cart_arm_save cart_arm_save_carried cart_arm_set_image \
-      cart_arm_start cart_arm_update_music cart_bus_ops cart_bus_waveform \
-      cart_cdf_ops cart_cdf_waveform cart_dpcp_ops amiga_mouse_ops \
-      atari_mouse_ops atarivox_ops booster_grip_ops compumate_ops \
-      controller_analog_dead_zone controller_attached controller_auto_fire \
-      controller_delete controller_digital_dead_zone controller_link_compumate \
-      controller_load controller_load_motion controller_load_pins controller_new \
+      controller_list controller_type_from_prop logger_log rom_detect_bankswitch \
+      rom_detect_controller cart_enhanced_ops cart_enhanced_type cart_fa2_flash \
+      cart_wd_segments cartridge_init cartridge_initialize_ram \
+      cartridge_initialize_start_bank cartridge_peek_ram cart_4a50_map \
+      cart_4a50_ops cart_ar_ops cart_cm_ops cart_cty_ops cart_e7_bank_ram \
+      cart_e7_ops cart_mvc_ops cart_mvc_set_path cartridge_claim_pages \
+      cartridge_clock_rates cartridge_delete cartridge_new cartridge_ops_for \
+      cartridge_page_init cart_arm_bank cart_arm_bank_count cart_arm_call \
+      cart_arm_console_changed cart_arm_free cart_arm_get_bank cart_arm_image \
+      cart_arm_initial_state cart_arm_install cart_arm_load \
+      cart_arm_load_carried cart_arm_mix cart_arm_patch cart_arm_reset \
+      cart_arm_save cart_arm_save_carried cart_arm_set_image cart_arm_start \
+      cart_arm_update_music cart_bus_ops cart_bus_waveform cart_cdf_ops \
+      cart_cdf_waveform cart_dpcp_ops amiga_mouse_ops atari_mouse_ops \
+      atarivox_ops booster_grip_ops compumate_ops controller_analog_dead_zone \
+      controller_attached controller_auto_fire controller_delete \
+      controller_digital_dead_zone controller_link_compumate controller_load \
+      controller_load_motion controller_load_pins controller_new \
       controller_read_port controller_save controller_save_motion \
       controller_save_pins controller_set_analog controller_set_analog_dead_zone \
       controller_set_auto_fire controller_set_auto_fire_rate \
       controller_set_digital_dead_zone controller_set_mouse_sensitivity \
       controller_settings controller_write_port driving_ops \
-      driving_set_sensitivity eeprom_init eeprom_load eeprom_save \
-      eeprom_update genesis_ops joy_2b_plus_ops joystick_ops keyboard_ops \
-      kidvid_ops lightgun_ops mindlink_ops paddles_ops paddles_set_center \
+      driving_set_sensitivity eeprom_init eeprom_load eeprom_save eeprom_update \
+      genesis_ops joy_2b_plus_ops joystick_ops keyboard_ops kidvid_ops \
+      lightgun_ops mindlink_ops paddles_ops paddles_set_center \
       paddles_set_dejitter_base paddles_set_dejitter_diff \
       paddles_set_digital_sensitivity paddles_set_linearity paddles_set_range \
       paddles_set_sensitivity pointing_set_sensitivity quadtari_ops \
       savekey_close savekey_ops trak_ball_ops machine_delete machine_load \
-      machine_new machine_plug machine_run machine_save switches_init \
-      switches_update tia_bind_controllers audio_settings_buffer_size \
-      audio_settings_fragment_size audio_settings_headroom audio_settings_init \
-      audio_settings_sample_rate def_props def_props_count properties_clear \
+      machine_new machine_plug machine_save switches_init switches_update \
+      tia_bind_controllers def_props def_props_count properties_clear \
       properties_copy properties_equal properties_free properties_init \
       properties_set properties_set_default_blend properties_set_find \
       properties_set_free properties_set_init properties_set_insert \
@@ -670,17 +667,16 @@ ifeq ($(STATIC_LINKING), 1)
       settings_get_int settings_init settings_mode_get settings_mode_get_bool \
       settings_mode_get_int settings_set settings_set_int cart_create \
       console_apply_options console_close_controllers console_delete \
-      console_format_text console_new console_open_audio \
-      console_properties_changed console_refresh_rate console_set_controllers \
-      console_set_picture controller_close display_format_name \
-      emulation_timing_init emulation_timing_update tia_apply_settings \
+      console_format_text console_new console_properties_changed \
+      console_refresh_rate console_set_controllers console_set_picture \
+      controller_close display_format_name tia_apply_settings \
       mouse_control_change mouse_control_init palette_get palette_init \
       palette_load_user palette_type_from_name phosphor_blend_row \
       picture_enable_filter picture_enable_phosphor picture_init picture_render \
       picture_set_palette ntsc_filter_init ntsc_filter_render \
       ntsc_filter_set_palette ntsc_filter_set_preset ntsc_setups \
       machine_load_state machine_save_state console_load_controller_settings \
-      console_open_cart console_set_phosphor,\
+      console_open_cart console_set_phosphor console_set_sound,\
       -D$(f)=$(TARGET_NAME)_$(f))
 endif
 

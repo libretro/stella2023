@@ -159,7 +159,7 @@ static void simulate_input(console_t *console, bool pressed)
 static void run_frames(console_t *console, int frames)
 {
    while (frames-- > 0)
-      machine_run(console->machine, NULL, MACHINE_FRAME_CYCLES);
+      machine_run(console->machine, MACHINE_FRAME_CYCLES);
 }
 
 /* Run the program for a while, and look for lines as a PAL picture has them. */
@@ -231,10 +231,6 @@ void console_set_picture(console_t *console)
    tia_set_layout(tia, is_60 ? FRAME_LAYOUT_NTSC : FRAME_LAYOUT_PAL);
    tia_set_adjust_vsize(tia, settings_get_int(settings_of(console), "tia.vsizeadjust"));
    tia_set_vcenter(tia, CLAMP(vcenter, FRAME_MANAGER_MIN_VCENTER, FRAME_MANAGER_MAX_VCENTER));
-
-   console->timing.is_50hz = !is_60;
-   console->timing.console = console->machine->system.timing;
-   emulation_timing_update(&console->timing);
 }
 
 /* ---------------------------------------------------------------------- */
@@ -448,25 +444,13 @@ void console_set_phosphor(console_t *console)
 }
 
 /* ---------------------------------------------------------------------- */
-/* Sound and speed                                                        */
+/* Sound                                                                  */
 /* ---------------------------------------------------------------------- */
 
-void console_open_audio(console_t *console)
+void console_set_sound(console_t *console)
 {
-   emulation_timing_t *timing = &console->timing;
-   audio_settings_t *audio    = console->config.audio_settings;
-   const bool stereo          = audio_settings_stereo(audio) ||
-      property_is(console, PROP_CART_SOUND, "STEREO");
-
-   timing->playback_rate   = audio_settings_sample_rate(audio);
-   timing->playback_period = audio_settings_fragment_size(audio);
-   timing->extra_fragments = audio_settings_buffer_size(audio);
-   timing->headroom        = audio_settings_headroom(audio);
-   timing->speed           = settings_get_bool(settings_of(console), "turbo") ? 50.0 :
-      settings_get_double(settings_of(console), "speed");
-   emulation_timing_update(timing);
-
-   tia_set_audio_stereo(tia_of(console), stereo);
+   tia_set_audio_stereo(tia_of(console), settings_get_bool(settings_of(console), "audio.stereo") ||
+         property_is(console, PROP_CART_SOUND, "STEREO"));
 }
 
 /* ---------------------------------------------------------------------- */
@@ -591,7 +575,6 @@ console_t *console_new(const console_config_t *config)
    if (!console)
       return NULL;
    console->config = *config;
-   emulation_timing_init(&console->timing);
 
    memset(&host, 0, sizeof(host));
    host.settings      = config->settings;
@@ -631,7 +614,6 @@ console_t *console_new(const console_config_t *config)
       console->format_detected =
          format_from_name(property_of(console, PROP_DISPLAY_FORMAT)) == DISPLAY_FORMAT_AUTO;
    }
-   console->chosen_format = console->format;
    machine->system.timing = formats[console->format].timing;
    console_set_picture(console);
 

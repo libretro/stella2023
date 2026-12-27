@@ -37,38 +37,29 @@ static uint16_t bank_count(const cartridge_t *base)
 
 /* 'size' bytes from 'address' on. Without 'data', writes go through poke to
    notice reads from the write port */
-static void map(cartridge_t *base, unsigned address, unsigned size, uint8_t *data,
-                size_t records)
+static void map(cartridge_t *base, unsigned address, unsigned size, uint8_t *data)
 {
    unsigned i;
    system_page_access_t page;
 
-   cartridge_page_init(base, &page, data ? SYSTEM_PAGE_READ : SYSTEM_PAGE_WRITE);
+   cartridge_page_init(base, &page);
    page.direct_peek_base = data;
-   cartridge_page_records(base, &page, records);
    for (i = 0; i < size; i += SYSTEM_PAGE_SIZE)
    {
       system_set_page_access(base->system, address + i, &page);
       if (data)
          page.direct_peek_base += SYSTEM_PAGE_SIZE;
-      page.rom_access_base  += SYSTEM_PAGE_SIZE;
-      page.rom_peek_counter += SYSTEM_PAGE_SIZE;
-      page.rom_poke_counter += SYSTEM_PAGE_SIZE;
    }
 }
 
 void cart_e7_bank_ram(cart_e7_t *cart, uint16_t bank)
 {
-   /* All four have the same records */
-   const size_t records = cart->size + LARGE_RAM_SIZE;
-
    if (cart->base.hotspots_locked)
       return;
 
    cart->current_ram = bank & 3;
-   map(&cart->base, 0x1800, SMALL_RAM_SIZE, NULL, records);
-   map(&cart->base, 0x1900, SMALL_RAM_SIZE, &SMALL_RAM(cart, 0), records);
-   cart->base.bank_changed = true;
+   map(&cart->base, 0x1800, SMALL_RAM_SIZE, NULL);
+   map(&cart->base, 0x1900, SMALL_RAM_SIZE, &SMALL_RAM(cart, 0));
 }
 
 static bool bank(cartridge_t *base, uint16_t which, uint16_t segment)
@@ -85,15 +76,15 @@ static bool bank(cartridge_t *base, uint16_t which, uint16_t segment)
    {
       const size_t offset = (size_t)which * CART_E7_BANK_SIZE;
 
-      map(base, 0x1000, CART_E7_BANK_SIZE, cart->image + offset, offset);
+      map(base, 0x1000, CART_E7_BANK_SIZE, cart->image + offset);
    }
    else
    {
-      map(base, 0x1000, LARGE_RAM_SIZE, NULL, cart->size);
-      map(base, 0x1000 + LARGE_RAM_SIZE, LARGE_RAM_SIZE, cart->ram, cart->size);
+      map(base, 0x1000, LARGE_RAM_SIZE, NULL);
+      map(base, 0x1000 + LARGE_RAM_SIZE, LARGE_RAM_SIZE, cart->ram);
    }
 
-   return base->bank_changed = true;
+   return true;
 }
 
 static bool setup(cartridge_t *base, const uint8_t *image, size_t size)
@@ -104,7 +95,7 @@ static bool setup(cartridge_t *base, const uint8_t *image, size_t size)
               : size / CART_E7_BANK_SIZE * CART_E7_BANK_SIZE;
    cart->ram_bank = bank_count(base) - 1;
    cart->image    = (uint8_t*)calloc(cart->size, 1);
-   if (!cart->image || !cartridge_create_access_arrays(base, cart->size + CART_E7_RAM_SIZE))
+   if (!cart->image)
       return false;
 
    memcpy(cart->image, image, size < cart->size ? size : cart->size);
@@ -143,10 +134,9 @@ static void install(cartridge_t *base)
    const size_t offset = (size_t)cart->ram_bank * CART_E7_BANK_SIZE;
 
    /* The page with the hotspots, and before it the rest of the last bank */
-   cartridge_page_init(base, &page, SYSTEM_PAGE_READ);
-   cartridge_page_records(base, &page, 0x1fc0);
+   cartridge_page_init(base, &page);
    system_set_page_access(base->system, 0x1fc0, &page);
-   map(base, 0x1a00, 0x05c0, cart->image + offset + 0x0200, offset + 0x0200);
+   map(base, 0x1a00, 0x05c0, cart->image + offset + 0x0200);
    cart->current_bank[1] = cart->ram_bank;
 
    cart_e7_bank_ram(cart, 0);
@@ -202,35 +192,21 @@ static uint8_t peek(cartridge_t *base, uint16_t address)
                     + (offset & (CART_E7_BANK_SIZE - 1))];
 }
 
-static bool poke(cartridge_t *base, uint16_t address, uint8_t value)
+static void poke(cartridge_t *base, uint16_t address, uint8_t value)
 {
-   uint8_t ignored       = 0;
    cart_e7_t *cart       = (cart_e7_t*)base;
    const uint16_t offset = address & CARTRIDGE_ROM_MASK;
 
    if (plus_rom_is_valid(&base->plus_rom)
          && plus_rom_poke_hotspot(&base->plus_rom, address, value))
-      return true;
+      return;
 
    check_switch(base, offset);
 
    if (cart->current_bank[0] == cart->ram_bank && offset < LARGE_RAM_SIZE)
-      cartridge_poke_ram(base, &cart->ram[offset], address, value);
+      cart->ram[offset] = value;
    else if (offset >= 0x0800 && offset <= 0x08ff)
-      cartridge_poke_ram(base, &SMALL_RAM(cart, offset), address, value);
-   else
-   {
-      /* A write to a read port does nothing but tell the debugger */
-      if ((offset >= 0x0900 && offset <= 0x09ff)
-            || (cart->current_bank[0] == cart->ram_bank && offset < 0x0800))
-      {
-         cartridge_poke_ram(base, &ignored, address, value);
-         base->ram_write_access = address;
-      }
-      return false;
-   }
-
-   return true;
+      SMALL_RAM(cart, offset) = value;
 }
 
 static uint16_t get_bank(const cartridge_t *base, uint16_t address)
@@ -251,7 +227,7 @@ static bool patch(cartridge_t *base, uint16_t address, uint8_t value)
       cart->image[(size_t)cart->current_bank[address >> 11] * CART_E7_BANK_SIZE
                 + (address & (CART_E7_BANK_SIZE - 1))] = value;
 
-   return base->bank_changed = true;
+   return true;
 }
 
 static const uint8_t *image_of(const cartridge_t *base, size_t *size)
@@ -294,6 +270,5 @@ static bool load(cartridge_t *base, serializer_t *in)
 
 const cartridge_ops_t cart_e7_ops = {
    "CartridgeE7", sizeof(cart_e7_t), setup, cart_free, install, reset, NULL, peek, poke,
-   save, load, bank_count, bank, get_bank, patch, image_of, NULL, NULL, NULL, NULL, NULL, NULL,
-   NULL
+   save, load, bank_count, bank, get_bank, patch, image_of, NULL, NULL, NULL, NULL
 };

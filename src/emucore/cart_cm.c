@@ -41,40 +41,29 @@ static bool bank(cartridge_t *base, uint16_t which, uint16_t segment)
    cart->bank_offset = (which & 3) << 12;
 
    /* The lower half is always ROM */
-   cartridge_page_init(base, &page, SYSTEM_PAGE_READ);
+   cartridge_page_init(base, &page);
    for (address = 0x1000; address < 0x1800; address += SYSTEM_PAGE_SIZE)
    {
       const unsigned offset = cart->bank_offset + (address & CARTRIDGE_ROM_MASK);
 
       page.direct_peek_base = &cart->image[offset];
-      cartridge_page_records(base, &page, offset);
       system_set_page_access(base->system, address, &page);
    }
 
    /* The upper one can be RAM, for reading, writing or both */
-   page.type = SYSTEM_PAGE_READWRITE;
    for (address = 0x1800; address < 0x2000; address += SYSTEM_PAGE_SIZE)
    {
       const unsigned in_ram = address & (CART_CM_RAM_SIZE - 1);
 
-      if (cart->swcha & SWCHA_NO_RAM)
-      {
-         const unsigned offset = cart->bank_offset + (address & CARTRIDGE_ROM_MASK);
-
-         page.direct_peek_base = &cart->image[offset];
-         cartridge_page_records(base, &page, offset);
-      }
-      else
-      {
-         page.direct_peek_base = &cart->ram[in_ram];
-         cartridge_page_records(base, &page, cart->bank_offset + in_ram);
-      }
+      page.direct_peek_base = cart->swcha & SWCHA_NO_RAM
+                            ? &cart->image[cart->bank_offset + (address & CARTRIDGE_ROM_MASK)]
+                            : &cart->ram[in_ram];
       page.direct_poke_base = (cart->swcha & (SWCHA_NO_RAM | SWCHA_RAM_WRITE)) == SWCHA_RAM_WRITE
                             ? &cart->ram[in_ram] : NULL;
       system_set_page_access(base->system, address, &page);
    }
 
-   return base->bank_changed = true;
+   return true;
 }
 
 static bool setup(cartridge_t *base, const uint8_t *image, size_t size)
@@ -83,7 +72,7 @@ static bool setup(cartridge_t *base, const uint8_t *image, size_t size)
 
    cart->swcha = 0xff;
    cart->image = (uint8_t*)calloc(CART_CM_IMAGE_SIZE, 1);
-   if (!cart->image || !cartridge_create_access_arrays(base, CART_CM_IMAGE_SIZE))
+   if (!cart->image)
       return false;
 
    memcpy(cart->image, image, size < CART_CM_IMAGE_SIZE ? size : CART_CM_IMAGE_SIZE);
@@ -120,7 +109,7 @@ static uint8_t peek(cartridge_t *base, uint16_t address)
    return m6532_peek(base->system->riot, address);
 }
 
-static bool poke(cartridge_t *base, uint16_t address, uint8_t value)
+static void poke(cartridge_t *base, uint16_t address, uint8_t value)
 {
    cart_cm_t *cart = (cart_cm_t*)base;
 
@@ -139,8 +128,6 @@ static bool poke(cartridge_t *base, uint16_t address, uint8_t value)
       }
       m6532_poke(base->system->riot, address, value);
    }
-
-   return base->bank_changed;
 }
 
 static uint16_t bank_count(const cartridge_t *base)
@@ -165,7 +152,7 @@ static bool patch(cartridge_t *base, uint16_t address, uint8_t value)
    else
       cart->image[cart->bank_offset + (address & CARTRIDGE_ROM_MASK)] = value;
 
-   return base->bank_changed = true;
+   return true;
 }
 
 static const uint8_t *image_of(const cartridge_t *base, size_t *size)
@@ -201,6 +188,5 @@ static bool load(cartridge_t *base, serializer_t *in)
 
 const cartridge_ops_t cart_cm_ops = {
    "CartridgeCM", sizeof(cart_cm_t), setup, cart_free, install, reset, NULL, peek, poke,
-   save, load, bank_count, bank, get_bank, patch, image_of, NULL, NULL, NULL, NULL, NULL, NULL,
-   NULL
+   save, load, bank_count, bank, get_bank, patch, image_of, NULL, NULL, NULL, NULL
 };

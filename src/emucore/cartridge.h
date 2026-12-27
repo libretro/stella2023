@@ -31,9 +31,8 @@
 #include "system.h"
 
 /*
-  What every cartridge has, whatever its bankswitching: the access records of
-  its ROM, the write port reads of its RAM, its startup bank, and the PlusROM
-  it may be.
+  What every cartridge has, whatever its bankswitching: the write port reads of
+  its RAM, its startup bank, and the PlusROM it may be.
 */
 
 RETRO_BEGIN_DECLS
@@ -44,15 +43,6 @@ RETRO_BEGIN_DECLS
 #define CARTRIDGE_ROM_MASK     0x0fff
 
 struct cartridge;
-
-/* For those that show several banks at a time, or some of RAM */
-typedef struct cartridge_segments
-{
-   uint16_t (*count)(const struct cartridge *cart);
-   uint16_t (*bank)(const struct cartridge *cart, uint16_t segment);
-   uint16_t (*ram_bank_count)(const struct cartridge *cart);
-   bool (*can_execute)(const struct cartridge *cart, uint16_t pc);
-} cartridge_segments_t;
 
 /* A kind of cartridge. What is NULL has nothing to do, but only where that is
    said. 'struct cartridge' is the first member of its own type. */
@@ -70,7 +60,7 @@ typedef struct cartridge_ops
    void (*reset)(struct cartridge *cart);
    void (*console_changed)(struct cartridge *cart, unsigned timing);  /* or NULL */
    uint8_t (*peek)(struct cartridge *cart, uint16_t address);
-   bool (*poke)(struct cartridge *cart, uint16_t address, uint8_t value);
+   void (*poke)(struct cartridge *cart, uint16_t address, uint8_t value);
    bool (*save)(const struct cartridge *cart, serializer_t *out);
    bool (*load)(struct cartridge *cart, serializer_t *in);
 
@@ -79,11 +69,6 @@ typedef struct cartridge_ops
    uint16_t (*get_bank)(const struct cartridge *cart, uint16_t address);
    bool (*patch)(struct cartridge *cart, uint16_t address, uint8_t value);
    const uint8_t *(*image)(const struct cartridge *cart, size_t *size);
-   /* RAM that a high score can be kept in, or NULL */
-   const uint8_t *(*ram)(const struct cartridge *cart, size_t *size);
-
-   /* Where the flags of an address are, or NULL if the pages say it all */
-   system_access_flags_t *(*access_flags)(struct cartridge *cart, uint16_t address);
 
    /* What a frame that is undone doesn't take back by itself, or NULL */
    void (*save_carried)(const struct cartridge *cart, serializer_t *out);
@@ -92,7 +77,6 @@ typedef struct cartridge_ops
    /* What the name of a file kept for it starts with, or NULL */
    void (*set_nvram_file)(struct cartridge *cart, const char *path);
 
-   const cartridge_segments_t *segments;   /* or NULL */
    /* Has the system call something quicker than the operations, or NULL */
    void (*device)(struct cartridge *cart);
 } cartridge_ops_t;
@@ -104,21 +88,13 @@ typedef struct cartridge
    system_t *system;
    system_device_t device;    /* what the system and the pages of it call */
 
-   /* One flag and two counters, of reads and of writes, for each ROM byte */
-   system_access_flags_t *rom_access_base;
-   system_access_counter_t *rom_access_counter;
-
    const settings_t *settings;
    plus_rom_t plus_rom;
 
-   uint32_t access_size;
    enum bankswitch_type scheme;
    enum bankswitch_type image_type;   /* of the whole file, if that has several games */
    uint16_t start_bank;
    int wanted_bank;           /* to start with, by its ROM properties, or -1 */
-
-   /* Of the current instruction, 0 for none */
-   uint16_t ram_write_access;
 
    /* What a read from the write port of RAM gets */
    uint8_t write_port_values[256];
@@ -126,8 +102,7 @@ typedef struct cartridge
    char game[8];              /* which of them it is, for behind a name */
    char about[64];
 
-   bool bank_changed;
-   bool hotspots_locked;
+   bool hotspots_locked;      /* a cheat looks around: nothing may change */
    bool random_hotspots;
 } cartridge_t;
 
@@ -143,13 +118,8 @@ cartridge_t *cartridge_new(enum bankswitch_type type);
 /* Takes it back, with all it has */
 void cartridge_delete(cartridge_t *cart);
 
-/* False if there is no memory for them */
-bool cartridge_create_access_arrays(cartridge_t *cart, size_t size);
-
 /* A read from the write port, which writes what it gets to 'dest'. */
 uint8_t cartridge_peek_ram(cartridge_t *cart, uint8_t *dest, uint16_t address);
-/* A write to the write port. */
-void cartridge_poke_ram(cartridge_t *cart, uint8_t *dest, uint16_t address, uint8_t value);
 
 /* Fills RAM with 'value', or with random bytes if that is configured */
 void cartridge_initialize_ram(cartridge_t *cart, uint8_t *ram, size_t size, uint8_t value);
@@ -160,14 +130,9 @@ uint16_t cartridge_initialize_start_bank(cartridge_t *cart, uint16_t default_ban
                                          uint16_t bank_count, bool may_be_random);
 
 /* A page that asks the cartridge for everything */
-void cartridge_page_init(cartridge_t *cart, system_page_access_t *page, uint8_t type);
-/* Its accesses are recorded from 'offset' of the ROM on */
-#define cartridge_page_records(cart, page, offset) \
-   ((page)->rom_access_base  = (cart)->rom_access_base + (offset), \
-    (page)->rom_peek_counter = (cart)->rom_access_counter + (offset), \
-    (page)->rom_poke_counter = (page)->rom_peek_counter + (cart)->access_size)
+void cartridge_page_init(cartridge_t *cart, system_page_access_t *page);
 /* Accesses from 'first' up to 'end' come to the cartridge */
-void cartridge_claim_pages(cartridge_t *cart, unsigned first, unsigned end, uint8_t type);
+void cartridge_claim_pages(cartridge_t *cart, unsigned first, unsigned end);
 
 /* The CPU clock of NTSC, PAL and SECAM */
 extern const double cartridge_clock_rates[3];

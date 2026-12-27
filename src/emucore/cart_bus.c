@@ -166,7 +166,7 @@ static uint8_t peek(cartridge_t *base, uint16_t address)
    rom      = &cart->arm.program[cart->arm.bank_offset + address];
    value    = rom[0];
 
-   /* Nothing changes when it's the debugger that reads */
+   /* Nothing changes when a cheat looks at the ROM */
    if (base->hotspots_locked)
       return value;
 
@@ -302,13 +302,13 @@ static void poke_bus3(cart_bus_t *cart, uint16_t address, uint8_t value)
    }
 }
 
-static bool poke(cartridge_t *base, uint16_t address, uint8_t value)
+static void poke(cartridge_t *base, uint16_t address, uint8_t value)
 {
    cart_bus_t *cart = (cart_bus_t*)base;
 
    if (plus_rom_is_valid(&base->plus_rom)
          && plus_rom_poke_hotspot(&base->plus_rom, address, value))
-      return true;
+      return;
 
    if (!(address & 0x1000))
    {
@@ -317,7 +317,7 @@ static bool poke(cartridge_t *base, uint16_t address, uint8_t value)
          m6532_poke(base->system->riot, address, value);
       else if (!(address & 0x0200))
          tia_poke(base->system->tia, address, value);
-      return false;
+      return;
    }
 
    address &= CARTRIDGE_ROM_MASK;
@@ -334,8 +334,6 @@ static bool poke(cartridge_t *base, uint16_t address, uint8_t value)
          poke_bus1(cart, address, value);
          break;
    }
-
-   return false;
 }
 
 /* "BUS" is in a different place in each version of the driver */
@@ -418,8 +416,7 @@ static bool setup(cartridge_t *base, const uint8_t *image, size_t size)
       arm->bank_count = 7;
    }
 
-   if (!cartridge_create_access_arrays(base, (size_t)arm->bank_count << 12)
-         || !cart_arm_start(arm, IMAGE_SIZE, code, code + 8, 0x40001ffc, THUMB_CONFIGURE_BUS))
+   if (!cart_arm_start(arm, IMAGE_SIZE, code, code + 8, 0x40001ffc, THUMB_CONFIGURE_BUS))
       return false;
 
    initial_state(cart);
@@ -495,7 +492,6 @@ static bool load(cartridge_t *base, serializer_t *in)
 const cartridge_ops_t cart_bus_ops = {
    "CartridgeBUS", sizeof(cart_bus_t), setup, cart_arm_free, install, reset,
    cart_arm_console_changed, peek, poke, save, load, cart_arm_bank_count, cart_arm_bank,
-   cart_arm_get_bank, cart_arm_patch, cart_arm_image, cart_arm_ram, NULL,
-   cart_arm_save_carried, cart_arm_load_carried, NULL, NULL,
-   NULL
+   cart_arm_get_bank, cart_arm_patch, cart_arm_image, cart_arm_save_carried,
+   cart_arm_load_carried, NULL, NULL
 };

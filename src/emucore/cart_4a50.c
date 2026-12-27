@@ -25,9 +25,6 @@
 /* The part of the ROM that the middle and the upper segment show */
 #define UPPER_HALF 0x10000
 
-/* RAM has its access records behind those of the ROM */
-#define RECORD_SIZE (CART_4A50_IMAGE_SIZE + CART_4A50_RAM_SIZE)
-
 /* The segment, or CART_4A50_NUM_SEGMENTS for the fixed end */
 static int segment_of(uint16_t address)
 {
@@ -69,7 +66,6 @@ void cart_4a50_map(cart_4a50_t *cart, enum cart_4a50_segment segment, bool rom,
 {
    cart->is_rom[segment]    = rom;
    cart->slice[segment]     = (uint16_t)(value << (segment == CART_4A50_HIGH ? 8 : 11));
-   cart->base.bank_changed  = true;
 }
 
 static bool setup(cartridge_t *base, const uint8_t *image, size_t size)
@@ -80,7 +76,7 @@ static bool setup(cartridge_t *base, const uint8_t *image, size_t size)
 
    cart->image = (uint8_t*)calloc(CART_4A50_IMAGE_SIZE, 1);
    cart->ram   = (uint8_t*)calloc(CART_4A50_RAM_SIZE, 1);
-   if (!cart->image || !cart->ram || !cartridge_create_access_arrays(base, RECORD_SIZE))
+   if (!cart->image || !cart->ram)
       return false;
 
    /* 32K and 64K are repeated */
@@ -114,12 +110,11 @@ static void reset(cartridge_t *base)
 
    cart->last_data    = 0xff;
    cart->last_address = 0xffff;
-   base->bank_changed = true;
 }
 
 static void install(cartridge_t *base)
 {
-   cartridge_claim_pages(base, 0x1000, 0x2000, SYSTEM_PAGE_READ);
+   cartridge_claim_pages(base, 0x1000, 0x2000);
 
    /* The hotspots are among the addresses of the TIA and the RIOT, which only
       see what is passed on to them */
@@ -156,11 +151,8 @@ static void check_switch(cart_4a50_t *cart, uint16_t address, uint8_t value)
          cart_4a50_map(cart, CART_4A50_MIDDLE, false, address & 0x0f);
       /* These change A11 or A12 of the slice */
       else if ((address & 0x0e00) == 0x0400 || (address & 0x0e00) == 0x0800)
-      {
          cart->slice[address & 0x0800 ? CART_4A50_MIDDLE : CART_4A50_LOW]
             ^= address & 0x0100 ? 0x1000 : 0x0800;
-         cart->base.bank_changed = true;
-      }
    }
 
    /* And these are in the zero page: $F4 to $F7 and $FC to $FF for the upper
@@ -225,7 +217,7 @@ static uint8_t peek(cartridge_t *base, uint16_t address)
    return value;
 }
 
-static bool poke(cartridge_t *base, uint16_t address, uint8_t value)
+static void poke(cartridge_t *base, uint16_t address, uint8_t value)
 {
    cart_4a50_t *cart = (cart_4a50_t*)base;
 
@@ -234,15 +226,9 @@ static bool poke(cartridge_t *base, uint16_t address, uint8_t value)
       const int segment = segment_of(address);
 
       if (segment == CART_4A50_NUM_SEGMENTS)
-      {
-         if (check_switch_end(cart, address))
-            base->bank_changed = true;
-      }
+         check_switch_end(cart, address);
       else if (!cart->is_rom[segment])
-      {
          *byte_at(cart, address) = value;
-         base->bank_changed      = true;
-      }
    }
    else
    {
@@ -255,13 +241,6 @@ static bool poke(cartridge_t *base, uint16_t address, uint8_t value)
 
    cart->last_data    = value;
    cart->last_address = address & CARTRIDGE_ADDRESS_MASK;
-   return base->bank_changed;
-}
-
-static system_access_flags_t *access_flags(cartridge_t *base, uint16_t address)
-{
-   return address & 0x1000 ? &base->rom_access_base[offset_of((cart_4a50_t*)base, address)]
-                           : NULL;
 }
 
 static uint16_t bank_count(const cartridge_t *base)
@@ -289,7 +268,7 @@ static bool patch(cartridge_t *base, uint16_t address, uint8_t value)
 {
    *byte_at((cart_4a50_t*)base, address) = value;
 
-   return base->bank_changed = true;
+   return true;
 }
 
 static const uint8_t *image_of(const cartridge_t *base, size_t *size)
@@ -334,6 +313,5 @@ static bool load(cartridge_t *base, serializer_t *in)
 
 const cartridge_ops_t cart_4a50_ops = {
    "Cartridge4A50", sizeof(cart_4a50_t), setup, cart_free, install, reset, NULL, peek, poke,
-   save, load, bank_count, bank, get_bank, patch, image_of, NULL, access_flags, NULL, NULL, NULL, NULL,
-   NULL
+   save, load, bank_count, bank, get_bank, patch, image_of, NULL, NULL, NULL, NULL
 };

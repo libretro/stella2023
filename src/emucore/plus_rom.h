@@ -45,7 +45,7 @@ struct plus_rom_request;
 typedef struct plus_rom
 {
    const settings_t *settings;
-   /* The debugger looks around: hotspots have no effect. */
+   /* A cheat looks at the ROM: hotspots have no effect. */
    const bool *hotspots_locked;
    /* Something for the user to see */
    void (*message)(void *data, const char *text);

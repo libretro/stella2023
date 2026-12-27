@@ -24,7 +24,6 @@
 #include <retro_common_api.h>
 
 #include "controller.h"
-#include "dispatch_result.h"
 #include "m6502.h"
 #include "m6532.h"
 #include "switches.h"
@@ -60,9 +59,8 @@ void machine_delete(machine_t *machine);
 /* They stay with the caller */
 void machine_plug(machine_t *machine, controller_t *left, controller_t *right);
 
-/* Until a frame is complete or 'max_cycles' are used up. 'result' may be
-   NULL. */
-void machine_run(machine_t *machine, dispatch_result_t *result, uint64_t max_cycles);
+/* Until a frame is complete or 'max_cycles' are used up */
+#define machine_run(machine, max_cycles) m6502_execute(&(machine)->cpu, max_cycles)
 
 bool machine_save(machine_t *machine, serializer_t *out);
 bool machine_load(machine_t *machine, serializer_t *in);

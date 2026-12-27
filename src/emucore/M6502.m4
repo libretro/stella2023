@@ -30,263 +30,263 @@
 
 
 define(M6502_IMPLIED, `{
-  peek(PC, DISASM_NONE);
+  peek(PC);
 }')
 
 define(M6502_IMMEDIATE_READ, `{
-  operand = peek(PC++, DISASM_CODE);
+  operand = peek(PC++);
 }')
 
 define(M6502_IMMEDIATE_READ_DISCARD_OPERAND, `{
-  peek(PC++, DISASM_CODE);
+  peek(PC++);
 }')
 
 define(M6502_ABSOLUTE_READ, `{
-  intermediateAddress = peek(PC++, DISASM_CODE);
-  intermediateAddress |= ((uint16_t)(peek(PC++, DISASM_CODE)) << 8);
-  operand = peek(intermediateAddress, DISASM_DATA);
+  intermediateAddress = peek(PC++);
+  intermediateAddress |= ((uint16_t)(peek(PC++)) << 8);
+  operand = peek(intermediateAddress);
 }')
 
 define(M6502_ABSOLUTE_READ_DISCARD_OPERAND, `{
-  intermediateAddress = peek(PC++, DISASM_CODE);
-  intermediateAddress |= ((uint16_t)(peek(PC++, DISASM_CODE)) << 8);
-  peek(intermediateAddress, DISASM_DATA);
+  intermediateAddress = peek(PC++);
+  intermediateAddress |= ((uint16_t)(peek(PC++)) << 8);
+  peek(intermediateAddress);
 }')
 
 define(M6502_ABSOLUTE_WRITE, `{
-  operandAddress = peek(PC++, DISASM_CODE);
-  operandAddress |= ((uint16_t)(peek(PC++, DISASM_CODE)) << 8);
+  operandAddress = peek(PC++);
+  operandAddress |= ((uint16_t)(peek(PC++)) << 8);
 }')
 
 define(M6502_ABSOLUTE_READMODIFYWRITE, `{
-  operandAddress = peek(PC++, DISASM_CODE);
-  operandAddress |= ((uint16_t)(peek(PC++, DISASM_CODE)) << 8);
-  operand = peek(operandAddress, DISASM_DATA);
-  poke(operandAddress, operand, DISASM_WRITE);
+  operandAddress = peek(PC++);
+  operandAddress |= ((uint16_t)(peek(PC++)) << 8);
+  operand = peek(operandAddress);
+  poke(operandAddress, operand);
 }')
 
 define(M6502_ABSOLUTEX_READ, `{
-  const uint16_t low = peek(PC++, DISASM_CODE);
-  const uint16_t high = ((uint16_t)(peek(PC++, DISASM_CODE)) << 8);
+  const uint16_t low = peek(PC++);
+  const uint16_t high = ((uint16_t)(peek(PC++)) << 8);
   intermediateAddress = high | (uint8_t)(low + X);
   if((low + X) > 0xFF)
   {
-    peek(intermediateAddress, DISASM_NONE);
+    peek(intermediateAddress);
     intermediateAddress = (high | low) + X;
-    operand = peek(intermediateAddress, DISASM_DATA);
+    operand = peek(intermediateAddress);
   }
   else
   {
-    operand = peek(intermediateAddress, DISASM_DATA);
+    operand = peek(intermediateAddress);
   }
 }')
 
 define(M6502_ABSOLUTEX_READ_DISCARD_OPERAND, `{
-  const uint16_t low = peek(PC++, DISASM_CODE);
-  const uint16_t high = ((uint16_t)(peek(PC++, DISASM_CODE)) << 8);
+  const uint16_t low = peek(PC++);
+  const uint16_t high = ((uint16_t)(peek(PC++)) << 8);
   intermediateAddress = high | (uint8_t)(low + X);
   if((low + X) > 0xFF)
   {
-    peek(intermediateAddress, DISASM_NONE);
+    peek(intermediateAddress);
     intermediateAddress = (high | low) + X;
-    peek(intermediateAddress, DISASM_DATA);
+    peek(intermediateAddress);
   }
   else
   {
-    peek(intermediateAddress, DISASM_DATA);
+    peek(intermediateAddress);
   }
 }')
 
 define(M6502_ABSOLUTEX_WRITE, `{
-  const uint16_t low = peek(PC++, DISASM_CODE);
-  const uint16_t high = ((uint16_t)(peek(PC++, DISASM_CODE)) << 8);
-  peek(high | (uint8_t)(low + X), DISASM_NONE);
+  const uint16_t low = peek(PC++);
+  const uint16_t high = ((uint16_t)(peek(PC++)) << 8);
+  peek(high | (uint8_t)(low + X));
   operandAddress = (high | low) + X;
 }')
 
 define(M6502_ABSOLUTEX_READMODIFYWRITE, `{
-  const uint16_t low = peek(PC++, DISASM_CODE);
-  const uint16_t high = ((uint16_t)(peek(PC++, DISASM_CODE)) << 8);
-  peek(high | (uint8_t)(low + X), DISASM_NONE);
+  const uint16_t low = peek(PC++);
+  const uint16_t high = ((uint16_t)(peek(PC++)) << 8);
+  peek(high | (uint8_t)(low + X));
   operandAddress = (high | low) + X;
-  operand = peek(operandAddress, DISASM_DATA);
-  poke(operandAddress, operand, DISASM_WRITE);
+  operand = peek(operandAddress);
+  poke(operandAddress, operand);
 }')
 
 define(M6502_ABSOLUTEY_READ, `{
-  const uint16_t low = peek(PC++, DISASM_CODE);
-  const uint16_t high = ((uint16_t)(peek(PC++, DISASM_CODE)) << 8);
+  const uint16_t low = peek(PC++);
+  const uint16_t high = ((uint16_t)(peek(PC++)) << 8);
   intermediateAddress = high | (uint8_t)(low + Y);
   if((low + Y) > 0xFF)
   {
-    peek(intermediateAddress, DISASM_NONE);
+    peek(intermediateAddress);
     intermediateAddress = (high | low) + Y;
-    operand = peek(intermediateAddress, DISASM_DATA);
+    operand = peek(intermediateAddress);
   }
   else
   {
-    operand = peek(intermediateAddress, DISASM_DATA);
+    operand = peek(intermediateAddress);
   }
 }')
 
 define(M6502_ABSOLUTEY_WRITE, `{
-  const uint16_t low = peek(PC++, DISASM_CODE);
-  const uint16_t high = ((uint16_t)(peek(PC++, DISASM_CODE)) << 8);
-  peek(high | (uint8_t)(low + Y), DISASM_NONE);
+  const uint16_t low = peek(PC++);
+  const uint16_t high = ((uint16_t)(peek(PC++)) << 8);
+  peek(high | (uint8_t)(low + Y));
   operandAddress = (high | low) + Y;
 }')
 
 define(M6502_ABSOLUTEY_READMODIFYWRITE, `{
-  const uint16_t low = peek(PC++, DISASM_CODE);
-  const uint16_t high = ((uint16_t)(peek(PC++, DISASM_CODE)) << 8);
-  peek(high | (uint8_t)(low + Y), DISASM_NONE);
+  const uint16_t low = peek(PC++);
+  const uint16_t high = ((uint16_t)(peek(PC++)) << 8);
+  peek(high | (uint8_t)(low + Y));
   operandAddress = (high | low) + Y;
-  operand = peek(operandAddress, DISASM_DATA);
-  poke(operandAddress, operand, DISASM_WRITE);
+  operand = peek(operandAddress);
+  poke(operandAddress, operand);
 }')
 
 define(M6502_ZERO_READ, `{
-  intermediateAddress = peek(PC++, DISASM_CODE);
-  operand = peek(intermediateAddress, DISASM_DATA);
+  intermediateAddress = peek(PC++);
+  operand = peek(intermediateAddress);
 }')
 
 define(M6502_ZERO_READ_DISCARD_OPERAND, `{
-  intermediateAddress = peek(PC++, DISASM_CODE);
-  peek(intermediateAddress, DISASM_DATA);
+  intermediateAddress = peek(PC++);
+  peek(intermediateAddress);
 }')
 
 define(M6502_ZERO_WRITE, `{
-  operandAddress = peek(PC++, DISASM_CODE);
+  operandAddress = peek(PC++);
 }')
 
 define(M6502_ZERO_READMODIFYWRITE, `{
-  operandAddress = peek(PC++, DISASM_CODE);
-  operand = peek(operandAddress, DISASM_DATA);
-  poke(operandAddress, operand, DISASM_WRITE);
+  operandAddress = peek(PC++);
+  operand = peek(operandAddress);
+  poke(operandAddress, operand);
 }')
 
 define(M6502_ZEROX_READ, `{
-  intermediateAddress = peek(PC++, DISASM_CODE);
-  peek(intermediateAddress, DISASM_NONE);
+  intermediateAddress = peek(PC++);
+  peek(intermediateAddress);
   intermediateAddress += X;
-  operand = peek(intermediateAddress, DISASM_DATA);
+  operand = peek(intermediateAddress);
 }')
 
 define(M6502_ZEROX_READ_DISCARD_OPERAND, `{
-  intermediateAddress = peek(PC++, DISASM_CODE);
-  peek(intermediateAddress, DISASM_NONE);
+  intermediateAddress = peek(PC++);
+  peek(intermediateAddress);
   intermediateAddress += X;
-  peek(intermediateAddress, DISASM_DATA);
+  peek(intermediateAddress);
 }')
 
 define(M6502_ZEROX_WRITE, `{
-  operandAddress = peek(PC++, DISASM_CODE);
-  peek(operandAddress, DISASM_NONE);
+  operandAddress = peek(PC++);
+  peek(operandAddress);
   operandAddress = (operandAddress + X) & 0xFF;
 }')
 
 define(M6502_ZEROX_READMODIFYWRITE, `{
-  operandAddress = peek(PC++, DISASM_CODE);
-  peek(operandAddress, DISASM_NONE);
+  operandAddress = peek(PC++);
+  peek(operandAddress);
   operandAddress = (operandAddress + X) & 0xFF;
-  operand = peek(operandAddress, DISASM_DATA);
-  poke(operandAddress, operand, DISASM_WRITE);
+  operand = peek(operandAddress);
+  poke(operandAddress, operand);
 }')
 
 define(M6502_ZEROY_READ, `{
-  intermediateAddress = peek(PC++, DISASM_CODE);
-  peek(intermediateAddress, DISASM_NONE);
+  intermediateAddress = peek(PC++);
+  peek(intermediateAddress);
   intermediateAddress += Y;
-  operand = peek(intermediateAddress, DISASM_DATA);
+  operand = peek(intermediateAddress);
 }')
 
 define(M6502_ZEROY_WRITE, `{
-  operandAddress = peek(PC++, DISASM_CODE);
-  peek(operandAddress, DISASM_NONE);
+  operandAddress = peek(PC++);
+  peek(operandAddress);
   operandAddress = (operandAddress + Y) & 0xFF;
 }')
 
 define(M6502_ZEROY_READMODIFYWRITE, `{
-  operandAddress = peek(PC++, DISASM_CODE);
-  peek(operandAddress, DISASM_NONE);
+  operandAddress = peek(PC++);
+  peek(operandAddress);
   operandAddress = (operandAddress + Y) & 0xFF;
-  operand = peek(operandAddress, DISASM_DATA);
-  poke(operandAddress, operand, DISASM_WRITE);
+  operand = peek(operandAddress);
+  poke(operandAddress, operand);
 }')
 
 define(M6502_INDIRECT, `{
-  uint16_t addr = peek(PC++, DISASM_CODE);
+  uint16_t addr = peek(PC++);
   uint16_t high;
 
-  addr |= ((uint16_t)(peek(PC++, DISASM_CODE)) << 8);
+  addr |= ((uint16_t)(peek(PC++)) << 8);
 
   /* Simulate the error in the indirect addressing mode! */
   high = NOTSAMEPAGE(addr, addr + 1) ? (addr & 0xff00) : (addr + 1);
 
-  operandAddress = peek(addr, DISASM_DATA);
-  operandAddress |= ((uint16_t)(peek(high, DISASM_DATA)) << 8);
+  operandAddress = peek(addr);
+  operandAddress |= ((uint16_t)(peek(high)) << 8);
 }')
 
 define(M6502_INDIRECTX_READ, `{
-  uint8_t pointer = peek(PC++, DISASM_CODE);
-  peek(pointer, DISASM_NONE);
+  uint8_t pointer = peek(PC++);
+  peek(pointer);
   pointer += X;
-  intermediateAddress = peek(pointer++, DISASM_DATA);
-  intermediateAddress |= ((uint16_t)(peek(pointer, DISASM_DATA)) << 8);
-  operand = peek(intermediateAddress, DISASM_DATA);
+  intermediateAddress = peek(pointer++);
+  intermediateAddress |= ((uint16_t)(peek(pointer)) << 8);
+  operand = peek(intermediateAddress);
 }')
 
 define(M6502_INDIRECTX_WRITE, `{
-  uint8_t pointer = peek(PC++, DISASM_CODE);
-  peek(pointer, DISASM_NONE);
+  uint8_t pointer = peek(PC++);
+  peek(pointer);
   pointer += X;
-  operandAddress = peek(pointer++, DISASM_DATA);
-  operandAddress |= ((uint16_t)(peek(pointer, DISASM_DATA)) << 8);
+  operandAddress = peek(pointer++);
+  operandAddress |= ((uint16_t)(peek(pointer)) << 8);
 }')
 
 define(M6502_INDIRECTX_READMODIFYWRITE, `{
-  uint8_t pointer = peek(PC++, DISASM_CODE);
-  peek(pointer, DISASM_NONE);
+  uint8_t pointer = peek(PC++);
+  peek(pointer);
   pointer += X;
-  operandAddress = peek(pointer++, DISASM_DATA);
-  operandAddress |= ((uint16_t)(peek(pointer, DISASM_DATA)) << 8);
-  operand = peek(operandAddress, DISASM_DATA);
-  poke(operandAddress, operand, DISASM_WRITE);
+  operandAddress = peek(pointer++);
+  operandAddress |= ((uint16_t)(peek(pointer)) << 8);
+  operand = peek(operandAddress);
+  poke(operandAddress, operand);
 }')
 
 define(M6502_INDIRECTY_READ, `{
-  uint8_t pointer = peek(PC++, DISASM_CODE);
-  const uint16_t low = peek(pointer++, DISASM_DATA);
-  const uint16_t high = ((uint16_t)(peek(pointer, DISASM_DATA)) << 8);
+  uint8_t pointer = peek(PC++);
+  const uint16_t low = peek(pointer++);
+  const uint16_t high = ((uint16_t)(peek(pointer)) << 8);
   intermediateAddress = high | (uint8_t)(low + Y);
   if((low + Y) > 0xFF)
   {
-    peek(intermediateAddress, DISASM_NONE);
+    peek(intermediateAddress);
     intermediateAddress = (high | low) + Y;
-    operand = peek(intermediateAddress, DISASM_DATA);
+    operand = peek(intermediateAddress);
   }
   else
   {
-    operand = peek(intermediateAddress, DISASM_DATA);
+    operand = peek(intermediateAddress);
   }
 }')
 
 define(M6502_INDIRECTY_WRITE, `{
-  uint8_t pointer = peek(PC++, DISASM_CODE);
-  const uint16_t low = peek(pointer++, DISASM_DATA);
-  const uint16_t high = ((uint16_t)(peek(pointer, DISASM_DATA)) << 8);
-  peek(high | (uint8_t)(low + Y), DISASM_NONE);
+  uint8_t pointer = peek(PC++);
+  const uint16_t low = peek(pointer++);
+  const uint16_t high = ((uint16_t)(peek(pointer)) << 8);
+  peek(high | (uint8_t)(low + Y));
   operandAddress = (high | low) + Y;
 }')
 
 define(M6502_INDIRECTY_READMODIFYWRITE, `{
-  uint8_t pointer = peek(PC++, DISASM_CODE);
-  const uint16_t low = peek(pointer++, DISASM_DATA);
-  const uint16_t high = ((uint16_t)(peek(pointer, DISASM_DATA)) << 8);
-  peek(high | (uint8_t)(low + Y), DISASM_NONE);
+  uint8_t pointer = peek(PC++);
+  const uint16_t low = peek(pointer++);
+  const uint16_t high = ((uint16_t)(peek(pointer)) << 8);
+  peek(high | (uint8_t)(low + Y));
   operandAddress = (high | low) + Y;
-  operand = peek(operandAddress, DISASM_DATA);
-  poke(operandAddress, operand, DISASM_WRITE);
+  operand = peek(operandAddress);
+  poke(operandAddress, operand);
 }')
 
 define(M6502_BCC, `{
@@ -294,10 +294,10 @@ define(M6502_BCC, `{
   {
     uint16_t address;
 
-    peek(PC, DISASM_NONE);
+    peek(PC);
     address = PC + (int8_t)(operand);
     if(NOTSAMEPAGE(PC, address))
-      peek((PC & 0xFF00) | (address & 0x00FF), DISASM_NONE);
+      peek((PC & 0xFF00) | (address & 0x00FF));
     PC = address;
   }
 }')
@@ -307,10 +307,10 @@ define(M6502_BCS, `{
   {
     uint16_t address;
 
-    peek(PC, DISASM_NONE);
+    peek(PC);
     address = PC + (int8_t)(operand);
     if(NOTSAMEPAGE(PC, address))
-      peek((PC & 0xFF00) | (address & 0x00FF), DISASM_NONE);
+      peek((PC & 0xFF00) | (address & 0x00FF));
     PC = address;
   }
 }')
@@ -320,10 +320,10 @@ define(M6502_BEQ, `{
   {
     uint16_t address;
 
-    peek(PC, DISASM_NONE);
+    peek(PC);
     address = PC + (int8_t)(operand);
     if(NOTSAMEPAGE(PC, address))
-      peek((PC & 0xFF00) | (address & 0x00FF), DISASM_NONE);
+      peek((PC & 0xFF00) | (address & 0x00FF));
     PC = address;
   }
 }')
@@ -333,10 +333,10 @@ define(M6502_BMI, `{
   {
     uint16_t address;
 
-    peek(PC, DISASM_NONE);
+    peek(PC);
     address = PC + (int8_t)(operand);
     if(NOTSAMEPAGE(PC, address))
-      peek((PC & 0xFF00) | (address & 0x00FF), DISASM_NONE);
+      peek((PC & 0xFF00) | (address & 0x00FF));
     PC = address;
   }
 }')
@@ -346,10 +346,10 @@ define(M6502_BNE, `{
   {
     uint16_t address;
 
-    peek(PC, DISASM_NONE);
+    peek(PC);
     address = PC + (int8_t)(operand);
     if(NOTSAMEPAGE(PC, address))
-      peek((PC & 0xFF00) | (address & 0x00FF), DISASM_NONE);
+      peek((PC & 0xFF00) | (address & 0x00FF));
     PC = address;
   }
 }')
@@ -359,10 +359,10 @@ define(M6502_BPL, `{
   {
     uint16_t address;
 
-    peek(PC, DISASM_NONE);
+    peek(PC);
     address = PC + (int8_t)(operand);
     if(NOTSAMEPAGE(PC, address))
-      peek((PC & 0xFF00) | (address & 0x00FF), DISASM_NONE);
+      peek((PC & 0xFF00) | (address & 0x00FF));
     PC = address;
   }
 }')
@@ -372,10 +372,10 @@ define(M6502_BVC, `{
   {
     uint16_t address;
 
-    peek(PC, DISASM_NONE);
+    peek(PC);
     address = PC + (int8_t)(operand);
     if(NOTSAMEPAGE(PC, address))
-      peek((PC & 0xFF00) | (address & 0x00FF), DISASM_NONE);
+      peek((PC & 0xFF00) | (address & 0x00FF));
     PC = address;
   }
 }')
@@ -385,10 +385,10 @@ define(M6502_BVS, `{
   {
     uint16_t address;
 
-    peek(PC, DISASM_NONE);
+    peek(PC);
     address = PC + (int8_t)(operand);
     if(NOTSAMEPAGE(PC, address))
-      peek((PC & 0xFF00) | (address & 0x00FF), DISASM_NONE);
+      peek((PC & 0xFF00) | (address & 0x00FF));
     PC = address;
   }
 }')
@@ -492,7 +492,7 @@ define(M6502_ASL, `{
   C = (operand & 0x80) != 0;
 
   operand <<= 1;
-  poke(operandAddress, operand, DISASM_WRITE);
+  poke(operandAddress, operand);
 
   notZ = operand != 0;
   N = (operand & 0x80) != 0;
@@ -527,18 +527,18 @@ define(M6502_BIT, `{
 }')
 
 define(M6502_BRK, `{
-  peek(PC++, DISASM_NONE);
+  peek(PC++);
 
   B = true;
 
-  poke(0x0100 + SP--, PC >> 8, DISASM_WRITE);
-  poke(0x0100 + SP--, PC & 0x00ff, DISASM_WRITE);
-  poke(0x0100 + SP--, m6502_ps(cpu), DISASM_WRITE);
+  poke(0x0100 + SP--, PC >> 8);
+  poke(0x0100 + SP--, PC & 0x00ff);
+  poke(0x0100 + SP--, m6502_ps(cpu));
 
   I = true;
 
-  PC = peek(0xfffe, DISASM_DATA);
-  PC |= ((uint16_t)(peek(0xffff, DISASM_DATA)) << 8);
+  PC = peek(0xfffe);
+  PC |= ((uint16_t)(peek(0xffff)) << 8);
 }')
 
 define(M6502_CLC, `{
@@ -585,7 +585,7 @@ define(M6502_DCP, `{
   const uint8_t value = operand - 1;
   uint16_t value2;
 
-  poke(operandAddress, value, DISASM_WRITE);
+  poke(operandAddress, value);
 
   value2 = (uint16_t)(A) - (uint16_t)(value);
   notZ = value2 != 0;
@@ -595,7 +595,7 @@ define(M6502_DCP, `{
 
 define(M6502_DEC, `{
   const uint8_t value = operand - 1;
-  poke(operandAddress, value, DISASM_WRITE);
+  poke(operandAddress, value);
 
   notZ = value != 0;
   N = (value & 0x80) != 0;
@@ -624,7 +624,7 @@ define(M6502_EOR, `{
 
 define(M6502_INC, `{
   const uint8_t value = operand + 1;
-  poke(operandAddress, value, DISASM_WRITE);
+  poke(operandAddress, value);
 
   notZ = value != 0;
   N = (value & 0x80) != 0;
@@ -646,7 +646,7 @@ define(M6502_ISB, `{
   int32_t sum;
 
   operand = operand + 1;
-  poke(operandAddress, operand, DISASM_WRITE);
+  poke(operandAddress, operand);
 
   /* N, V, Z, C flags are the same in either mode (C calculated at the end) */
   sum = A - operand - (C ? 0 : 1);
@@ -680,16 +680,16 @@ define(M6502_JMP, `{
 }')
 
 define(M6502_JSR, `{
-  const uint8_t low = peek(PC++, DISASM_CODE);
-  peek(0x0100 + SP, DISASM_NONE);
+  const uint8_t low = peek(PC++);
+  peek(0x0100 + SP);
 
   /* It seems that the 650x does not push the address of the next instruction */
   /* on the stack it actually pushes the address of the next instruction */
   /* minus one.  This is compensated for in the RTS instruction */
-  poke(0x0100 + SP--, PC >> 8, DISASM_WRITE);
-  poke(0x0100 + SP--, PC & 0xff, DISASM_WRITE);
+  poke(0x0100 + SP--, PC >> 8);
+  poke(0x0100 + SP--, PC & 0xff);
 
-  PC = (low | ((uint16_t)(peek(PC, DISASM_CODE)) << 8));
+  PC = (low | ((uint16_t)(peek(PC)) << 8));
 }')
 
 define(M6502_LAS, `{
@@ -728,7 +728,7 @@ define(M6502_LSR, `{
   C = (operand & 0x01) != 0;
 
   operand >>= 1;
-  poke(operandAddress, operand, DISASM_WRITE);
+  poke(operandAddress, operand);
 
   notZ = operand != 0;
   N = false;
@@ -763,28 +763,28 @@ define(M6502_ORA, `{
 }')
 
 define(M6502_PHA, `{
-  poke(0x0100 + SP--, A, DISASM_WRITE);
+  poke(0x0100 + SP--, A);
 }')
 
 define(M6502_PHP, `{
-  poke(0x0100 + SP--, m6502_ps(cpu), DISASM_WRITE);
+  poke(0x0100 + SP--, m6502_ps(cpu));
 }')
 
 define(M6502_PLA, `{
-  peek(0x0100 + SP++, DISASM_NONE);
-  A = peek(0x0100 + SP, DISASM_DATA);
+  peek(0x0100 + SP++);
+  A = peek(0x0100 + SP);
   notZ = A != 0;
   N = (A & 0x80) != 0;
 }')
 
 define(M6502_PLP, `{
-  peek(0x0100 + SP++, DISASM_NONE);
-  m6502_set_ps(cpu, peek(0x0100 + SP, DISASM_DATA));
+  peek(0x0100 + SP++);
+  m6502_set_ps(cpu, peek(0x0100 + SP));
 }')
 
 define(M6502_RLA, `{
   const uint8_t value = (operand << 1) | (C ? 1 : 0);
-  poke(operandAddress, value, DISASM_WRITE);
+  poke(operandAddress, value);
 
   A &= value;
   C = (operand & 0x80) != 0;
@@ -799,7 +799,7 @@ define(M6502_ROL, `{
   C = (operand & 0x80) != 0;
 
   operand = (operand << 1) | (oldC ? 1 : 0);
-  poke(operandAddress, operand, DISASM_WRITE);
+  poke(operandAddress, operand);
 
   notZ = operand != 0;
   N = (operand & 0x80) != 0;
@@ -824,7 +824,7 @@ define(M6502_ROR, `{
   C = (operand & 0x01) != 0;
 
   operand = ((operand >> 1) & 0x7f) | (oldC ? 0x80 : 0x00);
-  poke(operandAddress, operand, DISASM_WRITE);
+  poke(operandAddress, operand);
 
   notZ = operand != 0;
   N = (operand & 0x80) != 0;
@@ -849,7 +849,7 @@ define(M6502_RRA, `{
   C = (operand & 0x01) != 0;
 
   operand = ((operand >> 1) & 0x7f) | (oldC ? 0x80 : 0x00);
-  poke(operandAddress, operand, DISASM_WRITE);
+  poke(operandAddress, operand);
 
   if(!D)
   {
@@ -882,21 +882,21 @@ define(M6502_RRA, `{
 }')
 
 define(M6502_RTI, `{
-  peek(0x0100 + SP++, DISASM_NONE);
-  m6502_set_ps(cpu, peek(0x0100 + SP++, DISASM_DATA));
-  PC = peek(0x0100 + SP++, DISASM_DATA);
-  PC |= ((uint16_t)(peek(0x0100 + SP, DISASM_DATA)) << 8);
+  peek(0x0100 + SP++);
+  m6502_set_ps(cpu, peek(0x0100 + SP++));
+  PC = peek(0x0100 + SP++);
+  PC |= ((uint16_t)(peek(0x0100 + SP)) << 8);
 }')
 
 define(M6502_RTS, `{
-  peek(0x0100 + SP++, DISASM_NONE);
-  PC = peek(0x0100 + SP++, DISASM_DATA);
-  PC |= ((uint16_t)(peek(0x0100 + SP, DISASM_DATA)) << 8);
-  peek(PC++, DISASM_NONE);
+  peek(0x0100 + SP++);
+  PC = peek(0x0100 + SP++);
+  PC |= ((uint16_t)(peek(0x0100 + SP)) << 8);
+  peek(PC++);
 }')
 
 define(M6502_SAX, `{
-  poke(operandAddress, A & X, DISASM_WRITE);
+  poke(operandAddress, A & X);
 }')
 
 define(M6502_SBC, `{
@@ -951,26 +951,26 @@ define(M6502_SEI, `{
 define(M6502_SHA, `{
   /* NOTE: There are mixed reports on the actual operation */
   /* of this instruction! */
-  poke(operandAddress, A & X & (((operandAddress >> 8) & 0xff) + 1), DISASM_WRITE);
+  poke(operandAddress, A & X & (((operandAddress >> 8) & 0xff) + 1));
 }')
 
 define(M6502_SHS, `{
   /* NOTE: There are mixed reports on the actual operation */
   /* of this instruction! */
   SP = A & X;
-  poke(operandAddress, A & X & (((operandAddress >> 8) & 0xff) + 1), DISASM_WRITE);
+  poke(operandAddress, A & X & (((operandAddress >> 8) & 0xff) + 1));
 }')
 
 define(M6502_SHX, `{
   /* NOTE: There are mixed reports on the actual operation */
   /* of this instruction! */
-  poke(operandAddress, X & (((operandAddress >> 8) & 0xff) + 1), DISASM_WRITE);
+  poke(operandAddress, X & (((operandAddress >> 8) & 0xff) + 1));
 }')
 
 define(M6502_SHY, `{
   /* NOTE: There are mixed reports on the actual operation */
   /* of this instruction! */
-  poke(operandAddress, Y & (((operandAddress >> 8) & 0xff) + 1), DISASM_WRITE);
+  poke(operandAddress, Y & (((operandAddress >> 8) & 0xff) + 1));
 }')
 
 define(M6502_SLO, `{
@@ -978,7 +978,7 @@ define(M6502_SLO, `{
   C = (operand & 0x80) != 0;
 
   operand <<= 1;
-  poke(operandAddress, operand, DISASM_WRITE);
+  poke(operandAddress, operand);
 
   A |= operand;
   notZ = A != 0;
@@ -990,7 +990,7 @@ define(M6502_SRE, `{
   C = (operand & 0x01) != 0;
 
   operand = (operand >> 1) & 0x7f;
-  poke(operandAddress, operand, DISASM_WRITE);
+  poke(operandAddress, operand);
 
   A ^= operand;
   notZ = A != 0;
@@ -998,15 +998,15 @@ define(M6502_SRE, `{
 }')
 
 define(M6502_STA, `{
-  poke(operandAddress, A, DISASM_WRITE);
+  poke(operandAddress, A);
 }')
 
 define(M6502_STX, `{
-  poke(operandAddress, X, DISASM_WRITE);
+  poke(operandAddress, X);
 }')
 
 define(M6502_STY, `{
-  poke(operandAddress, Y, DISASM_WRITE);
+  poke(operandAddress, Y);
 }')
 
 define(M6502_TAX, `{

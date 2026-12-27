@@ -54,7 +54,7 @@ typedef struct cart_enhanced_ops
    bool (*check_switch)(struct cart_enhanced *cart, uint16_t address, uint8_t value);
    bool (*bank)(struct cart_enhanced *cart, uint16_t bank, uint16_t segment);
    uint8_t (*peek)(struct cart_enhanced *cart, uint16_t address);
-   bool (*poke)(struct cart_enhanced *cart, uint16_t address, uint8_t value);
+   void (*poke)(struct cart_enhanced *cart, uint16_t address, uint8_t value);
    void (*save)(const struct cart_enhanced *cart, serializer_t *out);
    void (*load)(struct cart_enhanced *cart, serializer_t *in);
 } cart_enhanced_ops_t;

@@ -39,12 +39,7 @@ typedef struct default_setting
 /* Sorted by key, as strcmp() does. */
 static const default_setting_t defaults[] = {
    { "adeadzone", "0" },
-   { "audio.buffer_size", "3" },
    { "audio.dpc_pitch", "20000" },
-   { "audio.fragment_size", "512" },
-   { "audio.headroom", "2" },
-   { "audio.preset", "3" },
-   { "audio.sample_rate", "44100" },
    { "audio.stereo", "0" },
    { "autofire", "0" },
    { "autofirerate", "0" },
@@ -111,11 +106,9 @@ static const default_setting_t defaults[] = {
    { "plusroms.nick", "" },
    { "psense", "20" },
    { "romloadcount", "0" },
-   { "speed", "1.0" },
    { "tia.dbgcolors", "roygpb" },
    { "tia.vsizeadjust", "0" },
    { "tsense", "10" },
-   { "turbo", "0" },
    { "tv.phosblend", "50" },
    { "tv.phosphor", "byrom" },
    { "usemouse", "analog" }

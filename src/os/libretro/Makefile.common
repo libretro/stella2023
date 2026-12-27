@@ -7,7 +7,6 @@ endif
 
 SOURCES_C := \
 	$(CORE_DIR)/os/libretro/libretro.c \
-	$(CORE_DIR)/common/audio_settings.c \
 	$(CORE_DIR)/common/mouse_control.c \
 	$(CORE_DIR)/common/palette.c \
 	$(CORE_DIR)/common/phosphor.c \
@@ -45,7 +44,6 @@ SOURCES_C := \
 	$(CORE_DIR)/emucore/cart_create.c \
 	$(CORE_DIR)/emucore/console.c \
 	$(CORE_DIR)/emucore/eeprom.c \
-	$(CORE_DIR)/emucore/emulation_timing.c \
 	$(CORE_DIR)/emucore/properties.c \
 	$(CORE_DIR)/emucore/rom_detect.c \
 	$(CORE_DIR)/emucore/plus_rom.c \

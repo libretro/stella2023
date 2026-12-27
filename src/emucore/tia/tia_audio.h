@@ -75,11 +75,12 @@ void tia_audio_phase1(tia_audio_t *audio);
 #define tia_audio_channel_audv(channel, value) ((void)((channel)->audv = (value) & 0x0f))
 #define tia_audio_channel_audf(channel, value) ((void)((channel)->audf = (value) & 0x1f))
 
-/* One color clock; there are two samples in the 228 of a scanline. */
-#define tia_audio_tick(audio) \
+/* One color clock; there are two samples in the 228 of a scanline. 'counter' is
+   the one of 'audio', or a copy of it that goes back there at the end. */
+#define tia_audio_tick(audio, counter) \
    do \
    { \
-      switch ((audio)->counter) \
+      switch (counter) \
       { \
          case 9: \
          case 81: \
@@ -93,8 +94,8 @@ void tia_audio_phase1(tia_audio_t *audio);
          default: \
             break; \
       } \
-      if (++(audio)->counter == 228) \
-         (audio)->counter = 0; \
+      if (++(counter) == 228) \
+         (counter) = 0; \
    } while (0)
 
 RETRO_END_DECLS

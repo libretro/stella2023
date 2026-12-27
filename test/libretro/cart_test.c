@@ -31,7 +31,6 @@
        libretro-common/utils/md5.c \
        src/emucore/plus_rom.c src/emucore/serializer.c \
        src/emucore/bankswitch.c src/emucore/settings.c \
-       src/common/audio_settings.c \
        libretro-common/string/rstrtod.c libretro-common/string/stdstring.c \
        libretro-common/compat/compat_strl.c \
        libretro-common/encodings/encoding_utf.c -o cart_test && ./cart_test
@@ -107,12 +106,11 @@ uint8_t m6532_peek(m6532_t *chip, uint16_t address)
    return (uint8_t)address;
 }
 
-bool m6532_poke(m6532_t *chip, uint16_t address, uint8_t value)
+void m6532_poke(m6532_t *chip, uint16_t address, uint8_t value)
 {
    (void)chip;
    (void)address;
    (void)value;
-   return true;
 }
 
 static void claim(system_t *system, system_device_t *owner, unsigned mask, unsigned value)
@@ -140,12 +138,11 @@ static uint8_t other_peek(void *data, uint16_t address)
    return (uint8_t)address;
 }
 
-static bool other_poke(void *data, uint16_t address, uint8_t value)
+static void other_poke(void *data, uint16_t address, uint8_t value)
 {
    (void)data;
    (void)address;
    (void)value;
-   return true;
 }
 
 /* As the CPU does it */
@@ -165,18 +162,15 @@ static void cpu_write(uint16_t address, uint8_t value)
    page->device->poke(page->device->data, address, value);
 }
 
-uint8_t system_peek(system_t *system, uint16_t address, system_access_flags_t flags)
+uint8_t system_peek(system_t *system, uint16_t address)
 {
    (void)system;
-   (void)flags;
    return cpu_read(address);
 }
 
-void system_poke(system_t *system, uint16_t address, uint8_t value,
-                 system_access_flags_t flags)
+void system_poke(system_t *system, uint16_t address, uint8_t value)
 {
    (void)system;
-   (void)flags;
    cpu_write(address, value);
 }
 

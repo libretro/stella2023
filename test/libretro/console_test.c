@@ -23,7 +23,7 @@
     cc -std=c89 -D_GNU_SOURCE -Isrc/emucore -Isrc/emucore/tia -Isrc/common \
        -Ilibretro-common/include test/libretro/console_test.c \
        src/emucore/console.c src/emucore/cart*.c \
-       src/emucore/emulation_timing.c src/emucore/plus_rom.c \
+       src/emucore/plus_rom.c \
        src/emucore/controller_type.c src/emucore/bankswitch.c \
        src/emucore/rom_detect.c src/emucore/md5_text.c \
        src/emucore/thumbulator.c src/emucore/properties.c \
@@ -34,7 +34,6 @@
        src/emucore/tia/tia_audio.c src/emucore/tia/tia_input.c \
        src/emucore/tia/delay_queue.c src/emucore/tia/draw_counter_decodes.c \
        src/emucore/tia/frame-manager/frame_manager.c src/emucore/settings.c \
-       src/common/audio_settings.c \
        libretro-common/utils/md5.c libretro-common/string/stdstring.c \
        libretro-common/string/rstrtod.c libretro-common/compat/compat_strl.c \
        libretro-common/encodings/encoding_utf.c -lm -o console_test && \
@@ -53,7 +52,6 @@ static int failures;
 static rng_t rng;
 static events_t events;
 static settings_t settings;
-static audio_settings_t audio;
 static properties_t properties;
 static uint8_t image[8192];
 
@@ -125,7 +123,6 @@ static console_t *make_console(cartridge_t *cart, const char *rom_name)
    config.host.map_controller      = on_map;
 
    config.settings       = &settings;
-   config.audio_settings = &audio;
    config.properties     = &properties;
    config.cart           = cart;
    config.events         = &events;
@@ -153,7 +150,7 @@ static void check_format(uint8_t lines1, uint8_t lines2, const char *name, const
 static void run_frames(console_t *console, int frames)
 {
    while (frames-- > 0)
-      machine_run(console->machine, NULL, MACHINE_FRAME_CYCLES);
+      machine_run(console->machine, MACHINE_FRAME_CYCLES);
    tia_render_to_frame_buffer(&console->machine->tia);
 }
 
@@ -226,7 +223,7 @@ static void test_sound(void)
    write_program(image, 4096, 129, 129);
    cart    = make_cart(4096, "AUTO");
    console = make_console(cart, "game.bin");
-   console_open_audio(console);
+   console_set_sound(console);
    run_frames(console, 5);
    tia_take_audio_frame(&console->machine->tia, &frames);
    run_frames(console, 1);
@@ -301,7 +298,6 @@ static void test_carts(void)
 int main(void)
 {
    settings_init(&settings);
-   audio_settings_init(&audio, &settings);
    properties_init(&properties);
 
    test_formats();

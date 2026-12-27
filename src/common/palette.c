@@ -339,8 +339,7 @@ void palette_get(const palette_t *palette, enum palette_type type,
       g = CLAMP(g, 0, 255);
       b = CLAMP(b, 0, 255);
 
-      /* The grey ones are for the color loss of PAL, and for the frame that is
-         shown in the debugger */
+      /* The grey ones are for the color loss of PAL */
       grey              = (uint8_t)((r * .2989f) + (g * .5870f) + (b * .1140f));
       colors[i * 2]     = ((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)b;
       colors[i * 2 + 1] = (grey << 16) | (grey << 8) | grey;

@@ -120,7 +120,6 @@ bool cart_arm_bank(cartridge_t *base, uint16_t which, uint16_t segment);
 uint16_t cart_arm_get_bank(const cartridge_t *base, uint16_t address);
 bool cart_arm_patch(cartridge_t *base, uint16_t address, uint8_t value);
 const uint8_t *cart_arm_image(const cartridge_t *base, size_t *size);
-const uint8_t *cart_arm_ram(const cartridge_t *base, size_t *size);
 
 RETRO_END_DECLS
 

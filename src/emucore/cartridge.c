@@ -31,27 +31,6 @@
 #include "cartridge.h"
 #include "rng.h"
 
-bool cartridge_create_access_arrays(cartridge_t *cart, size_t size)
-{
-   size_t i;
-
-   free(cart->rom_access_base);
-   free(cart->rom_access_counter);
-
-   cart->access_size        = (uint32_t)size;
-   cart->rom_access_base    = (system_access_flags_t*)malloc(size * sizeof(*cart->rom_access_base));
-   cart->rom_access_counter = (system_access_counter_t*)calloc(size * 2,
-         sizeof(*cart->rom_access_counter));
-
-   if (!cart->rom_access_base || !cart->rom_access_counter)
-      return false;
-
-   for (i = 0; i < size; i++)
-      cart->rom_access_base[i] = SYSTEM_ACCESS_ROW;
-
-   return true;
-}
-
 uint8_t cartridge_peek_ram(cartridge_t *cart, uint8_t *dest, uint16_t address)
 {
    const uint8_t value = cart->write_port_values[address & 0xff];
@@ -62,14 +41,6 @@ uint8_t cartridge_peek_ram(cartridge_t *cart, uint8_t *dest, uint16_t address)
       *dest = value;
 
    return value;
-}
-
-void cartridge_poke_ram(cartridge_t *cart, uint8_t *dest, uint16_t address, uint8_t value)
-{
-   (void)cart;
-   (void)address;
-
-   *dest = value;
 }
 
 void cartridge_initialize_ram(cartridge_t *cart, uint8_t *ram, size_t size, uint8_t value)
@@ -103,23 +74,19 @@ uint16_t cartridge_initialize_start_bank(cartridge_t *cart, uint16_t default_ban
 
 const double cartridge_clock_rates[3] = { 1193191.66666667, 1182298.0, 1187500.0 };
 
-void cartridge_page_init(cartridge_t *cart, system_page_access_t *page, uint8_t type)
+void cartridge_page_init(cartridge_t *cart, system_page_access_t *page)
 {
    page->direct_peek_base = NULL;
    page->direct_poke_base = NULL;
-   page->rom_access_base  = NULL;
-   page->rom_peek_counter = NULL;
-   page->rom_poke_counter = NULL;
    page->device           = &cart->device;
-   page->type             = type;
 }
 
-void cartridge_claim_pages(cartridge_t *cart, unsigned first, unsigned end, uint8_t type)
+void cartridge_claim_pages(cartridge_t *cart, unsigned first, unsigned end)
 {
    unsigned address;
    system_page_access_t page;
 
-   cartridge_page_init(cart, &page, type);
+   cartridge_page_init(cart, &page);
    for (address = first; address < end; address += SYSTEM_PAGE_SIZE)
       system_set_page_access(cart->system, address, &page);
 }
@@ -162,8 +129,6 @@ void cartridge_delete(cartridge_t *cart)
 
    cart->ops->free(cart);
    plus_rom_free(&cart->plus_rom);
-   free(cart->rom_access_base);
-   free(cart->rom_access_counter);
    free(cart);
 }
 
@@ -174,11 +139,11 @@ static uint8_t device_peek(void *data, uint16_t address)
    return cart->ops->peek(cart, address);
 }
 
-static bool device_poke(void *data, uint16_t address, uint8_t value)
+static void device_poke(void *data, uint16_t address, uint8_t value)
 {
    cartridge_t *cart = (cartridge_t*)data;
 
-   return cart->ops->poke(cart, address, value);
+   cart->ops->poke(cart, address, value);
 }
 
 static void device_install(void *data, system_t *system)
@@ -218,39 +183,16 @@ static bool device_load(void *data, serializer_t *in)
    return cart->ops->load(cart, in);
 }
 
-static system_access_flags_t device_get_access_flags(void *data, uint16_t address)
-{
-   cartridge_t *cart = (cartridge_t*)data;
-   const system_access_flags_t *flags = cart->ops->access_flags(cart, address);
-
-   return flags ? *flags : 0;
-}
-
-static void device_set_access_flags(void *data, uint16_t address, system_access_flags_t add)
-{
-   cartridge_t *cart = (cartridge_t*)data;
-   system_access_flags_t *flags = cart->ops->access_flags(cart, address);
-
-   if (flags)
-      *flags |= add;
-}
-
 void cartridge_init(cartridge_t *cart, uint32_t seed, const settings_t *settings,
                     void (*message)(void *data, const char *text), void *data)
 {
    rng_t rand;
    int i;
-   const bool has_flags = cart->ops->access_flags != NULL;
 
    cart->system             = NULL;
-   cart->rom_access_base    = NULL;
-   cart->rom_access_counter = NULL;
    cart->settings           = settings;
-   cart->access_size        = 0;
    cart->start_bank         = 0;
    cart->wanted_bank        = -1;
-   cart->ram_write_access   = 0;
-   cart->bank_changed       = true;
    cart->hotspots_locked    = false;
    cart->random_hotspots    = settings_developer(settings) &&
       settings_get_bool(settings, "dev.hsrandom");
@@ -269,9 +211,6 @@ void cartridge_init(cartridge_t *cart, uint32_t seed, const settings_t *settings
    cart->device.console_changed         = device_console_changed;
    cart->device.save                    = device_save;
    cart->device.load                    = device_load;
-   cart->device.get_access_flags        = has_flags ? device_get_access_flags : NULL;
-   cart->device.set_access_flags        = has_flags ? device_set_access_flags : NULL;
-   cart->device.increase_access_counter = NULL;
    if (cart->ops->device)
       cart->ops->device(cart);
 }

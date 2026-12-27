@@ -109,8 +109,7 @@ static bool parse_code(cheat_t *cheat, const char *code)
 
 static void poke_ram(const cheats_t *cheats, const cheat_t *cheat)
 {
-   system_poke(&cheats->console->machine->system, cheat->address, cheat->value,
-         SYSTEM_ACCESS_NONE);
+   system_poke(&cheats->console->machine->system, cheat->address, cheat->value);
 }
 
 /* Puts the value into the ROM, or what was there before. */

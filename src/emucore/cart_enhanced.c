@@ -124,26 +124,17 @@ static void install(cart_enhanced_t *cart)
    cart->write_offset = cart->ram_write_high ? ram_window : 0;
    cart->read_offset  = cart->ram_write_high ? 0 : ram_window;
 
-   /* More records only if RAM has banks of its own */
-   cartridge_create_access_arrays(&cart->base,
-         cart->size + (cart->rom_offset > 0 ? 0 : cart->ram_size));
-
    if (cart->rom_offset > 0)
    {
       /* Writes go through poke to notice reads from the write port */
-      cartridge_page_init(&cart->base, &page, SYSTEM_PAGE_WRITE);
+      cartridge_page_init(&cart->base, &page);
       for (address = 0; address < cart->ram_size; address += SYSTEM_PAGE_SIZE)
-      {
-         cartridge_page_records(&cart->base, &page, cart->write_offset + address);
          system_set_page_access(system, CARTRIDGE_ROM_OFFSET + cart->write_offset + address,
                                 &page);
-      }
 
-      page.type = SYSTEM_PAGE_READ;
       for (address = 0; address < cart->ram_size; address += SYSTEM_PAGE_SIZE)
       {
          page.direct_peek_base = &cart->ram[address];
-         cartridge_page_records(&cart->base, &page, cart->read_offset + address);
          system_set_page_access(system, CARTRIDGE_ROM_OFFSET + cart->read_offset + address,
                                 &page);
       }
@@ -199,19 +190,18 @@ static uint8_t peek(cart_enhanced_t *cart, uint16_t address)
    return ROM_AT(cart, address);
 }
 
-static bool poke(cart_enhanced_t *cart, uint16_t address, uint8_t value)
+static void poke(cart_enhanced_t *cart, uint16_t address, uint8_t value)
 {
    uint8_t *ram;
    bool write_port;
-   uint8_t ignored       = 0;
    const uint16_t offset = address & CARTRIDGE_ROM_MASK;
 
    if (plus_rom_is_valid(&cart->base.plus_rom)
          && plus_rom_poke_hotspot(&cart->base.plus_rom, address, value))
-      return true;
+      return;
 
    if (switch_bank(cart, address & CARTRIDGE_ADDRESS_MASK, value))
-      return false;
+      return;
 
    if (is_ram_bank(cart, address))
    {
@@ -225,19 +215,10 @@ static bool poke(cart_enhanced_t *cart, uint16_t address, uint8_t value)
       write_port = offset >= cart->write_offset && offset < cart->write_offset + cart->ram_size;
    }
    else
-      return false;  /* ROM */
+      return;  /* ROM */
 
    if (write_port)
-   {
-      cartridge_poke_ram(&cart->base, &ram[address & cart->ram_mask], address, value);
-      return true;
-   }
-
-   /* A write to the read port does nothing but tell the debugger */
-   cartridge_poke_ram(&cart->base, &ignored, address, value);
-   cart->base.ram_write_access = address;
-
-   return false;
+      ram[address & cart->ram_mask] = value;
 }
 
 static bool bank_rom(cart_enhanced_t *cart, uint16_t bank, uint16_t segment)
@@ -259,18 +240,17 @@ static bool bank_rom(cart_enhanced_t *cart, uint16_t bank, uint16_t segment)
 
    cart->segment_offset[segment] = offset;
 
-   cartridge_page_init(&cart->base, &page, SYSTEM_PAGE_READ);
+   cartridge_page_init(&cart->base, &page);
    for (address = first; address < end; address += SYSTEM_PAGE_SIZE)
    {
       const uint32_t at = offset + (address & cart->bank_mask);
 
       page.direct_peek_base = cart->direct_peek && address != hot_page && address != plus_page
                             ? &cart->image[at] : NULL;
-      cartridge_page_records(&cart->base, &page, at);
       system_set_page_access(cart->base.system, address, &page);
    }
 
-   return cart->base.bank_changed = true;
+   return true;
 }
 
 static bool bank_ram(cart_enhanced_t *cart, uint16_t bank, uint16_t segment)
@@ -285,22 +265,19 @@ static bool bank_ram(cart_enhanced_t *cart, uint16_t bank, uint16_t segment)
       + ((uint32_t)(bank % cart->ram_bank_count) << cart->bank_shift);
 
    /* Writes go through poke to notice reads from the write port */
-   cartridge_page_init(&cart->base, &page, SYSTEM_PAGE_WRITE);
+   cartridge_page_init(&cart->base, &page);
    for (address = 0; address < size; address += SYSTEM_PAGE_SIZE)
    {
-      cartridge_page_records(&cart->base, &page, cart->size + offset + address);
       system_set_page_access(cart->base.system, window + cart->write_offset + address, &page);
    }
 
-   page.type = SYSTEM_PAGE_READ;
    for (address = 0; address < size; address += SYSTEM_PAGE_SIZE)
    {
       page.direct_peek_base = &cart->ram[offset + address];
-      cartridge_page_records(&cart->base, &page, cart->size + offset + address);
       system_set_page_access(cart->base.system, window + cart->read_offset + address, &page);
    }
 
-   return cart->base.bank_changed = true;
+   return true;
 }
 
 static bool bank(cart_enhanced_t *cart, uint16_t which, uint16_t segment)
@@ -353,8 +330,6 @@ static void reset_e0(cart_enhanced_t *cart)
    for (segment = 0; segment < 3; segment++)
       select_bank(cart, random ? (uint16_t)(rng_next(cart->base.system->rng) % 8)
                                       : (uint16_t)(4 + segment), segment);
-
-   cart->base.bank_changed = true;
 }
 
 static bool check_switch_e0(cart_enhanced_t *cart, uint16_t address, uint8_t value)
@@ -376,7 +351,7 @@ static void install_03e0(cart_enhanced_t *cart)
    /* The hotspots are where the TIA is */
    cart->hotspot_pages[0] = *system_get_page_access(cart->base.system, 0x0380);
    cart->hotspot_pages[1] = *system_get_page_access(cart->base.system, 0x03c0);
-   cartridge_claim_pages(&cart->base, 0x0380, 0x03ff, SYSTEM_PAGE_READ);
+   cartridge_claim_pages(&cart->base, 0x0380, 0x03ff);
 }
 
 static bool check_switch_03e0(cart_enhanced_t *cart, uint16_t address, uint8_t value)
@@ -404,7 +379,7 @@ static uint8_t peek_03e0(cart_enhanced_t *cart, uint16_t address)
    return PASS_PEEK(&cart->hotspot_pages[(address & 0x40) >> 6], address);
 }
 
-static bool poke_03e0(cart_enhanced_t *cart, uint16_t address, uint8_t value)
+static void poke_03e0(cart_enhanced_t *cart, uint16_t address, uint8_t value)
 {
    /* A write to the ROM does nothing */
    if (!(address & 0x1000))
@@ -412,8 +387,6 @@ static bool poke_03e0(cart_enhanced_t *cart, uint16_t address, uint8_t value)
       check_switch_03e0(cart, address, 0);
       PASS_POKE(&cart->hotspot_pages[(address & 0x40) >> 6], address, value);
    }
-
-   return false;
 }
 
 /* 0840, MDM and SB: hotspots in $0800 - $0FFF */
@@ -422,7 +395,7 @@ static void install_upper(cart_enhanced_t *cart)
 {
    install(cart);
    keep_upper_pages(cart);
-   cartridge_claim_pages(&cart->base, 0x0800, 0x0fff, SYSTEM_PAGE_READ);
+   cartridge_claim_pages(&cart->base, 0x0800, 0x0fff);
 }
 
 static bool check_switch_0840(cart_enhanced_t *cart, uint16_t address, uint8_t value)
@@ -442,21 +415,19 @@ static uint8_t peek_0840(cart_enhanced_t *cart, uint16_t address)
    return PASS_PEEK(&cart->hotspot_pages[UPPER_PAGE(address)], address);
 }
 
-static bool poke_0840(cart_enhanced_t *cart, uint16_t address, uint8_t value)
+static void poke_0840(cart_enhanced_t *cart, uint16_t address, uint8_t value)
 {
    check_switch_0840(cart, address, 0);
 
    if (!(address & 0x1000))
       PASS_POKE(&cart->hotspot_pages[UPPER_PAGE(address)], address, value);
-
-   return false;
 }
 
 static void install_mdm(cart_enhanced_t *cart)
 {
    install(cart);
    keep_upper_pages(cart);
-   cartridge_claim_pages(&cart->base, 0x0800, 0x0bff, SYSTEM_PAGE_READWRITE);
+   cartridge_claim_pages(&cart->base, 0x0800, 0x0bff);
 }
 
 static void reset_unlocked(cart_enhanced_t *cart)
@@ -495,15 +466,13 @@ static uint8_t peek_mdm(cart_enhanced_t *cart, uint16_t address)
    return PASS_PEEK(&cart->hotspot_pages[UPPER_PAGE(address)], address);
 }
 
-static bool poke_mdm(cart_enhanced_t *cart, uint16_t address, uint8_t value)
+static void poke_mdm(cart_enhanced_t *cart, uint16_t address, uint8_t value)
 {
    if (!(address & 0x1000))
    {
       check_switch_mdm(cart, address, 0);
       PASS_POKE(&cart->hotspot_pages[UPPER_PAGE(address)], address, value);
    }
-
-   return false;
 }
 
 static void save_latch(const cart_enhanced_t *cart, serializer_t *out)
@@ -534,15 +503,13 @@ static uint8_t peek_sb(cart_enhanced_t *cart, uint16_t address)
    return address & 0x1000 ? 0 : PASS_PEEK(&cart->hotspot_pages[UPPER_PAGE(address)], address);
 }
 
-static bool poke_sb(cart_enhanced_t *cart, uint16_t address, uint8_t value)
+static void poke_sb(cart_enhanced_t *cart, uint16_t address, uint8_t value)
 {
    address &= 0x17ff + cart_enhanced_bank_count(cart);
    check_switch_sb(cart, address, 0);
 
    if (!(address & 0x1000))
       PASS_POKE(&cart->hotspot_pages[UPPER_PAGE(address)], address, value);
-
-   return false;
 }
 
 /* 0FA0 */
@@ -557,7 +524,7 @@ static void install_0fa0(cart_enhanced_t *cart)
    /* The hotspots are where the TIA is. A11 and A8 aren't connected, A10, A9
       and A7 are fixed, A6 and A5 choose the bank */
    cart->hotspot_pages[0] = *system_get_page_access(cart->base.system, 0x06a0);
-   cartridge_page_init(&cart->base, &page, SYSTEM_PAGE_READ);
+   cartridge_page_init(&cart->base, &page);
    for (i = 0; i < 4; i++)
    {
       const uint16_t address = ((i & 2) << 10) | ((i & 1) << 8);
@@ -593,15 +560,13 @@ static uint8_t peek_0fa0(cart_enhanced_t *cart, uint16_t address)
    return PASS_PEEK(&cart->hotspot_pages[0], address);
 }
 
-static bool poke_0fa0(cart_enhanced_t *cart, uint16_t address, uint8_t value)
+static void poke_0fa0(cart_enhanced_t *cart, uint16_t address, uint8_t value)
 {
    address &= cart->bank_mask;
    check_switch_0fa0(cart, address, 0);
 
    if (!(address & 0x1000))
       PASS_POKE(&cart->hotspot_pages[0], address, value);
-
-   return false;
 }
 
 /* UA and UASW */
@@ -617,7 +582,7 @@ static void install_ua(cart_enhanced_t *cart)
       is fixed, A7 is used by Brazilian ones, A6 and A5 choose the bank */
    cart->hotspot_pages[0] = *system_get_page_access(cart->base.system, 0x0220);
    cart->hotspot_pages[1] = *system_get_page_access(cart->base.system, 0x02a0);
-   cartridge_page_init(&cart->base, &page, SYSTEM_PAGE_READ);
+   cartridge_page_init(&cart->base, &page);
    for (i = 0; i < 16; i++)
    {
       const uint16_t address = ((i & 0xc) << 8) | ((i & 3) << 7);
@@ -655,15 +620,13 @@ static uint8_t peek_ua(cart_enhanced_t *cart, uint16_t address)
    return PASS_PEEK(&cart->hotspot_pages[(address & 0x80) >> 7], address);
 }
 
-static bool poke_ua(cart_enhanced_t *cart, uint16_t address, uint8_t value)
+static void poke_ua(cart_enhanced_t *cart, uint16_t address, uint8_t value)
 {
    address &= cart->bank_mask;
    check_switch_ua(cart, address, 0);
 
    if (!(address & 0x1000))
       PASS_POKE(&cart->hotspot_pages[(address & 0x80) >> 7], address, value);
-
-   return false;
 }
 
 /* 3E, 3EX, 3E+ and 3F: writes to $3E and $3F of the TIA choose the bank */
@@ -678,7 +641,7 @@ static void setup_3ex(cart_enhanced_t *cart, const uint8_t *image, size_t size)
 static void install_3e(cart_enhanced_t *cart)
 {
    install(cart);
-   cartridge_claim_pages(&cart->base, 0x0000, 0x0040, SYSTEM_PAGE_WRITE);
+   cartridge_claim_pages(&cart->base, 0x0000, 0x0040);
 }
 
 static bool check_switch_3e(cart_enhanced_t *cart, uint16_t address, uint8_t value)
@@ -701,7 +664,7 @@ static uint8_t peek_3e(cart_enhanced_t *cart, uint16_t address)
    return peek(cart, address);
 }
 
-static bool poke_3e(cart_enhanced_t *cart, uint16_t address, uint8_t value)
+static void poke_3e(cart_enhanced_t *cart, uint16_t address, uint8_t value)
 {
    system_t *system      = cart->base.system;
    const uint16_t offset = address & CARTRIDGE_ROM_MASK;
@@ -709,10 +672,10 @@ static bool poke_3e(cart_enhanced_t *cart, uint16_t address, uint8_t value)
    if (offset < 0x0040)
    {
       switch_bank(cart, offset, value);
-      return system->tia_device.poke(system->tia_device.data, offset, value);
+      system->tia_device.poke(system->tia_device.data, offset, value);
    }
-
-   return poke(cart, address, value);
+   else
+      poke(cart, address, value);
 }
 
 static void reset_3e_plus(cart_enhanced_t *cart)
@@ -741,7 +704,7 @@ static bool check_switch_3e_plus(cart_enhanced_t *cart, uint16_t address, uint8_
 static void install_3f(cart_enhanced_t *cart)
 {
    install(cart);
-   cartridge_claim_pages(&cart->base, 0x0000, 0x0040, SYSTEM_PAGE_READWRITE);
+   cartridge_claim_pages(&cart->base, 0x0000, 0x0040);
 }
 
 static bool check_switch_3f(cart_enhanced_t *cart, uint16_t address, uint8_t value)
@@ -790,8 +753,6 @@ static void reset_cv(cart_enhanced_t *cart)
       memcpy(cart->ram, cart->initial_ram, cart->initial_ram_size);
    else
       cartridge_initialize_ram(&cart->base, cart->ram, cart->ram_size, 0);
-
-   cart->base.bank_changed = true;
 }
 
 /* F0: every access switches to the next bank */
@@ -888,16 +849,16 @@ static uint8_t peek_fa2(cart_enhanced_t *cart, uint16_t address)
    return peek(cart, address);
 }
 
-static bool poke_fa2(cart_enhanced_t *cart, uint16_t address, uint8_t value)
+static void poke_fa2(cart_enhanced_t *cart, uint16_t address, uint8_t value)
 {
    if ((address & CARTRIDGE_ROM_MASK) == 0x0ff4)
    {
       if (cart->size == KB(28) && !cart->base.hotspots_locked)
          fa2_flash_status(cart);
-      return false;
+      return;
    }
 
-   return poke(cart, address, value);
+   poke(cart, address, value);
 }
 
 /* FC: the bank is written first, and switched to by an access */
@@ -918,7 +879,7 @@ static bool check_switch_fc(cart_enhanced_t *cart, uint16_t address, uint8_t val
    return true;
 }
 
-static bool poke_fc(cart_enhanced_t *cart, uint16_t address, uint8_t value)
+static void poke_fc(cart_enhanced_t *cart, uint16_t address, uint8_t value)
 {
    const uint16_t count = cart_enhanced_bank_count(cart);
 
@@ -933,8 +894,6 @@ static bool poke_fc(cart_enhanced_t *cart, uint16_t address, uint8_t value)
          /* Both values are the same then, 4 and 4 or 5 and 5 */
          cart->pending_bank = value % count;
    }
-
-   return false;
 }
 
 /* FE: the byte after an access to $01FE of the stack has the bank */
@@ -949,7 +908,7 @@ static void setup_fe(cart_enhanced_t *cart, const uint8_t *image, size_t size)
 static void install_fe(cart_enhanced_t *cart)
 {
    install(cart);
-   cartridge_claim_pages(&cart->base, 0x01c0, 0x0200, SYSTEM_PAGE_READWRITE);
+   cartridge_claim_pages(&cart->base, 0x01c0, 0x0200);
 }
 
 static void reset_fe(cart_enhanced_t *cart)
@@ -980,13 +939,11 @@ static uint8_t peek_fe(cart_enhanced_t *cart, uint16_t address)
    return value;
 }
 
-static bool poke_fe(cart_enhanced_t *cart, uint16_t address, uint8_t value)
+static void poke_fe(cart_enhanced_t *cart, uint16_t address, uint8_t value)
 {
    if (address < 0x0200)
       m6532_poke(cart->base.system->riot, address, value);
    check_switch_fe(cart, address, value);
-
-   return false;
 }
 
 /* GL: four segments of 1K, twelve banks of RAM */
@@ -1005,7 +962,7 @@ static void install_gl(cart_enhanced_t *cart)
 
    install(cart);
    for (i = 0; i < sizeof(pages) / sizeof(pages[0]); i++)
-      cartridge_claim_pages(&cart->base, pages[i], pages[i] + 1, SYSTEM_PAGE_READ);
+      cartridge_claim_pages(&cart->base, pages[i], pages[i] + 1);
 
    cart->read_offset  = 0;
    cart->write_offset = 0;
@@ -1018,7 +975,6 @@ static void reset_gl(cart_enhanced_t *cart)
    reset(cart);
    for (segment = 0; segment < 4; segment++)
       select_bank(cart, 0, segment);
-   cart->base.bank_changed = true;
 
    cart->hotspot_pages[0] = *system_get_page_access(cart->base.system, 0x1fc0);
 
@@ -1042,7 +998,7 @@ static bool check_switch_gl(cart_enhanced_t *cart, uint16_t address, uint8_t val
       case 0x0c80:
          cart->latch = (address & 0x30) == 0x30;
          if (cart->latch)
-            cartridge_claim_pages(&cart->base, 0x1fc0, 0x2000, SYSTEM_PAGE_READ);
+            cartridge_claim_pages(&cart->base, 0x1fc0, 0x2000);
          else
             system_set_page_access(cart->base.system, 0x1fc0, &cart->hotspot_pages[0]);
          return true;
@@ -1117,7 +1073,7 @@ static void setup_wd(cart_enhanced_t *cart, const uint8_t *image, size_t size)
 static void install_wd(cart_enhanced_t *cart)
 {
    install(cart);
-   cartridge_claim_pages(&cart->base, 0x0000, 0x0040, SYSTEM_PAGE_READ);
+   cartridge_claim_pages(&cart->base, 0x0000, 0x0040);
 }
 
 static void reset_wd(cart_enhanced_t *cart)
@@ -1170,14 +1126,14 @@ static uint8_t peek_wd(cart_enhanced_t *cart, uint16_t address)
    return tia_peek(system->tia, address);
 }
 
-static bool poke_wd(cart_enhanced_t *cart, uint16_t address, uint8_t value)
+static void poke_wd(cart_enhanced_t *cart, uint16_t address, uint8_t value)
 {
    system_t *system = cart->base.system;
 
    if (address < 0x0040)
-      return system->tia_device.poke(system->tia_device.data, address, value);
-
-   return poke(cart, address, value);
+      system->tia_device.poke(system->tia_device.data, address, value);
+   else
+      poke(cart, address, value);
 }
 
 static void save_wd(const cart_enhanced_t *cart, serializer_t *out)
@@ -1200,7 +1156,7 @@ static void load_wd(cart_enhanced_t *cart, serializer_t *in)
 static void install_x07(cart_enhanced_t *cart)
 {
    install(cart);
-   cartridge_claim_pages(&cart->base, 0x0000, 0x1000, SYSTEM_PAGE_READWRITE);
+   cartridge_claim_pages(&cart->base, 0x0000, 0x1000);
 }
 
 static bool check_switch_x07(cart_enhanced_t *cart, uint16_t address, uint8_t value)
@@ -1230,7 +1186,7 @@ static uint8_t peek_x07(cart_enhanced_t *cart, uint16_t address)
    return value;
 }
 
-static bool poke_x07(cart_enhanced_t *cart, uint16_t address, uint8_t value)
+static void poke_x07(cart_enhanced_t *cart, uint16_t address, uint8_t value)
 {
    system_t *system = cart->base.system;
 
@@ -1240,7 +1196,6 @@ static bool poke_x07(cart_enhanced_t *cart, uint16_t address, uint8_t value)
       tia_poke(system->tia, address, value);
 
    check_switch_x07(cart, address, 0);
-   return false;
 }
 
 /* DPC: F8, and a chip with data fetchers, sound and random numbers */
@@ -1260,10 +1215,9 @@ static void install_dpc(cart_enhanced_t *cart)
    install(cart);
 
    cart->rom_offset = 0x80;
-   cartridge_create_access_arrays(&cart->base, KB(8));
    select_bank(cart, cart->base.start_bank, 0);
 
-   cartridge_claim_pages(&cart->base, 0x1000, 0x1080, SYSTEM_PAGE_READWRITE);
+   cartridge_claim_pages(&cart->base, 0x1000, 0x1080);
 }
 
 static void reset_dpc(cart_enhanced_t *cart)
@@ -1334,7 +1288,7 @@ static uint8_t peek_dpc(cart_enhanced_t *cart, uint16_t address)
    const unsigned index  = address & 0x07;
    uint8_t result        = 0;
 
-   /* The debugger must not change anything */
+   /* A cheat that looks at the ROM must not change anything */
    if (cart->base.hotspots_locked)
       return cart->image[cart->segment_offset[0] + offset];
 
@@ -1382,7 +1336,7 @@ static uint8_t peek_dpc(cart_enhanced_t *cart, uint16_t address)
    return result;
 }
 
-static bool poke_dpc(cart_enhanced_t *cart, uint16_t address, uint8_t value)
+static void poke_dpc(cart_enhanced_t *cart, uint16_t address, uint8_t value)
 {
    cart_dpc_t *dpc       = &cart->dpc;
    const uint16_t offset = address & CARTRIDGE_ROM_MASK;
@@ -1393,7 +1347,7 @@ static bool poke_dpc(cart_enhanced_t *cart, uint16_t address, uint8_t value)
    if (offset < 0x0040 || offset >= 0x0080)
    {
       poke(cart, address, value);
-      return false;
+      return;
    }
 
    switch ((offset >> 3) & 0x07)
@@ -1422,8 +1376,6 @@ static bool poke_dpc(cart_enhanced_t *cart, uint16_t address, uint8_t value)
          dpc->random_number = 1;
          break;
    }
-
-   return false;
 }
 
 static void save_dpc(const cart_enhanced_t *cart, serializer_t *out)
@@ -1705,12 +1657,14 @@ static uint8_t enhanced_peek(cartridge_t *base, uint16_t address)
    return cart->type->ops->peek ? cart->type->ops->peek(cart, address) : peek(cart, address);
 }
 
-static bool enhanced_poke(cartridge_t *base, uint16_t address, uint8_t value)
+static void enhanced_poke(cartridge_t *base, uint16_t address, uint8_t value)
 {
    cart_enhanced_t *cart = (cart_enhanced_t*)base;
 
-   return cart->type->ops->poke ? cart->type->ops->poke(cart, address, value)
-                                : poke(cart, address, value);
+   if (cart->type->ops->poke)
+      cart->type->ops->poke(cart, address, value);
+   else
+      poke(cart, address, value);
 }
 
 static bool select_bank(cart_enhanced_t *cart, uint16_t which, uint16_t segment)
@@ -1756,12 +1710,12 @@ static bool enhanced_patch(cartridge_t *base, uint16_t address, uint8_t value)
    {
       /* Unlike a write, this also changes RAM through its read port */
       cart->ram[address & cart->ram_mask] = value;
-      system_poke(base->system, address, value, 0);
+      system_poke(base->system, address, value);
    }
    else
       ROM_AT(cart, address) = value;
 
-   return base->bank_changed = true;
+   return true;
 }
 
 static const uint8_t *enhanced_image(const cartridge_t *base, size_t *size)
@@ -1843,42 +1797,15 @@ static void enhanced_set_nvram_file(cartridge_t *base, const char *path)
    }
 }
 
-static uint16_t segment_count(const cartridge_t *base)
-{
-   return ((const cart_enhanced_t*)base)->bank_segments;
-}
-
-static uint16_t segment_bank(const cartridge_t *base, uint16_t segment)
-{
-   return cart_enhanced_segment_bank((const cart_enhanced_t*)base, segment);
-}
-
-static uint16_t ram_bank_count(const cartridge_t *base)
-{
-   return ((const cart_enhanced_t*)base)->ram_bank_count;
-}
-
-static bool can_execute(const cartridge_t *base, uint16_t pc)
-{
-   const cart_enhanced_t *cart = (const cart_enhanced_t*)base;
-
-   return !(pc & 0x1000) || (pc & CARTRIDGE_ROM_MASK) >= cart->rom_offset
-       || !(cart->type->flags & CART_RAM_NO_CODE);
-}
-
-static const cartridge_segments_t segments = {
-   segment_count, segment_bank, ram_bank_count, can_execute
-};
-
 /* Straight to the scheme */
 static uint8_t device_peek(void *data, uint16_t address)
 {
    return enhanced_peek((cartridge_t*)data, address);
 }
 
-static bool device_poke(void *data, uint16_t address, uint8_t value)
+static void device_poke(void *data, uint16_t address, uint8_t value)
 {
-   return enhanced_poke((cartridge_t*)data, address, value);
+   enhanced_poke((cartridge_t*)data, address, value);
 }
 
 static void enhanced_device(cartridge_t *base)
@@ -1891,6 +1818,6 @@ const cartridge_ops_t cart_enhanced_ops = {
    "CartridgeEnhanced", sizeof(cart_enhanced_t), enhanced_setup, enhanced_free,
    enhanced_install, enhanced_reset, enhanced_console_changed, enhanced_peek, enhanced_poke,
    enhanced_save, enhanced_load, enhanced_bank_count, enhanced_bank, enhanced_get_bank,
-   enhanced_patch, enhanced_image, NULL, NULL, enhanced_save_carried, enhanced_load_carried,
-   enhanced_set_nvram_file, &segments, enhanced_device
+   enhanced_patch, enhanced_image, enhanced_save_carried, enhanced_load_carried,
+   enhanced_set_nvram_file, enhanced_device
 };

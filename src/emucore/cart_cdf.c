@@ -115,7 +115,7 @@ static uint8_t peek(cartridge_t *base, uint16_t address)
    rom      = &cart->arm.program[cart->arm.bank_offset + address];
    value    = rom[0];
 
-   /* Nothing changes when it's the debugger that reads */
+   /* Nothing changes when a cheat looks at the ROM */
    if (base->hotspots_locked)
       return value;
 
@@ -173,13 +173,13 @@ static uint8_t peek(cartridge_t *base, uint16_t address)
    return value;
 }
 
-static bool poke(cartridge_t *base, uint16_t address, uint8_t value)
+static void poke(cartridge_t *base, uint16_t address, uint8_t value)
 {
    cart_cdf_t *cart = (cart_cdf_t*)base;
 
    if (plus_rom_is_valid(&base->plus_rom)
          && plus_rom_poke_hotspot(&base->plus_rom, address, value))
-      return true;
+      return;
 
    address &= CARTRIDGE_ROM_MASK;
    switch (address)
@@ -217,8 +217,6 @@ static bool poke(cartridge_t *base, uint16_t address, uint8_t value)
          check_switch(cart, address);
          break;
    }
-
-   return false;
 }
 
 static void find_driver(cart_cdf_t *cart)
@@ -342,8 +340,7 @@ static bool setup(cartridge_t *base, const uint8_t *image, size_t size)
    else  /* it is followed by 2K for the ARM */
       arm->program = arm->image + 2 * DRIVER_SIZE;
 
-   if (!cartridge_create_access_arrays(base, room - (arm->program - arm->image))
-         || !cart_arm_start(arm, room, c_base, c_start, c_stack,
+   if (!cart_arm_start(arm, room, c_base, c_start, c_stack,
                (enum thumb_configure)configurations[cart->type]))
       return false;
 
@@ -417,7 +414,6 @@ static void load_carried(cartridge_t *base, serializer_t *in)
 const cartridge_ops_t cart_cdf_ops = {
    "CartridgeCDF", sizeof(cart_cdf_t), setup, cart_arm_free, cart_arm_install, reset,
    cart_arm_console_changed, peek, poke, save, load, cart_arm_bank_count, cart_arm_bank,
-   cart_arm_get_bank, cart_arm_patch, cart_arm_image, cart_arm_ram, NULL, save_carried,
-   load_carried, NULL, NULL,
-   NULL
+   cart_arm_get_bank, cart_arm_patch, cart_arm_image, save_carried, load_carried,
+   NULL, NULL
 };

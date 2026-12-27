@@ -806,7 +806,7 @@ static bool setup(cartridge_t *base, const uint8_t *image, size_t size)
    cart->state        = 3;
    cart->speed        = 1;
    cart->volume_scale = scales[DEFAULT_LEVEL];
-   return cartridge_create_access_arrays(base, NUM_FIELD_BYTES);
+   return true;
 }
 
 static void cart_free(cartridge_t *base)
@@ -868,23 +868,23 @@ static void console_changed(cartridge_t *base, unsigned timing)
 
 static void install(cartridge_t *base)
 {
-   cartridge_claim_pages(base, 0x1000, 0x2000, SYSTEM_PAGE_READWRITE);
+   cartridge_claim_pages(base, 0x1000, 0x2000);
 }
 
 static uint8_t peek(cartridge_t *base, uint16_t address)
 {
    cart_mvc_t *cart = (cart_mvc_t*)base;
 
-   /* The debugger must not make the film go on */
+   /* A cheat must not make the film go on */
    if (!base->hotspots_locked)
       process(cart, address);
    return cart->rom[address & 1023];
 }
 
-static bool poke(cartridge_t *base, uint16_t address, uint8_t value)
+static void poke(cartridge_t *base, uint16_t address, uint8_t value)
 {
    (void)value;
-   return process((cart_mvc_t*)base, address);
+   process((cart_mvc_t*)base, address);
 }
 
 static uint16_t bank_count(const cartridge_t *base)
@@ -1087,6 +1087,6 @@ static bool load(cartridge_t *base, serializer_t *in)
 
 const cartridge_ops_t cart_mvc_ops = {
    "CartridgeMVC", sizeof(cart_mvc_t), setup, cart_free, install, reset, console_changed,
-   peek, poke, save, load, bank_count, bank, get_bank, patch, image_of, NULL, NULL, NULL, NULL, NULL, NULL,
+   peek, poke, save, load, bank_count, bank, get_bank, patch, image_of, NULL, NULL, NULL,
    NULL
 };
