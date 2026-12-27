@@ -116,13 +116,6 @@ static bool setup(controller_t *controller, const controller_config_t *config)
    {
       paddle_t *paddle = &paddles->paddle[i];
 
-      if (swap_direction)
-      {
-         const uint16_t event   = paddle->decrease_event;
-
-         paddle->decrease_event = paddle->increase_event;
-         paddle->increase_event = event;
-      }
       paddle->charge         = controller_settings.paddle_range / 2;
       /* Games rely on a resistance that a paddle can have */
       controller->analog[i]  = analog_connect_to_vcc(0);
@@ -137,6 +130,13 @@ static bool setup(controller_t *controller, const controller_config_t *config)
    paddles->mouse_paddle_y  = -1;
 
    return true;
+}
+
+int paddles_up(const controller_t *controller)
+{
+   const paddles_t *paddles = (const paddles_t*)controller;
+
+   return controller->ops != &paddles_ops || !paddles->swap_axis ? 0 : -paddles->mouse_direction;
 }
 
 /* The resistance for a position, which 'axis' is changed to after filtering */
@@ -239,11 +239,8 @@ static bool update_mouse(paddles_t *paddles, paddle_t *paddle, int i)
    return fire;
 }
 
-static void update_digital(paddles_t *paddles, paddle_t *paddle, int i)
+static void update_digital(const paddles_t *paddles, paddle_t *paddle)
 {
-   /* With the axes swapped the buttons of one move the other */
-   int *charge = &paddles->paddle[paddles->swap_axis ? i ^ 1 : i].charge;
-
    if (paddle->moving && ++paddle->repeat > controller_settings.paddle_digital_sensitivity)
       paddle->repeat = controller_settings.paddle_digital_distance;
 
@@ -251,14 +248,14 @@ static void update_digital(paddles_t *paddles, paddle_t *paddle, int i)
    if (controller_event(&paddles->base, paddle->decrease_event))
    {
       paddle->moving = true;
-      if (*charge > paddle->repeat)
-         *charge -= paddle->repeat;
+      if (paddle->charge > paddle->repeat)
+         paddle->charge -= paddle->repeat;
    }
    if (controller_event(&paddles->base, paddle->increase_event))
    {
       paddle->moving = true;
-      if (*charge + paddle->repeat < controller_settings.paddle_range)
-         *charge += paddle->repeat;
+      if (paddle->charge + paddle->repeat < controller_settings.paddle_range)
+         paddle->charge += paddle->repeat;
    }
 }
 
@@ -276,7 +273,7 @@ static void update(controller_t *controller)
       {
          if (update_mouse(paddles, paddle, i))
             fire = true;
-         update_digital(paddles, paddle, i);
+         update_digital(paddles, paddle);
 
          if (paddle->charge != paddle->last_charge)
          {

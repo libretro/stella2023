@@ -759,12 +759,13 @@ static int32_t get_mouse_speed(unsigned pad)
    return get_mouse(pad, RIGHT) ? x * 3 : x;
 }
 
-static int32_t get_stick_x(unsigned pad)
+static int32_t outside_deadzone(int32_t axis)
 {
-   const int32_t x = get_stick(pad, X);
-
-   return paddle_analog_deadzone && abs(x) < paddle_analog_deadzone * 0x7fff / 100 ? 0 : x;
+   return paddle_analog_deadzone && abs(axis) < paddle_analog_deadzone * 0x7fff / 100 ? 0 : axis;
 }
+
+#define get_stick_x(pad) outside_deadzone(get_stick(pad, X))
+#define get_stick_y(pad) outside_deadzone(get_stick(pad, Y))
 
 /* The events of the controllers on one side, by the number of the joystick or
    paddle; those of a paddle are for A, and B is behind it */
@@ -818,15 +819,28 @@ static void update_wheel(const side_events_t *side, unsigned pad, int buttons)
    set_button(side->wheel_fire, B);
 }
 
+/* 'up' is 1 or -1 if up is the same as right or left, or 0 if it is nothing */
 static void update_paddle(const side_events_t *side, int which, unsigned pad, int buttons,
-      int32_t *axis)
+      int up, int32_t *axis)
 {
-   const int32_t mouse_x = get_mouse_speed(pad);
-   const int32_t stick_x = get_stick_x(pad);
-   const int32_t turned  = mouse_x ? *axis + mouse_x * paddle_mouse_sensitivity :
-      paddle_analog_absolute ? stick_x : *axis + stick_x / 50;
+   int32_t mouse = get_mouse_speed(pad);
+   int32_t stick = get_stick_x(pad);
 
-   *axis = CLAMP(turned, -0x7fff, 0x7fff);
+   if (up)
+   {
+      const int32_t mouse_y = get_mouse(pad, Y);
+
+      mouse -= up * (get_mouse(pad, RIGHT) ? mouse_y * 3 : mouse_y);
+      stick -= up * get_stick_y(pad);
+      if (buttons & JOYPAD(UP))
+         buttons |= up > 0 ? JOYPAD(RIGHT) : JOYPAD(LEFT);
+      if (buttons & JOYPAD(DOWN))
+         buttons |= up > 0 ? JOYPAD(LEFT) : JOYPAD(RIGHT);
+   }
+
+   mouse = mouse ? *axis + mouse * paddle_mouse_sensitivity :
+      paddle_analog_absolute ? stick : *axis + stick / 50;
+   *axis = CLAMP(mouse, -0x7fff, 0x7fff);
    if (get_mouse(pad, LEFT))
       buttons |= JOYPAD(B);
    set_event(side->paddle_axis[which], *axis);
@@ -1006,9 +1020,12 @@ static int update_side(int which, unsigned *pad)
    const side_events_t *side = &sides[which];
    const int first           = get_buttons(*pad);
    const int buttons         = first;
-   controller_t *attached    = controller_attached(console->controllers[which], 0);
+   controller_t *controller  = controller_attached(console->controllers[which], 0);
 
-   switch (attached ? attached->type : console->controllers[which]->type)
+   if (!controller)
+      controller = console->controllers[which];
+
+   switch (controller->type)
    {
       case CONTROLLER_JOY_2B_PLUS:
       case CONTROLLER_BOOSTER_GRIP:
@@ -1027,13 +1044,14 @@ static int update_side(int which, unsigned *pad)
          break;
 
       case CONTROLLER_PADDLES:
-         update_paddle(side, 0, *pad, buttons, &paddle_axis[which * 2]);
+         update_paddle(side, 0, *pad, buttons, paddles_up(controller), &paddle_axis[which * 2]);
          (*pad)++;
-         update_paddle(side, 1, *pad, get_buttons(*pad), &paddle_axis[which * 2 + 1]);
+         update_paddle(side, 1, *pad, get_buttons(*pad), paddles_up(controller),
+               &paddle_axis[which * 2 + 1]);
          break;
 
       case CONTROLLER_LIGHTGUN:
-         if (which == 0)
+         if (which == 0 || console->controllers[0]->type != CONTROLLER_LIGHTGUN)
             update_lightgun(*pad);
          break;
 

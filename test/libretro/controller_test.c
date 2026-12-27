@@ -513,6 +513,43 @@ static void test_kidvid(void)
    has_tapes = true;
 }
 
+/* A button moves its own paddle, whatever the axis or direction of a game is */
+static void test_paddles(void)
+{
+   static const struct
+   {
+      enum controller_type type;
+      int up;
+   } kinds[3] = {
+      { CONTROLLER_PADDLES, 0 }, { CONTROLLER_PADDLES_IAXIS, -1 }, { CONTROLLER_PADDLES_IAXDR, 1 }
+   };
+   int i, k;
+
+   paddles_set_range(100);
+   paddles_set_digital_sensitivity(10);
+   for (k = 0; k < 3; k++)
+   {
+      analog_connection_t a, b;
+      controller_t *controller = plug(kinds[k].type, CONTROLLER_JACK_LEFT);
+
+      check(paddles_up(controller) == kinds[k].up, "the way up");
+      controller_update(controller);
+      a = controller->analog[CONTROLLER_PIN_NINE];
+      b = controller->analog[CONTROLLER_PIN_FIVE];
+      for (i = 0; i < 10; i++)
+         press(controller, EVENT_LeftPaddleADecrease);
+      check(controller->analog[CONTROLLER_PIN_NINE] < a, "the first paddle");
+      check(controller->analog[CONTROLLER_PIN_FIVE] == b, "and not the other");
+      a = controller->analog[CONTROLLER_PIN_NINE];
+      for (i = 0; i < 10; i++)
+         press(controller, EVENT_LeftPaddleBIncrease);
+      check(controller->analog[CONTROLLER_PIN_FIVE] > b, "the second paddle");
+      check(controller->analog[CONTROLLER_PIN_NINE] == a, "and not the first");
+      clear_events();
+      controller_delete(controller);
+   }
+}
+
 static void test_quadtari(void)
 {
    controller_config_t config = config_for(CONTROLLER_QUAD_TARI, CONTROLLER_JACK_LEFT);
@@ -643,6 +680,7 @@ int main(void)
    test_savekey();
    test_atarivox();
    test_kidvid();
+   test_paddles();
    test_quadtari();
    test_pointing();
    test_states();

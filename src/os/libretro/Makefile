@@ -674,7 +674,8 @@ ifeq ($(STATIC_LINKING), 1)
       machine_load_state machine_save_state console_load_controller_settings \
       console_open_cart console_set_phosphor console_set_sound \
       m6502_execute_lines tia_audio_catch_up picture_free tia_load_ports \
-      tia_save_ports rom_is_film serializer_position kidvid_take_sound,\
+      tia_save_ports rom_is_film serializer_position kidvid_take_sound \
+      paddles_up,\
       -D$(f)=$(TARGET_NAME)_$(f))
 endif
 

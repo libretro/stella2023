@@ -79,6 +79,7 @@ static int ahead_override;                   /* ... in the frames that are undon
 static unsigned pressed;                     /* a bit for each button of the first pad */
 static unsigned pressed_on[4];                /* the same for each pad */
 static unsigned key_down[2];                 /* on the keyboard */
+static unsigned trigger_on;                  /* the port of a light gun and 1 */
 static const char *opt_phosphor;
 static const char *opt_filter;
 static const char *opt_stereo;
@@ -218,6 +219,8 @@ static int16_t RETRO_CALLCONV input_state(unsigned port, unsigned device,
    (void)index;
    if (device == RETRO_DEVICE_KEYBOARD)
       return id && (id == key_down[0] || id == key_down[1]);
+   if (device == RETRO_DEVICE_LIGHTGUN)
+      return id == RETRO_DEVICE_ID_LIGHTGUN_TRIGGER && port + 1 == trigger_on;
    if (port < 4 && pressed_on[port] && device == RETRO_DEVICE_JOYPAD && id < 16)
       return (pressed_on[port] >> id) & 1;
    if (pressed && !port && device == RETRO_DEVICE_JOYPAD && id < 16)
@@ -1353,6 +1356,28 @@ static void run_quadtari_tests(void)
    core.unload_game();
 }
 
+/* A light gun that is only in the right port */
+static void run_lightgun_test(void)
+{
+   /* Three nop, bit INPT5; bpl */
+   static const unsigned char signature[] = "\xea\xea\xea\x24\x0d\x10";
+
+   memset(rom, 0, sizeof(rom));
+   rom_pc = 0;
+   op_frame();
+   op3(0xad, SWCHA);
+   op2(0x85, 0x82);
+   op3(0x4c, 0xf000);
+   finish_program();
+   memcpy(rom + 0xe00, signature, sizeof(signature) - 1);
+   load();
+   check(seen()[2] == 0xff, "a light gun without its trigger");
+   trigger_on = 2;
+   check(seen()[2] == 0xfe, "the trigger of a light gun on the right");
+   trigger_on = 0;
+   core.unload_game();
+}
+
 /* The keys that are down, a bit for each from 1 to # */
 static unsigned keypad(int right)
 {
@@ -1739,6 +1764,7 @@ int main(int argc, char **argv)
    run_option_tests();
    run_switch_tests();
    run_quadtari_tests();
+   run_lightgun_test();
    run_keypad_tests();
    run_compumate_tests();
    run_cart_ram_tests();

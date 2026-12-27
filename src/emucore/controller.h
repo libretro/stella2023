@@ -242,6 +242,10 @@ void paddles_set_dejitter_base(int strength);
 void paddles_set_dejitter_diff(int strength);
 void paddles_set_digital_sensitivity(int sensitivity);
 void paddles_set_range(int percent);
+
+/* What moves things up in a game that moves them up and down: 1 if it is what
+   decreases a paddle, -1 if it is what increases it. 0 in the other games. */
+int paddles_up(const controller_t *controller);
 void driving_set_sensitivity(int sensitivity);
 void pointing_set_sensitivity(int sensitivity);
 
