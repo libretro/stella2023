@@ -320,7 +320,6 @@
     <ClInclude Include="..\..\emucore\ctrl_pointing.h" />
     <ClInclude Include="..\..\emucore\ctrl_savekey.h" />
     <ClInclude Include="..\..\emucore\eeprom.h" />
-    <ClInclude Include="..\..\emucore\event_list.h" />
     <ClInclude Include="..\..\emucore\events.h" />
     <ClInclude Include="..\..\emucore\cart_arm.h" />
     <ClInclude Include="..\..\emucore\cart_bus.h" />

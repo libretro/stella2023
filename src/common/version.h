@@ -19,7 +19,6 @@
 #define STELLA_VERSION_H
 
 #define STELLA_VERSION "7.0_pre"
-#define STELLA_BUILD "7293"
 
 /* What it was compiled for */
 #if defined(__i386__) || defined(_M_IX86)

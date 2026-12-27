@@ -255,7 +255,7 @@ static void test_all(void)
 
       serializer_init_write(&s, state, sizeof(state));
       check(bus.save(bus.data, &s), info->name, "a state can be saved");
-      written = serializer_size(&s);
+      written = serializer_position(&s);
       memcpy(offsets, cart->segment_offset, sizeof(offsets));
 
       bus.reset(bus.data);
@@ -314,7 +314,7 @@ static void test_kinds(void)
 
       serializer_init_write(&s, before, sizeof(before));
       check(bus.save(cart, &s), cart->ops->name, "a state can be saved");
-      size = serializer_size(&s);
+      size = serializer_position(&s);
 
       bus.reset(cart);
       for (i = 0; i < 1000; i++)
@@ -323,7 +323,7 @@ static void test_kinds(void)
       check(bus.load(cart, &s), cart->ops->name, "and loaded");
       serializer_init_write(&s, after, sizeof(after));
       bus.save(cart, &s);
-      size_after = serializer_size(&s);
+      size_after = serializer_position(&s);
       check(size == size_after && !memcmp(before, after, size), cart->ops->name,
             "after which it is the same");
 

@@ -584,17 +584,14 @@ ifeq ($(STATIC_LINKING), 1)
    # A frontend that links the core statically brings its own copy
    CPPFLAGS += $(foreach f,cheats_clear cheats_free cheats_set cheats_set_console cheats_update \
       rstrtod rstrtod_len rstrtof rstrtof_len MD5_Final MD5_Init MD5_Update \
-      md5_text serializer_data serializer_free serializer_get_bool \
-      serializer_get_byte serializer_get_byte_array serializer_get_double \
-      serializer_get_int serializer_get_int_array serializer_get_long \
-      serializer_get_short serializer_get_short_array serializer_get_string \
-      serializer_init serializer_init_read serializer_init_write \
-      serializer_is_open serializer_ok serializer_open serializer_peek_byte \
-      serializer_put_bool serializer_put_byte serializer_put_byte_array \
-      serializer_put_double serializer_put_int serializer_put_int_array \
-      serializer_put_long serializer_put_short serializer_put_short_array \
-      serializer_put_string serializer_reserve serializer_rewind \
-      serializer_set_position serializer_size analog_connection_load \
+      md5_text serializer_get_bool serializer_get_byte serializer_get_byte_array \
+      serializer_get_double serializer_get_int serializer_get_int_array \
+      serializer_get_long serializer_get_short serializer_get_short_array \
+      serializer_get_string serializer_init_read serializer_init_write \
+      serializer_ok serializer_peek_byte serializer_put_bool serializer_put_byte \
+      serializer_put_byte_array serializer_put_double serializer_put_int \
+      serializer_put_int_array serializer_put_long serializer_put_short \
+      serializer_put_short_array serializer_put_string analog_connection_load \
       analog_connection_save analog_readout_init analog_readout_inpt \
       analog_readout_load analog_readout_reset analog_readout_save \
       analog_readout_update analog_readout_vblank delay_queue_load \
@@ -633,27 +630,26 @@ ifeq ($(STATIC_LINKING), 1)
       cart_wd_segments cartridge_init cartridge_initialize_ram \
       cartridge_initialize_start_bank cartridge_peek_ram cart_4a50_map \
       cart_4a50_ops cart_ar_ops cart_cm_ops cart_cty_ops cart_e7_bank_ram \
-      cart_e7_ops cart_mvc_ops cart_mvc_set_path cartridge_claim_pages \
-      cartridge_clock_rates cartridge_delete cartridge_new cartridge_ops_for \
-      cartridge_page_init cart_arm_bank cart_arm_bank_count cart_arm_call \
-      cart_arm_console_changed cart_arm_free cart_arm_get_bank cart_arm_image \
-      cart_arm_initial_state cart_arm_install cart_arm_load \
-      cart_arm_load_carried cart_arm_mix cart_arm_patch cart_arm_reset \
-      cart_arm_save cart_arm_save_carried cart_arm_set_image cart_arm_start \
-      cart_arm_update_music cart_bus_ops cart_bus_waveform cart_cdf_ops \
-      cart_cdf_waveform cart_dpcp_ops amiga_mouse_ops atari_mouse_ops \
-      atarivox_ops booster_grip_ops compumate_ops controller_analog_dead_zone \
-      controller_attached controller_auto_fire controller_delete \
-      controller_digital_dead_zone controller_link_compumate controller_load \
-      controller_load_motion controller_load_pins controller_new \
-      controller_read_port controller_save controller_save_motion \
-      controller_save_pins controller_set_analog controller_set_analog_dead_zone \
-      controller_set_auto_fire controller_set_auto_fire_rate \
-      controller_set_digital_dead_zone controller_set_mouse_sensitivity \
-      controller_settings controller_write_port driving_ops \
-      driving_set_sensitivity eeprom_init eeprom_load eeprom_save eeprom_update \
-      genesis_ops joy_2b_plus_ops joystick_ops keyboard_ops kidvid_ops \
-      lightgun_ops mindlink_ops paddles_ops paddles_set_center \
+      cart_e7_ops cart_mvc_ops cartridge_claim_pages cartridge_clock_rates \
+      cartridge_delete cartridge_new cartridge_ops_for cartridge_page_init \
+      cart_arm_bank cart_arm_bank_count cart_arm_call cart_arm_console_changed \
+      cart_arm_free cart_arm_get_bank cart_arm_image cart_arm_initial_state \
+      cart_arm_install cart_arm_load cart_arm_load_carried cart_arm_mix \
+      cart_arm_patch cart_arm_reset cart_arm_save cart_arm_save_carried \
+      cart_arm_set_image cart_arm_start cart_arm_update_music cart_bus_ops \
+      cart_bus_waveform cart_cdf_ops cart_cdf_waveform cart_dpcp_ops \
+      amiga_mouse_ops atari_mouse_ops atarivox_ops booster_grip_ops \
+      compumate_ops controller_analog_dead_zone controller_attached \
+      controller_auto_fire controller_delete controller_digital_dead_zone \
+      controller_link_compumate controller_load controller_load_motion \
+      controller_load_pins controller_new controller_read_port controller_save \
+      controller_save_motion controller_save_pins controller_set_analog \
+      controller_set_analog_dead_zone controller_set_auto_fire \
+      controller_set_auto_fire_rate controller_set_digital_dead_zone \
+      controller_set_mouse_sensitivity controller_settings controller_write_port \
+      driving_ops driving_set_sensitivity eeprom_init eeprom_load eeprom_save \
+      eeprom_update genesis_ops joy_2b_plus_ops joystick_ops keyboard_ops \
+      kidvid_ops lightgun_ops mindlink_ops paddles_ops paddles_set_center \
       paddles_set_dejitter_base paddles_set_dejitter_diff \
       paddles_set_digital_sensitivity paddles_set_linearity paddles_set_range \
       paddles_set_sensitivity pointing_set_sensitivity quadtari_ops \
@@ -678,7 +674,7 @@ ifeq ($(STATIC_LINKING), 1)
       machine_load_state machine_save_state console_load_controller_settings \
       console_open_cart console_set_phosphor console_set_sound \
       m6502_execute_lines tia_audio_catch_up picture_free tia_load_ports \
-      tia_save_ports,\
+      tia_save_ports rom_is_film serializer_position,\
       -D$(f)=$(TARGET_NAME)_$(f))
 endif
 
@@ -725,7 +721,10 @@ info:
 
 all: $(TARGET)
 
--include $(OBJECTS:.o=.d))
+-include $(OBJECTS:.o=.d)
+
+# A header that is gone may still be in there: what included it is built again
+%.h: ;
 
 $(TARGET): $(OBJECTS)
 ifeq ($(STATIC_LINKING), 1)

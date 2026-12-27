@@ -19,7 +19,6 @@
 #define SERIALIZER_H
 
 #include <stddef.h>
-#include <stdio.h>
 #include <stdint.h>
 
 #include <boolean.h>
@@ -28,7 +27,8 @@
 RETRO_BEGIN_DECLS
 
 /**
-  A stream of binary data for (de)serializing objects, in a file or in memory.
+  A stream of binary data for (de)serializing objects, in memory that the
+  caller lends.
 
   Bytes are written as they are, shorts as 2 bytes, integers as 4 bytes, long
   integers and doubles as 8 bytes, all in the byte order of the host. Strings
@@ -40,62 +40,24 @@ RETRO_BEGIN_DECLS
 */
 typedef struct serializer
 {
-   FILE *file;                /* the file, if this is one                    */
-   uint8_t *buffer;           /* memory of our own, which grows as needed    */
-   const uint8_t *read_data;  /* the memory, for reading                     */
-   uint8_t *write_data;       /* the same for writing, if allowed            */
-   size_t capacity;           /* what fits in there                          */
-   size_t size;               /* what was written, or can be read            */
-   size_t write_pos;
-   size_t read_pos;
-   uint8_t kind;
-   uint8_t last_op;           /* a file needs a seek between read and write  */
+   const uint8_t *read_data;  /* only one of them is set */
+   uint8_t *write_data;
+   size_t size;
+   size_t pos;
+   bool counts;               /* nothing is written, only the bytes count */
    bool failed;
 } serializer_t;
 
-enum serializer_mode
-{
-   SERIALIZER_READ_ONLY = 0,
-   SERIALIZER_READ_WRITE,       /* created if missing, contents are kept */
-   SERIALIZER_READ_WRITE_TRUNC
-};
-
-/* Memory of its own, which grows as it is written to. */
-void serializer_init(serializer_t *s);
-
-/* Memory lent by the caller, which has to stay valid while this is used.
- * Going beyond 'size' fails. Writing to NULL only counts the bytes. */
+/* The memory has to stay valid while this is used. Going beyond 'size' fails.
+ * Writing to NULL only counts the bytes. */
 void serializer_init_read(serializer_t *s, const uint8_t *data, size_t size);
 void serializer_init_write(serializer_t *s, uint8_t *data, size_t size);
-
-/* A file. A read-only one has to exist. Answers whether it is open; if not,
- * the serializer is closed and everything done with it fails. */
-bool serializer_open(serializer_t *s, const char *path, enum serializer_mode mode);
-
-/* Closes the file or gives back the memory. The serializer is closed then,
- * and may be initialized again. Safe on a zeroed serializer. */
-void serializer_free(serializer_t *s);
-
-/* Whether it can be read from or written to at all. */
-bool serializer_is_open(const serializer_t *s);
 
 /* Whether every read and write so far was complete. */
 bool serializer_ok(const serializer_t *s);
 
-/* Go to another place in the stream. What failed before is forgotten. */
-void serializer_set_position(serializer_t *s, size_t pos);
-void serializer_rewind(serializer_t *s);
-
-/* The current total size of the stream. */
-size_t serializer_size(serializer_t *s);
-
-/* The bytes of a stream in memory, 'serializer_size' of them, valid until the
- * next write. NULL for a file. */
-const uint8_t *serializer_data(const serializer_t *s);
-
-/* Appends 'size' bytes to a stream in memory and answers where they are, to
- * be filled in before the next write. NULL if that fails. */
-uint8_t *serializer_reserve(serializer_t *s, size_t size);
+/* How many bytes were read or written. */
+size_t serializer_position(const serializer_t *s);
 
 uint8_t  serializer_get_byte(serializer_t *s);
 uint8_t  serializer_peek_byte(serializer_t *s);  /* the next 'get_byte' */

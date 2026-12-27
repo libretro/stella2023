@@ -253,7 +253,7 @@ static void test_state(void)
    tia_flush_line_cache(&machine->tia);
    serializer_init_write(&stream, state[0], sizeof(state[0]));
    check(machine_save(machine, &stream), "a state is saved");
-   size = serializer_size(&stream);
+   size = serializer_position(&stream);
 
    events_set(&events, EVENT_ConsoleRightDiffA, 0);
    events_set(&events, EVENT_ConsoleRightDiffB, 1);
@@ -266,7 +266,7 @@ static void test_state(void)
    check(switches_is_set(&machine->switches, SWITCH_RIGHT_A), "with the switches");
    serializer_init_write(&stream, state[1], sizeof(state[1]));
    machine_save(machine, &stream);
-   check(serializer_size(&stream) == size && !memcmp(state[0], state[1], size),
+   check(serializer_position(&stream) == size && !memcmp(state[0], state[1], size),
          "and is the same then");
 
    serializer_init_read(&stream, state[0], size / 2);
@@ -393,7 +393,7 @@ static void test_lines(void)
          machine->cpu.execution_status = 0;
          serializer_init_write(&state, states[way], sizeof(states[way]));
          check(machine_save(machine, &state), "a state");
-         sizes[way] = serializer_size(&state);
+         sizes[way] = serializer_position(&state);
          memcpy(pictures[way], machine->tia.back_buffer, sizeof(pictures[way]));
          stop(machine, controllers);
       }
@@ -458,7 +458,7 @@ static void test_damaged_states(void)
    m6502_execute_lines(&machine->cpu, 60000);
    serializer_init_write(&state, good, sizeof(good));
    check(machine_save(machine, &state), "a state to damage");
-   size = serializer_size(&state);
+   size = serializer_position(&state);
 
    rng_seed(&random, 1);
    for (i = 0; i < 500; i++)

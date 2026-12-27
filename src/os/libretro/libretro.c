@@ -1258,7 +1258,7 @@ size_t retro_serialize_size(void)
    if (!console)
       return 0;
    serializer_init_write(&state, NULL, 0);  /* only counts */
-   return save_state(&state) ? serializer_size(&state) : 0;
+   return save_state(&state) ? serializer_position(&state) : 0;
 }
 
 bool retro_serialize(void *data, size_t size)

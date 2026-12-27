@@ -172,7 +172,7 @@ int main(int argc, char **argv)
    plus.rx_buffer[0] = 7;
    plus.rx_write_pos = 1;
    serializer_init_write(&s, state, sizeof(state));
-   check(plus_rom_save(&plus, &s) && serializer_size(&s) == 2 * 256 + 3 * 4,
+   check(plus_rom_save(&plus, &s) && serializer_position(&s) == 2 * 256 + 3 * 4,
          "a state is the two buffers and their three positions");
    serializer_init_read(&s, state, sizeof(state));
    check(plus_rom_load(&other, &s) && other.tx_pos == 4 && other.rx_write_pos == 1

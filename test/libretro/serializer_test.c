@@ -11,8 +11,6 @@
 
 #include "serializer.h"
 
-#define TEST_FILE "serializer_test.tmp"
-
 static int failures;
 
 static void check(int ok, const char *what)
@@ -66,79 +64,43 @@ static int get_values(serializer_t *s)
 
 int main(void)
 {
-   static uint8_t big[5000];
-   serializer_t s, t;
+   serializer_t s;
+   uint8_t memory[64];
    uint8_t room[64];
    size_t size;
    char text[4];
-   FILE *f;
 
-   /* Memory of its own: reading and writing each have their place */
-   serializer_init(&s);
+   serializer_init_write(&s, memory, sizeof(memory));
    put_values(&s);
-   size = serializer_size(&s);
+   size = serializer_position(&s);
    check(serializer_ok(&s) && size == 50, "values are written with their sizes");
-   check(get_values(&s), "and read back without a rewind");
+   serializer_init_read(&s, memory, size);
+   check(get_values(&s) && serializer_position(&s) == size, "and read back");
    check(serializer_get_byte(&s) == 0 && !serializer_ok(&s), "reading past the end fails with a zero");
-   serializer_rewind(&s);
-   check(serializer_ok(&s) && get_values(&s), "a rewind starts afresh");
+   check(serializer_peek_byte(&s) == 0, "and so does a look at what is next");
 
-   /* Lent memory */
-   serializer_init_write(&t, NULL, 0);
-   put_values(&t);
-   check(serializer_ok(&t) && serializer_size(&t) == size, "writing to nothing counts the bytes");
-   serializer_init_write(&t, room, size);
-   put_values(&t);
-   check(serializer_ok(&t) && !memcmp(room, serializer_data(&s), size), "lent memory gets the same bytes");
-   serializer_init_write(&t, room, size - 1);
-   put_values(&t);
-   check(!serializer_ok(&t), "too little room fails");
-   serializer_init_read(&t, room, size);
-   check(get_values(&t), "lent memory is read");
-   serializer_init_read(&t, room, size - 1);
-   check(!get_values(&t), "an incomplete one fails");
-   serializer_init_read(&t, room, size);
-   check(serializer_get_string(&t, text, sizeof(text)) == 0 && !text[0] && !serializer_ok(&t),
-         "a string that doesn't fit fails");
-   memset(big, 0x3c, sizeof(big));
-   serializer_put_byte_array(&s, big, sizeof(big));  /* from the start again */
-   check(serializer_ok(&s) && serializer_size(&s) == sizeof(big)
-         && !memcmp(big, serializer_data(&s), sizeof(big)), "the memory grows as needed");
-   serializer_free(&s);
-   check(!serializer_is_open(&s) && !serializer_ok(&s), "a freed one is closed");
-
-   /* Files */
-   remove(TEST_FILE);
-   check(!serializer_open(&s, TEST_FILE, SERIALIZER_READ_ONLY) && !serializer_is_open(&s),
-         "a missing file is not opened for reading");
-   check(serializer_open(&s, TEST_FILE, SERIALIZER_READ_WRITE), "but is created for writing");
+   serializer_init_write(&s, NULL, 0);
    put_values(&s);
-   check(serializer_ok(&s) && serializer_size(&s) == size, "a file has the same size");
-   serializer_rewind(&s);
-   check(get_values(&s), "and is read back after a rewind");
-   check(serializer_get_byte(&s) == 0 && !serializer_ok(&s), "its end fails as well");
-   serializer_free(&s);
+   check(serializer_ok(&s) && serializer_position(&s) == size, "writing to nothing counts the bytes");
+   memset(room, 0x3c, sizeof(room));
+   serializer_init_write(&s, room, size);
+   put_values(&s);
+   check(serializer_ok(&s) && !memcmp(room, memory, size), "exactly enough room is enough");
+   check(room[size] == 0x3c, "nothing is written behind it");
+   memset(room, 0x3c, sizeof(room));
+   serializer_init_write(&s, room, size - 1);
+   put_values(&s);
+   check(!serializer_ok(&s) && room[size - 1] == 0x3c, "too little room fails");
 
-   check(serializer_open(&s, TEST_FILE, SERIALIZER_READ_WRITE) && get_values(&s),
-         "opening it again keeps the contents");
-   serializer_set_position(&s, 10);
-   serializer_put_byte(&s, 0x5a);
-   serializer_set_position(&s, 10);
-   check(serializer_peek_byte(&s) == 0x5a && serializer_get_byte(&s) == 0x5a
-         && serializer_get_short(&s) == 0xbeef, "a byte in the middle is replaced");
-   serializer_free(&s);
-
-   check(serializer_open(&s, TEST_FILE, SERIALIZER_READ_ONLY) && serializer_size(&s) == size,
-         "it opens for reading");
-   serializer_free(&s);
-   check(serializer_open(&s, TEST_FILE, SERIALIZER_READ_WRITE_TRUNC) && serializer_size(&s) == 0,
-         "and is emptied on request");
-   serializer_free(&s);
-   f = fopen(TEST_FILE, "rb");
-   check(f && fgetc(f) == EOF, "the file on disk is empty then");
-   if (f)
-      fclose(f);
-   remove(TEST_FILE);
+   serializer_init_read(&s, memory, size - 1);
+   check(!get_values(&s), "an incomplete stream fails");
+   serializer_init_read(&s, memory, size);
+   check(serializer_get_string(&s, text, sizeof(text)) == 0 && !text[0] && !serializer_ok(&s),
+         "a string that doesn't fit fails");
+   serializer_get_byte(&s);
+   check(!serializer_ok(&s), "what failed stays that way");
+   serializer_put_byte(&s, 1);
+   check(!serializer_ok(&s) && memory[0] == 6, "what is read isn't written to");
 
    printf("%d failure(s)\n", failures);
    return failures ? 1 : 0;

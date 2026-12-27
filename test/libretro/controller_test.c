@@ -409,7 +409,7 @@ static void test_savekey(void)
    serializer_init_write(&stream, state, sizeof(state));
    check(controller_save(controller, &stream), "a state is saved");
    i2c_stop(controller);
-   serializer_init_read(&stream, state, serializer_size(&stream));
+   serializer_init_read(&stream, state, serializer_position(&stream));
    check(controller_load(controller, &stream), "and loaded");
    i2c_send(controller, 0x3e);
    i2c_start(controller);
@@ -562,7 +562,7 @@ static void test_states(void)
          serializer_init_write(&stream, state[0], sizeof(state[0]));
          check(controller_save(controller, &stream), "any controller has a state");
          controller_save_motion(controller, &stream);
-         size = serializer_size(&stream);
+         size = serializer_position(&stream);
 
          serializer_init_read(&stream, state[0], size);
          check(controller_load(controller, &stream), "that can be loaded");
@@ -570,7 +570,7 @@ static void test_states(void)
          serializer_init_write(&stream, state[1], sizeof(state[1]));
          controller_save(controller, &stream);
          controller_save_motion(controller, &stream);
-         check(serializer_size(&stream) == size && !memcmp(state[0], state[1], size),
+         check(serializer_position(&stream) == size && !memcmp(state[0], state[1], size),
                "and is the same then");
 
          for (i = 0; i < size; i++)

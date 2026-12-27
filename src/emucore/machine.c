@@ -75,9 +75,6 @@ bool machine_load(machine_t *machine, serializer_t *in)
 
 bool machine_save_state(machine_t *machine, serializer_t *out)
 {
-   if (!serializer_is_open(out))
-      return false;
-
    serializer_put_string(out, MACHINE_STATE_HEADER, strlen(MACHINE_STATE_HEADER));
    return machine_save(machine, out) && serializer_ok(out);
 }
@@ -85,9 +82,6 @@ bool machine_save_state(machine_t *machine, serializer_t *out)
 bool machine_load_state(machine_t *machine, serializer_t *in)
 {
    char header[sizeof(MACHINE_STATE_HEADER) + 1];
-
-   if (!serializer_is_open(in))
-      return false;
 
    serializer_get_string(in, header, sizeof(header));
    return serializer_ok(in) && !strcmp(header, MACHINE_STATE_HEADER) &&

@@ -52,8 +52,6 @@ typedef struct bankswitch_info
 {
    const char *name;
    const char *desc;
-   size_t min_size;
-   size_t max_size;
 } bankswitch_info_t;
 
 extern const bankswitch_info_t bankswitch_list[BS_NUM_SCHEMES];

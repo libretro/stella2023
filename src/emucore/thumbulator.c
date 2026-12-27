@@ -35,14 +35,6 @@
 #define ROMADDMASK 0x7FFFF
 #define RAMADDMASK 0x7FFF
 
-#define ROMSIZE (ROMADDMASK + 1)  /* 512KB */
-#define RAMSIZE (RAMADDMASK + 1)  /* 32KB */
-
-#define CPSR_N (1u << 31)
-#define CPSR_Z (1u << 30)
-#define CPSR_C (1u << 29)
-#define CPSR_V (1u << 28)
-
 /* The instructions, as the words of the program are decoded to once. */
 enum thumb_op
 {
