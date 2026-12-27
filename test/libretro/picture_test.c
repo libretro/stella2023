@@ -191,6 +191,14 @@ static void test_pictures(void)
    render(&picture, 128);
    render(&picture, 0);
    check(abs((int)(out[200] & 0xff) - 64) <= 1, "the filter with phosphor");
+
+   /* For the next game; a leak checker sees what is left of this one */
+   picture_free(&picture);
+   picture_init(&picture);
+   picture_enable_phosphor(&picture, true, 50);
+   check(picture.previous != NULL, "an afterglow for each game");
+   picture_free(&picture);
+   check(!picture.previous, "and nothing after it");
 }
 
 int main(void)

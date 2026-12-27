@@ -47,6 +47,7 @@ typedef struct picture
 } picture_t;
 
 void picture_init(picture_t *picture);
+void picture_free(picture_t *picture);
 
 /* 'screen' are the same colors in the format of the pixels, if that isn't
    0x00RRGGBB too */

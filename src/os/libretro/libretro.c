@@ -421,6 +421,7 @@ static void destroy_console(void)
    properties_free(&properties);
    properties_set_free(&known_properties);
    settings_free(&settings);
+   picture_free(&picture);
 }
 
 /* What the name of the ROM is, and its length */
@@ -559,7 +560,7 @@ static bool create_console(void)
    properties_set_init(&known_properties);
    if (!open_cart())
    {
-         properties_free(&properties);
+      properties_free(&properties);
       properties_set_free(&known_properties);
       settings_free(&settings);
       return false;
