@@ -403,6 +403,45 @@ static void test_lines(void)
    check(!wrong, "a line at once is the same as clock by clock");
 }
 
+/* A QuadTari counts from when the program has switched the paddle ports, which must
+   neither be in the future after a state nor after a reset */
+static void test_dumped_ports(void)
+{
+   static const uint8_t program[] = {
+      0xa9, 0x80, 0x85, 0x01,             /* LDA #$80, STA VBLANK */
+      0xa2, 0x00, 0xca, 0xd0, 0xfd,       /* LDX #0, DEX, BNE     */
+      0xa9, 0x00, 0x85, 0x01,             /* LDA #0, STA VBLANK   */
+      0xa2, 0x00, 0xca, 0xd0, 0xfd,
+      0x4c, 0x00, 0xf0
+   };
+   static uint8_t memory[16384];
+   int i;
+   int64_t before;
+   serializer_t state;
+   controller_t *controllers[2];
+   machine_t *machine = start(program, sizeof(program), controllers, CONTROLLER_JOYSTICK);
+
+   for (i = 0; i < 8; i++)
+   {
+      m6502_execute(&machine->cpu, 700);
+      before = tia_dump_ports_cycles(&machine->tia);
+      serializer_init_write(&state, memory, sizeof(memory));
+      machine_save(machine, &state);
+      tia_save_ports(&machine->tia, &state);
+
+      m6502_execute(&machine->cpu, 5000);
+      serializer_init_read(&state, memory, sizeof(memory));
+      check(machine_load(machine, &state), "a state of the ports");
+      /* As an older one, which doesn't say */
+      check(tia_dump_ports_cycles(&machine->tia) >= before, "not in the future");
+      tia_load_ports(&machine->tia, &state);
+      check(tia_dump_ports_cycles(&machine->tia) == before, "just as long ago");
+   }
+   system_reset(&machine->system, false);
+   check(tia_dump_ports_cycles(&machine->tia) >= 0, "nor after a reset");
+   stop(machine, controllers);
+}
+
 /* A damaged state may do anything, but only within the machine */
 static void test_damaged_states(void)
 {
@@ -454,6 +493,7 @@ int main(void)
    test_state();
    test_reset();
    test_lines();
+   test_dumped_ports();
    test_damaged_states();
    settings_free(&settings);
 

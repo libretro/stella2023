@@ -255,8 +255,6 @@ typedef struct tia
    /* Colour clocks since reset, the time base of the paddle inputs. */
    uint64_t timestamp;
    uint64_t dump_ports_cycles;
-   uint64_t cycles_at_frame_start;
-   uint64_t frame_wsync_cycles;
 
    frame_manager_t *frame_manager;
    const char *fixed_color_names[TIA_FIXED_OBJECTS];
@@ -456,6 +454,8 @@ uint8_t tia_position(const tia_t *tia);
 int16_t *tia_take_audio_frame(tia_t *tia, uint32_t *frames);
 
 /* The part of the state that says where in the frame the chip is. */
+void tia_save_ports(const tia_t *tia, serializer_t *out);
+void tia_load_ports(tia_t *tia, serializer_t *in);
 #define tia_save_vsync(tia, out) frame_manager_save_vsync((tia)->frame_manager, out)
 #define tia_load_vsync(tia, in)  frame_manager_load_vsync((tia)->frame_manager, in)
 

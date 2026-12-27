@@ -841,15 +841,13 @@ static int update_side(int which, unsigned *pad)
    return first;
 }
 
-/* These stay where they are until the other button is pressed */
+/* A switch with a button for each side. It stays where it is without them, which is a
+   part of the state. */
 static void update_switch(int buttons, int first, enum event_type first_event,
       int second, enum event_type second_event)
 {
-   if (buttons & (first | second))
-   {
-      set_event(first_event, !(buttons & second));
-      set_event(second_event, (buttons & second) != 0);
-   }
+   set_event(first_event, (buttons & first) && !(buttons & second));
+   set_event(second_event, (buttons & second) != 0);
 }
 
 static void update_input(void)
@@ -1059,13 +1057,15 @@ static bool save_state(serializer_t *out)
       serializer_put_int(out, paddle_axis[i]);
 
    /* Whether the CPU has jammed, the last VSYNC, some details of the cartridge,
-      and where the controllers have been moved to */
+      where the controllers have been moved to, and when the paddle ports were
+      switched */
    serializer_put_bool(out, cpu_jammed);
    tia_save_vsync(tia, out);
    if (cart->ops->save_carried)
       cart->ops->save_carried(cart, out);
    controller_save_motion(console->controllers[0], out);
    controller_save_motion(console->controllers[1], out);
+   tia_save_ports(tia, out);
 
    /* The frontend asks for the size only once in a while, it must not vary */
    for (room = tia_save_room(tia); room > sizeof(blank); room -= sizeof(blank))
@@ -1104,6 +1104,7 @@ static bool load_state(serializer_t *in)
       cart->ops->load_carried(cart, in);
    controller_load_motion(console->controllers[0], in);
    controller_load_motion(console->controllers[1], in);
+   tia_load_ports(&console->machine->tia, in);
    return true;
 }
 
@@ -1188,7 +1189,7 @@ void retro_get_system_av_info(struct retro_system_av_info *info)
    info->timing.fps            = is_60hz() ? 60.0 : 50.0;
    info->timing.sample_rate    = get_audio_rate();
    info->geometry.max_width    = PICTURE_MAX_WIDTH;
-   info->geometry.max_height   = 312;
+   info->geometry.max_height   = 312 * 2;   /* with the filter, see get_render_height() */
    if (!console)
       return;
 

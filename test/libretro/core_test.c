@@ -51,6 +51,7 @@ typedef struct
    size_t (*serialize_size)(void);
    bool (*serialize)(void*, size_t);
    bool (*unserialize)(const void*, size_t);
+   void (*get_system_av_info)(struct retro_system_av_info*);
    void (*cheat_reset)(void);
    void (*cheat_set)(unsigned, bool, const char*);
 } core_t;
@@ -74,6 +75,7 @@ static int input_frame;                      /* what is pressed depends on it */
 static int option_analog;
 static int input_override;                   /* left is held, whatever the frame */
 static int ahead_override;                   /* ... in the frames that are undone */
+static unsigned pressed;                     /* a bit for each button of the first pad */
 static const char *opt_phosphor;
 static const char *opt_filter;
 static const char *opt_stereo;
@@ -211,6 +213,8 @@ static int16_t RETRO_CALLCONV input_state(unsigned port, unsigned device,
    int left = (input_frame / 8) & 1;
 
    (void)index;
+   if (pressed && !port && device == RETRO_DEVICE_JOYPAD && id < 16)
+      return (pressed >> id) & 1;
    if (!input_signature || port)
       return 0;
    if (input_override)
@@ -1220,6 +1224,80 @@ static void *symbol(void *lib, const char *name)
       memcpy(&core.field, &sym, sizeof(sym)); \
    } while (0)
 
+/* What the program sees of the switches after 'buttons' are pressed for a while */
+static unsigned switches(unsigned buttons)
+{
+   pressed = buttons;
+   run_frames(3);
+   pressed = 0;
+   run_frames(3);
+   return ram0();
+}
+
+/* The switches of the console stay where they are, and go back with a state */
+static void run_switch_tests(void)
+{
+   static const struct
+   {
+      unsigned on, off, bit;
+   } sides[3] = {
+      { RETRO_DEVICE_ID_JOYPAD_L,  RETRO_DEVICE_ID_JOYPAD_L2, 0x40 },
+      { RETRO_DEVICE_ID_JOYPAD_R,  RETRO_DEVICE_ID_JOYPAD_R2, 0x80 },
+      { RETRO_DEVICE_ID_JOYPAD_L3, RETRO_DEVICE_ID_JOYPAD_R3, 0x08 }
+   };
+   static unsigned char state[65536];
+   size_t size;
+   int i, on;
+
+   memset(rom, 0xea, sizeof(rom));
+   rom_pc = 0;
+   op_frame();
+   op3(0xad, 0x0282);                      /* lda SWCHB  */
+   op2(0x85, 0x80);
+   op3(0x4c, 0xf000);
+   finish_program();
+   load();
+   size = core.serialize_size();
+
+   for (i = 0; i < 3; i++)
+      for (on = 0; on < 2; on++)
+      {
+         const unsigned first  = 1u << (on ? sides[i].on : sides[i].off);
+         const unsigned second = 1u << (on ? sides[i].off : sides[i].on);
+         const unsigned is_on  = on ? sides[i].bit : 0;
+
+         check((switches(first) & sides[i].bit) == is_on, "a switch stays where it was put");
+         check(core.serialize(state, size), "a state with the switch");
+         check((switches(second) & sides[i].bit) != is_on, "the other side");
+         check(core.unserialize(state, size), "back to the state");
+         run_frames(3);
+         check((ram0() & sides[i].bit) == is_on, "the switch goes back with a state");
+      }
+   core.unload_game();
+}
+
+/* The frontend makes room for the largest picture, and none is larger */
+static void run_geometry_tests(void)
+{
+   static const char *const filters[2]  = { "disabled", "composite" };
+   static const char *const consoles[2] = { "ntsc", "pal" };
+   struct retro_system_av_info info;
+   int i;
+
+   for (i = 0; i < 4; i++)
+   {
+      opt_filter  = filters[i & 1];
+      opt_console = consoles[i >> 1];
+      load();
+      core.get_system_av_info(&info);
+      check(info.geometry.base_width  <= info.geometry.max_width &&
+            info.geometry.base_height <= info.geometry.max_height, "the size of the picture");
+      core.unload_game();
+   }
+   opt_filter  = NULL;
+   opt_console = "auto";
+}
+
 int main(int argc, char **argv)
 {
    void *lib;
@@ -1257,6 +1335,7 @@ int main(int argc, char **argv)
    LOAD(serialize_size);
    LOAD(serialize);
    LOAD(unserialize);
+   LOAD(get_system_av_info);
    LOAD(cheat_reset);
    LOAD(cheat_set);
 
@@ -1274,6 +1353,8 @@ int main(int argc, char **argv)
    run_program_state_tests();
    run_video_tests();
    run_option_tests();
+   run_switch_tests();
+   run_geometry_tests();
    run_playback_tests();
    run_cheat_tests();
    core.deinit();

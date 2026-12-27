@@ -1750,6 +1750,8 @@ static void initialize(tia_t *tia)
    tia->color_loss_active    = false;
    tia->color_hblank         = 0;
    tia->last_cycle           = 0;
+   tia->dump_ports_cycles    = 0;
+   tia->are_ports_dumped     = false;
    tia->sub_clock            = 0;
    tia->hctr_delta           = 0;
    tia->x_at_rendering_start = 0;
@@ -1775,8 +1777,6 @@ static void initialize(tia_t *tia)
 
    delay_queue_reset(&tia->delay_queue);
 
-   tia->cycles_at_frame_start = 0;
-   tia->frame_wsync_cycles    = 0;
 
    if (tia->frame_manager)
       frame_manager_reset(tia->frame_manager);
@@ -3498,6 +3498,26 @@ void tia_poke(tia_t *tia, uint16_t address, uint8_t value)
 /* States                                                                 */
 /* ---------------------------------------------------------------------- */
 
+/* When the program has switched the paddle ports; a QuadTari needs that. The first byte
+   isn't 0, which is all that an older state has here. */
+void tia_save_ports(const tia_t *tia, serializer_t *out)
+{
+   serializer_put_byte(out, tia->are_ports_dumped ? 2 : 1);
+   serializer_put_long(out, tia->dump_ports_cycles);
+}
+
+void tia_load_ports(tia_t *tia, serializer_t *in)
+{
+   const uint8_t dumped = serializer_get_byte(in);
+   const uint64_t since = serializer_get_long(in);
+
+   if (dumped)
+   {
+      tia->are_ports_dumped  = dumped == 2;
+      tia->dump_ports_cycles = since <= tia->system->cycles ? since : 0;
+   }
+}
+
 bool tia_save(tia_t *tia, serializer_t *out)
 {
    unsigned i;
@@ -3633,6 +3653,9 @@ bool tia_load(tia_t *tia, serializer_t *in)
    tia->timestamp = serializer_get_long(in);
 
    serializer_get_byte_array(in, tia->shadow_registers, sizeof(tia->shadow_registers));
+   /* Long ago, unless tia_load_ports() knows better */
+   tia->are_ports_dumped  = (tia->shadow_registers[VBLANK] & 0x80) != 0;
+   tia->dump_ports_cycles = 0;
 
    tia->frame_buffer_scanlines = serializer_get_int(in);
    tia->front_buffer_scanlines = serializer_get_int(in);
